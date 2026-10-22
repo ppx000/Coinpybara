@@ -66,6 +66,10 @@ namespace Coinpybara.Auction
         {
             if (!bidTimerRunning) return;
 
+            // Màn hướng dẫn có dắt tay: đồng hồ hiện để giới thiệu nhưng đứng yên — người chơi
+            // đang đọc lời thoại thì không được tự động bị tính là bỏ cuộc.
+            if (Tutorial.TutorialManager.BidTimerFrozen) return;
+
             bidTimeRemaining -= Time.deltaTime;
             OnBidTimerTick?.Invoke(currentBidder, Mathf.Max(0f, bidTimeRemaining));
 
@@ -85,7 +89,8 @@ namespace Coinpybara.Auction
         /// </summary>
         private void RestartBidTimer()
         {
-            if (bidTimeoutSeconds <= 0f || currentBidder == null || currentBidder.isAI)
+            if (bidTimeoutSeconds <= 0f || currentBidder == null || currentBidder.isAI
+                || Tutorial.TutorialManager.BidTimerDisabled)
             {
                 StopBidTimer();
                 return;

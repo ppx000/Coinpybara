@@ -34,8 +34,21 @@ namespace Coinpybara.EditorTools
         private static float TrayC  => Half + LedgeWidth * 0.5f;     // 5.75
         private static float SpawnD => Half - 1.2f;                  // 3.8
 
+        // Mô hình tượng (cỡ, hướng xoay, thư viện) nằm ở RelicLibraryBuilder.
+        private const float SocketTopY = 0.09f;  // mặt trên CellSocket, gốc tượng đặt ở đây
+
+        // Tượng lơ lửng, nghiêng, xoay quanh trục đứng (RelicStatueFloat). Hai số này chỉ dùng lúc
+        // TẠO prefab; sau đó chỉnh thẳng trên prefab — Position Y của Hover và ô Tilt Angle.
+        private const float StatueHoverGap = 0.25f;   // khe hở giữa điểm thấp nhất của tượng và mặt ô
+        private const float StatueTilt     = 20f;     // nghiêng sang bên, độ
+
         private const string TabletopRoot = "[3D_Tabletop]";
         private const string MatFolder    = "Assets/Materials/Arena";
+        private const string PrefabFolder = "Assets/Prefabs";
+
+        private static string StatuePrefabPath => $"{PrefabFolder}/Relic_Statue.prefab";
+        private static string CellPrefabPath   => $"{PrefabFolder}/Relic_Cell.prefab";
+        private static string CapyPrefabPath   => $"{PrefabFolder}/Player_Capy.prefab";
 
         private struct Seat
         {
@@ -49,13 +62,13 @@ namespace Coinpybara.EditorTools
         private static readonly Seat[] Seats =
         {
             new Seat { station = "PlayerBottom", capy = "Capy_0", spawn = "Spawn_Bottom", id = 0,
-                       yaw = 0f,    color = new Color(0.910f, 0.706f, 0.369f) },  // #E8B45E
+                       yaw = 0f,    color = PlayerPalette.Get(0) },
             new Seat { station = "PlayerLeft",   capy = "Capy_1", spawn = "Spawn_Left",   id = 1,
-                       yaw = 90f,   color = new Color(0.769f, 0.545f, 0.847f) },  // #C48BD8
+                       yaw = 90f,   color = PlayerPalette.Get(1) },
             new Seat { station = "PlayerTop",    capy = "Capy_2", spawn = "Spawn_Top",    id = 2,
-                       yaw = 180f,  color = new Color(0.435f, 0.761f, 0.690f) },  // #6FC2B0
+                       yaw = 180f,  color = PlayerPalette.Get(2) },
             new Seat { station = "PlayerRight",  capy = "Capy_3", spawn = "Spawn_Right",  id = 3,
-                       yaw = -90f,  color = new Color(0.914f, 0.561f, 0.463f) },  // #E98F76
+                       yaw = -90f,  color = PlayerPalette.Get(3) },
         };
 
         // ============================================================
@@ -65,8 +78,10 @@ namespace Coinpybara.EditorTools
         {
             bool ok = EditorUtility.DisplayDialog(
                 "Dựng sân đấu Coinpybara",
-                "Sẽ dựng mặt sân 10×10, 4 gờ bảo vật, 4 khay 6 ô, 4 điểm spawn, 4 mô hình capybara, " +
-                "và đặt lại Main Camera.\n\n" +
+                "Sẽ dựng mặt sân 10×10, 4 gờ bảo vật, 4 khay 6 ô, 4 điểm spawn, 4 capybara cưỡi mây, " +
+                "và đặt lại Main Camera. Kèm theo: import ảnh thẻ, thư viện tượng, nhịp độ ván đấu.\n\n" +
+                "Ô khay và capybara dùng prefab trong Assets/Prefabs — prefab đã có thì giữ nguyên, " +
+                "không ghi đè chỗ bạn đã chỉnh (riêng cỡ model capy do CapyModelBuilder quản).\n\n" +
                 "Bàn elip cũ (CenterTable) và các khay cũ trong 4 station sẽ bị XOÁ.\n\n" +
                 "Chạy lại nhiều lần được. Ctrl+Z một lần là hoàn tác hết.",
                 "Dựng", "Huỷ");
@@ -78,14 +93,16 @@ namespace Coinpybara.EditorTools
             SetupCardSprites();
 
             var mats = BuildMaterials();
+            var prefabs = BuildPrefabs(mats);
+            if (prefabs == null) return;
             var root = GetOrCreate(null, TabletopRoot);
 
             RemoveOldTable(root);
             BuildFloor(root, mats);
             BuildLedges(root, mats);
             BuildSpawns(root);
-            BuildCapys(root, mats);
-            BuildStations(root, mats);
+            BuildCapys(root, mats, prefabs);
+            BuildStations(root, prefabs);
             BuildCard(root, mats);
             SetupCamera();
             // Nhịp độ nằm ở field serialize nên scene luôn thắng mặc định trong code —
@@ -108,7 +125,7 @@ namespace Coinpybara.EditorTools
         /// Đổi mỗi lần sửa trình dựng. In ra Console lúc chạy xong, để phân biệt "đã chạy mà
         /// vẫn lỗi" với "Unity còn đang chạy bản code cũ".
         /// </summary>
-        private const string BuilderVersion = "v6 — sửa mặt thẻ bị lật gương";
+        private const string BuilderVersion = "v14 — capy cưỡi mây, model capy thật, gộp menu";
 
         // ============================================================
         //  MẶT SÂN & GỜ
@@ -178,27 +195,64 @@ namespace Coinpybara.EditorTools
             }
         }
 
-        private static void BuildCapys(GameObject root, Materials m)
+        private static void BuildCapys(GameObject root, Materials m, Prefabs pf)
         {
             foreach (var s in Seats)
             {
                 // Mô hình TÁCH KHỎI station: capybara đi lại tự do nên không thể là con của station.
-                var g = GetOrCreatePrimitive(root, s.capy, PrimitiveType.Capsule);
+                var g = GetOrReplaceWithPrefab(root, s.capy, pf.capy);
                 Vector3 p = SpawnPos(s.id);
                 p.y = CapyHeight * 0.5f;
+                Undo.RecordObject(g.transform, "Đặt " + s.capy);
                 g.transform.localPosition = p;
                 // Quay mặt về tâm sân
                 g.transform.localRotation = Quaternion.LookRotation(-new Vector3(p.x, 0f, p.z).normalized, Vector3.up);
-                g.transform.localScale = new Vector3(CapyHeight * 0.55f, CapyHeight * 0.5f, CapyHeight * 0.55f);
+                // Scale nằm trong prefab. Chỉ màu là khác nhau giữa 4 người — thành override của instance.
                 Paint(g, m.player[s.id]);
+
+                SetupMovement(root, g, s.id, pf);
             }
+            CapyModelBuilder.Apply(root);
+        }
+
+        /// <summary>
+        /// Capy của bạn (người 0) nghe chạm vào sân — TapToMove; ba bot thỉnh thoảng đi dạo — CapyWander.
+        /// Cả hai cùng ra lệnh cho CapyMover nằm sẵn trong prefab Player_Capy.
+        /// </summary>
+        private static void SetupMovement(GameObject root, GameObject capy, int id, Prefabs pf)
+        {
+            var mover = capy.GetComponent<CapyMover>();
+            if (mover != null && mover.fieldCenter != root.transform.position)
+            {
+                Undo.RecordObject(mover, "Đặt tâm sân");
+                mover.fieldCenter = root.transform.position;
+            }
+
+            bool isHuman = id == 0;
+
+            var tap = capy.GetComponent<TapToMove>();
+            if (isHuman)
+            {
+                if (tap == null) tap = Undo.AddComponent<TapToMove>(capy);
+                Undo.RecordObject(tap, "Nối TapToMove");
+                tap.playerId = id;
+                tap.groundCollider = root.transform.Find("ArenaFloor")?.GetComponent<Collider>();
+                if (tap.markerPrefab == null) tap.markerPrefab = pf.tapMarker;   // đã thay hiệu ứng riêng thì giữ
+                if (tap.groundCollider == null)
+                    Debug.LogError("[ArenaBuilder] ArenaFloor không có Collider — chạm vào sân sẽ không đi được.");
+            }
+            else if (tap != null) Undo.DestroyObjectImmediate(tap);
+
+            var wander = capy.GetComponent<CapyWander>();
+            if (!isHuman && wander == null) Undo.AddComponent<CapyWander>(capy);
+            else if (isHuman && wander != null) Undo.DestroyObjectImmediate(wander);
         }
 
         // ============================================================
         //  4 TRẠM + KHAY 6 Ô
         // ============================================================
 
-        private static void BuildStations(GameObject root, Materials m)
+        private static void BuildStations(GameObject root, Prefabs pf)
         {
             foreach (var s in Seats)
             {
@@ -208,7 +262,7 @@ namespace Coinpybara.EditorTools
                 st.transform.localScale = Vector3.one;
 
                 ClearOldTray(st);
-                var cells = BuildTray(st, m, s);
+                var cells = BuildTray(st, pf);
 
                 var comp = st.GetComponent<Player3DStation>();
                 if (comp == null) comp = Undo.AddComponent<Player3DStation>(st);
@@ -216,9 +270,9 @@ namespace Coinpybara.EditorTools
 
                 comp.targetPlayerId = s.id;
                 comp.playerModel = root.transform.Find(s.capy)?.gameObject;
-                comp.playerModelRenderer = comp.playerModel != null
-                    ? comp.playerModel.GetComponentInChildren<Renderer>() : null;
                 comp.relicStatues = cells.statues;
+                comp.modelLibrary = pf.library;
+                comp.cellMissFlashColor = new Color(0.12f, 0.12f, 0.13f);   // xám tối — không lẫn với màu người chơi nào
                 comp.relicCells = cells.sockets;
                 comp.trayRenderer = null;
                 comp.trayRenderers = cells.bases;
@@ -255,7 +309,7 @@ namespace Coinpybara.EditorTools
             public List<Renderer> bases;
         }
 
-        private static TrayParts BuildTray(GameObject station, Materials m, Seat s)
+        private static TrayParts BuildTray(GameObject station, Prefabs pf)
         {
             var parts = new TrayParts
             {
@@ -274,41 +328,285 @@ namespace Coinpybara.EditorTools
                 float x = (i - 2.5f) * CellGap;
 
                 // Gờ thẳng nên 6 ô xếp thẳng hàng, Rotation Y = 0 hết.
-                var cell = GetOrCreate(tray, $"Cell_{i + 1}");
+                var cell = GetOrReplaceWithPrefab(tray, $"Cell_{i + 1}", pf.cell);
+                Undo.RecordObject(cell.transform, "Đặt ô khay");
                 cell.transform.localPosition = new Vector3(x, LedgeTopY + 0.06f, 0f);
                 cell.transform.localRotation = Quaternion.identity;
-                cell.transform.localScale = Vector3.one;
 
-                var b = GetOrCreatePrimitive(cell, "CellBase", PrimitiveType.Cube);
-                b.transform.localPosition = Vector3.zero;
-                b.transform.localScale = new Vector3(0.90f, 0.12f, 0.84f);
-                Paint(b, m.cellBase);
-                StripCollider(b);
-                parts.bases.Add(b.GetComponent<Renderer>());
+                parts.bases.Add(cell.transform.Find("CellBase").GetComponent<Renderer>());
+                parts.sockets.Add(cell.transform.Find("CellSocket").GetComponent<Renderer>());
 
-                var sock = GetOrCreatePrimitive(cell, "CellSocket", PrimitiveType.Cube);
-                sock.transform.localPosition = new Vector3(0f, 0.07f, 0f);
-                sock.transform.localScale = new Vector3(0.62f, 0.04f, 0.58f);
-                Paint(sock, m.cellSocket);
-                StripCollider(sock);
-                parts.sockets.Add(sock.GetComponent<Renderer>());
-
-                var st = GetOrCreatePrimitive(cell, $"Statue_{i + 1}", PrimitiveType.Capsule);
-                st.transform.localPosition = new Vector3(0f, 0.41f, 0f);
-                st.transform.localScale = Vector3.one * 0.35f;
-                Paint(st, m.player[s.id]);
-                StripCollider(st);
-                parts.statues.Add(st);
+                // Hướng quay do RelicStatueFloat lo lúc Play, nên không cần override gì ở đây.
+                parts.statues.Add(cell.transform.Find("Statue").gameObject);
             }
 
             return parts;
         }
 
         // ============================================================
+        //  PREFAB
+        // ============================================================
+
+        private class Prefabs
+        {
+            public GameObject statue, cell, capy, tapMarker;
+            public RelicModelLibrary library;
+        }
+
+        private static string TapMarkerPrefabPath => $"{PrefabFolder}/Effects/TapMarker.prefab";
+
+        /// <summary>
+        /// Vùng capy được đi: nửa cạnh sân trừ bán kính thân capy (capsule scale ngang
+        /// CapyHeight·0.55, bán kính bằng nửa số đó) — để thân không lấn lên gờ.
+        /// </summary>
+        private static float CapyFieldHalfSize => Half - CapyHeight * 0.55f * 0.5f;
+
+        /// <summary>
+        /// Tạo 3 prefab trong Assets/Prefabs — CHỈ khi chưa có. Prefab đã tồn tại thì dùng nguyên,
+        /// để chỗ bạn chỉnh tay trong Prefab Mode không bị chạy lại script xoá mất.
+        /// Muốn script dựng lại prefab từ đầu: xoá file prefab đó đi.
+        /// </summary>
+        private static Prefabs BuildPrefabs(Materials m)
+        {
+            Directory.CreateDirectory(PrefabFolder);
+
+            var library = RelicLibraryBuilder.UpdateLibrary(out _, out _);
+            if (library.models.Count == 0)
+                Debug.LogWarning("[ArenaBuilder] Thư viện tượng đang TRỐNG — tượng sẽ không hiện gì. " +
+                                 "Bỏ FBX vào Assets/Model rồi chạy Coinpybara ▸ Công cụ lẻ ▸ Cập nhật thư viện tượng.");
+
+            var statue = AssetDatabase.LoadAssetAtPath<GameObject>(StatuePrefabPath);
+            if (statue == null) statue = CreateStatuePrefab();
+            else UpgradeStatuePrefab();
+
+            var capy = AssetDatabase.LoadAssetAtPath<GameObject>(CapyPrefabPath) ?? CreateCapyPrefab(m);
+            UpgradeCapyPrefab();
+            CloudBuilder.AttachToCapy();   // Visual ▸ Cloud + Rider; model capy gắn sau trong BuildCapys
+
+            return new Prefabs
+            {
+                statue = statue,
+                cell = AssetDatabase.LoadAssetAtPath<GameObject>(CellPrefabPath) ?? CreateCellPrefab(m, statue),
+                capy = capy,
+                tapMarker = AssetDatabase.LoadAssetAtPath<GameObject>(TapMarkerPrefabPath) ?? CreateTapMarkerPrefab(),
+                library = library,
+            };
+        }
+
+        /// <summary>
+        /// Nâng Player_Capy của bản builder cũ lên bản hiện tại — sửa tại chỗ để giữ GUID và các chỉnh tay khác:
+        ///
+        /// - Thêm CapyMover vào PREFAB (không phải từng instance) để cả 4 con cùng có, chỉnh tốc độ
+        ///   một chỗ là cả 4 đổi theo; vùng được đi cập nhật theo cỡ sân hiện tại.
+        /// - Xoá mọi Collider của capy. Không code nào cần bấm vào capy, mà collider lại chặn tia
+        ///   click: capy đứng đè lên lá bài là không phóng to thẻ được. Bỏ đi thì click xuyên qua
+        ///   xuống thẻ, chạm lên capy thì xuyên xuống mặt sân. Sau này cần chạm vào capy (chọn
+        ///   mục tiêu) hay cho capy tránh nhau thì phải thêm collider lại.
+        /// </summary>
+        private static void UpgradeCapyPrefab()
+        {
+            var contents = PrefabUtility.LoadPrefabContents(CapyPrefabPath);
+            try
+            {
+                bool changed = false;
+
+                var mover = contents.GetComponent<CapyMover>();
+                if (mover == null)
+                {
+                    mover = contents.AddComponent<CapyMover>();
+                    Debug.Log($"[ArenaBuilder] Thêm CapyMover vào {CapyPrefabPath}.");
+                    changed = true;
+                }
+                if (!Mathf.Approximately(mover.fieldHalfSize, CapyFieldHalfSize))
+                {
+                    mover.fieldHalfSize = CapyFieldHalfSize;
+                    changed = true;
+                }
+
+                foreach (var c in contents.GetComponentsInChildren<Collider>(true))
+                {
+                    Object.DestroyImmediate(c);
+                    changed = true;
+                }
+
+                if (changed) PrefabUtility.SaveAsPrefabAsset(contents, CapyPrefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(contents);
+            }
+        }
+
+        /// <summary>
+        /// Dấu chạm mặc định: vòng tròn LineRenderer + TapMarkerRing. Shader Sprites/Default vì nó
+        /// nhận màu từng đỉnh và trong suốt sẵn — URP vẫn vẽ được, không phải chỉnh surface type.
+        /// Muốn hiệu ứng riêng: kéo prefab khác vào ô Marker Prefab của TapToMove trên Capy_0.
+        /// </summary>
+        private static GameObject CreateTapMarkerPrefab()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(TapMarkerPrefabPath));
+
+            string matPath = $"{MatFolder}/Arena_TapMarker.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Sprites/Default")) { name = "Arena_TapMarker" };
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+
+            var g = new GameObject("TapMarker");
+            var line = g.AddComponent<LineRenderer>();
+            line.sharedMaterial = mat;
+            line.widthMultiplier = 0.06f;
+            line.loop = true;
+            line.useWorldSpace = false;
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            g.AddComponent<TapMarkerRing>();
+
+            var prefab = PrefabUtility.SaveAsPrefabAsset(g, TapMarkerPrefabPath);
+            Object.DestroyImmediate(g);
+            Debug.Log($"[ArenaBuilder] Tạo {TapMarkerPrefabPath}.");
+            return prefab;
+        }
+
+        /// <summary>
+        /// Relic_Statue — ba tầng, mỗi tầng một việc:
+        ///
+        ///   Relic_Statue     pivot ở mặt ô. Player3DStation bật/tắt + nảy (scale 0 → 1) ở đây,
+        ///                    nên tượng vừa phồng to vừa bay từ mặt ô lên.
+        ///   └── Hover        RelicStatueFloat: nghiêng + xoay quanh trục đứng world. Position Y = độ cao.
+        ///       └── (trống)  lúc chơi, Player3DStation sinh một mô hình bốc từ RelicModelLibrary vào đây.
+        /// </summary>
+        private static GameObject CreateStatuePrefab()
+        {
+            var root = new GameObject("Relic_Statue");
+            var hover = new GameObject("Hover");
+            hover.transform.SetParent(root.transform, false);
+
+            // Mọi mô hình đều được co vào cùng một hộp (cao H, ngang tối đa F) và tâm ở gốc, nên
+            // điểm thấp nhất khi nghiêng góc t là −(H/2·cos t + F/2·sin t). Xoay quanh trục đứng
+            // không đổi độ cao, nên khe hở này giữ nguyên suốt vòng quay.
+            float t = StatueTilt * Mathf.Deg2Rad;
+            float lowest = RelicLibraryBuilder.StatueHeight * 0.5f * Mathf.Cos(t)
+                         + RelicLibraryBuilder.StatueFootprint * 0.5f * Mathf.Sin(t);
+            hover.transform.localPosition = new Vector3(0f, StatueHoverGap + lowest, 0f);
+            hover.transform.localRotation = Quaternion.Euler(0f, 0f, StatueTilt);
+
+            var spin = hover.AddComponent<RelicStatueFloat>();
+            spin.tiltAngle = StatueTilt;
+
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, StatuePrefabPath);
+            Object.DestroyImmediate(root);
+            Debug.Log($"[ArenaBuilder] Tạo {StatuePrefabPath}: Hover cao {StatueHoverGap + lowest:0.00}, nghiêng {StatueTilt}°.");
+            return prefab;
+        }
+
+        /// <summary>
+        /// Relic_Statue của bản builder cũ có một model gắn cứng dưới Hover — giờ mô hình được bốc
+        /// lúc chơi nên phải gỡ nó ra, không thì mỗi tượng hiện HAI con chồng lên nhau.
+        /// Sửa tại chỗ (không xoá file) để giữ GUID: Relic_Cell đang lồng prefab này, và các chỉnh
+        /// tay của bạn (độ cao Hover, tốc độ xoay...) được giữ nguyên.
+        /// </summary>
+        private static void UpgradeStatuePrefab()
+        {
+            var contents = PrefabUtility.LoadPrefabContents(StatuePrefabPath);
+            try
+            {
+                var hover = contents.GetComponentInChildren<RelicStatueFloat>(true);
+                if (hover == null || hover.transform.childCount == 0) return;
+
+                int n = hover.transform.childCount;
+                for (int i = n - 1; i >= 0; i--)
+                    Object.DestroyImmediate(hover.transform.GetChild(i).gameObject);
+
+                PrefabUtility.SaveAsPrefabAsset(contents, StatuePrefabPath);
+                Debug.Log($"[ArenaBuilder] Đã gỡ {n} model gắn cứng khỏi {StatuePrefabPath} — " +
+                          "giờ mô hình được bốc ngẫu nhiên từ thư viện lúc chơi.");
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(contents);
+            }
+        }
+
+        /// <summary>Relic_Cell: đế ô + lòng ô + một Relic_Statue lồng bên trong.</summary>
+        private static GameObject CreateCellPrefab(Materials m, GameObject statuePrefab)
+        {
+            var root = new GameObject("Relic_Cell");
+
+            var b = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            b.name = "CellBase";
+            b.transform.SetParent(root.transform, false);
+            b.transform.localScale = new Vector3(0.90f, 0.12f, 0.84f);
+            b.GetComponent<Renderer>().sharedMaterial = m.cellBase;
+            Object.DestroyImmediate(b.GetComponent<Collider>());
+
+            var sock = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            sock.name = "CellSocket";
+            sock.transform.SetParent(root.transform, false);
+            sock.transform.localPosition = new Vector3(0f, 0.07f, 0f);
+            sock.transform.localScale = new Vector3(0.62f, 0.04f, 0.58f);
+            sock.GetComponent<Renderer>().sharedMaterial = m.cellSocket;
+            Object.DestroyImmediate(sock.GetComponent<Collider>());
+
+            var st = (GameObject)PrefabUtility.InstantiatePrefab(statuePrefab);
+            st.name = "Statue";
+            st.transform.SetParent(root.transform, false);
+            st.transform.localPosition = new Vector3(0f, SocketTopY, 0f);
+
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, CellPrefabPath);
+            Object.DestroyImmediate(root);
+            Debug.Log($"[ArenaBuilder] Tạo {CellPrefabPath}.");
+            return prefab;
+        }
+
+        /// <summary>
+        /// Player_Capy: tạm vẫn là capsule. Material trong prefab là của người 0; ba người còn
+        /// lại mang màu riêng dưới dạng override. Đổi sang model thật thì chỉ sửa prefab này.
+        /// </summary>
+        private static GameObject CreateCapyPrefab(Materials m)
+        {
+            var g = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            g.name = "Player_Capy";
+            g.transform.localScale = new Vector3(CapyHeight * 0.55f, CapyHeight * 0.5f, CapyHeight * 0.55f);
+            g.GetComponent<Renderer>().sharedMaterial = m.player[0];
+
+            var prefab = PrefabUtility.SaveAsPrefabAsset(g, CapyPrefabPath);
+            Object.DestroyImmediate(g);
+            Debug.Log($"[ArenaBuilder] Tạo {CapyPrefabPath}.");
+            return prefab;
+        }
+
+        /// <summary>
+        /// Lấy con tên <paramref name="name"/> nếu nó ĐÃ là instance của prefab; còn không (object
+        /// primitive của bản builder cũ, hoặc chưa có) thì xoá đi và đặt một instance mới vào đúng chỗ.
+        /// </summary>
+        private static GameObject GetOrReplaceWithPrefab(GameObject parent, string name, GameObject prefab)
+        {
+            var old = parent.transform.Find(name);
+            int sibling = -1;
+            if (old != null)
+            {
+                if (PrefabUtility.IsOutermostPrefabInstanceRoot(old.gameObject)
+                    && PrefabUtility.GetCorrespondingObjectFromSource(old.gameObject) == prefab)
+                    return old.gameObject;
+
+                sibling = old.GetSiblingIndex();
+                Undo.DestroyObjectImmediate(old.gameObject);
+            }
+
+            var g = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent.transform);
+            g.name = name;
+            if (sibling >= 0) g.transform.SetSiblingIndex(sibling);
+            Undo.RegisterCreatedObjectUndo(g, "Tạo " + name);
+            return g;
+        }
+
+        // ============================================================
         //  THẺ BÀI 3D
         // ============================================================
 
-        [MenuItem("Coinpybara/Đặt import settings cho ảnh thẻ", false, 20)]
         private static void SetupCardSprites()
         {
             const string dir = "Assets/Resources/Cards";

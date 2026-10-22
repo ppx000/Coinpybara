@@ -7,6 +7,7 @@ using Coinpybara.Enums;
 using Coinpybara.Auction;
 using Coinpybara.Dice;
 using Coinpybara.Minigames;
+using Coinpybara.Tutorial;
 
 namespace Coinpybara.Core
 {
@@ -71,6 +72,9 @@ namespace Coinpybara.Core
             AuctionManager.Instance.OnAuctionCancelled += HandleAuctionCancelled;
             AuctionManager.Instance.OnNextBidderTurn += HandleNextBidderTurn;
 
+            // Có màn hướng dẫn đang chờ (chọn từ danh sách, Thử lại, Màn tiếp) thì vào màn đó thay vì ván thường.
+            if (TutorialManager.Instance != null && TutorialManager.Instance.TryBeginPendingLevel()) return;
+
             if (autoStartGame)
             {
                 StartNewMatch(playerCount);
@@ -95,32 +99,43 @@ namespace Coinpybara.Core
 
         public void StartNewMatch(int numPlayers)
         {
+            var seats = new List<int>();
+            for (int i = 0; i < numPlayers; i++) seats.Add(i);
+            StartNewMatch(seats, 0, null, null);
+        }
+
+        /// <summary>
+        /// Mở ván với ghế ngồi, xu khởi đầu và bộ bài tuỳ chọn — dành cho màn hướng dẫn.
+        /// seatIds: id ghế của từng người (ghế 0 là người chơi thật). Ván 1 bot thì bot ngồi
+        /// ghế 2 (phía trên), nên id người chơi không còn liền nhau 0..n-1.
+        /// scriptedDeck = null → bộ 88 lá có xáo như thường.
+        /// beforeStart: chạy sau khi tạo người chơi, trước khi các view gắn vào và vòng 1 bắt đầu.
+        /// </summary>
+        public void StartNewMatch(List<int> seatIds, int startCoins, List<CardData> scriptedDeck,
+                                  System.Action<List<PlayerController>> beforeStart)
+        {
             currentPhase = GamePhase.Setup;
             PresentationGate.Reset();   // phong truong hop van truoc co chot bi ket
             TurnSpotlight.Reset();      // ... hoac con ket den chieu o ai do
 
             // 1. Create or initialize players
             var players = new List<PlayerController>();
-            Color[] playerColors = new Color[]
-            {
-                new Color(0.9f, 0.3f, 0.3f), // Red
-                new Color(0.3f, 0.6f, 0.9f), // Blue
-                new Color(0.3f, 0.8f, 0.4f), // Green
-                new Color(0.9f, 0.7f, 0.2f)  // Yellow
-            };
 
-            for (int i = 0; i < numPlayers; i++)
+            foreach (int i in seatIds)
             {
                 var playerObj = new GameObject($"Player_{i + 1}_{GetCapyName(i)}");
                 playerObj.transform.SetParent(transform);
                 var pc = playerObj.AddComponent<PlayerController>();
                 // Player 0 is Human (unless bots enabled for all), Player 1..N can be Bots or Hotseat
-                pc.Initialize(i, GetCapyName(i), playerColors[i % playerColors.Length], ai: (i > 0));
+                pc.Initialize(i, GetCapyName(i), PlayerPalette.Get(i), ai: (i > 0), initialCoins: startCoins);
                 players.Add(pc);
             }
 
+            beforeStart?.Invoke(players);
+
             // 2. Initialize Deck
-            DeckManager.Instance.InitializeDeck();
+            if (scriptedDeck != null) DeckManager.Instance.InitializeScriptedDeck(scriptedDeck);
+            else DeckManager.Instance.InitializeDeck();
 
             // 3. Initialize TurnManager and Start
             TurnManager.Instance.SetupPlayers(players);
@@ -136,6 +151,7 @@ namespace Coinpybara.Core
         private IEnumerator TurnExecutionRoutine(PlayerController activePlayer)
         {
             yield return new WaitForSeconds(drawDelay);
+            if (TutorialManager.IsActive) yield return TutorialManager.WaitIfHeld();
 
             // 1. Active player draws a card
             currentPhase = GamePhase.CardDrawn;
@@ -151,6 +167,7 @@ namespace Coinpybara.Core
             Debug.Log($"[GameManager] {activePlayer.playerName} drew: {currentDrawnCard.cardName} [{currentDrawnCard.cardType}]");
 
             yield return new WaitForSeconds(revealDelay);
+            if (TutorialManager.IsActive) yield return TutorialManager.WaitIfHeld();
 
             // 2. Route based on Card Type
             if (currentDrawnCard.cardType == CardType.Minigame)
@@ -187,8 +204,18 @@ namespace Coinpybara.Core
             // Bot nghĩ lâu bằng người thật — để người chơi cũng có thời gian cân nhắc,
             // và để ván đấu có nhịp thở thay vì bot bắn quyết định tức thì.
             yield return new WaitForSeconds(UnityEngine.Random.Range(botThinkMin, botThinkMax));
+            if (TutorialManager.IsActive) yield return TutorialManager.WaitIfHeld();
 
             int minBid = AuctionManager.Instance.MinNextBid;
+
+            // Màn hướng dẫn có dắt tay: bot làm theo kịch bản của lá này, không đoán mò.
+            if (TutorialManager.TryGetScriptedBotBid(bot, currentDrawnCard, minBid, out int scriptedBid))
+            {
+                if (scriptedBid > 0) AuctionManager.Instance.PlaceBid(bot, scriptedBid);
+                else AuctionManager.Instance.Pass(bot);
+                yield break;
+            }
+
             bool shouldBid = false;
 
             // AI Decision logic:
@@ -292,6 +319,12 @@ namespace Coinpybara.Core
         private IEnumerator NextTurnWhenPresentationDone()
         {
             yield return WaitForPresentation();
+            if (TutorialManager.IsActive) yield return TutorialManager.WaitIfHeld();
+
+            // Chồng bài kịch bản của màn hướng dẫn đã hết: không xáo lại chồng bỏ như ván thường,
+            // màn tự kết thúc. Ván thường luôn trả false ở đây.
+            if (TutorialManager.TryHandleDeckExhausted()) yield break;
+
             TurnManager.Instance.NextTurn();
         }
 

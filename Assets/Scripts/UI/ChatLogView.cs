@@ -24,6 +24,9 @@ namespace Coinpybara.UI
 
         [Header("Panel")]
         [SerializeField] private GameObject panel;
+
+        /// <summary>Khung nhật ký — cho màn hướng dẫn khoanh sáng.</summary>
+        public GameObject Panel => panel;
         [SerializeField] private ScrollRect scroll;
 
         [Tooltip("O chu nam trong Content cua ScrollRect")]

@@ -40,6 +40,20 @@ namespace Coinpybara.UI
         [SerializeField] private TextMeshProUGUI bidButtonText;
         [SerializeField] private TextMeshProUGUI passButtonText;
 
+        [Tooltip("Cum dieu khien cua nguoi choi (thanh keo + 2 nut). CHI hien khi toi luot ban dat gia.")]
+        [SerializeField] private GameObject bidControls;
+
+        [Tooltip("Thanh keo chon muc gia. Ve theo CA TUI TIEN (0 -> so xu dang co); nam dung san o muc " +
+                 "toi thieu va khong keo xuong duoi muc do duoc.")]
+        [SerializeField] private Slider bidSlider;
+
+        [Tooltip("Doan xam phu len thanh keo tu 0 toi gia hien tai - phan khong duoc chon. " +
+                 "Nam trong Fill Area de khop toa do voi phan to vang.")]
+        [SerializeField] private RectTransform bidSliderLockedZone;
+
+        [Tooltip("Chu canh thanh keo, hien so xu dat THEM so voi gia hien tai (vd. +2 xu).")]
+        [SerializeField] private TextMeshProUGUI bidSliderValueText;
+
         [Header("Player Display Slots (Up to 4 players)")]
         [SerializeField] private List<PlayerSlotUI> playerSlots = new List<PlayerSlotUI>();
 
@@ -60,6 +74,18 @@ namespace Coinpybara.UI
 
         [Tooltip("Do mo cua cac dong CU hon dong moi nhat (0..1)")]
         [Range(0.2f, 1f)][SerializeField] private float announceOlderAlpha = 0.55f;
+
+        // Chỉ đọc — cho màn hướng dẫn biết phải khoanh sáng chỗ nào.
+        public GameObject AuctionPanel => auctionPanel;
+        public GameObject BidControls => bidControls;
+        public Slider BidSlider => bidSlider;
+        public Button BidButton => bidButton;
+        public Button PassButton => passButton;
+        public TextMeshProUGUI AnnouncementText => eventAnnouncementText;
+
+        /// <summary>Bảng góc đang gắn với người chơi này, hoặc null.</summary>
+        public PlayerSlotUI GetSlotFor(int playerId)
+            => playerSlots.Find(s => s != null && s.gameObject.activeInHierarchy && s.BoundPlayerId == playerId);
 
         private void Awake()
         {
@@ -95,6 +121,13 @@ namespace Coinpybara.UI
             {
                 passButton.onClick.RemoveAllListeners();
                 passButton.onClick.AddListener(OnUserClickPass);
+            }
+
+            if (bidSlider != null)
+            {
+                bidSlider.wholeNumbers = true;
+                bidSlider.onValueChanged.RemoveAllListeners();
+                bidSlider.onValueChanged.AddListener(OnBidSliderChanged);
             }
 
             if (restartButton != null)
@@ -290,6 +323,16 @@ namespace Coinpybara.UI
             if (playerSlots == null) return;
             for (int i = 0; i < playerSlots.Count; i++)
             {
+                // Màn hướng dẫn xếp theo GHẾ: bot duy nhất ngồi ghế 2 (trên), nên bảng thứ i gắn
+                // với người có playerId = i chứ không phải người thứ i trong danh sách.
+                if (Tutorial.TutorialManager.IsActive)
+                {
+                    var seated = players.Find(p => p != null && p.playerId == i);
+                    playerSlots[i].gameObject.SetActive(seated != null);
+                    if (seated != null) playerSlots[i].Bind(seated);
+                    continue;
+                }
+
                 if (i < players.Count)
                 {
                     playerSlots[i].gameObject.SetActive(true);
@@ -407,18 +450,97 @@ namespace Coinpybara.UI
                 }
             }
 
-            if (bidButtonText != null)
-            {
-                bidButtonText.text = canAfford ? $"Đặt giá ({minBid} xu)" : "Không đủ xu";
-            }
-
             if (passButtonText != null)
             {
                 passButtonText.text = "Bỏ cuộc";
             }
 
-            if (bidButton != null) bidButton.interactable = isHumanTurn && canAfford;
-            if (passButton != null) passButton.interactable = isHumanTurn;
+            // Hai nút + thanh kéo chỉ hiện khi tới lượt BẠN. Lượt bot (hay khi bạn ở tù, vốn không
+            // được vào phiên) thì ẩn cả cụm — dòng thông tin phía trên vẫn hiện để theo dõi.
+            if (bidControls != null) bidControls.SetActive(isHumanTurn);
+            if (!isHumanTurn)
+            {
+                // Canvas cũ chưa có cụm bidControls thì nút vẫn nằm đó — ít nhất phải khoá lại.
+                if (bidButton != null) bidButton.interactable = false;
+                if (passButton != null) passButton.interactable = false;
+                return;
+            }
+
+            // Không đủ xu cho mức tối thiểu thì ẩn hẳn thanh kéo + nút Đặt giá, chỉ còn Bỏ cuộc
+            // (ButtonRow là Horizontal Layout nên nút Bỏ cuộc tự dạt vào giữa).
+            if (bidSlider != null) bidSlider.gameObject.SetActive(canAfford);
+            if (bidSliderValueText != null) bidSliderValueText.gameObject.SetActive(canAfford);
+            if (bidButton != null)
+            {
+                bidButton.gameObject.SetActive(canAfford);
+                bidButton.interactable = canAfford;
+            }
+            if (passButton != null) passButton.interactable = true;
+            if (!canAfford) return;
+
+            // Thanh vẽ theo CẢ TÚI TIỀN (0 → số xu đang có): đoạn tới giá hiện tại tô xám,
+            // núm đứng sẵn ở mức tối thiểu và OnBidSliderChanged chặn không cho kéo xuống dưới.
+            // Người thắng trả nguyên giá nên không đặt quá số xu đang có. Mỗi lượt về lại mức
+            // tối thiểu, để bấm vội thì vẫn chỉ nâng 1 xu như trước.
+            if (bidSlider != null)
+            {
+                int coins = currentBidder.Coins;
+                bidSlider.minValue = 0;
+                bidSlider.maxValue = coins;
+                bidSlider.SetValueWithoutNotify(minBid);
+                // Chỉ có đúng một mức giá thì khoá lại, nhưng vẫn hiện.
+                bidSlider.interactable = coins > minBid;
+
+                if (bidSliderLockedZone != null)
+                {
+                    // Khoá mọi mức DƯỚI mức tối thiểu: có người đặt rồi thì tới đúng giá hiện tại,
+                    // chưa ai đặt thì tới ngay dưới giá sàn (lượt đầu được đặt đúng giá sàn).
+                    float lockedTo = Mathf.Clamp01((minBid - 1) / (float)coins);
+                    bidSliderLockedZone.anchorMin = new Vector2(0f, 0f);
+                    bidSliderLockedZone.anchorMax = new Vector2(lockedTo, 1f);
+                }
+            }
+
+            RefreshBidLabels();
+        }
+
+        private void OnBidSliderChanged(float value)
+        {
+            // Slider của Unity chỉ có một cận dưới là minValue — mà minValue = 0 để thanh vẽ được
+            // cả túi tiền. Nên tự chặn ở đây: kéo xuống dưới mức tối thiểu là núm dội lại.
+            var auction = AuctionManager.Instance;
+            if (bidSlider != null && auction != null && auction.IsAuctionActive && value < auction.MinNextBid)
+                bidSlider.SetValueWithoutNotify(auction.MinNextBid);
+
+            RefreshBidLabels();
+        }
+
+        /// <summary>Mức giá đang chọn trên thanh kéo, luôn nằm trong [mức tối thiểu, số xu đang có].</summary>
+        private int SelectedBid()
+        {
+            var auction = AuctionManager.Instance;
+            int min = auction.MinNextBid;
+            if (bidSlider == null) return min;
+
+            int coins = (auction.CurrentBidder != null) ? auction.CurrentBidder.Coins : min;
+            return Mathf.Clamp(Mathf.RoundToInt(bidSlider.value), min, Mathf.Max(min, coins));
+        }
+
+        private void RefreshBidLabels()
+        {
+            var auction = AuctionManager.Instance;
+            if (auction == null || !auction.IsAuctionActive) return;
+
+            var bidder = auction.CurrentBidder;
+            bool canAfford = bidder != null && bidder.Coins >= auction.MinNextBid;
+            int amount = SelectedBid();
+            int raise = amount - auction.CurrentBid;   // chưa ai đặt thì mức đầu là giá sàn → +0
+
+            if (bidButtonText != null)
+                bidButtonText.text = canAfford ? $"Đặt {amount} xu" : "Không đủ xu";
+
+            if (bidSliderValueText != null)
+                bidSliderValueText.text = !canAfford ? "—" : (raise > 0 ? $"+{raise} xu" : "Giá sàn");
         }
 
         private void HideAuctionPanel()
@@ -504,6 +626,9 @@ namespace Coinpybara.UI
 
         private void ShowVictoryScreen(PlayerController winner)
         {
+            // Màn hướng dẫn có bảng kết quả riêng (Thử lại / Về danh sách).
+            if (Tutorial.TutorialManager.IsActive) return;
+
             if (victoryPanel != null)
             {
                 victoryPanel.SetActive(true);
@@ -519,7 +644,10 @@ namespace Coinpybara.UI
             var bidder = AuctionManager.Instance.CurrentBidder;
             if (bidder != null && !bidder.isAI)
             {
-                AuctionManager.Instance.PlaceBid(bidder, AuctionManager.Instance.MinNextBid);
+                int amount = SelectedBid();
+                // Màn hướng dẫn: đặt sai mức giá thì bị chặn lại và nhắc làm lại bước đó.
+                if (!Tutorial.TutorialManager.AllowHumanBid(amount)) return;
+                AuctionManager.Instance.PlaceBid(bidder, amount);
             }
         }
 
@@ -528,6 +656,7 @@ namespace Coinpybara.UI
             var bidder = AuctionManager.Instance.CurrentBidder;
             if (bidder != null && !bidder.isAI)
             {
+                if (!Tutorial.TutorialManager.AllowHumanPass()) return;
                 AuctionManager.Instance.Pass(bidder);
             }
         }

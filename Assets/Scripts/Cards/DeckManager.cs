@@ -15,6 +15,10 @@ namespace Coinpybara.Cards
         private List<CardData> drawPile = new List<CardData>();
         private List<CardData> discardPile = new List<CardData>();
 
+        // Bộ bài kịch bản của màn hướng dẫn: rút đúng thứ tự, hết là hết, không xáo lại chồng bỏ.
+        private bool isScripted;
+        public bool IsScripted => isScripted;
+
         public int DrawPileCount => drawPile.Count;
         public int DiscardPileCount => discardPile.Count;
         public int TotalCardsCount => drawPile.Count + discardPile.Count;
@@ -39,6 +43,7 @@ namespace Coinpybara.Cards
         {
             drawPile.Clear();
             discardPile.Clear();
+            isScripted = false;
 
             if (useDefault88Deck || customInitialCards == null || customInitialCards.Count == 0)
             {
@@ -51,6 +56,27 @@ namespace Coinpybara.Cards
 
             Shuffle();
             Debug.Log($"[DeckManager] Deck initialized with {drawPile.Count} cards.");
+        }
+
+        /// <summary>
+        /// Xếp sẵn bài theo đúng thứ tự cho màn hướng dẫn — lá đầu danh sách được rút trước.
+        /// Không xáo, và khi hết thì <see cref="DrawCard(bool)"/> trả null thay vì xáo lại chồng bỏ
+        /// (kể cả Chợ đen bốc thêm cũng vậy).
+        /// </summary>
+        public void InitializeScriptedDeck(List<CardData> cards)
+        {
+            drawPile.Clear();
+            discardPile.Clear();
+            drawPile.AddRange(cards);
+            isScripted = true;
+
+            // Không bắn OnDeckReshuffled như InitializeDeck: bảng tin sẽ hô "Hết bài — xáo lại",
+            // sai hoàn toàn. Chỉ cần chồng bài 3D vẽ lại mặt lưng của lá đầu tiên.
+            var pile = FindObjectOfType<DeckPileView>();
+            if (pile != null) pile.Refresh();
+
+            Debug.Log($"[DeckManager] Bo bai kich ban {drawPile.Count} la, khong xao: " +
+                      string.Join(", ", drawPile.ConvertAll(c => c.cardId)));
         }
 
         public void Shuffle()
@@ -86,6 +112,12 @@ namespace Coinpybara.Cards
         {
             if (drawPile.Count == 0)
             {
+                if (isScripted)
+                {
+                    Debug.Log("[DeckManager] Chong bai kich ban da het — khong xao lai chong bo.");
+                    return null;
+                }
+
                 if (discardPile.Count == 0)
                 {
                     Debug.LogWarning("[DeckManager] Both draw pile and discard pile are empty!");

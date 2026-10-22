@@ -43,35 +43,54 @@ namespace Coinpybara.Minigames
 
             yield return new WaitForSeconds(1.0f);
 
-            switch (type)
+            // Người đang ngồi tù đứng ngoài HOÀN TOÀN: không tung, không thưởng, không phạt, và
+            // không phải trả xu cho người thắng (Số bé thưởng to) — vì chỉ những người trong danh
+            // sách này mới được truyền vào từng minigame. Người mới bị kết án "đi tù vòng sau"
+            // (willBeInJailNextRound) thì vòng này chưa vào tù, vẫn chơi bình thường.
+            var players = new List<PlayerController>();
+            foreach (var p in allPlayers)
             {
-                case MinigameType.SoGiDay:
-                    yield return StartCoroutine(PlaySoGiDay(allPlayers));
-                    break;
+                if (p == null) continue;
+                if (p.IsInJail) Announce($"[Ở TÙ] {p.playerName} đang ở tù → không tham gia minigame.");
+                else players.Add(p);
+            }
 
-                case MinigameType.SoBeThuongTo:
-                    yield return StartCoroutine(PlaySoBeThuongTo(allPlayers));
-                    break;
+            if (players.Count == 0)
+            {
+                Announce($"[{card.cardName}] Cả bàn đều đang ở tù → minigame bị bỏ qua.");
+            }
+            else
+            {
+                switch (type)
+                {
+                    case MinigameType.SoGiDay:
+                        yield return StartCoroutine(PlaySoGiDay(players));
+                        break;
 
-                case MinigameType.TaiPhuVoBien:
-                    yield return StartCoroutine(PlayTaiPhuVoBien(allPlayers));
-                    break;
+                    case MinigameType.SoBeThuongTo:
+                        yield return StartCoroutine(PlaySoBeThuongTo(players));
+                        break;
 
-                case MinigameType.SapHayNgua:
-                    yield return StartCoroutine(PlaySapHayNgua(allPlayers));
-                    break;
+                    case MinigameType.TaiPhuVoBien:
+                        yield return StartCoroutine(PlayTaiPhuVoBien(players));
+                        break;
 
-                case MinigameType.SaoKe:
-                    yield return StartCoroutine(PlaySaoKe(allPlayers));
-                    break;
+                    case MinigameType.SapHayNgua:
+                        yield return StartCoroutine(PlaySapHayNgua(players));
+                        break;
 
-                case MinigameType.ConSoMayMan:
-                    yield return StartCoroutine(PlayConSoMayMan(allPlayers));
-                    break;
+                    case MinigameType.SaoKe:
+                        yield return StartCoroutine(PlaySaoKe(players));
+                        break;
 
-                case MinigameType.RanhGioiDinhMenh:
-                    yield return StartCoroutine(PlayRanhGioiDinhMenh(allPlayers));
-                    break;
+                    case MinigameType.ConSoMayMan:
+                        yield return StartCoroutine(PlayConSoMayMan(players));
+                        break;
+
+                    case MinigameType.RanhGioiDinhMenh:
+                        yield return StartCoroutine(PlayRanhGioiDinhMenh(players));
+                        break;
+                }
             }
 
             yield return new WaitForSeconds(1.0f);

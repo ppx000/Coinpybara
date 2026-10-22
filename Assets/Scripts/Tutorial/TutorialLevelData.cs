@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Coinpybara.Enums;
+
+namespace Coinpybara.Tutorial
+{
+    /// <summary>Guided = dắt tay từng bước · Explore = chỉ xếp sẵn bài · Graduation = ván thật.</summary>
+    public enum TutorialLevelType { Guided, Explore, Graduation }
+
+    public enum TutorialWinCondition
+    {
+        AllStepsDone,           // làm hết các bước hướng dẫn
+        ScriptedDeckExhausted,  // lá cuối của chồng kịch bản đã xử lý xong
+        FinishFirst             // người chơi là người đầu tiên đủ bảo vật
+    }
+
+    /// <summary>Bước hướng dẫn chờ cái gì thì mới qua bước sau.</summary>
+    public enum TutorialWaitFor
+    {
+        NextButton,      // bấm nút Tiếp — trong lúc này ván đấu đứng yên
+        CardZoomOpened,  // chạm lá bài để phóng to
+        BidPlaced,       // đặt giá, ít nhất `amount` xu
+        Passed,          // bấm Bỏ cuộc
+        AuctionWon,      // thắng đấu giá lá `cardId` (trống = lá nào cũng được)
+        DiceRolled,      // tung xong `amount` lượt xúc xắc (mặc định 1)
+        RelicAcquired,   // nhận thêm `amount` bảo vật (mặc định 1)
+        CardResolved     // lá `cardId` giải xong hiệu ứng
+    }
+
+    /// <summary>
+    /// Bước chỉ HIỆN RA sau khi chuyện này xảy ra (tính từ lúc bước trước xong).
+    /// Cần cho lời thoại kiểu "Vòng 2 rồi!" — nếu hiện ngay thì nói trước khi vòng 2 bắt đầu.
+    /// </summary>
+    public enum TutorialTrigger { None, RoundStarted, CardDrawn, AuctionOpened, AuctionClosed }
+
+    /// <summary>
+    /// Đối tượng cần khoét sáng. Không trỏ thẳng được vào object trong scene vì ScriptableObject
+    /// là asset — nên đặt tên theo vai trò, <see cref="TutorialTargetResolver"/> đi tìm lúc chạy.
+    /// </summary>
+    public enum TutorialTarget
+    {
+        None,
+        Arena, MyCapybara, MyRelicTray, DrawPile, CurrentCard, BotCapybara, BotRelicTray,
+        MyPlayerPanel, MyCoins, BotPlayerPanel, Announcements, ChatLog,
+        BidTimer, AuctionBar, BidControls, BidSlider, BidButton, PassButton, RollButton,
+        Anchor   // tìm TutorialAnchor có id = anchorId
+    }
+
+    public enum BotAction { Pass, BidMin, BidUpTo }
+
+    public enum CardRole
+    {
+        PlayerMustBuy,  // người chơi phải đặt giá, bấm Bỏ cuộc bị chặn; bot bỏ qua
+        BotBuys         // người chơi phải bỏ cuộc; bot đặt giá sàn
+    }
+
+    [Serializable]
+    public class TutorialStep
+    {
+        [Tooltip("Loi thoai. {me} = ten nguoi choi, {bot} = ten bot")]
+        [TextArea(2, 6)] public string text;
+
+        public TutorialTarget highlightTarget = TutorialTarget.None;
+
+        [Tooltip("Chi dung khi Highlight Target = Anchor")]
+        public string anchorId;
+
+        public bool showHandPointer;
+
+        public TutorialWaitFor waitFor = TutorialWaitFor.NextButton;
+
+        [Tooltip("BidPlaced: gia toi thieu. DiceRolled / RelicAcquired: so lan (0 = 1)")]
+        public int amount;
+
+        [Tooltip("AuctionWon / CardResolved: ma the, vd ART_02. De trong = la nao cung duoc")]
+        public string cardId;
+
+        [Tooltip("Chi hien buoc nay sau khi chuyen nay xay ra")]
+        public TutorialTrigger showAfter = TutorialTrigger.None;
+    }
+
+    [Serializable]
+    public class BotScriptEntry
+    {
+        public string cardId;
+        public BotAction action = BotAction.Pass;
+        [Tooltip("BidUpTo: tra toi da bao nhieu xu")]
+        public int upTo;
+    }
+
+    [Serializable]
+    public class CardRoleEntry
+    {
+        public string cardId;
+        public CardRole role;
+    }
+
+    [Serializable]
+    public class TutorialReward
+    {
+        public int quyt;
+        [Tooltip("ID vat pham mo khoa, vd dice_wood. De trong = khong co")]
+        public string unlockItemId;
+    }
+
+    /// <summary>
+    /// Dữ liệu của MỘT màn hướng dẫn. Tạo/cập nhật bằng menu Coinpybara ▸ Dựng dữ liệu Hướng dẫn,
+    /// sau đó chỉnh thẳng trong Inspector — không cần sửa code.
+    /// </summary>
+    [CreateAssetMenu(fileName = "Level_00", menuName = "Coinpybara/Tutorial Level")]
+    public class TutorialLevelData : ScriptableObject
+    {
+        [Header("Thong tin")]
+        public int levelIndex = 1;
+        public string clusterName;
+        public string title;
+        public TutorialLevelType levelType = TutorialLevelType.Guided;
+
+        [Tooltip("Popup mo dau man: gioi thieu so bo man nay day gi, can lam gi. {me} / {bot} dung duoc. De trong = khong co")]
+        [TextArea(3, 8)] public string introText;
+
+        [Header("Nguoi choi")]
+        [Range(1, 3)] public int botCount = 1;
+        [Tooltip("So xu khoi dau — dung chung cho nguoi choi va bot")]
+        public int startCoins;
+        [Tooltip("Bao vat co san tu dau (so 1-6), ai cung co — de the cuop/huy bao vat co cai ma tac dung")]
+        public List<int> startRelics = new List<int>();
+
+        [Header("Bo bai")]
+        [Tooltip("Ma the theo DUNG thu tu rut, khong xao. De trong = bo 88 la co xao")]
+        public List<string> scriptedDeck = new List<string>();
+
+        [Header("Chi dung cho man Guided")]
+        public bool skipBotTurns;
+        [Tooltip("Ket qua xuc xac lan luot, het thi quay ve ngau nhien")]
+        public List<int> scriptedDice = new List<int>();
+        public List<CoinSide> scriptedCoins = new List<CoinSide>();
+        public List<BotScriptEntry> botScript = new List<BotScriptEntry>();
+        public List<CardRoleEntry> cardRoles = new List<CardRoleEntry>();
+        public List<TutorialStep> steps = new List<TutorialStep>();
+
+        [Header("Thang")]
+        public TutorialWinCondition winCondition = TutorialWinCondition.AllStepsDone;
+        public int winRelicCount = 6;
+        [Tooltip("Tat han dong ho dau gia. Man Guided khong tat thi dong ho van hien nhung dung yen")]
+        public bool disableBidTimer;
+
+        [Header("Phan thuong (chi phat lan hoan thanh dau tien)")]
+        public TutorialReward reward = new TutorialReward();
+        [Tooltip("Tinh nang mo khoa khi thang, vd XepHang, CuaHang")]
+        public List<string> unlocksOnWin = new List<string>();
+        [Tooltip("Thua bao nhieu lan thi du thua van mo khoa cac tinh nang o Unlocks On Win (phan thuong van chi nhan khi thang). 0 = khong bao gio")]
+        public int unlockFeaturesAfterLosses;
+
+        public bool IsGuided => levelType == TutorialLevelType.Guided;
+        public bool HasScriptedDeck => scriptedDeck != null && scriptedDeck.Count > 0;
+
+        public BotScriptEntry FindBotScript(string cardId)
+            => botScript?.Find(e => e != null && e.cardId == cardId);
+
+        public CardRoleEntry FindRole(string cardId)
+            => cardRoles?.Find(e => e != null && e.cardId == cardId);
+    }
+}

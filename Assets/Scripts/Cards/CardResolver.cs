@@ -18,6 +18,12 @@ namespace Coinpybara.Cards
 
         public event Action<string> OnEffectMessage;
 
+        /// <summary>
+        /// Một lá mua qua đấu giá đã giải XONG hẳn hiệu ứng (kể cả xúc xắc, chọn mục tiêu, Chợ đen).
+        /// Chỉ bắn cho lá ngoài cùng — lá phụ Chợ đen bốc thêm không tính riêng.
+        /// </summary>
+        public event Action<PlayerController, CardData> OnCardResolved;
+
         private void Awake()
         {
             if (Instance == null)
@@ -32,7 +38,11 @@ namespace Coinpybara.Cards
 
         public void ResolveCard(PlayerController winner, CardData card, int auctionPrice, Action onComplete)
         {
-            StartCoroutine(ResolveWithSpotlight(winner, card, auctionPrice, onComplete));
+            StartCoroutine(ResolveWithSpotlight(winner, card, auctionPrice, () =>
+            {
+                OnCardResolved?.Invoke(winner, card);
+                onComplete?.Invoke();
+            }));
         }
 
         /// <summary>
@@ -185,6 +195,12 @@ namespace Coinpybara.Cards
                         // Cung im lang: su kien bo the se tat luon phan phong to cua the Cho den.
                         DeckManager.Instance.Discard(extraCard, announce: false);
                     }
+                    else
+                    {
+                        // Chỉ xảy ra khi chồng bài kịch bản của màn hướng dẫn đã hết — ván thường
+                        // luôn xáo lại chồng bỏ nên không bao giờ rút ra null ở đây.
+                        Notify($"[CHỢ ĐEN] Chồng bài đã hết — {winner.playerName} không rút được thẻ nào.");
+                    }
                     break;
                 }
 
@@ -218,6 +234,8 @@ namespace Coinpybara.Cards
                         yield return PromptRoll(winner, "Cướp kho bạc", v => stealRoll = v);
                         if (stealTarget.HasRelic(stealRoll))
                         {
+                            // Báo trước để tượng mang nguyên mô hình sang tay người cướp.
+                            Player3DStation.PrepareRelicTransfer(stealTarget.playerId, stealRoll);
                             stealTarget.RemoveRelic(stealRoll);
                             winner.AddRelic(stealRoll);
                             Notify($"[CƯỚP KHO BẠC] {winner.playerName} đổ được {stealRoll} → cướp thành công Bảo Vật #{stealRoll} từ {stealTarget.playerName}!");

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using Coinpybara.Enums;
 using Coinpybara.Player;
@@ -24,8 +25,24 @@ namespace Coinpybara.Dice
             }
         }
 
+        // Kết quả định sẵn cho màn hướng dẫn. Rỗng (ván thường) thì tung ngẫu nhiên như cũ.
+        private readonly Queue<CoinSide> scriptedFlips = new Queue<CoinSide>();
+
+        public void QueueScriptedFlips(IEnumerable<CoinSide> values)
+        {
+            scriptedFlips.Clear();
+            if (values == null) return;
+            foreach (var v in values) scriptedFlips.Enqueue(v);
+        }
+
         public CoinSide FlipCoin()
         {
+            if (scriptedFlips.Count > 0)
+            {
+                var v = scriptedFlips.Dequeue();
+                Debug.Log($"[CoinFlip] Dong xu kich ban -> {v} (con {scriptedFlips.Count} ket qua dinh san)");
+                return v;
+            }
             return (UnityEngine.Random.value < 0.5f) ? CoinSide.Heads : CoinSide.Tails;
         }
 

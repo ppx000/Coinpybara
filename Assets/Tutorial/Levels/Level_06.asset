@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb942587ac6217d49b103849964af5bf, type: 3}
+  m_Name: Level_06
+  m_EditorClassIdentifier: 
+  levelIndex: 6
+  clusterName: "Huy\u1EC1n B\xED"
+  title: "Th\u1EBB Huy\u1EC1n B\xED (1)"
+  levelType: 1
+  introText: "<b>Th\u1EBB Huy\u1EC1n B\xED</b> c\xF3 m\u1EB7t l\u01B0ng ri\xEAng
+    v\xE0 n\u1EB1m <b>\xFAp</b> su\u1ED1t phi\xEAn \u0111\u1EA5u gi\xE1 \u2014 kh\xF4ng
+    ai bi\u1EBFt m\xECnh \u0111ang tr\u1EA3 ti\u1EC1n cho c\xE1i g\xEC. Gi\xE1 kh\u1EDFi
+    \u0111i\u1EC3m ch\u1EC9 1 xu. L\xE1 ch\u1EC9 l\u1EADt l\xEAn khi \u0111\xE3 c\xF3
+    ng\u01B0\u1EDDi mua.\n\n<b>M\u1EE5c ti\xEAu:</b> ch\u01A1i h\u1EBFt <b>3 l\xE1
+    \xFAp</b> v\xE0 xem \u0111\u1EA5u gi\xE1 m\xF9 di\u1EC5n ra th\u1EBF n\xE0o."
+  botCount: 1
+  startCoins: 10
+  startRelics: 
+  scriptedDeck:
+  - MYS_08
+  - MYS_05
+  - MYS_06
+  skipBotTurns: 0
+  scriptedDice: 
+  scriptedCoins: 
+  botScript: []
+  cardRoles: []
+  steps: []
+  winCondition: 1
+  winRelicCount: 6
+  disableBidTimer: 0
+  reward:
+    quyt: 150
+    unlockItemId: 
+  unlocksOnWin: []
+  unlockFeaturesAfterLosses: 0

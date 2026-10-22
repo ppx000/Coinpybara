@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb942587ac6217d49b103849964af5bf, type: 3}
+  m_Name: Level_10
+  m_EditorClassIdentifier: 
+  levelIndex: 10
+  clusterName: "T\u1ED1t nghi\u1EC7p"
+  title: "T\u1ED1t nghi\u1EC7p"
+  levelType: 2
+  introText: "<b>V\xE1n \u0111\u1EA5u th\u1EADt:</b> 3 bot, b\u1ED9 b\xE0i 88 l\xE1
+    x\xE1o ng\u1EABu nhi\xEAn, \u0111\u1EE7 lu\u1EADt v\xE0 b\u1EADt \u0111\u1ED3ng
+    h\u1ED3 \u0111\u1EA5u gi\xE1.\n\n<b>M\u1EE5c ti\xEAu:</b> l\xE0 ng\u01B0\u1EDDi
+    <b>\u0111\u1EA7u ti\xEAn</b> gom \u0111\u1EE7 6 b\u1EA3o v\u1EADt. V\u1EC1 nh\u1EA5t
+    \u0111\u1EC3 t\u1ED1t nghi\u1EC7p!"
+  botCount: 3
+  startCoins: 0
+  startRelics: 
+  scriptedDeck: []
+  skipBotTurns: 0
+  scriptedDice: 
+  scriptedCoins: 
+  botScript: []
+  cardRoles: []
+  steps: []
+  winCondition: 2
+  winRelicCount: 6
+  disableBidTimer: 0
+  reward:
+    quyt: 500
+    unlockItemId: title_graduate
+  unlocksOnWin:
+  - XepHang
+  - CuaHang
+  unlockFeaturesAfterLosses: 3

@@ -86,6 +86,9 @@ namespace Coinpybara.UI
         [Tooltip("Do vot qua khi bung ra. 0 = khong nay, 1 = nay ro")]
         [Range(0f, 2f)][SerializeField] private float popOvershoot = 0.7f;
 
+        /// <summary>Bảng phóng to vừa mở ra (người chơi chạm vào thẻ, hoặc thẻ tự phóng to).</summary>
+        public event System.Action OnOpened;
+
         private CardData currentCard;
         private Coroutine autoPeekRoutine;
         private Coroutine popRoutine;
@@ -148,6 +151,7 @@ namespace Coinpybara.UI
         private void HandleAuctionEnded(PlayerController winner, CardData card, int price)
         {
             if (autoPeekSeconds <= 0f || card == null || card.cardType != CardType.Mystery) return;
+            if (Tutorial.TutorialManager.SuppressAutoPeek) return;
             if (autoPeekRoutine != null) StopCoroutine(autoPeekRoutine);
             autoPeekRoutine = StartCoroutine(AutoPeekRoutine());
         }
@@ -169,6 +173,10 @@ namespace Coinpybara.UI
         private void HandleCardDrawn(CardData card)
         {
             currentCard = card;
+
+            // Màn hướng dẫn có dắt tay: bước "chạm vào lá để phóng to" là việc của người chơi —
+            // thẻ tự phóng to thì bước đó tự xong mà người chơi chưa làm gì.
+            if (Tutorial.TutorialManager.SuppressAutoPeek) return;
 
             if (autoPeekSeconds > 0f && card != null && card.cardType != CardType.Mystery)
             {
@@ -356,6 +364,7 @@ namespace Coinpybara.UI
         private void OpenPanel()
         {
             panel.SetActive(true);
+            OnOpened?.Invoke();
 
             if (!isActiveAndEnabled)
             {

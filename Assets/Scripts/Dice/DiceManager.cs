@@ -50,8 +50,25 @@ namespace Coinpybara.Dice
             }
         }
 
+        // Kết quả định sẵn cho màn hướng dẫn. Rỗng (ván thường) thì tung ngẫu nhiên như cũ.
+        private readonly Queue<int> scriptedRolls = new Queue<int>();
+
+        /// <summary>Xếp hàng các kết quả xúc xắc định sẵn — lần tung kế tiếp lấy phần tử đầu.</summary>
+        public void QueueScriptedRolls(IEnumerable<int> values)
+        {
+            scriptedRolls.Clear();
+            if (values == null) return;
+            foreach (int v in values) scriptedRolls.Enqueue(Mathf.Clamp(v, 1, 6));
+        }
+
         public int RollD6()
         {
+            if (scriptedRolls.Count > 0)
+            {
+                int v = scriptedRolls.Dequeue();
+                Debug.Log($"[DiceManager] Xuc xac kich ban -> {v} (con {scriptedRolls.Count} ket qua dinh san)");
+                return v;
+            }
             return UnityEngine.Random.Range(1, 7);
         }
 

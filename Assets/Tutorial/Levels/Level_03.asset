@@ -1,0 +1,171 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb942587ac6217d49b103849964af5bf, type: 3}
+  m_Name: Level_03
+  m_EditorClassIdentifier: 
+  levelIndex: 3
+  clusterName: "Th\u1EBB B\u1EA3o V\u1EADt"
+  title: "Th\u1EBB B\u1EA3o V\u1EADt v\xE0 c\xE1ch nh\u1EADn b\u1EA3o v\u1EADt"
+  levelType: 0
+  introText: "<b>M\u1EE5c ti\xEAu m\xE0n n\xE0y:</b> hi\u1EC3u Th\u1EBB B\u1EA3o
+    V\u1EADt.\n\nM\u1ED7i l\xE1 cho b\u1EA1n v\xE0i l\u01B0\u1EE3t tung x\xFAc x\u1EAFc
+    \u2014 ra s\u1ED1 n\xE0o th\xEC nh\u1EADn b\u1EA3o v\u1EADt s\u1ED1 \u0111\xF3.
+    Mua 2 l\xE1, tung x\xFAc x\u1EAFc, v\xE0 xem chuy\u1EC7n g\xEC x\u1EA3y ra khi
+    tung <b>tr\xF9ng</b> s\u1ED1 \u0111\xE3 c\xF3."
+  botCount: 1
+  startCoins: 4
+  startRelics: 
+  scriptedDeck:
+  - ART_02
+  - ART_01
+  skipBotTurns: 1
+  scriptedDice: 020000000500000002000000
+  scriptedCoins: 
+  botScript: []
+  cardRoles:
+  - cardId: ART_02
+    role: 0
+  - cardId: ART_01
+    role: 0
+  steps:
+  - text: "<b>Th\u1EBB B\u1EA3o V\u1EADt</b> c\xF3 5 c\u1EA5p \u2014 c\u1EA5p c\xE0ng
+      cao c\xE0ng \u0111\u01B0\u1EE3c tung nhi\u1EC1u l\u1EA7n:\nM\u1EA7m non 1 \xB7
+      Ti\u1EC3u h\u1ECDc 2 \xB7 Trung h\u1ECDc 3 \xB7 \u0110\u1EA1i h\u1ECDc 4 \xB7
+      \u0110i l\xE0m 5 l\u01B0\u1EE3t.\nTung ra s\u1ED1 n\xE0o th\xEC nh\u1EADn b\u1EA3o
+      v\u1EADt s\u1ED1 \u0111\xF3."
+    highlightTarget: 0
+    anchorId: 
+    showHandPointer: 0
+    waitFor: 0
+    amount: 0
+    cardId: 
+    showAfter: 0
+  - text: "B\u1EA1n c\xF3 s\u1EB5n 4 xu, c\u1ED9ng 2 xu \u0111\u1EA7u v\xF2ng l\xE0
+      <b>6 xu</b>."
+    highlightTarget: 9
+    anchorId: 
+    showHandPointer: 0
+    waitFor: 0
+    amount: 0
+    cardId: 
+    showAfter: 0
+  - text: "B\u1EA5m <b>Ti\u1EBFp</b> \u0111\u1EC3 r\xFAt b\xE0i."
+    highlightTarget: 4
+    anchorId: 
+    showHandPointer: 0
+    waitFor: 0
+    amount: 0
+    cardId: 
+    showAfter: 0
+  - text: "<b>B\u1EA3o v\u1EADt Ti\u1EC3u h\u1ECDc</b>, gi\xE1 s\xE0n 2 xu. B\u1EA5m
+      <b>\u0110\u1EB7t 2 xu</b> \u0111\u1EC3 mua."
+    highlightTarget: 15
+    anchorId: 
+    showHandPointer: 1
+    waitFor: 2
+    amount: 2
+    cardId: 
+    showAfter: 0
+  - text: "\u0110\u1EE3i {bot} quy\u1EBFt \u0111\u1ECBnh\u2026"
+    highlightTarget: 0
+    anchorId: 
+    showHandPointer: 0
+    waitFor: 4
+    amount: 0
+    cardId: ART_02
+    showAfter: 0
+  - text: "B\u1EA5m <b>TUNG X\xDAC X\u1EAEC</b> \u2014 l\u01B0\u1EE3t 1/2."
+    highlightTarget: 19
+    anchorId: 
+    showHandPointer: 1
+    waitFor: 5
+    amount: 1
+    cardId: 
+    showAfter: 0
+  - text: "S\u1ED1 2 \u2192 t\u01B0\u1EE3ng <b>b\u1EA3o v\u1EADt s\u1ED1 2</b> hi\u1EC7n
+      l\xEAn khay!"
+    highlightTarget: 3
+    anchorId: 
+    showHandPointer: 0
+    waitFor: 0
+    amount: 0
+    cardId: 
+    showAfter: 0
+  - text: "L\u01B0\u1EE3t 2/2. B\u1EA5m <b>TUNG X\xDAC X\u1EAEC</b>."
+    highlightTarget: 19
+    anchorId: 
+    showHandPointer: 1
+    waitFor: 5
+    amount: 1
+    cardId: 
+    showAfter: 0
+  - text: "S\u1ED1 5 \u2192 th\xEAm <b>b\u1EA3o v\u1EADt s\u1ED1 5</b>. B\u1EA1n
+      \u0111\xE3 c\xF3 2 b\u1EA3o v\u1EADt!"
+    highlightTarget: 3
+    anchorId: 
+    showHandPointer: 0
+    waitFor: 0
+    amount: 0
+    cardId: 
+    showAfter: 0
+  - text: "<b>V\xF2ng 2</b> \u2014 th\xEAm 2 xu."
+    highlightTarget: 9
+    anchorId: 
+    showHandPointer: 0
+    waitFor: 0
+    amount: 0
+    cardId: 
+    showAfter: 1
+  - text: "<b>B\u1EA3o v\u1EADt M\u1EA7m non</b>, gi\xE1 1 xu, 1 l\u01B0\u1EE3t tung.
+      B\u1EA5m <b>\u0110\u1EB7t 1 xu</b>."
+    highlightTarget: 15
+    anchorId: 
+    showHandPointer: 1
+    waitFor: 2
+    amount: 1
+    cardId: 
+    showAfter: 0
+  - text: "\u0110\u1EE3i {bot} quy\u1EBFt \u0111\u1ECBnh\u2026"
+    highlightTarget: 0
+    anchorId: 
+    showHandPointer: 0
+    waitFor: 4
+    amount: 0
+    cardId: ART_01
+    showAfter: 0
+  - text: "B\u1EA5m <b>TUNG X\xDAC X\u1EAEC</b>."
+    highlightTarget: 19
+    anchorId: 
+    showHandPointer: 1
+    waitFor: 5
+    amount: 1
+    cardId: 
+    showAfter: 0
+  - text: "Ra s\u1ED1 2 \u2014 nh\u01B0ng b\u1EA1n <b>\u0111\xE3 c\xF3</b> b\u1EA3o
+      v\u1EADt s\u1ED1 2 r\u1ED3i! Tung tr\xF9ng s\u1ED1 \u0111\xE3 c\xF3 th\xEC
+      l\u01B0\u1EE3t tung \u0111\xF3 m\u1EA5t tr\u1EAFng, kh\xF4ng \u0111\u01B0\u1EE3c
+      g\xEC."
+    highlightTarget: 3
+    anchorId: 
+    showHandPointer: 0
+    waitFor: 0
+    amount: 0
+    cardId: 
+    showAfter: 0
+  winCondition: 0
+  winRelicCount: 6
+  disableBidTimer: 1
+  reward:
+    quyt: 0
+    unlockItemId: dice_wood
+  unlocksOnWin: []
+  unlockFeaturesAfterLosses: 0

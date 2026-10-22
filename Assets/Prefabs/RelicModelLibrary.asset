@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f25a4b161043ad4aaf25671de4947b3, type: 3}
+  m_Name: RelicModelLibrary
+  m_EditorClassIdentifier: 
+  models:
+  - {fileID: 7754353874881616313, guid: 6fe2c6a0d8f3cf6469224435a6914011, type: 3}
+  - {fileID: 7547812418810642205, guid: 028530b635494c14293b3bc53befa7be, type: 3}
+  - {fileID: 1578625456113578830, guid: bce7a34ce09875e44844f6b00f784a93, type: 3}
+  - {fileID: 1323591469495682493, guid: 2f23d2bd7ae8c8741a1c245365886417, type: 3}
+  - {fileID: 7824612723294824537, guid: cc158660b0c40174287422945679f01c, type: 3}
+  - {fileID: 8850420033114084073, guid: 3b176f8bace0f40409111b95fbfa06fc, type: 3}

@@ -9,14 +9,30 @@
 
 ## Dựng bằng script thay vì kéo tay
 
-Hai menu trong Unity làm sẵn toàn bộ Phần 0–5. Phần còn lại của tài liệu là **tham chiếu để hiểu và chỉnh tay**, không phải bắt buộc làm từng bước.
+Hai menu đầu trong Unity làm sẵn toàn bộ Phần 0–5. Phần còn lại của tài liệu là **tham chiếu để hiểu và chỉnh tay**, không phải bắt buộc làm từng bước.
+
+Từ 22/10/2026, **mỗi menu chỉ dựng đúng thứ ghi trong tên**, chia nhóm bằng vạch ngăn: ván đấu │ các màn hình │ dữ liệu Hướng dẫn │ công cụ lẻ. Build Settings không có menu riêng: dựng scene nào thì scene đó tự vào đúng chỗ trong thứ tự **Loading (0) → MainMenu (1) → Gameplay (2)** (`SceneOrder.cs`).
+
+Clone dự án về máy mới thì chạy theo thứ tự: Dựng sân đấu → Dựng Canvas UI → Dựng dữ liệu Hướng dẫn → Dựng màn hình chính → Dựng màn Loading. Màn hình chính phải chạy sau Hướng dẫn vì bảng chọn màn trỏ tới catalog Hướng dẫn. Chạy sai thứ tự thì Console báo, không tự dựng hộ.
 
 | Menu | Làm gì |
 | :--- | :--- |
-| **Coinpybara ▸ Dựng sân đấu** | Mặt sân, 4 gờ, 4 khay 6 ô, 4 spawn, 4 capybara, phần thẻ bài, Main Camera. Tự xoá bàn elip cũ và 72 object khay cũ |
-| **Coinpybara ▸ Dựng Canvas UI** | Toàn bộ `[Canvas_TabletopUI]`: 4 bảng góc, thanh đấu giá, đồng hồ đếm ngược, DicePanel, TargetPanel, CardZoomPanel, VictoryPanel — kéo thả sẵn mọi tham chiếu |
-| **Coinpybara ▸ Đặt import settings cho ảnh thẻ** | 36 PNG → Sprite + mipmap + Max Size 1024 (menu "Dựng sân đấu" đã gọi sẵn) |
-| **Coinpybara ▸ Áp dụng nhịp độ ván đấu** | Đồng hồ 18s mỗi lượt + bot suy nghĩ 7–12s (hai menu trên đã gọi sẵn) |
+| **Coinpybara ▸ Dựng sân đấu** | Mặt sân, 4 gờ, 4 khay 6 ô, 4 spawn, 4 capybara cưỡi mây (mây + model capy), phần thẻ bài, Main Camera. Kèm luôn: import ảnh thẻ (36 PNG → Sprite + mipmap + Max Size 1024), thư viện tượng, nhịp độ ván đấu. Tự xoá bàn elip cũ và 72 object khay cũ |
+| **Coinpybara ▸ Dựng Canvas UI** | Toàn bộ `[Canvas_TabletopUI]`: 4 bảng góc, thanh đấu giá, đồng hồ đếm ngược, DicePanel, TargetPanel, CardZoomPanel, VictoryPanel — kéo thả sẵn mọi tham chiếu. Gắn khung 9-slice trong `Assets/Sprites/UI/Frames` (xem **Phụ lục 15**) |
+| **Coinpybara ▸ Dựng màn Loading** | Scene `Loading`, màn đầu tiên của bản build. Xem **Phụ lục 17** |
+| **Coinpybara ▸ Dựng màn hình chính** | Scene `MainMenu`, xoá và dựng lại từ đầu. Cần chạy Dựng dữ liệu Hướng dẫn trước ít nhất một lần. Xem **Phụ lục 16** |
+| **Coinpybara ▸ Dựng dữ liệu Hướng dẫn** | 10 màn Hướng dẫn, catalog, prefab lớp phủ và nút MENU trong ván, gắn `TutorialManager` vào `[GameCore]`. **Không** dựng scene nào. Sửa dữ liệu Hướng dẫn xong không cần dựng lại màn hình chính, vì thẻ chọn màn được tạo lúc chạy game. Xem **Phụ lục 14** |
+
+Các bước lẻ, chạy riêng khi không muốn dựng lại cả sân, nằm trong **Coinpybara ▸ Công cụ lẻ**:
+
+| Menu | Làm gì |
+| :--- | :--- |
+| **Cập nhật thư viện tượng** | Tạo prefab tượng cho FBX mới trong `Assets/Model` |
+| **Gắn mô hình capy** | Căn lại cỡ, gắn model capy cho 4 người và chụp mặt chúng làm avatar (`Assets/Resources/Avatars`). Hằng ở đầu `CapyModelBuilder.cs` |
+| **Áp dụng nhịp độ ván đấu** | Đồng hồ 18s mỗi lượt + bot suy nghĩ 7–12s |
+| **Đặt font chữ** | Đổi file font gốc của `Coinpybara SDF` (font cả game dùng) sang Baloo 2: Bold làm chữ thường, ExtraBold cho chữ in đậm. Giữ nguyên asset nên mọi scene tự đổi theo, không phải dựng lại. Xem **Phụ lục 17 ▸ Font** |
+| **Đặt lại dữ liệu Hướng dẫn về mặc định** | Ghi đè 10 màn bằng nội dung gốc |
+| **Xoá tiến trình người chơi** | Xoá PlayerPrefs: Quýt, màn đã xong, số lần thua, vật phẩm đã mở — để test lại từ màn 1 |
 
 > ⚠️ **Sửa giá trị mặc định trong code KHÔNG ăn vào scene.** Field nào có `[SerializeField]` thì Unity đã lưu giá trị cũ trong file scene và luôn ưu tiên giá trị đó. Đây là lý do có menu "Áp dụng nhịp độ ván đấu" — nó ghi đè bằng `SerializedObject`. Quy tắc này áp dụng cho mọi field serialize khác.
 
@@ -25,6 +41,23 @@ Hai menu trong Unity làm sẵn toàn bộ Phần 0–5. Phần còn lại của
 `Assets/Resources/Cards/` chứ không phải `Assets/Sprites/Cards/`. `CardDatabase.CreateCard` tạo `CardData` bằng `ScriptableObject.CreateInstance` lúc chạy nên không kéo thả Inspector được — phải nạp bằng `Resources.Load<Sprite>("Cards/" + id)`, mà `Resources.Load` chỉ thấy thư mục tên đúng `Resources`.
 
 Tên file trùng khít `cardId` chính là thứ làm việc này chạy. Đổi tên file là hỏng liên kết.
+
+### Tắt/bật bóng — `ShadowToggle`
+
+`Assets/Scripts/Core/ShadowToggle.cs`, gắn trên `Directional Light`. **Mặc định tắt hết bóng.**
+
+| Cách | Làm gì |
+| :--- | :--- |
+| Ô **Shadows Enabled** | Tick hay bỏ tick là đổi **ngay trong Edit mode**, không cần Play |
+| Phím **F6** lúc Play | Bật/tắt nhanh để so sánh. Đổi phím ở ô `Toggle Key` |
+| Code | `ShadowToggle.Instance.ShadowsEnabled = false;` — cho nút trong bảng cài đặt sau này |
+
+Nó tắt **hai thứ khác nhau**, vì tắt một thứ thì vẫn còn vệt tối:
+
+1. **Bóng đổ của đèn** (shadow map), qua `Light.shadows`.
+2. **SSAO**, là vệt tối ở kẽ và góc khuất, do renderer feature trong asset `URP-*-Renderer` vẽ, không thuộc đèn. Vệt **rỗ lấm tấm trên tượng capybara là nhiễu của SSAO**, không phải lỗi mô hình hay shadow map. Vì vậy chỉnh Shadow Distance không có tác dụng.
+
+> Ô `Renderer Datas` tự điền 3 asset renderer khi gắn component. Nếu nó trống thì bấm ⋮ ▸ **Reset** trên component. Bấm F6 lúc Play có đổi asset renderer, nhưng thoát Play là tự đồng bộ lại theo ô tick đã lưu.
 
 ### Xúc xắc 3D
 
@@ -68,7 +101,7 @@ Cả hai chạy lại được nhiều lần và nằm gọn trong **một nhóm
 
 > **Font tiếng Việt.** `CanvasBuilder` tự tạo `Assets/Fonts/Coinpybara SDF.asset` ở chế độ **Dynamic** từ `LiberationSans.ttf`, vì font asset stock của TMP chỉ nướng sẵn ASCII — để nguyên là mọi dấu tiếng Việt thành ô vuông.
 >
-> Nếu chạy xong vẫn thấy ô vuông: bỏ một file `.ttf` có đủ dấu tiếng Việt vào `Assets/Fonts/` (Be Vietnam Pro hoặc Baloo 2 trên Google Fonts đều đủ), **xoá `Coinpybara SDF.asset`**, rồi chạy lại menu Dựng Canvas UI. Script ưu tiên font nào có sẵn trong thư mục đó.
+> Nếu chạy xong vẫn thấy ô vuông: chạy **Coinpybara ▸ Công cụ lẻ ▸ Đặt font chữ**. Từ 22/10/2026 font asset `Coinpybara SDF` dựng từ Baloo 2 (có đủ dấu tiếng Việt) chứ không còn là Liberation Sans. **Đừng xoá `Coinpybara SDF.asset`**: 173 chỗ trong scene và prefab đang trỏ tới nó.
 
 ---
 
@@ -130,12 +163,65 @@ Cấu trúc trong mỗi station:
 
 ```text
 RelicTray            (Empty, Scale 1,1,1)   Pos (0, 0, 0)
-├── Cell_1           (Empty, Scale 1,1,1)   Pos (-2.625, 0.56, 0)   Rot (0, 0, 0)
+├── Cell_1           (prefab Relic_Cell)    Pos (-2.625, 0.56, 0)   Rot (0, 0, 0)
 │   ├── CellBase     (Cube)    Pos (0, 0, 0)      Scale (0.90, 0.12, 0.84)   gỗ sẫm
 │   ├── CellSocket   (Cube)    Pos (0, 0.07, 0)   Scale (0.62, 0.04, 0.58)   ô lõm — Renderer này sẽ sáng lên
-│   └── Statue_1     (Capsule) Pos (0, 0.41, 0)   Scale (0.35, 0.35, 0.35)
+│   └── Statue       (prefab Relic_Statue) Pos (0, 0.09, 0)   pivot ở mặt ô — bật/tắt + nảy ở đây
+│       └── Hover    (RelicStatueFloat)    Position Y = độ cao lơ lửng — nghiêng 20° + xoay quanh trục đứng
+│           └── (trống — lúc Play sinh một mô hình bốc từ thư viện vào đây)
 ├── Cell_2 … Cell_6  (chỉ khác Position X)
 ```
+
+> ⭐ **Ô khay và tượng là prefab** (từ 26/09/2026), nằm trong `Assets/Prefabs/`:
+>
+> | Prefab | Gồm | Dùng ở |
+> | :--- | :--- | :--- |
+> | `Relic_Statue` | Empty, pivot **ở mặt ô** → `Hover` (trống) | lồng trong `Relic_Cell` |
+> | `Relic_Cell` | `CellBase` + `CellSocket` + `Relic_Statue` | 24 ô (`Cell_1..6` × 4 station) |
+> | `Player_Capy` | Capsule cao `2.5` (tạm, chưa phải model thật) | `Capy_0..3` |
+> | `RelicModels/RelicModel_<tên>` | Empty → model FBX đã xoay đứng, co cỡ, tâm ở gốc | bốc ngẫu nhiên vào `Hover` |
+>
+> **Sửa một lần, 24 ô đổi theo:** double-click prefab để vào Prefab Mode, chỉnh, rồi thoát ra. Đừng chỉnh Scale của gốc `Relic_Statue`, vì hiệu ứng nảy lấy scale gốc làm đích.
+>
+> Menu **Dựng sân đấu** chỉ *tạo* prefab khi chưa có. Prefab đã có thì dùng nguyên, không ghi đè chỗ bạn đã chỉnh. Muốn script dựng lại từ đầu thì **xoá file prefab đó** rồi chạy lại menu.
+
+#### Thư viện mô hình tượng ⭐
+
+Mỗi lần người chơi nhận một bảo vật, tượng **bốc ngẫu nhiên một mô hình chưa có trong khay của người đó**, nên 6 tượng của một người không bao giờ trùng nhau (khác người thì được trùng). Mất bảo vật thì mô hình được trả lại, lần sau nhận lại số đó có thể ra con khác. Thư viện ít hơn 6 mô hình thì chỉ khi hết mới cho trùng, không để trống ô.
+
+**Bị cướp (thẻ *Cướp kho bạc*):** tượng **mang nguyên mô hình sang người cướp**. Nếu khay người cướp đã có con đó rồi thì mới bốc con khác.
+
+**Thêm mô hình mới:**
+
+1. Bỏ thư mục chứa FBX (kèm texture và material) vào `Assets/Model/`. Kiểm tra material đã gắn texture chưa.
+2. Chạy **Coinpybara ▸ Công cụ lẻ ▸ Cập nhật thư viện tượng**.
+
+Menu tạo `Assets/Prefabs/RelicModels/RelicModel_<tên>.prefab` cho mỗi FBX mới: xoay X −90 cho đứng, co vừa hộp cao `0.7` × ngang `0.8`, tâm đặt ở gốc. Sau đó nó điền lại `Assets/Prefabs/RelicModelLibrary.asset` theo đúng những prefab đang có trong thư mục. Menu **Dựng sân đấu** cũng tự chạy bước này.
+
+| Muốn | Làm |
+| :--- | :--- |
+| Một con bị lệch, to hay nhỏ quá | Mở **prefab của riêng nó** trong `RelicModels/`, chỉnh object con. Chạy lại menu không ghi đè |
+| Căn lại một con từ đầu | Xoá prefab của nó rồi chạy lại menu |
+| Bỏ một con khỏi game | Xoá prefab của nó (và FBX nếu muốn) rồi chạy lại menu |
+
+> **Vì sao model phải xoay X −90?** Các FBX hiện có (xuất bằng `mblend`) khai trong header là Y-up, nhưng các đỉnh mesh thật ra nằm theo trục Z. Để nguyên thì tượng cắm đầu xuống đất. Tuỳ chọn **Bake Axis Conversion** không sửa được, vì Unity tin header nên thấy không có gì để chuyển trục. Model từ nguồn khác mà vẫn lộn thì mở prefab của nó và xoay object con cho thẳng. Hằng `ModelRotation` nằm trong `Assets/Editor/RelicLibraryBuilder.cs`.
+>
+> Trong Edit mode các ô khay **không có tượng**, vì mô hình chỉ được bốc lúc Play. Muốn xem thì dùng ô **Preview All Statues** ở dưới.
+>
+> **Tượng lơ lửng và xoay** (`Assets/Scripts/Player/RelicStatueFloat.cs`, gắn trên `Hover`). Khi Play, tượng nghiêng sang bên rồi xoay đều quanh **trục đứng của world**, nên khay nằm cạnh nào thì tượng cũng quay quanh trục thẳng đứng thật. Mỗi tượng bắt đầu ở một góc ngẫu nhiên. Trong Edit mode tượng đứng yên ở tư thế nghiêng, vì hiệu ứng chỉ chạy lúc Play.
+>
+> | Muốn đổi | Chỉnh ở đâu trong `Relic_Statue` |
+> | :--- | :--- |
+> | Độ cao lơ lửng | **Position Y** của `Hover` |
+> | Góc nghiêng | ô **Tilt Angle** của `RelicStatueFloat` |
+> | Tốc độ xoay | ô **Spin Speed** (độ/giây, số âm là xoay ngược chiều) |
+> | Cùng nhịp hay lệch nhịp | ô **Random Start Angle** |
+>
+> Đừng xoay tay `Hover`, vì script ghi đè rotation của nó mỗi frame. Tâm model trùng gốc `Hover`, nên tượng quay tại chỗ chứ không lắc vòng như con lắc. Tượng còn ẩn thì script không chạy.
+>
+> **Xem trước:** tick ô **Preview All Statues** trên `Player3DStation` (chọn cả 4 station rồi tick một lần), rồi Play là 24 tượng hiện và xoay ngay, không cần tung trúng. Mỗi khay bốc 6 mô hình khác nhau. Ô khay vẫn sáng hay tối theo bảo vật thật. Xem xong nhớ bỏ tick.
+>
+> Tượng giữ **texture gốc** của model, không nhuộm màu người chơi. Muốn biết khay của ai thì nhìn vị trí khay và màu viền gờ.
 
 | Ô | Local Position | Rotation |
 | :--- | :--- | :--- |
@@ -150,13 +236,12 @@ RelicTray            (Empty, Scale 1,1,1)   Pos (0, 0, 0)
 >
 > `0.56` là để đáy `CellBase` (dày `0.12`) nằm đúng trên mặt gờ `y = 0.5`. Station ở `y = 0` nên local y cũng là world y.
 
-Dựng xong một `RelicTray` thì làm Prefab rồi thả vào 3 station còn lại — vì bốn khay giống hệt nhau.
-
-Trên `Player3DStation` kéo thả:
+Trên `Player3DStation` kéo thả (menu Dựng sân đấu đã gán sẵn):
 
 | Ô Inspector | Kéo vào |
 | :--- | :--- |
-| `Relic Statues` (Size 6) | `Statue_1` … `Statue_6` |
+| `Relic Statues` (Size 6) | `Statue` trong `Cell_1` … `Cell_6` |
+| `Model Library` | `Assets/Prefabs/RelicModelLibrary.asset` |
 | `Relic Cells` (Size 6) | **Renderer** của `CellSocket_1` … `CellSocket_6` |
 | `Tray Renderer` | Renderer của một `CellBase` bất kỳ (hoặc để trống) |
 
@@ -334,16 +419,36 @@ Gốc toạ độ của mỗi Station đặt **ngay tâm gờ của người đ�
 
 | Station | Position | Rotation | Target Player Id | Màu |
 | :--- | :--- | :--- | :---: | :--- |
-| `PlayerBottom` (Bạn — Capy Cam) | `(0, 0, -5.75)` ⭐ | `(0, 0, 0)` | `0` | Vàng `#E8B45E` |
-| `PlayerLeft` (Bot 1 — Capy Xù) | `(-5.75, 0, 0)` ⭐ | `(0, 90, 0)` | `1` | Tím `#C48BD8` |
-| `PlayerTop` (Bot 2 — Capy Quý Phái) | `(0, 0, 5.75)` ⭐ | `(0, 180, 0)` | `2` | Lục lam `#6FC2B0` |
-| `PlayerRight` (Bot 3 — Capy Đại Gia) | `(5.75, 0, 0)` ⭐ | `(0, -90, 0)` | `3` | Cam `#E98F76` |
+| `PlayerBottom` (Bạn — Capy Cam) | `(0, 0, -5.75)` ⭐ | `(0, 0, 0)` | `0` | Đỏ `#E5484D` |
+| `PlayerLeft` (Bot 1 — Capy Xù) | `(-5.75, 0, 0)` ⭐ | `(0, 90, 0)` | `1` | Xanh dương `#3E8EDE` |
+| `PlayerTop` (Bot 2 — Capy Quý Phái) | `(0, 0, 5.75)` ⭐ | `(0, 180, 0)` | `2` | Xanh lá `#46B85A` |
+| `PlayerRight` (Bot 3 — Capy Đại Gia) | `(5.75, 0, 0)` ⭐ | `(0, -90, 0)` | `3` | Vàng `#F2C230` |
+
+> ⭐ **Màu người chơi chỉ khai báo ở một chỗ:** `Assets/Scripts/Player/PlayerPalette.cs`. `GameManager` (màu lúc chơi, tên trong chat log, avatar), `ArenaBuilder` (material capybara) và `CanvasBuilder` (viền bảng góc) đều đọc từ đây. Đổi màu thì sửa file đó rồi chạy lại **cả hai menu** Dựng sân đấu và Dựng Canvas UI, vì material và Canvas là thứ đã lưu, không tự đổi theo code.
+>
+> **Ô khay** có bảo vật sáng **màu của chính người đó**. Tung trúng ô mới thì ô loé màu đó pha trắng (độ pha chỉnh ở ô `Cell Hit Whiten`). Tung hụt thì loé **xám tối** (`Cell Miss Flash Color`), không dùng đỏ nữa vì trùng người chơi đỏ.
 
 Mỗi station chứa **`RelicTray`** (khay 6 ô, Phần 0.4) — và **không còn `PlayerModel`**.
 
-> ⭐ **Mô hình nhân vật tách khỏi station.** Trước đây `PlayerModel` là con của station nên nó đứng yên một chỗ. Giờ capybara đi lại tự do khắp sân, nên 4 mô hình phải là **GameObject độc lập** trong `[3D_Tabletop]`, đặt tên `Capy_0` … `Capy_3`, đặt tại điểm spawn tương ứng (Phần 0.7), cao `2.5`.
+> ⭐ **Mô hình nhân vật tách khỏi station.** Trước đây `PlayerModel` là con của station nên nó đứng yên một chỗ. Giờ capybara đi lại tự do khắp sân, nên 4 mô hình phải là **GameObject độc lập** trong `[3D_Tabletop]`, đặt tên `Capy_0` … `Capy_3`, đặt tại điểm spawn tương ứng (Phần 0.7), cao `2.5`. Cả 4 là instance của prefab **`Player_Capy`**: vị trí, hướng quay và material màu người chơi là override riêng của từng con (Phần 0.4).
 >
-> Trên `Player3DStation` vẫn kéo mô hình đó vào ô `Player Model` để hiệu ứng sáng khi tới lượt hoạt động — script chỉ đọc Renderer của nó, không quan tâm nó nằm ở đâu trong Hierarchy.
+> Trên `Player3DStation` vẫn kéo mô hình đó vào ô `Player Model`, để lá bài mua được biết bay về đâu. Khi tới lượt, **chỉ khay sáng lên** theo màu người chơi, con capy giữ nguyên màu.
+
+#### Di chuyển capybara ⭐
+
+**Chạm hoặc click vào chỗ trống trên sân** thì capy của bạn (`Capy_0`) từ từ đi tới đó: tăng tốc nhẹ, đi đều, chậm lại khi gần tới, vừa đi vừa quay mặt theo hướng đi. Ba bot **thỉnh thoảng tự đi dạo** tới một điểm gần chỗ đang đứng.
+
+| Script | Gắn ở | Việc |
+| :--- | :--- | :--- |
+| `CapyMover` | prefab `Player_Capy` (cả 4 con) | Đi tới một điểm. Tốc độ: `Move Speed`, `Acceleration Time`, `Brake Distance`, `Turn Speed` |
+| `TapToMove` | `Capy_0` | Nghe chạm vào sân, ra lệnh cho `CapyMover`, hiện dấu ở điểm chạm |
+| `CapyWander` | `Capy_1..3` | Nghỉ `Idle Seconds` (4–9s) rồi đi dạo trong bán kính `Wander Radius`, chậm hơn người chơi (`Speed Factor`) |
+
+- **"Chỗ trống"** nghĩa là tia từ camera trúng **mặt sân trước tiên**. Chạm vào lá bài, chồng bài, gờ hay nút UI thì không đi, nên không giành click phóng to thẻ của `CardZoomView`.
+- **Capy không có collider** (builder xoá khỏi prefab `Player_Capy`), nên không chặn click: capy đứng đè lên lá bài thì vẫn bấm xuyên qua để phóng to thẻ, chạm lên capy thì xuyên xuống mặt sân. Sau này cần chạm vào capy (ví dụ chọn đối thủ) hay cho capy tránh nhau thì phải thêm collider lại.
+- Capy chỉ đi trong sân, cách mép một khoảng bằng bán kính thân (`Field Half Size`, trình dựng tự tính), nên không leo lên gờ.
+- Capy **đi xuyên qua** capy khác và lá bài giữa sân, vì không dùng physics.
+- **Dấu tại điểm chạm:** ô `Marker Prefab` trên `TapToMove`. Mặc định là `Assets/Prefabs/Effects/TapMarker.prefab`, một vòng tròn màu người chơi nở ra rồi mờ dần. **Muốn hiệu ứng riêng thì kéo prefab bất kỳ vào ô này** (particle, decal...), không cần sửa code. `Marker Lifetime` là số giây trước khi xoá dấu; đặt `0` nếu prefab tự huỷ. Chạm liên tục thì dấu cũ biến ngay. Code khác muốn gắn thêm âm thanh hay hiệu ứng thì nghe sự kiện `TapToMove.OnTapMove`.
 
 Màu ở bảng trên phải **trùng với màu bảng góc ở Phần 5.1 và viền gờ**, để mỗi người chơi có một màu xuyên suốt: viền gờ, vòng dưới chân, và bảng thông tin ở góc màn hình.
 
@@ -379,9 +484,13 @@ Cấu trúc cần dựng:
 │   ├── BidInfoPill
 │   │   ├── CurrentBidText
 │   │   └── HighestBidderText
-│   └── ButtonRow  (Horizontal Layout Group)
-│       ├── BidButton  → BidButtonText
-│       └── PassButton → PassButtonText
+│   └── BidControls               (CHI hien khi toi luot ban dat gia)
+│       ├── BidSliderRow
+│       │   ├── BidSlider          (Slider 0 → toan bo xu; Fill Area/LockedZone to xam 0 → gia hien tai)
+│       │   └── BidSliderValueText ("+2 xu")
+│       └── ButtonRow  (Horizontal Layout Group)
+│           ├── BidButton  → BidButtonText   ("Đặt 4 xu")
+│           └── PassButton → PassButtonText
 ├── Panel_Ban      ← PlayerSlotUI          (neo goc DUOI-TRAI)
 ├── Panel_BotTrai  ← PlayerSlotUI          (neo goc TREN-TRAI)
 ├── Panel_BotTren  ← PlayerSlotUI          (neo goc TREN-PHAI)
@@ -426,6 +535,8 @@ Không có cách nào ghép 4 cạnh sân vào 4 góc màn hình mà khớp tuy�
 
 Kích thước `356 × 125` (bộ giá trị đã chốt, `Cỡ bảng 1.15×`).
 
+> ⭐ **Từ 08/10/2026 nền bảng là khung 9-slice** `Frame_Panel.png` và avatar dời vào `60`, cỡ `78`. Bảng số đo bên dưới là của bản phẳng cũ. Xem **Phụ lục 15**.
+
 | Tên | Loại | Anchor | Pos X | Pos Y | W | H | Ghi chú |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
 | `PanelBg` | UI → Image | Stretch toàn bộ | — | — | — | — | Màu `#12100B` alpha `210`, bo góc `28` |
@@ -459,6 +570,17 @@ Còn **`394px` mỗi bên** sau khi trừ bảng góc. Chưa quyết dùng làm 
 ## 5.2 — AuctionBar (hàng nút đấu giá ở giữa dưới)
 
 Không có panel hộp nào cả — chỉ một hàng nút ngang (`BID / PASS`) nằm giữa dưới, trong dải trống giữa mép sân và đáy màn hình.
+
+> ⭐ **Cập nhật 27/09/2026 — thanh kéo chọn giá, nút chỉ hiện khi tới lượt bạn.** Menu **Dựng Canvas UI** dựng sẵn tất cả; bảng số đo tay ở dưới là của bản cũ (chỉ có hàng nút).
+>
+> - **`BidControls`** (thanh kéo + nút Đặt giá + nút Bỏ cuộc) **chỉ hiện khi tới lượt bạn đặt giá**. Lượt bot, hoặc khi bạn đang ở tù, thì ẩn. Dòng thông tin phía trên (giá hiện tại, ai trả cao nhất, đang chờ ai) vẫn hiện suốt phiên.
+> - **Thanh kéo vẽ theo cả túi tiền: 0 → số xu bạn có.** Ví dụ giá hiện tại 4 xu, bạn có 10 xu: đoạn 0 → 4 tô xám (`LockedZone`, không chọn được), núm **đứng sẵn ở 5**, kéo sang phải tới 10, kéo sang trái thì dội lại ở 5. Phần tô vàng còn lộ ra chính là số xu đặt thêm. Người thắng trả nguyên giá, nên không đặt quá số xu đang có.
+> - **Lượt đặt đầu tiên** (chưa ai đặt) được đặt **đúng giá sàn**: thẻ giá sàn 4 thì núm đứng ở 4, đoạn xám tới 3. Người vừa rút thẻ là người trả giá đầu tiên, nên kéo lên mức nào tuỳ ngân sách ngay từ đầu.
+> - Chữ bên phải thanh kéo là số xu đặt **thêm** so với giá hiện tại (`+2 xu`, hoặc `Giá sàn` cho lượt đặt đầu). Nút ghi tổng: `Đặt 7 xu`.
+> - Mỗi lượt núm về lại mức tối thiểu, bấm vội thì vẫn chỉ nâng 1 xu như trước. Chỉ có đúng một mức giá khả dĩ (giá 9, có 10 xu) thì thanh vẫn hiện nhưng bị khoá, núm đứng ở 10.
+> - **Không đủ xu** cho mức tối thiểu (giá đã 10, bạn có 10) thì **ẩn cả thanh kéo lẫn nút Đặt giá**, chỉ còn nút Bỏ cuộc ở giữa.
+> - Thanh đấu giá cao `220px` (trước là `170`). Số đếm ngược `BidTimerBadge` tự dời lên theo.
+> - Bot vẫn chỉ nâng 1 xu mỗi lần.
 
 ### Vì sao đặt được ở giữa dưới
 
@@ -569,7 +691,7 @@ Trên mỗi bảng góc gắn component **`PlayerSlotUI`** và kéo thả:
 | `Status Text` | `StatusText` nếu có dựng, không thì để trống |
 | `Highlight Object` | `TurnGlow` |
 
-> **Vì sao bỏ ô tiến độ bảo vật trên bảng góc:** khay 6 ô trên gờ 3D đã hiện đủ — ô sáng vàng kim khi có bảo vật, tối khi trống. Với FOV `30`, ô khay xa nhất vẫn đọc được ở `58px`, nên không cần lặp lại con số trên UI. Thêm vào chỉ làm bảng góc rối mà không cho biết gì mới.
+> **Vì sao bỏ ô tiến độ bảo vật trên bảng góc:** khay 6 ô trên gờ 3D đã hiện đủ — ô sáng màu người chơi khi có bảo vật, tối khi trống. Với FOV `30`, ô khay xa nhất vẫn đọc được ở `58px`, nên không cần lặp lại con số trên UI. Thêm vào chỉ làm bảng góc rối mà không cho biết gì mới.
 
 ---
 
@@ -782,6 +904,10 @@ Chọn `[Canvas_TabletopUI]`, kéo thả vào component `TabletopUIManager`:
 | | `Pass Button` | `PassButton` |
 | | `Bid Button Text` | `BidButtonText` |
 | | `Pass Button Text` | `PassButtonText` |
+| | `Bid Controls` | `BidControls` |
+| | `Bid Slider` | `BidSlider` |
+| | `Bid Slider Value Text` | `BidSliderValueText` |
+| | `Bid Slider Locked Zone` | `BidSlider/Fill Area/LockedZone` |
 | **Player Display Slots** | `Player Slots` — Size `4` | Element 0: `HUD_Bottom`<br>Element 1: `HUD_Left`<br>Element 2: `HUD_Top`<br>Element 3: `HUD_Right` |
 | **Victory Screen** | `Victory Panel` | `VictoryPanel` |
 | | `Winner Text` | `WinnerText` |
@@ -800,7 +926,7 @@ Bấm **Play** và soát theo thứ tự:
 1. ☐ `EventSystem` có trong Hierarchy (Unity tự thêm khi bạn tạo UI đầu tiên). Không có nó thì **mọi nút đều bấm không được**.
 2. ☐ **Không còn thanh HUD trên đỉnh.** Bốn bảng nằm đúng 4 góc màn hình, mỗi bảng một màu, hiện avatar + tên + xu. Kéo co cửa sổ Game cho méo tỉ lệ — bốn bảng phải **dính chặt vào góc**, không trôi.
 3. ☐ Tới lượt ai thì **mô hình capybara và bảng góc của người đó cùng sáng lên**; lượt chuyển đi thì tối lại. Thử cả lượt rút bài lẫn lượt đặt giá.
-4. ☐ **Khay 6 ô thẳng hàng trên cả 4 gờ**, không hở khỏi gờ, không cắm vào mặt sân. Ô đã có bảo vật sáng vàng kim, ô trống tối. Đếm được ô của bot đối diện mà không phải nheo mắt — nếu không thì kiểm tra FOV có đúng `30` chưa.
+4. ☐ **Khay 6 ô thẳng hàng trên cả 4 gờ**, không hở khỏi gờ, không cắm vào mặt sân. Ô đã có bảo vật sáng màu của người đó (đỏ, xanh dương, xanh lá, vàng), ô trống tối. Đếm được ô của bot đối diện mà không phải nheo mắt — nếu không thì kiểm tra FOV có đúng `30` chưa.
 5. ☐ Màu của mỗi người **trùng nhau ở cả ba chỗ**: viền gờ, vòng dưới chân capybara, và bảng góc.
 6. ☐ Lá bài 3D bay từ chồng bài ra giữa sân và lật 180°.
 7. ☐ **Ảnh thẻ hiện đúng, không bị bè ngang.** So mặt capy trên bàn với file gốc trong `Assets/Sprites/Cards/` — méo là do quên sửa `Card` thành `Scale (1.92, 0.04, 3.2)`.
@@ -880,7 +1006,7 @@ Chưa viết dòng nào — làm sau khi Phần 5 xong và chơi thử được 
 | `AuctionManager.cs` | Thêm **đồng hồ đếm ngược** mỗi lượt đặt giá (`bidTimeoutSeconds`, mặc định `0` = tắt) · hết giờ tự động Bỏ cuộc · event `OnBidTimerTick` / `OnBidTimerStopped` · chỉ đếm giờ cho người chơi thật |
 | **`UI/CardZoomView.cs`** | 🆕 Bấm vào thẻ 3D → phóng to; bấm ra ngoài / `Esc` → đóng. Chặn lộ nội dung Thẻ Huyền Bí. Có `Auto Peek Seconds` tuỳ chọn |
 | **`UI/BidTimerView.cs`** | 🆕 Huy hiệu tròn hiện số giây còn lại, đổi đỏ + nhịp đập khi dưới 3 giây |
-| `Player3DStation.cs` | Khay cong 6 ô: `relicCells` + `SetCellState` — ô sáng vàng kim khi có bảo vật, tối khi trống · **hiệu ứng sáng khi tới lượt**: mô hình + khay của người đang tới lượt pha màu vàng ấm và thở nhẹ, tự bắt cả lượt rút bài (`TurnManager.OnTurnStarted`) lẫn lượt đặt giá (`AuctionManager.OnNextBidderTurn`) |
+| `Player3DStation.cs` | Khay cong 6 ô: `relicCells` + `SetCellState` — ô sáng màu người chơi khi có bảo vật, tối khi trống · **hiệu ứng sáng khi tới lượt**: khay của người đang tới lượt pha màu của chính người đó và thở nhẹ; con capy giữ nguyên màu, không nhấp nháy, tự bắt cả lượt rút bài (`TurnManager.OnTurnStarted`) lẫn lượt đặt giá (`AuctionManager.OnNextBidderTurn`) |
 
 ---
 
@@ -1059,7 +1185,7 @@ A rút bài, B thắng đấu giá và ngồi tung xúc xắc. `PlayerSlotUI` v�
 
 ### Ai ở tù thì bảng chuyển xám đen
 
-`PlayerSlotUI` đổi nền sang xám đen, rút màu riêng khỏi avatar, làm mờ chữ, và **không bao giờ bật viền sáng tới lượt** — ở tù thì không đi lượt cũng không đấu giá.
+`PlayerSlotUI` đổi nền sang xám đen, rút màu riêng khỏi avatar, làm mờ chữ, và **không bao giờ bật viền sáng tới lượt** — ở tù thì không đi lượt, không đấu giá, và **không tham gia minigame** (không tung, không thưởng, không phạt, không phải trả xu cho người thắng). `MinigameManager` lọc người ở tù ngay đầu minigame, nên cả thẻ Minigame lẫn *Chợ đen* bốc trúng Minigame đều theo luật này. Người mới bị kết án "đi tù vòng sau" thì vòng này vẫn chơi.
 
 ### Lỗi còn treo
 
@@ -1158,7 +1284,7 @@ Thẻ thường và Thẻ Huyền Bí có **hai mặt lưng khác nhau**, nên `
 
 Lá bài giữa sân luôn là một tấm màu trơn (tím). Không phải lỗi gán ảnh — **ảnh chưa bao giờ được nhìn thấy**.
 
-Đọc `SampleScene.unity` ra hai chuyện:
+Đọc `Gameplay.unity` (hồi đó còn tên `SampleScene`) ra hai chuyện:
 
 ```
 Card       localScale (1.92, 0.04, 3.2)   localPosition (0,0,0)
@@ -1209,7 +1335,7 @@ Hai lượt sửa trước bị phí vì không có cách nào biết trình d�
 - **in thẳng toạ độ** `FrontFace` / `BackFace` vừa ghi
 - **báo lỗi đỏ** nếu thiếu `DrawDeckPile`, `FrontFace`, `BackFace`, hay hai file `BACK_*.png`
 
-> Cách kiểm chứng nhanh nhất mà không cần mở Unity: so `stat` mốc lưu của `SampleScene.unity` với mốc sửa của `ArenaBuilder.cs`, rồi `grep` thẳng `m_AnchoredPosition` trong scene. Lưu ý `m_LocalPosition` của một **RectTransform** là giá trị dẫn xuất và thường còn lưu giá trị cũ — phải đọc `m_AnchoredPosition` mới đúng.
+> Cách kiểm chứng nhanh nhất mà không cần mở Unity: so `stat` mốc lưu của `Gameplay.unity` với mốc sửa của `ArenaBuilder.cs`, rồi `grep` thẳng `m_AnchoredPosition` trong scene. Lưu ý `m_LocalPosition` của một **RectTransform** là giá trị dẫn xuất và thường còn lưu giá trị cũ — phải đọc `m_AnchoredPosition` mới đúng.
 
 ### Đính chính phụ lục 10 và 11
 
@@ -1222,7 +1348,7 @@ Hai phụ lục trên chẩn đoán **sai**. Lá bài luôn là tấm màu trơn
 [1] Image           <- sót lại từ scene dựng tay, màu (0.239, 0.106, 0.357) = tím
 ```
 
-uGUI vẽ con theo đúng thứ tự trong danh sách, nên tấm tím phủ kín mặt lưng. Nó nằm ngay trong `SampleScene.unity` — file mà tôi đã mở ra đọc transform nhưng **không liệt kê con**.
+uGUI vẽ con theo đúng thứ tự trong danh sách, nên tấm tím phủ kín mặt lưng. Nó nằm ngay trong `Gameplay.unity` — file mà tôi đã mở ra đọc transform nhưng **không liệt kê con**.
 
 Trình dựng nay xoá mọi lớp thừa trên `BackFace`, chỉ giữ `CardBackImage` (mặt lưng không cần lớp chữ dự phòng; `BACK_Mystery.png` đã có sẵn dấu `?`).
 
@@ -1294,3 +1420,195 @@ Nay `GameManager.ResolveWhenPresentationDone`:
 `StopCoroutine` **không bảo đảm chạy khối `finally`**. Cắt ngang cú bay mà không nhả `PresentationGate` là chốt kẹt vĩnh viễn — mọi lượt sau đều phải chờ hết `maxPresentationWait` (20s) rồi mới đi tiếp.
 
 `Card3DView` nay có cờ `holdingFlyGate` và `StopActiveAnim()` tự nhả tay trước khi cắt; cả ba chỗ `StopCoroutine(activeAnimRoutine)` đều đi qua đó.
+---
+
+## Phụ lục 14: màn hình chính và chế độ Hướng dẫn — 28/09/2026
+
+Game giờ **bắt đầu từ scene `MainMenu`** (đứng đầu Build Settings). Trong Editor, mở `Assets/Scenes/MainMenu.unity` rồi bấm Play.
+
+| Nút | Làm gì |
+| :--- | :--- |
+| **Chế độ Thường** | Tải `Gameplay`, ván 4 người như trước |
+| **Hướng dẫn** | Mở bảng 10 màn. Màn sau khoá cho tới khi xong màn trước |
+| **Xếp hạng**, **Cửa hàng** | Chỉ hiện sau khi xong Hướng dẫn (thắng màn 10, hoặc thua màn 10 lần thứ 3). Hiện mới là nút tượng trưng |
+
+Trong ván (cả thường lẫn hướng dẫn) có nút **MENU** ở mép trái. Bấm vào thì ván tạm dừng và hỏi lại trước khi thoát.
+
+- **Dữ liệu từng màn** nằm trong `Assets/Tutorial/Levels/Level_XX.asset`, chỉnh thẳng trong Inspector. Mỗi màn mở đầu bằng popup **Intro Text**, giới thiệu màn dạy gì và cần làm gì.
+- **Chạy lại menu "Dựng dữ liệu Hướng dẫn"** thì chỉ tạo màn còn thiếu và điền ô còn trống, không đè lên chỗ đã chỉnh. Muốn quay về nội dung gốc thì dùng **Đặt lại dữ liệu Hướng dẫn về mặc định**.
+- **Ô "Test Level" trên `TutorialManager`** vẫn dùng được khi bấm Play thẳng ở `Gameplay`. Nếu đã vào game qua màn hình chính thì ô này bị bỏ qua.
+- **Ván thường không đổi hành vi.** Mọi chỗ can thiệp đều hỏi `TutorialManager.IsActive` trước.
+
+> `AppBootstrapper` chỉ chạy **một lần mỗi phiên**, ở scene mở đầu tiên. Nó bỏ qua scene `MainMenu`, nên `Gameplay` phải tự có đủ `[GameCore]` và `[Canvas_TabletopUI]` — hai menu dựng sân và dựng Canvas đã lưu sẵn cả hai vào scene.
+
+---
+
+## Phụ lục 15: khung UI 9-slice lấy từ arrow_plus — 08/10/2026
+
+Các ô màu phẳng trên Canvas ván đấu được thay bằng khung bo góc viền vàng. Khung lấy từ project `arrow_plus`. Ruột tím của khung gốc đã được đổi sang nâu cho hợp tông vàng–tối của game.
+
+### File khung
+
+Nằm trong `Assets/Sprites/UI/Frames/`. Ảnh đã thu nhỏ 50% so với gốc, và màu đã đổi sẵn trong file PNG. Không chỉnh màu trong Unity, vì `Image.color` chỉ **nhân** màu nên không biến được tím thành nâu.
+
+| File | Gốc trong arrow_plus | Border (L, B, R, T) | Pixels Per Unit Multiplier | Dùng cho |
+| :--- | :--- | :--- | ---: | :--- |
+| `Frame_Panel.png` | `UIArrow/NewSnake/Group 65.png` | `60, 60, 60, 68` | `1.5` | `PanelBg` của 4 bảng góc, `ChatLogBg` |
+| `Frame_Glow.png` | bóng trắng của Group 65 | `60, 60, 60, 68` | `1.5` | `TurnGlow`, tô bằng màu người chơi |
+| `Frame_Pill.png` | `UIArrow/NewSnake/Group 63.png` | `54, 50, 54, 50` | `2.3` | `BidInfoPill` |
+| `Button_Gold.png` | `SnakeStyle/Group 99.png` | `48, 52, 48, 52` | `1.7` | Nút chính: Đặt giá, Tung xúc xắc, Mua, Chơi lại |
+| `Button_Gray.png` | `SnakeStyle/Group 99.png` | `48, 52, 48, 52` | `1.7` | Nút phụ: Bỏ cuộc, Bỏ qua |
+
+Menu **Dựng Canvas UI** tự đặt import setting (Sprite, Border, tắt mipmap) rồi gắn khung với `Image Type = Sliced`. Thiếu file nào thì phần đó quay về ô màu phẳng như cũ.
+
+> **Không bể tỷ lệ là nhờ 9-slice.** Bốn góc giữ nguyên hình, chỉ phần cạnh và ruột co giãn, nên một khung dùng được cho cả bảng góc 356×125, nhật ký 380×520 và nút 240×68. Muốn viền dày hay mảnh hơn thì đổi **Pixels Per Unit Multiplier** trên Image (số lớn hơn thì viền mảnh hơn). Đừng sửa Border.
+
+### Những chỗ đổi theo khung
+
+- **Avatar dời vào trong:** cách mép `60` thay vì `50`, cỡ `78` thay vì `85`, để không đè lên viền vàng.
+- **`TurnGlow` dùng bóng cùng hình khung**, nên viền sáng bo góc khớp với bảng chứ không còn là hình chữ nhật.
+- **Nhật ký ván đấu:** lề trong `26` thay vì `14`, để chữ và thanh cuộn nằm trong viền.
+- **`PlayerSlotUI` hiểu màu nền là tint** khi `slotBackground` có sprite: bình thường là trắng (giữ nguyên khung), sắp đi tù thì cam nhạt. Builder đặt `jailPanelColor` thành xám `(0.55, 0.55, 0.58)`, vì giá trị mặc định gần đen sẽ biến cả khung thành một cục đen. Canvas cũ chưa dựng lại thì vẫn chạy như trước.
+- `MakeButton` trong `CanvasBuilder` giờ nhận `primary` (nút vàng hoặc xám) thay cho cặp màu nền/chữ.
+
+> Chạy lại **Coinpybara ▸ Dựng Canvas UI** trong scene `Gameplay` thì khung mới có hiệu lực. Canvas cũ bị xoá và dựng lại, Ctrl+Z một lần là hoàn tác.
+
+### Còn treo
+
+- Lớp phủ Hướng dẫn vẫn dùng ô màu phẳng. Màn hình chính đã gắn khung từ 21/10 (Phụ lục 16).
+- Trong `BidInfoPill`, hai ô chữ (mỗi ô rộng 230) chồng lên nhau 40px trong ô cha rộng 420. Chữ "Giá hiện tại: 7 xu" có thể xuống dòng hoặc đè lên chữ "Trả cao nhất". Lỗi này có từ trước khi gắn khung, cần xem trong Play mode.
+- Ảnh khung lấy từ project công ty (`C:\CDIT\arrow_plus`), cần hỏi lại quyền sử dụng trước khi phát hành.
+
+---
+
+## Phụ lục 16: màn hình chính mới theo mockup — 21/10/2026
+
+Màn hình chính dựng lại theo mockup đã chốt (bố cục kiểu sảnh game mobile). Từ 22/10/2026 chạy bằng menu riêng **Coinpybara ▸ Dựng màn hình chính** (trước đó nằm chung trong Dựng dữ liệu Hướng dẫn). Scene `MainMenu` bị xoá và dựng lại từ đầu.
+
+### Bố cục
+
+| Vùng | Có gì | Trạng thái |
+| :--- | :--- | :--- |
+| Giữa | Capy 3D (`CapyModel_Capybara_Fish`) ngồi trên mây, bồng bềnh nhờ `CapyCloudRider`. **Bấm vào capy rồi kéo ngang để xoay** (`MenuCapySpin`): thả tay thì quay chậm dần, để yên 4 giây thì tự quay về hướng cũ | Mới |
+| Trái trên | Avatar, tên, thanh tiến độ Hướng dẫn. Khi có danh hiệu `title_graduate` thì thanh tiến độ đổi thành huy hiệu **Danh hiệu Tốt nghiệp** | Tên tạm ghi "Người chơi" |
+| Giữa trên | Thanh chat thế giới | Chưa có máy chủ: ghi "sắp ra mắt" |
+| Phải trên | Quýt · Cài đặt · Hộp thư · pin · wifi | Pin và wifi đọc từ máy thật |
+| Trái | **Cửa hàng** khi đã mở khoá. Chưa mở thì chỗ đó là thẻ **Màn tiếp theo** (số màn, tên, phần thưởng, nút CHƠI) | |
+| Phải | **Chế độ Thường** (nút lớn), **Hướng dẫn** (có số màn đã xong), **Xếp hạng** | Xếp hạng còn khoá thì nút Hướng dẫn giãn hết hàng |
+| Phải dưới | Thành tựu · Nhiệm vụ · Nhân vật · Kho đồ (số đỏ = số vật phẩm đã mở) | Bấm vào báo "sắp ra mắt" |
+| Trái dưới | Hộp nhắn tin: các tin gần nhất, ô nhập, nút gửi | Tin chỉ hiện trên máy này |
+
+Bảng chọn màn có thêm lớp nền tối che capy 3D phía sau.
+
+### Script mới
+
+- **`DeviceStatusView`** (trên object `DeviceStatus`): đọc pin bằng `SystemInfo.batteryLevel`, mạng bằng `Application.internetReachability`, 5 giây một lần.
+  - Máy không báo được pin (máy bàn, **WebGL**) thì icon pin tự ẩn.
+  - Dùng dữ liệu di động thì icon wifi đổi thành chữ **4G** (Unity không phân biệt 4G với 5G).
+  - Số vạch wifi chỉ đọc được trên **Android**, cần quyền `ACCESS_WIFI_STATE`. Thiếu quyền thì luôn hiện đủ vạch, không lỗi. iPhone không cho đọc sóng wifi nên luôn đủ vạch.
+- **`MenuChatView`** (trên object `ChatBox`): giao diện chat chạy thử, chưa nối máy chủ. Khi có máy chủ chat (Photon Chat, Vivox…) thì thay phần gửi trong `Send()` và gọi `AddLine()` khi nhận tin.
+- **`MainMenuController`** thêm: khung người chơi, thẻ màn kế, số trên nút Hướng dẫn và Kho đồ, danh sách nút "sắp ra mắt" (`Coming Soon Buttons`: đổi chữ trong Inspector được).
+
+### Ảnh của màn hình chính (bộ tươi sáng, tạo bằng Figma AI)
+
+Bộ ảnh và mockup đi kèm làm ngày 21/10/2026. Tài liệu gốc nằm ở `Docs/figma-ui-assets.md`, mockup ở `Docs/MainMenu_Mockup.png`. Builder đặt các ô theo **phần nhìn thấy** của từng ô trên mockup.
+
+| Thư mục | Có gì |
+| :--- | :--- |
+| `Assets/Sprites/UI/Frames_Bright/` | `Frame_Panel`, `Frame_Pill`, `Button_Orange` / `Blue` / `Purple` / `Gray` |
+| `Assets/Sprites/UI/MainMenu/` | `BG_MainMenu`, `Mode_Normal`, `Mode_Tutorial`, 11 icon, `Icon_Wifi_Good` / `Medium` / `Weak`, `Icon_Battery_Shell` + `Icon_Battery_Fill` |
+| `Assets/Sprites/UI/MainMenu/Generated/` | Khung bo góc builder tự vẽ: thanh dưới, hộp nhắn tin, thanh tiến độ, ruột thanh. Vẽ lại mỗi lần chạy menu |
+
+Những điểm khác với tài liệu Figma:
+
+- **Khung mới để ở `Frames_Bright/`, không chép đè vào `Frames/`.** Ba file `Frame_Panel`, `Frame_Pill`, `Button_Gray` trùng tên với khung vàng mà Canvas ván đấu đang dùng. Chép đè thì màn chơi đổi khung với sai thông số kéo giãn.
+- **Lề trong suốt quanh khung được cắt bỏ khi import** (sprite rect nhỏ hơn ảnh, border trừ đi phần lề). Nhờ vậy ô đặt bao nhiêu thì khung hiện đúng bấy nhiêu. Border và lề đo trên ảnh nằm ở `LoadSkin()` trong builder. Thay ảnh khác cỡ thì đo lại.
+- **Không dùng số border trong tài liệu Figma.** Số đó mỏng hơn bán kính bo góc thật (vd. `Frame_Panel` bo ~34px nhưng khai 31px), nên góc bị kéo méo. Builder dùng số đo lại. Bốn ô vuông nhỏ (avatar, Cửa hàng, Cài đặt, Hộp thư) thu nhỏ nguyên ảnh thay vì kéo giãn.
+- **Không thêm `AssetPostprocessor`** như tài liệu gợi ý: nó sẽ xoá border của khung vàng cũ trong `Frames/`. Builder tự đặt import setting cho từng ảnh nó dùng.
+- **Wifi giữ cách đọc đã chốt**, không dùng ping tới `8.8.8.8` (ping không chạy trên WebGL và Coinpybara chưa có máy chủ). Có wifi thì xét số vạch sóng: 2–3 vạch là Good, 1 vạch là Medium, 0 vạch hoặc mất mạng là Weak.
+- **Pin không đọc được thì ẩn icon**, không hiện đầy.
+- **Font Baloo 2 đã đổi ngày 22/10/2026** (xem Phụ lục 17, mục Font). Chữ trắng viền xanh đậm dùng material chung `Assets/Fonts/Coinpybara SDF - Navy Outline.mat`.
+- **Có ảnh nền thì không dựng bệ tròn 3D nữa**, vì `BG_MainMenu` đã vẽ sẵn bệ gỗ ở giữa. Bảng tên dưới chân capy cũng bỏ.
+- **Ảnh UI không nén** (hình nền thì nén chất lượng cao): nén làm vỡ mép bo góc và dải màu chuyển sắc.
+
+### Chỉnh trong builder
+
+Scene là đồ sinh ra, chỉnh tay sẽ mất khi chạy lại menu. Các số nằm đầu `MainMenuBuilder.cs`:
+
+- **Capy to/nhỏ:** `CamDistance`. **Capy cao/thấp trên màn hình:** `CamLookY` (tăng thì capy tụt xuống).
+- **Góc xoay capy:** `StageYaw` (180 = nhìn thẳng). **Đổi con capy:** `HeroModelPath` và `HeroName`.
+- **Màu bệ tròn:** material `Assets/Materials/Menu/MenuPlatform.mat` và `MenuPlatformRim.mat`. Hai file này tạo một lần rồi giữ nguyên, chỉnh tay thoải mái.
+
+### Còn treo
+
+- Chưa có hệ thống tên người chơi, thư, thành tựu, nhiệm vụ, chọn nhân vật, kho đồ.
+- Chat cần máy chủ.
+- Chưa chạy thử trong Unity: vị trí capy 3D so với bảng tên và hai cột nút có thể phải chỉnh `CamDistance` / `CamLookY`.
+
+---
+
+## Phụ lục 17: màn Loading — 22/10/2026
+
+Luồng mới khi mở game: **Loading → MainMenu** (chuyển thẳng, không mờ dần). Thiết kế lấy từ gói bàn giao Figma `Coinpybara_LoadingScreen` (frame `Loading_Mockup`, component `Loading_Bar`).
+
+### Dựng
+
+Chạy **Coinpybara ▸ Dựng màn Loading**: builder dựng `Assets/Scenes/Loading.unity` và đưa nó lên đầu Build Settings (**Loading (0) → MainMenu (1) → Gameplay (2)**). Muốn xem đủ luồng thì mở scene `Loading` rồi bấm Play. Bấm Play thẳng từ `MainMenu` thì bỏ qua màn Loading, vẫn chạy bình thường.
+
+| Đường dẫn | Nội dung |
+| :--- | :--- |
+| `Assets/Sprites/UI/Loading/` | `BG_Loading`, `Bar_Track` (border 28 trái/phải), `Bar_Fill` (border 22), `Logo` (logo thật 3520×1504, hiện rộng 640px; `Logo_Placeholder` của gói bàn giao không còn dùng), `Capy/Capy_Run_01..12` (bản v3, 12 frame lẻ 512×512, mỗi file một sprite đơn; builder nạp theo số thứ tự tới số đầu tiên không có file) |
+| `Assets/Sprites/UI/Loading/Generated/` | `Shade_Bottom`: dải navy mờ dần ở nửa dưới, vẽ lại mỗi lần chạy menu |
+| `Assets/Data/LoadingTips.asset` | Hai bộ câu ngẫu nhiên, **sửa thẳng trong Inspector**. Chạy lại menu không ghi đè, chỉ điền câu mặc định khi danh sách trống |
+| `Assets/Editor/LoadingBuilder.cs` | Toạ độ bố cục ở đầu file, tính bằng px ở 1920×1080 theo kiểu Figma (gốc trên trái) |
+| `Assets/Scripts/Loading/` | `LoadingScreenController`, `ILoadStep` (+ `FakeTimedStep`, `SceneLoadStep`), `LoadingBarView`, `CapyRunner`, `FadingText`, `LoadingClock`, `SafeAreaFitter`, `LoadingTips` |
+
+### Hành vi
+
+- **Thanh chạy đều, KHÔNG theo tiến độ load thật** (chọn ngày 22/10/2026 để capy chạy một nhịp, không giật): 0 → 100% trong `fillSeconds` = 2,5s. Dưới 0,5% thì ẩn phần Fill.
+- **Thanh tính giờ bằng `LoadingClock`**: mỗi khung hình chỉ tính tối đa 1/30 giây. Khung bị khựng (đang nạp scene, vừa bấm Play trong Editor) thì thanh và capy chậm lại một chút, không nhảy cóc để bù. Bản build ít khựng hơn trong Editor nhiều.
+- **Load thật chạy ngầm, các step chạy song song** để MainMenu được nạp ngay từ khung đầu và xong trước khi thanh chạy hết. Trước đây step chạy lần lượt: MainMenu tới giây 1,8 mới bắt đầu nạp, làm đoạn cuối thanh khựng rồi đứng chờ ở 99%. Có 3 step: khởi tạo (giả, 0.6s), tải asset (giả, 1.2s), kết nối server (giả, 0.5s) song song với `LoadSceneAsync("MainMenu")`. Phần này chỉ quyết định lúc nào thanh được tới 100%: thanh lên tới `holdAt` = 99% mà load chưa xong thì dừng lại chờ (capy chạy chậm tại chỗ). Sau này có Addressables hay server thật thì viết class cài `ILoadStep` rồi thay vào `Start()` của controller.
+- **Capy chạy trên đầu Fill**, chân cách mép trên thanh 8px. Flipbook 12 frame, 12.5 fps (80ms/frame). Độ nảy và co giãn tính bằng công thức theo vị trí liên tục trong vòng chạy, nên mượt ở mọi tốc độ khung hình. Ô **`style`** trên `Bar/Capy` chọn kiểu, đổi được ngay lúc đang Play để so:
+  - **Hop** (mặc định): mỗi vòng một cú nhảy theo trọng lực. Đường bay là parabol từ giữa frame 03 (`takeoffFrame` 3.5) tới giữa frame 09 (`landFrame` 9.5), đỉnh 36px: lên chậm dần, lơ lửng ở đỉnh, rơi nhanh dần. Chạm đất thì dẹt 5% rồi bật lại trong 1,5 frame. Trước khi rời đất nhún lấy đà 2,5%. Khi bay nhanh thì dài ra 3%, ở đỉnh thì về bình thường.
+  - **Trot**: mỗi vòng nhún nhẹ 2 nhịp, cao 6px, dẹt 3% lúc chạm đất. `trotPhase` dịch nhịp nhún cho khớp lúc chân chạm đất.
+  - **None**: không nảy thêm, chỉ còn độ bay vẽ sẵn trong ảnh.
+  - Ô `squashStretch` tắt co giãn cho mọi kiểu.
+  - Bảng độ nhảy theo từng frame của tài liệu (0 / 0 / 0 / 8 / 22 / 36 / 24 / 6 / 0…) không còn dùng. Nối các điểm đó bằng đường thẳng cho ra cú nhảy gãy góc, trông không tự nhiên. Thanh đứng thì capy chạy chậm tại chỗ (0.4×), thanh chạy nhanh thì 1.5×. Với thanh chạy đều 2,5s thì capy chạy khoảng 1.13×.
+- **Sheet cũ 4 frame bị giật** (22/10/2026): bốn tư thế khác nhau quá xa, thân không đứng cùng chỗ trong từng ô, độ bay vẽ sẵn đổi tức thì. Bản v3 sửa ở phía ảnh: 12 frame xếp sao cho hai frame liền nhau khác nhau ít nhất, thân căn cùng chỗ (tâm x = 256, đất y = 480).
+- **Dòng trạng thái dưới thanh** bốc ngẫu nhiên từ `statusLines` và **tự đổi mỗi 1,2 giây** (`statusIntervalSeconds`), không lặp lại câu vừa hiện. Xong hết thì đứng ở `Sẵn sàng!`.
+- **Câu Mẹo** bốc ngẫu nhiên từ `tips` khi mở màn, **mỗi lần chạm/click màn hình thì đổi câu khác**. Hai dòng chữ đều mờ đi rồi hiện lại trong 0,15s khi đổi.
+- **Màn hiện ít nhất bằng `fillSeconds`** (2,5s), dù máy load nhanh. Sau `Sẵn sàng!` chờ 0,3s (`readyHoldSeconds`) rồi chuyển thẳng sang MainMenu. Trong lúc Unity bật MainMenu, màn Loading đứng yên ở 100%. MainMenu không phải sửa gì.
+- **Version** lấy từ `Application.version` (Player Settings ▸ Version), hiện `v0.1.0`.
+- `AppBootstrapper` bỏ qua scene có `LoadingScreenController`. Thiếu chốt này thì nó dựng nhầm bộ manager ván đấu ngay trong màn Loading.
+
+### Khác với tài liệu bàn giao
+
+- **Dòng dưới thanh không đổi theo giai đoạn** mà đổi theo thời gian, theo yêu cầu 22/10/2026. Vì thế `ILoadStep` không còn trường `Label`.
+- **Thanh không vẽ theo tiến độ thật**, trong khi tài liệu muốn thanh "lúc nhanh lúc chậm theo tiến độ thật". `ILoadStep` bỏ luôn `Weight`, còn `minDisplaySeconds` được thay bằng `fillSeconds`.
+- **Ảnh để ở `Assets/Sprites/UI/Loading/`** cho cùng chỗ với ảnh màn hình chính, không phải `Assets/Art/Loading/`. 
+- **Dùng 12 file frame lẻ thay cho `Capy_Run_Sheet`** (tài liệu dặn chỉ dùng sheet). Lần đầu, builder cắt lại sheet đã có sprite cũ (tên Capy_Run_1..4) bằng `TextureImporter.spritesheet`, và frame 01 bị mất fileID: trong scene nó là tham chiếu rỗng, nên cứ mỗi vòng chạy lại hiện một khung ô vuông trắng. Unity 2022 không cho đặt ID qua `SpriteMetaData`, còn sprite đơn thì luôn có ID cố định. Bộ nhớ gần như bằng nhau, và Loading chỉ có một Image capy nên số draw call cũng không đổi. Sheet gốc vẫn nằm trong gói `Downloads/Coinpybara_LoadingScreen_v3`, sheet 4 frame cũ nằm trong gói v2. Package 2D Sprite (cài ngày 22/10/2026) không bắt buộc cho màn này.
+- **Font Baloo 2** (22/10/2026): Bold làm chữ thường, ExtraBold cho chữ in đậm, áp cho **cả game** chứ không riêng màn Loading. Xem mục Font bên dưới.
+- **Nén ảnh theo quy ước có sẵn của builder**, chưa đặt ASTC riêng cho Android/iOS.
+- **Không mờ dần sang MainMenu** (tài liệu muốn fade 0,4s). Bản đầu có lớp phủ navy mờ lên rồi mờ đi, nhưng người chơi thấy một màn xanh trơn ít nhất 0,8s ở giữa hai scene. Ngày 22/10/2026 đã chọn chuyển thẳng, bỏ `ScreenFader`.
+
+### Font
+
+Từ 22/10/2026 cả game dùng **Baloo 2** (giấy phép OFL, file `Assets/Fonts/Baloo2-OFL.txt` phải đi kèm bản build). Chạy **Coinpybara ▸ Công cụ lẻ ▸ Đặt font chữ** (`FontBuilder.cs`):
+
+- **Giữ nguyên `Coinpybara SDF.asset`** (cùng GUID), chỉ thay file `.ttf` gốc bên trong. Cả 173 chỗ trỏ tới nó (Gameplay 90, MainMenu 44, Loading, prefab Hướng dẫn) cùng material viền navy tự đổi theo, không phải chạy lại builder nào.
+- **Chữ thường dùng `Baloo2-Bold.ttf`. Chữ in đậm** (`FontStyles.Bold`, gần như mọi nhãn và nút) dùng `Baloo2-ExtraBold.ttf` qua asset `Coinpybara SDF ExtraBold.asset`, gắn vào ô 700 của bảng độ đậm. TMP dùng nét đậm thật thay cho kiểu phình nét giả, viền navy vẫn giữ.
+- Công cụ cập nhật cả **thông số dòng** (chiều cao dòng, ascender…) theo Baloo 2. Inspector của TMP không làm việc này khi đổi Source Font File, nên đừng đổi font bằng tay ở đó.
+- **Baloo 2 có dòng cao hơn Liberation Sans** (chừa chỗ cho dấu). Chữ nào nằm sát mép khung có thể bị lệch lên/xuống hoặc tràn. Gặp chỗ nào lệch thì báo, sửa trong builder tương ứng.
+- Đổi sang font khác: bỏ `.ttf` vào `Assets/Fonts/`, sửa `RegularTtf` / `BoldTtf` đầu `FontBuilder.cs`, chạy lại menu.
+
+### Chỉnh
+
+- Số bố cục: đầu `LoadingBuilder.cs`, rồi chạy lại menu.
+- Tốc độ, thời gian, trọng số: Inspector của `LoadingScreenController` (trên `[Canvas_Loading]`), `LoadingBarView` (trên `Bar`), `CapyRunner` (trên `Bar/Capy`). Chỉnh trong scene sẽ mất khi chạy lại menu. Muốn giữ thì đổi giá trị mặc định trong script.
+- Ảnh nền (22/10/2026): `BG_Loading` và `BG_MainMenu` được thay bằng bản 7680×4320, cùng bố cục với bản 1920×1080 cũ nên không phải căn lại gì. Unity nạp ở cỡ tối đa 2048 (Max Size trong import), nên trong game ảnh vẫn rộng 2048px. Muốn nét hơn trên màn 2K/4K thì nâng Max Size lên 4096, đổi lại tốn gấp khoảng 4 lần bộ nhớ.
+- Logo: `Logo.png`, hiện rộng 640px, cao theo tỉ lệ ảnh (273px), cách mép trên 40px, tức y 40–313, nằm gọn trên mái quầy đấu giá của ảnh nền. Rộng 760px thì chữ đè lên mép mái. Đổi logo thì chép đè `Logo.png` rồi chạy lại menu. Đổi cỡ, vị trí ở `LogoWidth` / `LogoTop` đầu `LoadingBuilder.cs`.
+
+### Còn treo
+
+- Chưa chạy thử trong Unity.
+- Các step thật (Addressables, server).

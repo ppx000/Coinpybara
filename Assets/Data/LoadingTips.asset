@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb8ed74a84c3c4f449900b33353806bc, type: 3}
+  m_Name: LoadingTips
+  m_EditorClassIdentifier: 
+  statusLines:
+  - "\u0110ang x\xE1o b\xE0i..."
+  - "\u0110ang \u0111\u1EBFm xu..."
+  - "\u0110ang m\u1EDF phi\xEAn \u0111\u1EA5u gi\xE1..."
+  - "\u0110ang lau b\xF3ng b\u1EA3o v\u1EADt..."
+  - "\u0110ang g\u1ECDt qu\xFDt..."
+  - "\u0110ang \u0111\xE1nh th\u1EE9c capy..."
+  - "\u0110ang l\u1EAFc x\xFAc x\u1EAFc..."
+  - "\u0110ang tung \u0111\u1ED3ng xu..."
+  - "\u0110ang m\xE0i b\xFAa \u0111\u1EA5u gi\xE1..."
+  - "\u0110ang pha n\u01B0\u1EDBc \u1EA5m cho capy..."
+  - "\u0110ang gi\u1EA5u th\u1EBB Huy\u1EC1n B\xED..."
+  - "\u0110ang th\u1ED5i ph\u1ED3ng \u0111\xE1m m\xE2y..."
+  - "\u0110ang in ti\u1EC1n xu m\u1EDBi..."
+  - "\u0110ang d\u1EF1ng s\u1EA1p ch\u1EE3 \u0111en..."
+  tips:
+  - "M\u1EB9o: Tr\u1EA3 gi\xE1 v\xE0o ph\xFAt ch\xF3t c\xF3 th\u1EC3 gi\xFAp b\u1EA1n
+    gi\u1EADt \u0111\u01B0\u1EE3c m\xF3n h\u1EDDi!"
+  - "M\u1EB9o: Gom \u0111\u1EE7 6 b\u1EA3o v\u1EADt l\xE0 th\xE0nh Coinpybara t\u1ED1i
+    th\u01B0\u1EE3ng!"
+  - "M\u1EB9o: \u0110\u1EA7u m\u1ED7i v\xF2ng ai c\u0169ng nh\u1EADn 2 xu, \u0111\u1EEBng
+    vung tay h\u1EBFt s\u1EA1ch nh\xE9!"
+  - "M\u1EB9o: Th\u1EBB Huy\u1EC1n B\xED \xFAp m\u1EB7t khi \u0111\u1EA5u gi\xE1,
+    mua xong m\u1EDBi bi\u1EBFt qu\xE0 hay h\u1ECDa!"
+  - "M\u1EB9o: Th\u1EBB Minigame kh\xF4ng c\u1EA7n \u0111\u1EA5u gi\xE1, c\u1EA3
+    b\xE0n c\xF9ng ch\u01A1i lu\xF4n!"
+  - "M\u1EB9o: M\u1ED7i l\u01B0\u1EE3t tr\u1EA3 gi\xE1 c\xF3 18 gi\xE2y, h\u1EBFt
+    gi\u1EDD l\xE0 t\xEDnh b\u1ECF cu\u1ED9c \u0111\xF3!"
+  - "M\u1EB9o: \u0110ang ng\u1ED3i t\xF9 th\xEC kh\xF4ng \u0111\u01B0\u1EE3c \u0111\u1EA5u
+    gi\xE1, coi ch\u1EEBng th\u1EBB C\u1EA3nh s\xE1t!"
+  - "M\u1EB9o: Ch\u1EE3 \u0111en cho b\u1EA1n b\u1ED1c th\xEAm m\u1ED9t th\u1EBB
+    m\xE0 ch\u1EC9 m\xECnh b\u1EA1n \u0111\u01B0\u1EE3c mua."
+  - "M\u1EB9o: V\u1EADn m\u1EC7nh ra S\u1EA5p th\xEC m\u1ED7i \u0111\u1ED1i th\u1EE7
+    n\u1ED9p 3 xu, ra Ng\u1EEDa th\xEC \u0111i t\xF9!"
+  - "M\u1EB9o: Gi\u1EEF b\u1EA3o v\u1EADt c\u1EA9n th\u1EADn, th\u1EBB C\u01B0\u1EDBp
+    kho b\u1EA1c c\xF3 th\u1EC3 cu\u1ED7m m\u1EA5t \u0111\u1EA5y!"
+  - "M\u1EB9o: Bi\u1EBFt l\xFAc n\xE0o n\xEAn b\u1ECF cu\u1ED9c c\u0169ng l\xE0 m\u1ED9t
+    chi\u1EBFn thu\u1EADt hay!"
+  - "M\u1EB9o: Ch\u01B0a r\xE0nh lu\u1EADt? V\xE0o H\u01B0\u1EDBng d\u1EABn \u0111\u1EC3
+    capy ch\u1EC9 b\xE0i cho nh\xE9!"
+  - "M\u1EB9o: Ho\xE0n th\xE0nh H\u01B0\u1EDBng d\u1EABn \u0111\u1EC3 nh\u1EADn Qu\xFDt
+    v\xE0 m\u1EDF th\xEAm ch\u1EBF \u0111\u1ED9 m\u1EDBi!"
+  - "M\u1EB9o: Capybara hi\u1EC1n v\u1EDBi m\u1ECDi lo\xE0i, nh\u01B0ng l\xEAn s\xE0n
+    \u0111\u1EA5u gi\xE1 th\xEC h\u1EBFt hi\u1EC1n!"
+  - "M\u1EB9o: Capy ng\xE2m n\u01B0\u1EDBc \u1EA5m l\xE0 \u0111ang ngh\u0129 chi\u1EBFn
+    thu\u1EADt, kh\xF4ng ph\u1EA3i l\u01B0\u1EDDi \u0111\xE2u!"

@@ -84,6 +84,14 @@ namespace Coinpybara.Core
 
             Debug.Log($"[TurnManager] Turn of: <b>{activePlayer.playerName}</b> (Round {currentRound})");
 
+            // Màn hướng dẫn có dắt tay: bot không rút bài, lượt nào cũng là của người chơi.
+            if (Tutorial.TutorialManager.ShouldSkipTurn(activePlayer))
+            {
+                Debug.Log($"[TurnManager] Huong dan: bo qua luot cua {activePlayer.playerName}.");
+                NextTurn();
+                return;
+            }
+
             // If player is in jail, they skip turn
             if (activePlayer.IsInJail)
             {
@@ -99,7 +107,8 @@ namespace Coinpybara.Core
         public void NextTurn()
         {
             // Check victory condition first
-            var winner = players.FirstOrDefault(p => p.HasWon());
+            // Ván thường: HasWon() (đủ 6). Màn hướng dẫn có thể đặt mức khác.
+            var winner = players.FirstOrDefault(p => Tutorial.TutorialManager.HasReachedGoal(p));
             if (winner != null)
             {
                 Debug.Log($"<color=green>🏆 [TurnManager] VICTORY! {winner.playerName} has collected all 6 Relics!</color>");

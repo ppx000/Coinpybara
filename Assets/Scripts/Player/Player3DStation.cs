@@ -27,6 +27,10 @@ namespace Coinpybara.Player
         [Tooltip("Kéo 6 GameObject tượng Capybara trong 6 ô khay vào danh sách này (Index 0 = Bảo vật 1, ..., Index 5 = Bảo vật 6)")]
         public List<GameObject> relicStatues = new List<GameObject>();
 
+        [Header("Mo hinh tuong")]
+        [Tooltip("Thu vien mo hinh. Moi bao vat nhan duoc se boc ngau nhien 1 con, khong trung voi cac tuong khac trong khay nay.")]
+        public RelicModelLibrary modelLibrary;
+
         [Header("6 O Khay (tuy chon)")]
         [Tooltip("Keo Renderer cua 6 o khay vao day de o sang len khi nhan bao vat. De trong cung duoc - tuong van hien binh thuong.")]
         public List<Renderer> relicCells = new List<Renderer>();
@@ -34,15 +38,16 @@ namespace Coinpybara.Player
         [Tooltip("Mau o khay khi CHUA co bao vat")]
         public Color cellEmptyColor = new Color(0.20f, 0.17f, 0.13f);
 
-        [Tooltip("Mau o khay khi DA co bao vat")]
-        public Color cellFilledColor = new Color(0.94f, 0.78f, 0.34f);
-
+        // Ô ĐÃ CÓ bảo vật mang màu của chính người chơi (PlayerController.playerColor), còn lúc
+        // vừa trúng ô mới thì loé màu đó pha sáng thêm — không còn ô màu nào phải chỉnh tay.
         [Header("O khay nhap nhay khi tung trung so do")]
-        [Tooltip("Mau loe len khi vua do trung mot bao vat MOI")]
-        public Color cellHitColor = new Color(1.00f, 0.96f, 0.72f);
+        [Tooltip("Pha bao nhieu phan tram trang vao mau nguoi choi khi loe len luc trung o MOI")]
+        [Range(0f, 1f)] public float cellHitWhiten = 0.55f;
 
-        [Tooltip("Mau loe len khi do trung o DA CO roi (hut)")]
-        public Color cellMissColor = new Color(0.85f, 0.35f, 0.32f);
+        // Tên mới (không phải cellMissColor) để bỏ giá trị đỏ cũ đã lưu trong scene — màu đỏ
+        // trùng với người chơi đỏ, nhìn không ra là trúng hay hụt.
+        [Tooltip("Mau loe len khi do trung o DA CO roi (hut) - xam toi de khong lan voi mau nguoi choi nao")]
+        public Color cellMissFlashColor = new Color(0.12f, 0.12f, 0.13f);
 
         [Tooltip("Loe bao lau")]
         public float cellFlashDuration = 0.9f;
@@ -50,10 +55,9 @@ namespace Coinpybara.Player
         [Tooltip("Loe may nhip trong khoang thoi gian tren")]
         public int cellFlashPulses = 3;
 
+        // Tới lượt thì CHỈ khay sáng lên, pha màu của chính người chơi (không còn màu vàng cố định).
+        // Con capy đứng yên màu, không nhấp nháy.
         [Header("Sang len khi toi luot nguoi nay")]
-        [Tooltip("Renderer cua mo hinh nhan vat. De trong = tu tim trong Player Model.")]
-        public Renderer playerModelRenderer;
-
         [Tooltip("Renderer cua thanh khay bao vat. De trong cung duoc.")]
         public Renderer trayRenderer;
 
@@ -61,10 +65,7 @@ namespace Coinpybara.Player
                  "toi luot chi sang len DUNG MOT O, trong rat ky.")]
         public List<Renderer> trayRenderers = new List<Renderer>();
 
-        [Tooltip("Mau pha vao khi toi luot nguoi nay")]
-        public Color activeTurnTint = new Color(1.00f, 0.88f, 0.45f);
-
-        [Tooltip("Pha bao nhieu phan tram mau tren (0 = tat hieu ung sang)")]
+        [Tooltip("Pha bao nhieu phan tram mau nguoi choi vao khay (0 = tat hieu ung sang)")]
         [Range(0f, 1f)] public float activeTurnStrength = 0.55f;
 
         [Tooltip("Nhip tho cua anh sang, 0 = sang deu khong nhap nhay")]
@@ -74,8 +75,45 @@ namespace Coinpybara.Player
         public bool animateOnAcquire = true;
         public float popDuration = 0.35f;
 
+        [Header("Kiem tra hinh anh")]
+        [Tooltip("Bat len thi Play la hien ca 6 tuong ngay (moi con mot mo hinh khac nhau), khong can tung trung. " +
+                 "Chi de xem thu - o khay van sang/toi theo bao vat that. Chon ca 4 station roi tick mot lan cho nhanh.")]
+        public bool previewAllStatues = false;
+
         private PlayerController boundPlayer;
         private List<Vector3> originalScales = new List<Vector3>();
+
+        // Mô hình đang đứng trong từng ô: prefab (để so trùng) và bản sinh ra (để xoá khi mất).
+        private readonly GameObject[] slotModelPrefab = new GameObject[6];
+        private readonly GameObject[] slotModelInstance = new GameObject[6];
+        private readonly List<GameObject> modelsInUse = new List<GameObject>();
+
+        /// <summary>
+        /// Bảo vật đang được chuyển từ tay người này sang người khác (thẻ Cướp kho bạc).
+        /// Người mất ghi mô hình của mình vào đây, người nhận lấy ra dùng nếu khay mình chưa có con đó.
+        /// Chỉ có giá trị trong đúng frame gọi PrepareRelicTransfer — quá frame là coi như bỏ.
+        /// </summary>
+        private struct RelicHandOff
+        {
+            public int fromPlayerId, relic, frame;
+            public GameObject model;
+        }
+        private static RelicHandOff handOff = new RelicHandOff { frame = -1 };
+
+        /// <summary>
+        /// Gọi NGAY TRƯỚC cặp RemoveRelic (người mất) → AddRelic (người nhận), trong cùng một frame,
+        /// để tượng mang nguyên mô hình sang tay người nhận thay vì bốc con mới.
+        /// </summary>
+        public static void PrepareRelicTransfer(int fromPlayerId, int relicNumber1To6)
+        {
+            handOff = new RelicHandOff
+            {
+                fromPlayerId = fromPlayerId,
+                relic = relicNumber1To6,
+                frame = Time.frameCount,
+                model = null
+            };
+        }
 
         private bool isActiveTurn;
         private readonly List<Renderer> highlightRenderers = new List<Renderer>();
@@ -111,7 +149,8 @@ namespace Coinpybara.Player
                 if (relicStatues[i] != null)
                 {
                     originalScales.Add(relicStatues[i].transform.localScale);
-                    relicStatues[i].SetActive(false); // Ban đầu ẩn tất cả các tượng
+                    // Ẩn hết lúc đầu; Bind() mới bật lên (kể cả chế độ xem trước) và gắn mô hình.
+                    relicStatues[i].SetActive(false);
                 }
                 else
                 {
@@ -273,10 +312,14 @@ namespace Coinpybara.Player
             var statue = relicStatues[index];
             if (statue == null) return;
 
-            if (isAcquired)
+            // Mất bảo vật thì trả mô hình lại — và nếu đang bị cướp thì gửi nó sang người cướp.
+            if (!isAcquired) ReleaseModel(index);
+
+            if (isAcquired || previewAllStatues)
             {
+                AssignModel(index, statue);
                 statue.SetActive(true);
-                if (playAnim && gameObject.activeInHierarchy)
+                if (isAcquired && playAnim && gameObject.activeInHierarchy)
                 {
                     StopCoroutine(PopRoutine(statue.transform, originalScales[index]));
                     StartCoroutine(PopRoutine(statue.transform, originalScales[index]));
@@ -293,6 +336,64 @@ namespace Coinpybara.Player
         }
 
         // ============================================================
+        //  MO HINH TUONG
+        // ============================================================
+
+        /// <summary>
+        /// Gắn mô hình cho ô <paramref name="index"/> nếu ô đó chưa có: ưu tiên mô hình vừa được
+        /// chuyển sang (bị cướp), còn không thì bốc ngẫu nhiên một con chưa có trong khay này.
+        /// </summary>
+        private void AssignModel(int index, GameObject statue)
+        {
+            if (slotModelInstance[index] != null || modelLibrary == null) return;
+
+            modelsInUse.Clear();
+            for (int i = 0; i < slotModelPrefab.Length; i++)
+            {
+                if (i != index && slotModelPrefab[i] != null) modelsInUse.Add(slotModelPrefab[i]);
+            }
+
+            var pick = TakeHandOff(index, modelsInUse);
+            if (pick == null) pick = modelLibrary.PickRandom(modelsInUse);
+            if (pick == null) return;
+
+            // Mô hình đứng dưới Hover để ăn theo độ cao, góc nghiêng và vòng xoay của RelicStatueFloat.
+            var hover = statue.GetComponentInChildren<RelicStatueFloat>(true);
+            var mount = (hover != null) ? hover.transform : statue.transform;
+
+            slotModelInstance[index] = Instantiate(pick, mount, false);
+            slotModelPrefab[index] = pick;
+        }
+
+        private void ReleaseModel(int index)
+        {
+            if (handOff.frame == Time.frameCount && handOff.fromPlayerId == targetPlayerId
+                && handOff.relic == index + 1)
+            {
+                handOff.model = slotModelPrefab[index];
+            }
+
+            if (slotModelInstance[index] != null) Destroy(slotModelInstance[index]);
+            slotModelInstance[index] = null;
+            slotModelPrefab[index] = null;
+        }
+
+        /// <summary>
+        /// Lấy mô hình đang được chuyển sang cho đúng bảo vật này. Khay mình đã có con đó rồi thì
+        /// bỏ qua (trả null) để bốc con khác — giữ luật không trùng trong một khay.
+        /// </summary>
+        private GameObject TakeHandOff(int index, List<GameObject> inUse)
+        {
+            if (handOff.frame != Time.frameCount || handOff.relic != index + 1
+                || handOff.fromPlayerId == targetPlayerId || handOff.model == null)
+                return null;
+
+            var model = handOff.model;
+            handOff.model = null;   // chỉ một người được nhận
+            return inUse.Contains(model) ? null : model;
+        }
+
+        // ============================================================
         //  O KHAY BAO VAT
         // ============================================================
 
@@ -303,8 +404,11 @@ namespace Coinpybara.Player
             var cell = relicCells[index];
             if (cell == null) return;
 
-            cell.material.color = isAcquired ? cellFilledColor : cellEmptyColor;
+            cell.material.color = isAcquired ? OwnerColor : cellEmptyColor;
         }
+
+        /// <summary>Màu của người giữ khay này — lấy từ người chơi thật, chưa bind thì từ bảng màu.</summary>
+        private Color OwnerColor => (boundPlayer != null) ? boundPlayer.playerColor : PlayerPalette.Get(targetPlayerId);
 
         /// <summary>
         /// Loé ô ứng với con số vừa tung được. Gọi SAU khi cục xúc xắc đã dừng — nếu không thì
@@ -323,7 +427,7 @@ namespace Coinpybara.Player
         private IEnumerator FlashCellRoutine(int index, bool isNew)
         {
             var cell = relicCells[index];
-            Color flash = isNew ? cellHitColor : cellMissColor;
+            Color flash = isNew ? Color.Lerp(OwnerColor, Color.white, cellHitWhiten) : cellMissFlashColor;
 
             float elapsed = 0f;
             while (elapsed < cellFlashDuration)
@@ -344,7 +448,7 @@ namespace Coinpybara.Player
         private Color RestingCellColor(int index)
         {
             bool filled = boundPlayer != null && boundPlayer.HasRelic(index + 1);
-            return filled ? cellFilledColor : cellEmptyColor;
+            return filled ? OwnerColor : cellEmptyColor;
         }
 
         // ============================================================
@@ -353,19 +457,9 @@ namespace Coinpybara.Player
 
         private void CacheHighlightRenderers()
         {
-            if (playerModelRenderer == null && playerModel != null)
-            {
-                playerModelRenderer = playerModel.GetComponentInChildren<Renderer>();
-            }
-
             highlightRenderers.Clear();
             highlightBaseColors.Clear();
 
-            if (playerModelRenderer != null)
-            {
-                highlightRenderers.Add(playerModelRenderer);
-                highlightBaseColors.Add(playerModelRenderer.material.color);
-            }
             if (trayRenderer != null)
             {
                 highlightRenderers.Add(trayRenderer);
@@ -406,11 +500,12 @@ namespace Coinpybara.Player
 
         private void ApplyHighlight(float t)
         {
+            Color tint = OwnerColor;
             for (int i = 0; i < highlightRenderers.Count; i++)
             {
                 var r = highlightRenderers[i];
                 if (r == null) continue;
-                r.material.color = Color.Lerp(highlightBaseColors[i], activeTurnTint, t);
+                r.material.color = Color.Lerp(highlightBaseColors[i], tint, t);
             }
         }
 

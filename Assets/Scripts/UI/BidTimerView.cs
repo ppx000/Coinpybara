@@ -20,6 +20,9 @@ namespace Coinpybara.UI
         [Tooltip("GameObject cua huy hieu dem nguoc - se duoc bat/tat tu dong")]
         [SerializeField] private GameObject panel;
 
+        /// <summary>Huy hiệu đếm ngược — cho màn hướng dẫn khoanh sáng. Chỉ bật khi đồng hồ đang chạy.</summary>
+        public GameObject Panel => panel;
+
         [Header("Noi dung")]
         [Tooltip("So giay con lai, vd: 8")]
         [SerializeField] private TextMeshProUGUI secondsText;

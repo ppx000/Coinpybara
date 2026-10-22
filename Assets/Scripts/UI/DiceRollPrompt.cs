@@ -46,6 +46,9 @@ namespace Coinpybara.UI
 
         private bool clicked;
 
+        /// <summary>Nút tung — cho màn hướng dẫn khoanh sáng.</summary>
+        public Button RollButton => rollButton;
+
         private void Awake()
         {
             if (Instance == null) Instance = this;
@@ -74,6 +77,8 @@ namespace Coinpybara.UI
         /// </summary>
         public static IEnumerator WaitFor(PlayerController player, string action = "TUNG XÚC XẮC")
         {
+            // Màn hướng dẫn đang hiện lời thoại chờ bấm Tiếp → chưa mời tung vội.
+            if (Tutorial.TutorialManager.IsActive) yield return Tutorial.TutorialManager.WaitIfHeld();
             if (Instance == null) yield break;
             yield return Instance.Run(player, action);
         }
@@ -96,10 +101,15 @@ namespace Coinpybara.UI
             {
                 clicked = false;
                 float left = humanSeconds;
-                while (left > 0f && !clicked)
+
+                // Màn hướng dẫn có dắt tay: chờ người chơi tự bấm, không đếm ngược tự tung.
+                bool untimed = Tutorial.TutorialManager.UntimedDiceRoll;
+                if (untimed && countdownText != null) countdownText.text = string.Empty;
+
+                while ((untimed || left > 0f) && !clicked)
                 {
                     left -= Time.deltaTime;
-                    if (countdownText != null)
+                    if (!untimed && countdownText != null)
                     {
                         countdownText.text = Mathf.CeilToInt(Mathf.Max(0f, left)).ToString();
                         countdownText.color = (left <= urgentThreshold) ? urgentColor : normalColor;

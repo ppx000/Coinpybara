@@ -12,6 +12,8 @@ namespace Coinpybara.UI
         [Header("Player Details")]
         [SerializeField] private TextMeshProUGUI playerNameText;
         [SerializeField] private Image playerAvatarBg;
+        [Tooltip("Anh mat capy, nam de len playerAvatarBg. De trong thi tu tao luc gan nguoi choi.")]
+        [SerializeField] private Image playerAvatar;
         [SerializeField] private TextMeshProUGUI coinCountText;
 
         [Header("Relics Display (6 Slots)")]
@@ -30,6 +32,9 @@ namespace Coinpybara.UI
 
         [Tooltip("Mau avatar khi o tu — mau rieng cua nguoi choi bi rut het thanh xam")]
         [SerializeField] private Color jailAvatarColor = new Color(0.30f, 0.30f, 0.32f, 1f);
+
+        [Tooltip("Nhuom anh mat capy khi o tu")]
+        [SerializeField] private Color jailPortraitTint = new Color(0.45f, 0.45f, 0.47f, 1f);
 
         [Tooltip("Mau chu khi o tu")]
         [SerializeField] private Color jailTextColor = new Color(0.52f, 0.52f, 0.55f);
@@ -73,6 +78,9 @@ namespace Coinpybara.UI
         /// <summary>Id người chơi mà bảng này đang gắn — để TabletopUIManager biết bật viền cho ai.</summary>
         public int BoundPlayerId => (boundPlayer != null) ? boundPlayer.playerId : -1;
 
+        /// <summary>Ô số xu — cho màn hướng dẫn khoanh sáng.</summary>
+        public RectTransform CoinTextRect => (coinCountText != null) ? coinCountText.rectTransform : null;
+
         public void Bind(PlayerController player)
         {
             if (boundPlayer != null)
@@ -86,6 +94,7 @@ namespace Coinpybara.UI
 
             if (playerNameText != null) playerNameText.text = player.playerName;
             if (playerAvatarBg != null) playerAvatarBg.color = player.playerColor;
+            ShowPortrait(PlayerPalette.GetAvatar(player.playerId));
 
             boundPlayer.OnCoinsChanged += UpdateCoins;
             boundPlayer.OnRelicChanged += UpdateRelic;
@@ -192,6 +201,13 @@ namespace Coinpybara.UI
         private static readonly Color NormalPanel  = new Color(0.14f, 0.16f, 0.21f, 0.95f);
         private static readonly Color WarningPanel = new Color(0.22f, 0.18f, 0.12f, 0.95f);
 
+        // Nền có sprite khung thì màu là tint NHÂN vào ảnh: trắng = giữ nguyên khung nâu–vàng.
+        // Dùng màu phẳng ở trên cho khung thì cả viền vàng bị nhuộm thành xanh than.
+        private static readonly Color FrameWarningTint = new Color(1.00f, 0.78f, 0.55f, 1f);
+        private bool HasFrame => slotBackground != null && slotBackground.sprite != null;
+        private Color NormalPanelColor  => HasFrame ? Color.white : NormalPanel;
+        private Color WarningPanelColor => HasFrame ? FrameWarningTint : WarningPanel;
+
         private void UpdateStatus(PlayerController player)
         {
             if (player == null) return;
@@ -216,7 +232,7 @@ namespace Coinpybara.UI
                 statusBadgeText.text = (player.PendingJailRounds > 1)
                     ? $"<color=#FFA500>[SẼ ĐI TÙ {player.PendingJailRounds} VÒNG]</color>"
                     : "<color=#FFA500>[SẼ ĐI TÙ VÒNG SAU]</color>";
-                if (slotBackground != null) slotBackground.color = WarningPanel;
+                if (slotBackground != null) slotBackground.color = WarningPanelColor;
             }
             else if (player.isIncomeFrozenNextRound)
             {
@@ -235,12 +251,36 @@ namespace Coinpybara.UI
             }
         }
 
+        /// <summary>
+        /// Đặt ảnh mặt capy lên ô avatar. Canvas dựng từ bản builder cũ chưa có ô ảnh thì tạo luôn
+        /// một con của playerAvatarBg, phủ kín nó — khỏi phải dựng lại cả Canvas.
+        /// </summary>
+        private void ShowPortrait(Sprite sprite)
+        {
+            if (playerAvatar == null && playerAvatarBg != null && sprite != null)
+            {
+                var go = new GameObject("Portrait", typeof(RectTransform), typeof(Image));
+                var rt = (RectTransform)go.transform;
+                rt.SetParent(playerAvatarBg.transform, false);
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = rt.offsetMax = Vector2.zero;
+                playerAvatar = go.GetComponent<Image>();
+                playerAvatar.raycastTarget = false;
+                playerAvatar.preserveAspect = true;
+            }
+            if (playerAvatar == null) return;
+            playerAvatar.sprite = sprite;
+            playerAvatar.enabled = sprite != null;
+        }
+
         private void SetJailedLook(bool jailed, PlayerController player)
         {
             isJailed = jailed;
 
-            if (slotBackground != null) slotBackground.color = jailed ? jailPanelColor : NormalPanel;
+            if (slotBackground != null) slotBackground.color = jailed ? jailPanelColor : NormalPanelColor;
             if (playerAvatarBg != null) playerAvatarBg.color = jailed ? jailAvatarColor : player.playerColor;
+            if (playerAvatar != null) playerAvatar.color = jailed ? jailPortraitTint : Color.white;
             if (playerNameText != null) playerNameText.color = jailed ? jailTextColor : normalNameColor;
             if (coinCountText != null) coinCountText.color = jailed ? jailTextColor : normalCoinColor;
 

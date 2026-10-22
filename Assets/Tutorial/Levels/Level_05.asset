@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb942587ac6217d49b103849964af5bf, type: 3}
+  m_Name: Level_05
+  m_EditorClassIdentifier: 
+  levelIndex: 5
+  clusterName: "Th\u1EBB C\u01A1 H\u1ED9i"
+  title: "Th\u1EBB C\u01A1 H\u1ED9i (2)"
+  levelType: 1
+  introText: "L\u1EA7n n\xE0y l\xE0 nh\u1EEFng <b>Th\u1EBB C\u01A1 H\u1ED9i \u0111\u1EC3
+    ch\u01A1i x\u1EA5u</b>: b\u1ECF t\xF9 \u0111\u1ED1i th\u1EE7, \u0111\xF3ng b\u0103ng
+    l\u01B0\u01A1ng, c\u01B0\u1EDBp b\u1EA3o v\u1EADt. Ai c\u0169ng c\xF3 s\u1EB5n
+    b\u1EA3o v\u1EADt s\u1ED1 1 v\xE0 2 \u2014 \u0111\u1EC3 th\u1EBB c\u01B0\u1EDBp
+    c\xF3 c\xE1i m\xE0 c\u01B0\u1EDBp.\n\n<b>M\u1EE5c ti\xEAu:</b> ch\u01A1i h\u1EBFt
+    <b>3 l\xE1</b>. Th\u1EED gi\xE0nh l\u1EA5y ch\xFAng v\xE0 d\xF9ng l\xEAn {bot}."
+  botCount: 1
+  startCoins: 10
+  startRelics: 0100000002000000
+  scriptedDeck:
+  - OPP_01
+  - OPP_10
+  - OPP_07
+  skipBotTurns: 0
+  scriptedDice: 
+  scriptedCoins: 
+  botScript: []
+  cardRoles: []
+  steps: []
+  winCondition: 1
+  winRelicCount: 6
+  disableBidTimer: 0
+  reward:
+    quyt: 0
+    unlockItemId: cardback_1
+  unlocksOnWin: []
+  unlockFeaturesAfterLosses: 0

@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Coinpybara.UI;
+using Coinpybara.Player;
 
 namespace Coinpybara.EditorTools
 {
@@ -27,6 +28,15 @@ namespace Coinpybara.EditorTools
         private static readonly Color ColGold   = new Color(0.910f, 0.769f, 0.353f);
         private static readonly Color ColDark   = new Color(0.071f, 0.063f, 0.043f, 0.82f);
         private static readonly Color ColDim    = new Color(0f, 0f, 0f, 0.72f);
+        private static readonly Color ColBtnInk = new Color(0.15f, 0.12f, 0.06f);
+        private static readonly Color ColGray   = new Color(0.42f, 0.40f, 0.36f);
+
+        // Khung 9-slice lấy từ arrow_plus, đã đổi ruột tím sang nâu cho hợp tông vàng–tối.
+        // Thiếu file nào thì phần đó quay về ô màu phẳng như cũ.
+        private const string FrameDir = "Assets/Sprites/UI/Frames/";
+        // Pixels Per Unit Multiplier: số càng lớn viền càng mảnh. Chỉnh ở đây chứ không sửa border.
+        private const float PanelPPU = 1.5f, PillPPU = 2.3f, ButtonPPU = 1.7f;
+        private static Sprite _framePanel, _frameGlow, _framePill, _btnGold, _btnGray;
 
         private struct SeatUI
         {
@@ -38,10 +48,10 @@ namespace Coinpybara.EditorTools
 
         private static readonly SeatUI[] Seats =
         {
-            new SeatUI { panel="Panel_Ban",      name="Bạn",      id=0, anchor=new Vector2(0,0), color=new Color(0.910f,0.706f,0.369f) },
-            new SeatUI { panel="Panel_BotTrai",  name="Bot Trái", id=1, anchor=new Vector2(0,1), color=new Color(0.769f,0.545f,0.847f) },
-            new SeatUI { panel="Panel_BotTren",  name="Bot Trên", id=2, anchor=new Vector2(1,1), color=new Color(0.435f,0.761f,0.690f) },
-            new SeatUI { panel="Panel_BotPhai",  name="Bot Phải", id=3, anchor=new Vector2(1,0), color=new Color(0.914f,0.561f,0.463f) },
+            new SeatUI { panel="Panel_Ban",      name="Bạn",      id=0, anchor=new Vector2(0,0), color=PlayerPalette.Get(0) },
+            new SeatUI { panel="Panel_BotTrai",  name="Bot Trái", id=1, anchor=new Vector2(0,1), color=PlayerPalette.Get(1) },
+            new SeatUI { panel="Panel_BotTren",  name="Bot Trên", id=2, anchor=new Vector2(1,1), color=PlayerPalette.Get(2) },
+            new SeatUI { panel="Panel_BotPhai",  name="Bot Phải", id=3, anchor=new Vector2(1,0), color=PlayerPalette.Get(3) },
         };
 
         // ============================================================
@@ -62,6 +72,7 @@ namespace Coinpybara.EditorTools
             if (old != null) Undo.DestroyObjectImmediate(old);
 
             EnsureEventSystem();
+            LoadFrames();
             var canvas = MakeCanvas();
 
             var slots = new List<PlayerSlotUI>();
@@ -110,6 +121,47 @@ namespace Coinpybara.EditorTools
             Undo.RegisterCreatedObjectUndo(g, "Tạo EventSystem");
         }
 
+        private static void LoadFrames()
+        {
+            // border = (trái, dưới, phải, trên) tính bằng pixel ảnh
+            _framePanel = LoadFrame("Frame_Panel.png", new Vector4(60, 60, 60, 68));
+            _frameGlow  = LoadFrame("Frame_Glow.png",  new Vector4(60, 60, 60, 68));
+            _framePill  = LoadFrame("Frame_Pill.png",  new Vector4(54, 50, 54, 50));
+            _btnGold    = LoadFrame("Button_Gold.png", new Vector4(48, 52, 48, 52));
+            _btnGray    = LoadFrame("Button_Gray.png", new Vector4(48, 52, 48, 52));
+        }
+
+        private static Sprite LoadFrame(string file, Vector4 border)
+        {
+            string path = FrameDir + file;
+            var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (ti == null)
+            {
+                Debug.LogWarning($"[CanvasBuilder] Không thấy {path} — phần này dùng ô màu phẳng.");
+                return null;
+            }
+            if (ti.textureType != TextureImporterType.Sprite || ti.spriteBorder != border || ti.mipmapEnabled)
+            {
+                ti.textureType = TextureImporterType.Sprite;
+                ti.spriteImportMode = SpriteImportMode.Single;
+                ti.alphaIsTransparency = true;
+                ti.mipmapEnabled = false;
+                ti.spriteBorder = border;
+                ti.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+        /// <summary>Gắn khung 9-slice vào Image. Không có sprite thì giữ nguyên ô màu phẳng.</summary>
+        private static bool Skin(Image img, Sprite frame, float ppu)
+        {
+            if (frame == null) return false;
+            img.sprite = frame;
+            img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = ppu;
+            return true;
+        }
+
         private static RectTransform MakeCanvas()
         {
             var g = new GameObject(CanvasName, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -141,23 +193,35 @@ namespace Coinpybara.EditorTools
             var panel = MakeRect(canvas, s.panel, s.anchor, s.anchor, s.anchor,
                                  new Vector2(px, py), new Vector2(PanelW, PanelH));
 
+            // Viền sáng dùng bóng cùng hình với khung, để bo góc khớp nhau.
             var glow = MakeImage(panel, "TurnGlow", new Vector2(0.5f, 0.5f), Vector2.zero,
                                  new Vector2(PanelW + 12, PanelH + 12), Fade(s.color, 0.65f));
+            Skin(glow, _frameGlow, PanelPPU);
             glow.gameObject.SetActive(false);
 
+            // Có khung thì màu là tint nhân vào ảnh — trắng là giữ nguyên. PlayerSlotUI cũng theo quy ước này.
             var bg = MakeImage(panel, "PanelBg", new Vector2(0.5f, 0.5f), Vector2.zero,
                                new Vector2(PanelW, PanelH), ColDark);
+            bool framed = Skin(bg, _framePanel, PanelPPU);
+            if (framed) bg.color = Color.white;
 
-            // Avatar luôn nằm về phía mép màn hình.
-            const float AvatarSize = 85f;
-            float ax = flip ? -50f : 50f;
+            // Avatar luôn nằm về phía mép màn hình. Có khung thì dời vào trong cho khỏi đè viền vàng.
+            float avatarSize = framed ? 78f : 85f;
+            float inset = framed ? 60f : 50f;
+            float ax = flip ? -inset : inset;
             var avatarAnchor = new Vector2(flip ? 1f : 0f, 0.5f);
             var avatar = MakeImage(panel, "Avatar", avatarAnchor, new Vector2(ax, 0),
-                                   new Vector2(AvatarSize, AvatarSize), s.color);
+                                   new Vector2(avatarSize, avatarSize), s.color);
+            // Ảnh mặt capy đè lên ô màu; sprite gắn lúc chơi theo id người chơi (PlayerPalette.GetAvatar).
+            var portrait = MakeImage(avatar, "Portrait", new Vector2(0.5f, 0.5f), Vector2.zero,
+                                     new Vector2(avatarSize, avatarSize), Color.white);
+            portrait.preserveAspect = true;
+            portrait.raycastTarget = false;
+            portrait.enabled = false;
 
             // Chữ neo theo CẠNH của nó (pivot 0 hoặc 1) chứ không phải tâm — nếu để pivot giữa
             // thì ô chữ rộng 235 sẽ thò ngược lại và đè lên avatar.
-            float textEdge = 105f;                       // avatar hết ở 92.5, chừa 12.5 khoảng thở
+            float textEdge = 105f;                       // avatar hết ở 92.5 (có khung: 99), còn lại là khoảng thở
             float textW = PanelW - textEdge - 16f;       // 235
             var textPivot = new Vector2(flip ? 1f : 0f, 0.5f);
             var align = flip ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
@@ -174,10 +238,13 @@ namespace Coinpybara.EditorTools
             so.FindProperty("playerNameText").objectReferenceValue = nameT;
             so.FindProperty("coinCountText").objectReferenceValue = coinT;
             so.FindProperty("playerAvatarBg").objectReferenceValue = avatar;
+            so.FindProperty("playerAvatar").objectReferenceValue = portrait;
             // slotBackground = NỀN bảng (đổi màu theo tù/buff), turnHighlight = VIỀN SÁNG theo lượt.
             // Nối nhầm hai cái này thì màu trạng thái sẽ sơn đè lên viền sáng.
             so.FindProperty("slotBackground").objectReferenceValue = bg;
             so.FindProperty("turnHighlight").objectReferenceValue = glow.gameObject;
+            // Màu tù là tint nhân vào khung: giá trị mặc định (gần đen) sẽ biến cả khung thành cục đen.
+            if (framed) so.FindProperty("jailPanelColor").colorValue = new Color(0.55f, 0.55f, 0.58f, 1f);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             nameT.text = s.name;
@@ -190,16 +257,21 @@ namespace Coinpybara.EditorTools
 
         private class AuctionRefs
         {
-            public GameObject panel;
-            public TextMeshProUGUI curBid, highest, turn, bidLabel, passLabel;
+            public GameObject panel, controls;
+            public TextMeshProUGUI curBid, highest, turn, bidLabel, passLabel, sliderValue;
             public Button bid, pass;
+            public Slider slider;
+            public RectTransform lockedZone;
         }
+
+        /// <summary>Cao thanh đấu giá: thông tin ở trên, cụm điều khiển (thanh kéo + 2 nút) ở dưới.</summary>
+        private const float AuctionBarHeight = 220f;
 
         private static AuctionRefs BuildAuctionBar(RectTransform canvas)
         {
             var r = new AuctionRefs();
             var bar = MakeRect(canvas, "AuctionBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                               new Vector2(0.5f, 0f), new Vector2(0, 20), new Vector2(660, 170));
+                               new Vector2(0.5f, 0f), new Vector2(0, 20), new Vector2(660, AuctionBarHeight));
             r.panel = bar.gameObject;
 
             r.turn = MakeText(bar, "CurBidderTurnText", new Vector2(0.5f, 1f), new Vector2(0, -16),
@@ -208,30 +280,111 @@ namespace Coinpybara.EditorTools
 
             var pill = MakeImage(bar, "BidInfoPill", new Vector2(0.5f, 1f), new Vector2(0, -56),
                                  new Vector2(420, 44), new Color(0, 0, 0, 0.55f));
+            if (Skin(pill, _framePill, PillPPU)) pill.color = Color.white;
             r.curBid  = MakeText(pill, "CurrentBidText", new Vector2(0f, 0.5f), new Vector2(120, 0),
                                  new Vector2(230, 34), 26, FontStyles.Bold, ColGold, TextAlignmentOptions.Left);
             r.highest = MakeText(pill, "HighestBidderText", new Vector2(1f, 0.5f), new Vector2(-120, 0),
                                  new Vector2(230, 34), 22, FontStyles.Normal, ColInk, TextAlignmentOptions.Right);
 
-            var row = MakeRect(bar, "ButtonRow", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            // Cụm điều khiển của người chơi — TabletopUIManager chỉ bật nó khi tới lượt bạn.
+            var controls = MakeRect(bar, "BidControls", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                                    new Vector2(0.5f, 0f), Vector2.zero, new Vector2(620, 140));
+            r.controls = controls.gameObject;
+
+            BuildBidSlider(controls, r);
+
+            var row = MakeRect(controls, "ButtonRow", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
                                new Vector2(0.5f, 0f), new Vector2(0, 14), new Vector2(560, 74));
             var hl = Undo.AddComponent<HorizontalLayoutGroup>(row.gameObject);
             hl.spacing = 24; hl.childAlignment = TextAnchor.MiddleCenter;
             hl.childControlWidth = false; hl.childControlHeight = false;
             hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
 
-            r.bid  = MakeButton(row, "BidButton",  "ĐẶT GIÁ", ColGold, new Color(0.15f, 0.12f, 0.06f), out r.bidLabel);
-            r.pass = MakeButton(row, "PassButton", "BỎ CUỘC", new Color(0.42f, 0.40f, 0.36f), ColInk, out r.passLabel);
+            r.bid  = MakeButton(row, "BidButton",  "ĐẶT GIÁ", true,  out r.bidLabel);
+            r.pass = MakeButton(row, "PassButton", "BỎ CUỘC", false, out r.passLabel);
+
+            r.controls.SetActive(false);
             return r;
         }
 
+        /// <summary>
+        /// Thanh kéo chọn mức giá (mỗi nấc 1 xu) + chữ "+N xu" bên phải. Dựng bằng DefaultControls
+        /// với sprite có sẵn của Unity, nên núm kéo tròn thật chứ không phải ô vuông.
+        /// </summary>
+        private static void BuildBidSlider(RectTransform controls, AuctionRefs r)
+        {
+            var sliderRow = MakeRect(controls, "BidSliderRow", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                                     new Vector2(0.5f, 0.5f), new Vector2(0, 112), new Vector2(560, 36));
+
+            var res = new DefaultControls.Resources
+            {
+                standard   = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd"),
+                background = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd"),
+                knob       = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd"),
+            };
+            var go = DefaultControls.CreateSlider(res);
+            go.name = "BidSlider";
+            Undo.RegisterCreatedObjectUndo(go, "Tạo BidSlider");
+
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(sliderRow, false);
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(410, 26);
+
+            var bg = go.transform.Find("Background")?.GetComponent<Image>();
+            if (bg != null) bg.color = new Color(0f, 0f, 0f, 0.55f);
+            var fill = go.transform.Find("Fill Area/Fill")?.GetComponent<Image>();
+            if (fill != null) fill.color = ColGold;
+            var knob = go.transform.Find("Handle Slide Area/Handle")?.GetComponent<Image>();
+            if (knob != null) knob.color = Color.white;
+
+            // Đoạn xám từ 0 tới giá hiện tại — phần không được chọn. Nằm TRONG Fill Area, đứng
+            // sau Fill, nên cùng hệ toạ độ với phần tô vàng và vẽ đè lên nó: phần vàng còn lộ ra
+            // chính là số xu đặt THÊM. TabletopUIManager kéo anchorMax.x mỗi lượt.
+            if (fill != null)
+            {
+                var lockedImg = MakeImage((RectTransform)fill.transform.parent, "LockedZone",
+                                          Vector2.zero, Vector2.zero, Vector2.zero, new Color(0.38f, 0.37f, 0.35f, 1f));
+                var lz = lockedImg.rectTransform;
+                lz.anchorMin = Vector2.zero;
+                lz.anchorMax = new Vector2(0.4f, 1f);
+                // Pivot, vị trí và đệm ngang lấy y hệt Fill, thì hai mép trái khớp nhau đúng pixel.
+                lz.pivot = fill.rectTransform.pivot;
+                lz.anchoredPosition = fill.rectTransform.anchoredPosition;
+                lz.sizeDelta = fill.rectTransform.sizeDelta;
+                lockedImg.sprite = fill.sprite;
+                lockedImg.type = fill.type;
+                lockedImg.raycastTarget = false;
+                lz.SetSiblingIndex(fill.transform.GetSiblingIndex() + 1);
+                r.lockedZone = lz;
+            }
+
+            var slider = go.GetComponent<Slider>();
+            slider.wholeNumbers = true;
+            // Thanh vẽ theo cả túi tiền (0 → số xu); giá trị thật do TabletopUIManager đặt mỗi lượt.
+            slider.minValue = 0;
+            slider.maxValue = 10;
+            slider.value = 5;
+            r.slider = slider;
+
+            r.sliderValue = MakeText(sliderRow, "BidSliderValueText", new Vector2(1f, 0.5f), Vector2.zero,
+                                     new Vector2(130, 34), 26, FontStyles.Bold, ColGold,
+                                     TextAlignmentOptions.Right, new Vector2(1f, 0.5f));
+            r.sliderValue.text = "+1 xu";
+            Outline(r.sliderValue);   // nằm thẳng trên gờ cát, không có hộp nền
+        }
+
+        /// <summary>primary = nút vàng chữ nâu (hành động chính), còn lại là nút xám chữ kem.</summary>
         private static Button MakeButton(RectTransform parent, string name, string label,
-                                         Color bg, Color fg, out TextMeshProUGUI labelText)
+                                         bool primary, out TextMeshProUGUI labelText)
         {
             var rt = MakeRect(parent, name, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                               new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(240, 68));
             var img = Undo.AddComponent<Image>(rt.gameObject);
-            img.color = bg;
+            img.color = primary ? ColGold : ColGray;
+            if (Skin(img, primary ? _btnGold : _btnGray, ButtonPPU)) img.color = Color.white;
+            Color fg = primary ? ColBtnInk : ColInk;
             var btn = Undo.AddComponent<Button>(rt.gameObject);
             btn.targetGraphic = img;
 
@@ -250,8 +403,9 @@ namespace Coinpybara.EditorTools
             // Chỉ là CHỮ SỐ, không vòng không hộp. Image trong uGUI mà không gán sprite thì
             // Unity vẽ ra hình vuông — "vòng tròn" đếm ngược sẽ thành một cục vuông xoay vòng.
             // Muốn có vòng thật thì phải có sprite hình khuyên rồi mới dùng Filled/Radial360.
+            // Ngay trên đỉnh thanh đấu giá (đáy 20 + cao AuctionBarHeight) — thanh cao thêm thì số đếm lên theo.
             var badge = MakeRect(canvas, "BidTimerBadge", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                                 new Vector2(0.5f, 0f), new Vector2(0, 208), new Vector2(240, 80));
+                                 new Vector2(0.5f, 0f), new Vector2(0, 20 + AuctionBarHeight + 18), new Vector2(240, 80));
 
             var secs = MakeText(badge, "SecondsText", new Vector2(0.5f, 0.5f), Vector2.zero,
                                 new Vector2(240, 80), 60, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
@@ -434,8 +588,7 @@ namespace Coinpybara.EditorTools
                       new Color(0, 0, 0, 0.82f));
             var winner = MakeText(p, "WinnerText", new Vector2(0.5f, 0.5f), new Vector2(0, 60),
                                   new Vector2(1200, 120), 64, FontStyles.Bold, ColGold, TextAlignmentOptions.Center);
-            var restart = MakeButton(p, "RestartButton", "CHƠI LẠI", ColGold,
-                                     new Color(0.15f, 0.12f, 0.06f), out _);
+            var restart = MakeButton(p, "RestartButton", "CHƠI LẠI", true, out _);
             var rrt = (RectTransform)restart.transform;
             rrt.anchorMin = rrt.anchorMax = rrt.pivot = new Vector2(0.5f, 0.5f);
             rrt.anchoredPosition = new Vector2(0, -90);
@@ -466,6 +619,10 @@ namespace Coinpybara.EditorTools
             so.FindProperty("passButton").objectReferenceValue = a.pass;
             so.FindProperty("bidButtonText").objectReferenceValue = a.bidLabel;
             so.FindProperty("passButtonText").objectReferenceValue = a.passLabel;
+            so.FindProperty("bidControls").objectReferenceValue = a.controls;
+            so.FindProperty("bidSlider").objectReferenceValue = a.slider;
+            so.FindProperty("bidSliderValueText").objectReferenceValue = a.sliderValue;
+            so.FindProperty("bidSliderLockedZone").objectReferenceValue = a.lockedZone;
             so.FindProperty("victoryPanel").objectReferenceValue = v.panel;
             so.FindProperty("winnerText").objectReferenceValue = v.winner;
             so.FindProperty("restartButton").objectReferenceValue = v.restart;
@@ -497,8 +654,7 @@ namespace Coinpybara.EditorTools
                                  new Vector2(200, 60), 48, FontStyles.Bold, ColGold, TextAlignmentOptions.Center);
             Outline(count, 0.3f);
 
-            var btn = MakeButton(p, "RollButton", "TUNG XÚC XẮC", ColGold,
-                                 new Color(0.15f, 0.12f, 0.06f), out var btnLabel);
+            var btn = MakeButton(p, "RollButton", "TUNG XÚC XẮC", true, out var btnLabel);
             var brt = (RectTransform)btn.transform;
             brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 0f);
             brt.anchoredPosition = new Vector2(0, 16);
@@ -557,14 +713,12 @@ namespace Coinpybara.EditorTools
                                  new Vector2(200, 56), 44, FontStyles.Bold, ColGold, TextAlignmentOptions.Center);
             Outline(count, 0.3f);
 
-            var buy = MakeButton(p, "OfferBuyButton", "MUA", ColGold, new Color(0.15f, 0.12f, 0.06f),
-                                 out var buyLabel);
+            var buy = MakeButton(p, "OfferBuyButton", "MUA", true, out var buyLabel);
             var brt = (RectTransform)buy.transform;
             brt.anchoredPosition = new Vector2(-150, -372);
             brt.sizeDelta = new Vector2(280, 74);
 
-            var skip = MakeButton(p, "OfferSkipButton", "BỎ QUA", new Color(0.42f, 0.40f, 0.36f), ColInk,
-                                  out _);
+            var skip = MakeButton(p, "OfferSkipButton", "BỎ QUA", false, out _);
             var srt = (RectTransform)skip.transform;
             srt.anchoredPosition = new Vector2(150, -372);
             srt.sizeDelta = new Vector2(280, 74);
@@ -601,7 +755,9 @@ namespace Coinpybara.EditorTools
         {
             // Lề phải rộng ~394px vẫn đang bỏ trống. Ô này cao 520 nên nằm gọn giữa hai bảng
             // góc phải (mỗi bảng cao 125, cách mép 26) mà không chạm vào cái nào.
-            const float LogW = 380f, LogH = 520f, Pad = 14f, TitleH = 34f;
+            const float LogW = 380f, LogH = 520f, TitleH = 34f;
+            // Có khung thì lề trong rộng hơn, chữ và thanh cuộn mới nằm trong viền vàng.
+            float Pad = _framePanel != null ? 26f : 14f;
 
             var p = MakeRect(canvas, "ChatLogPanel", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                              new Vector2(1f, 0.5f), new Vector2(-PanelMargin, 0), new Vector2(LogW, LogH));
@@ -610,6 +766,7 @@ namespace Coinpybara.EditorTools
             // nền này — sự kiện kéo nổi bọt lên panel. Nền trong suốt là không kéo được.
             var bg = MakeImage(p, "ChatLogBg", new Vector2(0.5f, 0.5f), Vector2.zero,
                                new Vector2(LogW, LogH), new Color(0.06f, 0.055f, 0.04f, 0.88f));
+            if (Skin(bg, _framePanel, PanelPPU)) bg.color = Color.white;
             bg.raycastTarget = true;
 
             var title = MakeText(p, "ChatLogTitle", new Vector2(0f, 1f), new Vector2(Pad, -Pad),
@@ -726,7 +883,7 @@ namespace Coinpybara.EditorTools
         /// Scene đã lưu sẵn giá trị cũ cho các field serialize, nên sửa mặc định trong code là
         /// KHÔNG ăn vào scene. Phải ghi đè bằng SerializedObject thì mới có tác dụng.
         /// </summary>
-        [MenuItem("Coinpybara/Áp dụng nhịp độ ván đấu", false, 12)]
+        [MenuItem("Coinpybara/Công cụ lẻ/Áp dụng nhịp độ ván đấu", false, 102)]
         internal static void ApplyPacing()
         {
             var auction = Object.FindObjectOfType<Coinpybara.Auction.AuctionManager>();

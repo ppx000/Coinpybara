@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb942587ac6217d49b103849964af5bf, type: 3}
+  m_Name: Level_07
+  m_EditorClassIdentifier: 
+  levelIndex: 7
+  clusterName: "Huy\u1EC1n B\xED"
+  title: "Th\u1EBB Huy\u1EC1n B\xED (2)"
+  levelType: 1
+  introText: "Kh\xF4ng ph\u1EA3i l\xE1 Huy\u1EC1n B\xED n\xE0o c\u0169ng l\xE0 qu\xE0!
+    C\xF3 l\xE1 h\u1EA1i ch\xEDnh ng\u01B0\u1EDDi mua, c\xF3 l\xE1 ph\xE1 c\u1EA3
+    b\xE0n. Ai c\u0169ng c\xF3 s\u1EB5n b\u1EA3o v\u1EADt s\u1ED1 1 v\xE0 2.\n\n<b>M\u1EE5c
+    ti\xEAu:</b> ch\u01A1i h\u1EBFt <b>3 l\xE1 \xFAp</b>. C\xE2n nh\u1EAFc: c\xF3
+    \u0111\xE1ng tr\u1EA3 nhi\u1EC1u cho m\u1ED9t l\xE1 ch\u01B0a bi\u1EBFt m\u1EB7t?"
+  botCount: 1
+  startCoins: 10
+  startRelics: 0100000002000000
+  scriptedDeck:
+  - MYS_01
+  - MYS_09
+  - MYS_07
+  skipBotTurns: 0
+  scriptedDice: 
+  scriptedCoins: 
+  botScript: []
+  cardRoles: []
+  steps: []
+  winCondition: 1
+  winRelicCount: 6
+  disableBidTimer: 0
+  reward:
+    quyt: 0
+    unlockItemId: capy_new_1
+  unlocksOnWin: []
+  unlockFeaturesAfterLosses: 0

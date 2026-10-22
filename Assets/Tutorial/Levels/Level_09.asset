@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb942587ac6217d49b103849964af5bf, type: 3}
+  m_Name: Level_09
+  m_EditorClassIdentifier: 
+  levelIndex: 9
+  clusterName: Minigame
+  title: Minigame (2)
+  levelType: 1
+  introText: "Minigame c\xF3 th\u1EC3 cho b\u1EA1n b\u1EA3o v\u1EADt \u2014 ho\u1EB7c
+    l\u1EA5y s\u1EA1ch t\xFAi xu. M\xE0n n\xE0y m\u1EDF \u0111\u1EA7u b\u1EB1ng m\u1ED9t
+    l\xE1 B\u1EA3o V\u1EADt \u0111\u1EC3 tranh nhau, sau \u0111\xF3 l\xE0 2 minigame
+    nhi\u1EC1u r\u1EE7i ro.\n\n<b>M\u1EE5c ti\xEAu:</b> ch\u01A1i h\u1EBFt <b>3 l\xE1</b>.
+    Ngh\u0129 xem n\xEAn ti\xEAu xu v\xE0o l\xE1 B\u1EA3o V\u1EADt hay gi\u1EEF l\u1EA1i."
+  botCount: 1
+  startCoins: 10
+  startRelics: 
+  scriptedDeck:
+  - ART_02
+  - MINI_06
+  - MINI_07
+  skipBotTurns: 0
+  scriptedDice: 
+  scriptedCoins: 
+  botScript: []
+  cardRoles: []
+  steps: []
+  winCondition: 1
+  winRelicCount: 6
+  disableBidTimer: 0
+  reward:
+    quyt: 300
+    unlockItemId: 
+  unlocksOnWin: []
+  unlockFeaturesAfterLosses: 0
