@@ -112,23 +112,9 @@ namespace Coinpybara.EditorTools
             string name = string.IsNullOrEmpty(catalog.menuScene) ? "MainMenu" : catalog.menuScene;
             string path = $"Assets/Scenes/{name}.unity";
 
-            // Scene màn hình chính đang mở chung với scene khác: tự đóng, dựng lại, rồi mở lại như cũ.
-            var opened = SceneManager.GetSceneByPath(path);
-            bool reopen = false, reopenSingle = false;
-            if (opened.isLoaded)
-            {
-                if (opened.isDirty && !EditorSceneManager.SaveModifiedScenesIfUserWantsTo(new[] { opened }))
-                    return path;   // bấm Huỷ ở hộp hỏi lưu
-                reopen = true;
-                // Unity không cho đóng scene cuối cùng → chuyển tạm sang một scene trống.
-                reopenSingle = SceneManager.sceneCount <= 1;
-                if (reopenSingle) EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-                else EditorSceneManager.CloseScene(opened, true);
-            }
-
-            var previousActive = SceneManager.GetActiveScene();
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
-            SceneManager.SetActiveScene(scene);   // RenderSettings (ánh sáng môi trường) ghi vào scene đang active
+            var rebuild = SceneRebuild.Begin(path);
+            if (rebuild == null) return path;   // bấm Huỷ ở hộp hỏi lưu
+            var scene = rebuild.Scene;
 
             var cam = BuildCamera(scene);
             BuildStage(scene);
@@ -141,11 +127,8 @@ namespace Coinpybara.EditorTools
             SceneManager.MoveGameObjectToScene(root.gameObject, scene);
             BuildMenuUI(root, catalog);
 
-            EditorSceneManager.SaveScene(scene, path);
-            if (previousActive.IsValid() && previousActive.isLoaded) SceneManager.SetActiveScene(previousActive);
-            EditorSceneManager.CloseScene(scene, true);
+            rebuild.End();
             AssetDatabase.Refresh();
-            if (reopen) EditorSceneManager.OpenScene(path, reopenSingle ? OpenSceneMode.Single : OpenSceneMode.Additive);
             return path;
         }
 

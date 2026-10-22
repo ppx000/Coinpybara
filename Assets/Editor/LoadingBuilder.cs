@@ -72,26 +72,13 @@ namespace Coinpybara.EditorTools
             if (!File.Exists(ArtDir + "BG_Loading.png"))
                 Debug.LogWarning($"[{Who}] Không thấy ảnh trong {ArtDir} — màn Loading dựng bằng ô màu thay.");
 
-            // Scene Loading đang mở chung với scene khác: tự đóng, dựng lại, rồi mở lại như cũ.
-            var opened = SceneManager.GetSceneByPath(ScenePath);
-            bool reopen = false, reopenSingle = false;
-            if (opened.isLoaded)
-            {
-                if (opened.isDirty && !EditorSceneManager.SaveModifiedScenesIfUserWantsTo(new[] { opened }))
-                    return ScenePath;   // bấm Huỷ ở hộp hỏi lưu
-                reopen = true;
-                reopenSingle = SceneManager.sceneCount <= 1;
-                if (reopenSingle) EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-                else EditorSceneManager.CloseScene(opened, true);
-            }
-
             var font = LoadFont(Who);
             var outline = MainMenuBuilder.GetOrCreateOutlineMaterial(font);
             var texts = EnsureTexts();
 
-            var previousActive = SceneManager.GetActiveScene();
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
-            SceneManager.SetActiveScene(scene);
+            var rebuild = SceneRebuild.Begin(ScenePath);
+            if (rebuild == null) return ScenePath;   // bấm Huỷ ở hộp hỏi lưu
+            var scene = rebuild.Scene;
 
             // Canvas Overlay không cần máy quay, nhưng thiếu máy quay thì Game view báo "No cameras rendering".
             var camGo = new GameObject("Main Camera", typeof(Camera));
@@ -109,11 +96,8 @@ namespace Coinpybara.EditorTools
 
             BuildUI(root, font, outline, texts, nextScene);
 
-            EditorSceneManager.SaveScene(scene, ScenePath);
-            if (previousActive.IsValid() && previousActive.isLoaded) SceneManager.SetActiveScene(previousActive);
-            EditorSceneManager.CloseScene(scene, true);
+            rebuild.End();
             AssetDatabase.Refresh();
-            if (reopen) EditorSceneManager.OpenScene(ScenePath, reopenSingle ? OpenSceneMode.Single : OpenSceneMode.Additive);
             return ScenePath;
         }
 
