@@ -42,7 +42,9 @@ namespace Coinpybara.Menu
             if (text.Length == 0) return;
             AddLine(playerName, text);
             input.text = string.Empty;
-            input.ActivateInputField();   // gửi xong vẫn gõ tiếp được, khỏi bấm lại vào ô
+            // PC: gửi xong vẫn gõ tiếp được, khỏi bấm lại vào ô.
+            // Điện thoại: bàn phím ảo tự đóng khi gửi, kích hoạt lại thì nó bật lên lần nữa → để đóng hẳn.
+            if (!TouchScreenKeyboard.isSupported) input.ActivateInputField();
         }
 
         /// <summary>Thêm một tin vào hộp. Nội dung người gõ không được hiểu là thẻ rich text.</summary>
