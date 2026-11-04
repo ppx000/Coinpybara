@@ -42,7 +42,24 @@ namespace Coinpybara.Tutorial
         public static bool IsLevelCompleted(int levelIndex) => ReadSet(KeyCompleted).Contains(levelIndex.ToString());
 
         /// <summary>Màn 1 luôn mở; màn sau mở khi màn trước đã xong.</summary>
-        public static bool IsLevelUnlocked(int levelIndex) => levelIndex <= 1 || IsLevelCompleted(levelIndex - 1);
+        public static bool IsLevelUnlocked(int levelIndex) =>
+            levelIndex <= 1 || IsLevelCompleted(levelIndex - 1) || EditorUnlockAll;
+
+#if UNITY_EDITOR
+        private const string KeyEditorUnlockAll = Prefix + "editor.unlockAllLevels";
+
+        /// <summary>
+        /// Chỉ có trong Editor (menu Coinpybara ▸ Công cụ lẻ ▸ Mở khoá mọi màn Hướng dẫn): mở mọi màn để
+        /// chơi thử mà KHÔNG đánh dấu màn nào đã xong, nên thưởng lần đầu vẫn phát như thường.
+        /// </summary>
+        public static bool EditorUnlockAll
+        {
+            get => PlayerPrefs.GetInt(KeyEditorUnlockAll, 0) == 1;
+            set { PlayerPrefs.SetInt(KeyEditorUnlockAll, value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+#else
+        private const bool EditorUnlockAll = false;
+#endif
 
         /// <summary>Đánh dấu đã xong. true = LẦN ĐẦU hoàn thành → được phát thưởng.</summary>
         public static bool MarkLevelCompleted(int levelIndex) => AddToSet(KeyCompleted, levelIndex.ToString());
@@ -103,6 +120,9 @@ namespace Coinpybara.Tutorial
             PlayerPrefs.DeleteKey(KeyItems);
             PlayerPrefs.DeleteKey(KeyFeatures);
             for (int i = 1; i <= maxLevel; i++) PlayerPrefs.DeleteKey(KeyLossPrefix + i);
+#if UNITY_EDITOR
+            PlayerPrefs.DeleteKey(KeyEditorUnlockAll);
+#endif
             PlayerPrefs.Save();
         }
 

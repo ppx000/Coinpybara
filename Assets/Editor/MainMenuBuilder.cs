@@ -102,6 +102,25 @@ namespace Coinpybara.EditorTools
             Debug.Log("[MainMenuBuilder] Đã xoá tiến trình — màn 1 mở, các màn sau khoá lại.");
         }
 
+        private const string UnlockAllMenu = "Coinpybara/Công cụ lẻ/Mở khoá mọi màn Hướng dẫn";
+
+        /// <summary>Bật/tắt cờ mở mọi màn (chỉ Editor). Không đánh dấu màn nào đã xong → thưởng lần đầu vẫn còn.</summary>
+        [MenuItem(UnlockAllMenu, false, 115)]
+        private static void ToggleUnlockAll()
+        {
+            PlayerProfile.EditorUnlockAll = !PlayerProfile.EditorUnlockAll;
+            Debug.Log(PlayerProfile.EditorUnlockAll
+                ? "[MainMenuBuilder] Đã mở khoá mọi màn Hướng dẫn (chỉ trong Editor). Bấm lại menu này để khoá như cũ."
+                : "[MainMenuBuilder] Đã khoá lại — màn sau chỉ mở khi màn trước đã xong.");
+        }
+
+        [MenuItem(UnlockAllMenu, true)]
+        private static bool ToggleUnlockAllCheck()
+        {
+            UnityEditor.Menu.SetChecked(UnlockAllMenu, PlayerProfile.EditorUnlockAll);
+            return true;
+        }
+
         // ============================================================
         //  SCENE MÀN HÌNH CHÍNH
         // ============================================================

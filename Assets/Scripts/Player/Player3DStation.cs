@@ -75,6 +75,21 @@ namespace Coinpybara.Player
         public bool animateOnAcquire = true;
         public float popDuration = 0.35f;
 
+        [Header("Mat bao vat")]
+        [Tooltip("Tuong rung + nhay do bao lau truoc khi vo")]
+        public float breakShakeSeconds = 0.45f;
+        [Tooltip("Rung manh bao nhieu (don vi world)")]
+        public float breakShakeAmount = 0.06f;
+        [Tooltip("Co lai roi bien mat trong bao lau")]
+        public float breakShrinkSeconds = 0.22f;
+        [Tooltip("Mau nhay len luc sap vo")]
+        public Color breakFlashColor = new Color(1f, 0.25f, 0.2f);
+
+        [Header("Bi cuop: tuong bay sang khay nguoi cuop")]
+        public float stealFlightSeconds = 0.9f;
+        [Tooltip("Duong bay vong len cao bao nhieu (don vi world)")]
+        public float stealArcHeight = 3f;
+
         [Header("Kiem tra hinh anh")]
         [Tooltip("Bat len thi Play la hien ca 6 tuong ngay (moi con mot mo hinh khac nhau), khong can tung trung. " +
                  "Chi de xem thu - o khay van sang/toi theo bao vat that. Chon ca 4 station roi tick mot lan cho nhanh.")]
@@ -97,6 +112,9 @@ namespace Coinpybara.Player
         {
             public int fromPlayerId, relic, frame;
             public GameObject model;
+
+            /// <summary>Chính con tượng của người mất, đã tách khỏi khay — người cướp nhận về để cho bay sang.</summary>
+            public GameObject flying;
         }
         private static RelicHandOff handOff = new RelicHandOff { frame = -1 };
 
@@ -305,11 +323,19 @@ namespace Coinpybara.Player
             int index = relicNumber1To6 - 1;
             if (index < 0) return;
 
+            var statue = (index < relicStatues.Count) ? relicStatues[index] : null;
+            bool canAnimate = playAnim && !previewAllStatues && gameObject.activeInHierarchy && statue != null;
+
+            // Mất bảo vật có hoạt ảnh: bị cướp thì tượng bay đi, bị phá thì rung rồi vỡ.
+            // Ô khay giữ màu cho tới khi tượng vỡ xong — tắt ngay thì lộ kết quả trước hoạt ảnh.
+            if (!isAcquired && canAnimate && statue.activeSelf && slotModelInstance[index] != null)
+            {
+                if (IsBeingStolen(index)) SendFlying(index, statue);
+                else StartCoroutine(BreakRoutine(index, statue));
+                return;
+            }
+
             SetCellState(index, isAcquired);
-
-            if (index >= relicStatues.Count) return;
-
-            var statue = relicStatues[index];
             if (statue == null) return;
 
             // Mất bảo vật thì trả mô hình lại — và nếu đang bị cướp thì gửi nó sang người cướp.
@@ -319,7 +345,14 @@ namespace Coinpybara.Player
             {
                 AssignModel(index, statue);
                 statue.SetActive(true);
-                if (isAcquired && playAnim && gameObject.activeInHierarchy)
+
+                // Tượng cướp được đang bay tới: chờ nó đáp xuống rồi mới nảy lên.
+                var flying = isAcquired && canAnimate ? TakeFlying(index) : null;
+                if (flying != null)
+                {
+                    StartCoroutine(FlyInRoutine(index, statue, flying));
+                }
+                else if (isAcquired && canAnimate)
                 {
                     StopCoroutine(PopRoutine(statue.transform, originalScales[index]));
                     StartCoroutine(PopRoutine(statue.transform, originalScales[index]));
@@ -332,6 +365,179 @@ namespace Coinpybara.Player
             else
             {
                 statue.SetActive(false);
+            }
+        }
+
+        // ============================================================
+        //  MAT BAO VAT: VO / BI CUOP BAY DI
+        // ============================================================
+
+        private bool IsBeingStolen(int index) =>
+            handOff.frame == Time.frameCount && handOff.fromPlayerId == targetPlayerId && handOff.relic == index + 1;
+
+        /// <summary>
+        /// Tách con tượng khỏi khay mình, gửi vào handOff để người cướp (AddRelic ngay sau, cùng frame)
+        /// nhận lấy và cho bay về khay họ. Không ai nhận thì frame sau tự xoá.
+        /// </summary>
+        private void SendFlying(int index, GameObject statue)
+        {
+            var inst = slotModelInstance[index];
+            handOff.model = slotModelPrefab[index];
+            handOff.flying = inst;
+            inst.transform.SetParent(null, true);   // giữ nguyên chỗ đứng và cỡ trên sân
+
+            slotModelInstance[index] = null;
+            slotModelPrefab[index] = null;
+            statue.SetActive(false);
+            SetCellState(index, false);
+
+            StartCoroutine(DestroyIfUnclaimed(inst));
+        }
+
+        private static IEnumerator DestroyIfUnclaimed(GameObject inst)
+        {
+            yield return null;
+            if (handOff.flying == inst)
+            {
+                // Người cướp đã có bảo vật số này rồi (AddRelic trả false) — bảo vật coi như mất trắng.
+                handOff.flying = null;
+                if (inst != null)
+                {
+                    Effects.ArenaFx.RelicBreak(inst.transform.position);
+                    Destroy(inst);
+                }
+            }
+        }
+
+        private GameObject TakeFlying(int index)
+        {
+            if (handOff.frame != Time.frameCount || handOff.relic != index + 1
+                || handOff.fromPlayerId == targetPlayerId || handOff.flying == null)
+                return null;
+
+            var f = handOff.flying;
+            handOff.flying = null;
+            return f;
+        }
+
+        /// <summary>
+        /// Tượng của người bị cướp bay vòng cung sang ô này, xoay tròn. Đáp xuống thì loé sáng, con tượng
+        /// của khay mình mới nảy lên (có thể là mô hình khác nếu khay mình đã có con đó — luật không trùng).
+        /// </summary>
+        private IEnumerator FlyInRoutine(int index, GameObject statue, GameObject flying)
+        {
+            PresentationGate.Acquire();
+            var st = statue.transform;
+            try
+            {
+                // Đo điểm đáp khi tượng còn đủ cỡ, rồi mới thu về 0 để giấu cho tới lúc đáp.
+                st.localScale = originalScales[index];
+                Vector3 to = (slotModelInstance[index] != null) ? slotModelInstance[index].transform.position : st.position;
+                st.localScale = Vector3.zero;
+
+                var ft = flying.transform;
+                Vector3 from = ft.position;
+                Quaternion rot0 = ft.rotation;
+                Vector3 scale0 = ft.localScale;
+                Vector3 ctrl = (from + to) * 0.5f + Vector3.up * stealArcHeight;
+
+                float t = 0f;
+                while (t < stealFlightSeconds && flying != null)
+                {
+                    t += Time.deltaTime;
+                    float k = Mathf.Clamp01(t / stealFlightSeconds);
+                    float e = k * k * (3f - 2f * k);
+                    float u = 1f - e;
+                    ft.position = u * u * from + 2f * u * e * ctrl + e * e * to;
+                    ft.rotation = Quaternion.AngleAxis(720f * e, Vector3.up) * rot0;
+                    ft.localScale = scale0 * (1f + 0.35f * Mathf.Sin(k * Mathf.PI));
+                    yield return null;
+                }
+
+                Effects.ArenaFx.RelicArrive(to);
+            }
+            finally
+            {
+                if (flying != null) Destroy(flying);
+                PresentationGate.Release();
+            }
+
+            if (boundPlayer != null && boundPlayer.HasRelic(index + 1) && statue.activeSelf)
+                yield return PopRoutine(st, originalScales[index]);
+            else
+                st.localScale = originalScales[index];
+        }
+
+        /// <summary>Tượng rung, nháy đỏ, co lại và vỡ thành khói. Xong mới tắt ô khay.</summary>
+        private IEnumerator BreakRoutine(int index, GameObject statue)
+        {
+            PresentationGate.Acquire();
+            var st = statue.transform;
+            Vector3 basePos = st.localPosition;
+            Vector3 baseScale = originalScales[index];
+            var inst = slotModelInstance[index];
+
+            // Tách khỏi sổ sách ngay: ô này đã trống về mặt dữ liệu, lỡ có ai trả lại bảo vật giữa chừng
+            // thì AssignModel bốc con mới, không đụng con đang vỡ.
+            slotModelInstance[index] = null;
+            slotModelPrefab[index] = null;
+
+            var renderers = inst.GetComponentsInChildren<Renderer>();
+            var block = new MaterialPropertyBlock();
+            try
+            {
+                float t = 0f;
+                while (t < breakShakeSeconds && inst != null)
+                {
+                    t += Time.deltaTime;
+                    float k = Mathf.Clamp01(t / breakShakeSeconds);
+                    st.localPosition = basePos + Random.insideUnitSphere * breakShakeAmount * (0.4f + k);
+
+                    // Nháy đỏ 3 nhịp, đậm dần.
+                    float flash = Mathf.Abs(Mathf.Sin(k * Mathf.PI * 3f)) * (0.4f + 0.6f * k);
+                    SetTint(renderers, block, Color.Lerp(Color.white, breakFlashColor, flash));
+                    yield return null;
+                }
+                st.localPosition = basePos;
+
+                Effects.ArenaFx.RelicBreak(inst != null ? inst.transform.position : st.position);
+
+                t = 0f;
+                while (t < breakShrinkSeconds)
+                {
+                    t += Time.deltaTime;
+                    float k = Mathf.Clamp01(t / breakShrinkSeconds);
+                    // Bẹp xuống trước rồi mới biến mất — như bị đập.
+                    st.localScale = new Vector3(baseScale.x * (1f + 0.4f * k), baseScale.y * (1f - k), baseScale.z * (1f + 0.4f * k)) * (1f - k * k);
+                    yield return null;
+                }
+            }
+            finally
+            {
+                st.localPosition = basePos;
+                if (inst != null) Destroy(inst);
+
+                // Bị trả lại bảo vật giữa lúc đang vỡ (hiếm) thì để yên cho con mới.
+                bool backAgain = boundPlayer != null && boundPlayer.HasRelic(index + 1);
+                if (!backAgain)
+                {
+                    statue.SetActive(false);
+                    st.localScale = baseScale;
+                }
+                SetCellState(index, backAgain);
+                PresentationGate.Release();
+            }
+        }
+
+        private static void SetTint(Renderer[] renderers, MaterialPropertyBlock block, Color c)
+        {
+            foreach (var r in renderers)
+            {
+                if (r == null) continue;
+                r.GetPropertyBlock(block);
+                block.SetColor("_BaseColor", c);   // URP Lit
+                block.SetColor("_Color", c);       // Built-in / shader khác
+                r.SetPropertyBlock(block);
             }
         }
 

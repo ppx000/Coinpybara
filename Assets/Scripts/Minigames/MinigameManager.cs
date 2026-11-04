@@ -114,7 +114,7 @@ namespace Coinpybara.Minigames
                 yield return UI.DiceRollPrompt.WaitFor(p);
                 int v = DiceManager.Instance.RollD6For(p, context);
                 onValue?.Invoke(v);
-                yield return new WaitForSeconds(DiceManager.Instance.DiceShowSeconds);
+                yield return DiceManager.Instance.WaitForDiceShown();
             }
             finally { Coinpybara.Core.TurnSpotlight.Pop(); }
         }
@@ -127,7 +127,7 @@ namespace Coinpybara.Minigames
                 yield return UI.DiceRollPrompt.WaitFor(p, "TUNG ĐỒNG XU");
                 CoinSide s = CoinFlipManager.Instance.FlipCoinFor(p, context);
                 onSide?.Invoke(s);
-                yield return new WaitForSeconds(DiceManager.Instance.DiceShowSeconds);
+                yield return CoinFlipManager.Instance.WaitForCoinShown();
             }
             finally { Coinpybara.Core.TurnSpotlight.Pop(); }
         }

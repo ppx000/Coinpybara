@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -39,11 +40,36 @@ namespace Coinpybara.UI
         [Tooltip("Mau chu khi o tu")]
         [SerializeField] private Color jailTextColor = new Color(0.52f, 0.52f, 0.55f);
 
+        [Tooltip("Bang chuyen sang mau tu (va nguoc lai) trong bao lau")]
+        [SerializeField] private float jailFadeSeconds = 0.45f;
+
         [Header("Toi luot nguoi nay")]
         [Tooltip("Vien sang quanh bang, bat/tat theo luot. De trong cung duoc.")]
         [SerializeField] private GameObject turnHighlight;
 
+        [Header("Hoat anh so xu")]
+        [Tooltip("So xu chay tu so cu toi so moi trong bao lau")]
+        [SerializeField] private float coinCountSeconds = 0.45f;
+
+        [Tooltip("Chu +N / -N bay len tu o so xu")]
+        [SerializeField] private Color coinGainColor = new Color(0.30f, 0.85f, 0.35f);
+        [SerializeField] private Color coinLossColor = new Color(0.95f, 0.30f, 0.25f);
+
+        [Tooltip("Chu +N / -N bay len bao xa (don vi Canvas) va trong bao lau")]
+        [SerializeField] private float deltaRise = 56f;
+        [SerializeField] private float deltaSeconds = 1.0f;
+
         private PlayerController boundPlayer;
+
+        // Số đang HIỆN trên bảng (chạy dần) và số THẬT của người chơi. Hai số lệch nhau trong lúc
+        // xu còn đang bay tới.
+        private int shownCoins;
+        private int targetCoins;
+        private bool coinsKnown;
+        private Coroutine coinRoutine;
+
+        private bool statusKnown;
+        private Coroutine jailFadeRoutine;
 
         // Ai đang tới lượt theo nhịp đi bình thường. Tiêu điểm tạm (tung xúc xắc, hỏi mua...)
         // nằm ở TurnSpotlight và được ưu tiên hơn giá trị này.
@@ -91,6 +117,8 @@ namespace Coinpybara.UI
             }
 
             boundPlayer = player;
+            coinsKnown = false;    // gắn người mới: số xu và màu bảng hiện thẳng, không chạy hoạt ảnh
+            statusKnown = false;
 
             if (playerNameText != null) playerNameText.text = player.playerName;
             if (playerAvatarBg != null) playerAvatarBg.color = player.playerColor;
@@ -180,10 +208,104 @@ namespace Coinpybara.UI
 
         private void UpdateCoins(int coins)
         {
-            if (coinCountText != null)
+            if (coinCountText == null) return;
+
+            if (!coinsKnown || !isActiveAndEnabled)
             {
-                coinCountText.text = $"{coins} xu";
+                coinsKnown = true;
+                if (coinRoutine != null) { StopCoroutine(coinRoutine); coinRoutine = null; }
+                shownCoins = targetCoins = coins;
+                SetCoinText(coins);
+                coinCountText.rectTransform.localScale = Vector3.one;
+                return;
             }
+
+            if (coins == targetCoins) return;
+            bool gain = coins > targetCoins;
+            targetCoins = coins;
+
+            // Xu được cộng thì đợi đồng xu bay tới rồi mới đếm; bị trừ thì đếm ngay lúc xu rời bảng.
+            if (coinRoutine != null) StopCoroutine(coinRoutine);
+            coinRoutine = StartCoroutine(CountCoinsRoutine(gain ? CoinFlowView.ArrivalDelay : 0f));
+        }
+
+        private void SetCoinText(int coins) => coinCountText.text = $"{coins} xu";
+
+        private IEnumerator CountCoinsRoutine(float delay)
+        {
+            // Đợi hết frame: một lá bài hay trừ rồi cộng cùng một người nhiều lần liền (Từ thiện),
+            // gom lại thành một lần đếm và một dòng +N.
+            yield return null;
+            if (delay > 0f) yield return new WaitForSeconds(delay);
+
+            int from = shownCoins;
+            int delta = targetCoins - from;
+            if (delta != 0) SpawnDeltaText(delta);
+
+            var rt = coinCountText.rectTransform;
+            float t = 0f;
+            while (t < coinCountSeconds)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / coinCountSeconds);
+                shownCoins = Mathf.RoundToInt(Mathf.Lerp(from, targetCoins, k));
+                SetCoinText(shownCoins);
+                // Nảy một nhịp: phồng lên rồi về cỡ cũ.
+                rt.localScale = Vector3.one * (1f + 0.25f * Mathf.Sin(k * Mathf.PI));
+                yield return null;
+            }
+
+            shownCoins = targetCoins;
+            SetCoinText(shownCoins);
+            rt.localScale = Vector3.one;
+            coinRoutine = null;
+        }
+
+        /// <summary>Chữ +N xanh / −N đỏ bật ra cạnh ô số xu, bay lên rồi mờ dần.</summary>
+        private void SpawnDeltaText(int delta)
+        {
+            var src = coinCountText.rectTransform;
+            var go = new GameObject("CoinDelta", typeof(RectTransform));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(src.parent, false);
+            rt.anchorMin = src.anchorMin;
+            rt.anchorMax = src.anchorMax;
+            rt.pivot = src.pivot;
+            rt.sizeDelta = src.sizeDelta;
+            rt.anchoredPosition = src.anchoredPosition;
+
+            // Bảng góc có thể nằm trong layout group — chữ bay không được chen vào hàng.
+            go.AddComponent<LayoutElement>().ignoreLayout = true;
+
+            var txt = go.AddComponent<TextMeshProUGUI>();
+            txt.font = coinCountText.font;
+            txt.fontSharedMaterial = coinCountText.fontSharedMaterial;
+            txt.fontSize = coinCountText.fontSize;
+            txt.fontStyle = FontStyles.Bold;
+            txt.alignment = coinCountText.alignment;
+            txt.raycastTarget = false;
+            txt.enableWordWrapping = false;
+            txt.text = (delta > 0) ? $"+{delta}" : $"-{-delta}";   // gạch ASCII: atlas font đã bake không có dấu trừ U+2212
+            txt.color = (delta > 0) ? coinGainColor : coinLossColor;
+
+            StartCoroutine(FloatAway(rt, txt));
+        }
+
+        private IEnumerator FloatAway(RectTransform rt, TextMeshProUGUI txt)
+        {
+            Vector2 start = rt.anchoredPosition;
+            Color c = txt.color;
+            float t = 0f;
+            while (t < deltaSeconds && rt != null)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / deltaSeconds);
+                rt.anchoredPosition = start + Vector2.up * deltaRise * (1f - (1f - k) * (1f - k));
+                c.a = (k < 0.6f) ? 1f : 1f - (k - 0.6f) / 0.4f;
+                txt.color = c;
+                yield return null;
+            }
+            if (rt != null) Destroy(rt.gameObject);
         }
 
         private void UpdateRelic(int relicNumber1To6, bool isAcquired)
@@ -215,7 +337,14 @@ namespace Coinpybara.UI
             // Đang ở tù là trạng thái NẶNG nhất: cả bảng chuyển xám đen, avatar mất màu riêng,
             // chữ mờ đi — liếc qua là biết ngay người này vòng này coi như không tồn tại.
             bool jailed = player.IsInJail;
-            SetJailedLook(jailed, player);
+            Color panel = jailed ? jailPanelColor
+                        : player.willBeInJailNextRound ? WarningPanelColor
+                        : NormalPanelColor;
+
+            // Lần đầu gắn người chơi thì hiện thẳng; về sau đổi trạng thái thì chuyển màu từ từ.
+            bool instant = !statusKnown || !isActiveAndEnabled;
+            statusKnown = true;
+            SetJailedLook(jailed, player, panel, instant);
 
             if (statusBadgeText == null) return;
 
@@ -232,7 +361,6 @@ namespace Coinpybara.UI
                 statusBadgeText.text = (player.PendingJailRounds > 1)
                     ? $"<color=#FFA500>[SẼ ĐI TÙ {player.PendingJailRounds} VÒNG]</color>"
                     : "<color=#FFA500>[SẼ ĐI TÙ VÒNG SAU]</color>";
-                if (slotBackground != null) slotBackground.color = WarningPanelColor;
             }
             else if (player.isIncomeFrozenNextRound)
             {
@@ -274,17 +402,55 @@ namespace Coinpybara.UI
             playerAvatar.enabled = sprite != null;
         }
 
-        private void SetJailedLook(bool jailed, PlayerController player)
+        private void SetJailedLook(bool jailed, PlayerController player, Color panelColor, bool instant)
         {
             isJailed = jailed;
 
-            if (slotBackground != null) slotBackground.color = jailed ? jailPanelColor : NormalPanelColor;
-            if (playerAvatarBg != null) playerAvatarBg.color = jailed ? jailAvatarColor : player.playerColor;
-            if (playerAvatar != null) playerAvatar.color = jailed ? jailPortraitTint : Color.white;
-            if (playerNameText != null) playerNameText.color = jailed ? jailTextColor : normalNameColor;
-            if (coinCountText != null) coinCountText.color = jailed ? jailTextColor : normalCoinColor;
+            // Cùng thứ tự với GraphicsForLook(): nền, avatar, ảnh mặt, tên, số xu.
+            var to = new[]
+            {
+                panelColor,
+                jailed ? jailAvatarColor : player.playerColor,
+                jailed ? jailPortraitTint : Color.white,
+                jailed ? jailTextColor : normalNameColor,
+                jailed ? jailTextColor : normalCoinColor,
+            };
+
+            if (jailFadeRoutine != null) { StopCoroutine(jailFadeRoutine); jailFadeRoutine = null; }
+            if (instant || jailFadeSeconds <= 0f) ApplyLook(to, 1f, null);
+            else jailFadeRoutine = StartCoroutine(FadeLookRoutine(to));
 
             ApplySpotlight();
+        }
+
+        private Graphic[] GraphicsForLook() =>
+            new Graphic[] { slotBackground, playerAvatarBg, playerAvatar, playerNameText, coinCountText };
+
+        private IEnumerator FadeLookRoutine(Color[] to)
+        {
+            var g = GraphicsForLook();
+            var from = new Color[g.Length];
+            for (int i = 0; i < g.Length; i++) from[i] = (g[i] != null) ? g[i].color : to[i];
+
+            float t = 0f;
+            while (t < jailFadeSeconds)
+            {
+                t += Time.deltaTime;
+                ApplyLook(to, Mathf.SmoothStep(0f, 1f, t / jailFadeSeconds), from);
+                yield return null;
+            }
+            ApplyLook(to, 1f, null);
+            jailFadeRoutine = null;
+        }
+
+        private void ApplyLook(Color[] to, float k, Color[] from)
+        {
+            var g = GraphicsForLook();
+            for (int i = 0; i < g.Length; i++)
+            {
+                if (g[i] == null) continue;
+                g[i].color = (from == null) ? to[i] : Color.Lerp(from[i], to[i], k);
+            }
         }
     }
 }

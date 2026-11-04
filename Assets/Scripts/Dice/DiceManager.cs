@@ -12,9 +12,15 @@ namespace Coinpybara.Dice
         public static DiceManager Instance { get; private set; }
 
         [Header("Nhip tung xuc xac")]
-        [Tooltip("Sau khi tung, cho bao nhieu giay cho hoat anh cua Dice3DView chay xong roi moi tinh luot sau. " +
-                 "Phai xap xi thoi gian mot luot hoat anh, neu khong thi tuong bao vat hien len khi xuc xac con dang lan.")]
+        [Tooltip("Cho xuc xac nam phang TOI DA bay nhieu giay (ThrowSync). Binh thuong Dice3DView bao som hon nhieu " +
+                 "— ket qua lo ngay luc xuc xac dung. Truoc 28/10/2026 day la moc co dinh 2.3s.")]
         [SerializeField] private float diceShowSeconds = 2.3f;
+
+        [Tooltip("Xuc xac vua nam phang thi doi them bay nhieu giay roi moi lo ket qua (mot nhip cho mat kip doc)")]
+        [SerializeField] private float revealBeatSeconds = 0.15f;
+
+        [Tooltip("Cho toi da khi phai mo phong tai cho (khong co cu bake hop) — lau hon diceShowSeconds")]
+        [SerializeField] private float maxThrowWaitSeconds = 4f;
 
         [Tooltip("Sau khi lo ket qua (tuong hien len, o khay loe), giu bao lau roi moi moi luot tung tiep")]
         [SerializeField] private float afterRevealDelay = 0.9f;
@@ -24,6 +30,17 @@ namespace Coinpybara.Dice
 
         /// <summary>Cho Minigame dùng chung một nhịp chờ hoạt ảnh.</summary>
         public float DiceShowSeconds => diceShowSeconds;
+
+        /// <summary>
+        /// Chờ cục xúc xắc vừa tung nằm phẳng trên bàn (Dice3DView báo qua ThrowSync), thêm một nhịp ngắn.
+        /// Mọi chỗ tung xúc xắc (tìm bảo vật, thẻ Cơ hội, minigame) đều chờ bằng hàm này trước khi tính kết quả.
+        /// Không có Dice3DView trong scene thì gần như không chờ.
+        /// </summary>
+        public IEnumerator WaitForDiceShown()
+        {
+            yield return Core.ThrowSync.WaitSettled(Core.ThrowSync.Kind.Dice, Mathf.Max(diceShowSeconds, maxThrowWaitSeconds));
+            if (revealBeatSeconds > 0f) yield return new WaitForSeconds(revealBeatSeconds);
+        }
 
         /// <summary>
         /// Cục xúc xắc BẮT ĐẦU lăn. Chỉ dành cho hoạt ảnh — lúc này kết quả chưa được
@@ -113,7 +130,7 @@ namespace Coinpybara.Dice
                     //    nhô lên và bảng kết quả hô "NHẬN BẢO VẬT" ngay lúc xúc xắc vừa bắt đầu
                     //    lăn — lộ kết quả trước cả khi người chơi kịp nhìn mặt xúc xắc.
                     OnDiceRollStarted?.Invoke(player, rollValue);
-                    yield return new WaitForSeconds(diceShowSeconds);
+                    yield return WaitForDiceShown();
 
                     // 2. Xúc xắc đã dừng — giờ mới tính điểm và lộ kết quả.
                     bool isNew = player.AddRelic(rollValue);

@@ -116,6 +116,7 @@ namespace Coinpybara.Core
         {
             currentPhase = GamePhase.Setup;
             PresentationGate.Reset();   // phong truong hop van truoc co chot bi ket
+            ThrowSync.Reset();          // ... hoac con dem xuc xac / dong xu chua nam phang
             TurnSpotlight.Reset();      // ... hoac con ket den chieu o ai do
 
             // 1. Create or initialize players

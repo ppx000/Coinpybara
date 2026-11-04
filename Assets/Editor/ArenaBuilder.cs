@@ -908,8 +908,9 @@ namespace Coinpybara.EditorTools
         /// <summary>
         /// Cục xúc xắc là CON CỦA CAMERA, đặt trước ống kính một khoảng cố định — nên nó luôn
         /// nằm giữa khung hình với đúng một kích thước, không phụ thuộc camera ngắm đâu.
+        /// Mặt số vẽ sẵn trên texture capy (ThrowPieceSkin), không còn nặn chấm cầu.
         /// </summary>
-        private static void BuildDice(Camera cam, Materials m)
+        private static void BuildDice(Camera cam)
         {
             const float Dist = 4f;       // khoảng cách trước ống kính
             const float Size = 1.05f;
@@ -918,66 +919,15 @@ namespace Coinpybara.EditorTools
             cube.transform.localPosition = new Vector3(0f, 0f, Dist);
             cube.transform.localRotation = Quaternion.identity;
             cube.transform.localScale = Vector3.one * Size;
-            Paint(cube, m.diceBody);
             StripCollider(cube);
 
-            // Xoá chấm cũ rồi nặn lại — để chạy lại script không sinh chấm chồng chấm.
+            // Xoá chấm cầu của bản dựng cũ.
             for (int i = cube.transform.childCount - 1; i >= 0; i--)
                 Undo.DestroyObjectImmediate(cube.transform.GetChild(i).gameObject);
 
-            // Xúc xắc chuẩn: hai mặt đối nhau cộng bằng 7.
-            AddPips(cube, m, 1, Vector3.up);
-            AddPips(cube, m, 6, Vector3.down);
-            AddPips(cube, m, 2, Vector3.forward);
-            AddPips(cube, m, 5, Vector3.back);
-            AddPips(cube, m, 3, Vector3.right);
-            AddPips(cube, m, 4, Vector3.left);
-
+            ThrowPieceSkin.Dice(cube);
             cube.SetActive(false);
         }
-
-        /// <summary>Vị trí các chấm trên một mặt, theo hệ 2D của mặt đó, đơn vị = nửa cạnh.</summary>
-        private static Vector2[] PipLayout(int value)
-        {
-            const float o = 0.26f;   // lệch ra góc
-            switch (value)
-            {
-                case 1: return new[] { Vector2.zero };
-                case 2: return new[] { new Vector2(-o, -o), new Vector2(o, o) };
-                case 3: return new[] { new Vector2(-o, -o), Vector2.zero, new Vector2(o, o) };
-                case 4: return new[] { new Vector2(-o, -o), new Vector2(-o, o), new Vector2(o, -o), new Vector2(o, o) };
-                case 5: return new[] { new Vector2(-o, -o), new Vector2(-o, o), Vector2.zero, new Vector2(o, -o), new Vector2(o, o) };
-                default: return new[] { new Vector2(-o, -o), new Vector2(-o, 0f), new Vector2(-o, o),
-                                        new Vector2(o, -o),  new Vector2(o, 0f),  new Vector2(o, o) };
-            }
-        }
-
-        private static void AddPips(GameObject cube, Materials m, int value, Vector3 normal)
-        {
-            // Hai trục nằm trong mặt phẳng của mặt đó.
-            Vector3 u = (Mathf.Abs(normal.y) > 0.5f) ? Vector3.right : Vector3.up;
-            Vector3 v = Vector3.Cross(normal, u).normalized;
-            u = Vector3.Cross(v, normal).normalized;
-
-            var face = new GameObject($"Face_{value}");
-            Undo.RegisterCreatedObjectUndo(face, "Tạo mặt xúc xắc");
-            face.transform.SetParent(cube.transform, false);
-
-            foreach (var p in PipLayout(value))
-            {
-                var pip = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                pip.name = "Pip";
-                Undo.RegisterCreatedObjectUndo(pip, "Tạo chấm");
-                pip.transform.SetParent(face.transform, false);
-                // Nhô khỏi mặt một chút cho thấy rõ; bẹp lại theo phương pháp tuyến.
-                pip.transform.localPosition = normal * 0.5f + u * p.x + v * p.y;
-                pip.transform.localScale = new Vector3(0.17f, 0.17f, 0.17f) - AbsVec(normal) * 0.10f;
-                Paint(pip, m.dicePip);
-                StripCollider(pip);
-            }
-        }
-
-        private static Vector3 AbsVec(Vector3 a) => new Vector3(Mathf.Abs(a.x), Mathf.Abs(a.y), Mathf.Abs(a.z));
 
         // ============================================================
         //  CAMERA
@@ -1008,7 +958,7 @@ namespace Coinpybara.EditorTools
             cam.fieldOfView = CamFov;
             EditorUtility.SetDirty(cam);
 
-            BuildDice(cam, BuildMaterials());
+            BuildDice(cam);
 
             Debug.Log($"[ArenaBuilder] Main Camera → Position {pos}, Rotation ({CamPitch}, 0, 0), FOV {CamFov}");
         }
@@ -1019,7 +969,7 @@ namespace Coinpybara.EditorTools
 
         private class Materials
         {
-            public Material floor, ledge, cellBase, cellSocket, diceBody, dicePip, deckEdge, deckTop;
+            public Material floor, ledge, cellBase, cellSocket, deckEdge, deckTop;
             public Material[] player = new Material[4];
         }
 
@@ -1032,8 +982,6 @@ namespace Coinpybara.EditorTools
                 ledge      = Mat("Arena_Ledge",  new Color(0.663f, 0.616f, 0.518f)),
                 cellBase   = Mat("Arena_CellBase",   new Color(0.216f, 0.188f, 0.145f)),
                 cellSocket = Mat("Arena_CellSocket", new Color(0.275f, 0.247f, 0.200f)),
-                diceBody   = Mat("Arena_DiceBody",   new Color(0.965f, 0.953f, 0.914f)),
-                dicePip    = Mat("Arena_DicePip",    new Color(0.157f, 0.129f, 0.098f)),
 
                 // Cạnh chồng bài là mép giấy — trắng ngà, không phải màu gỗ.
                 deckEdge   = Mat("Arena_DeckEdge",   new Color(0.902f, 0.878f, 0.831f)),

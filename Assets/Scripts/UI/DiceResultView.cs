@@ -41,6 +41,11 @@ namespace Coinpybara.UI
         [SerializeField] private Color utilityColor = new Color(0.30f, 0.75f, 0.95f);  // Xanh duong
         [SerializeField] private Color coinFlipColor = new Color(0.72f, 0.52f, 0.95f); // Tim
 
+        [Header("Xuc xac")]
+        [Tooltip("Hien bang so khi tung XUC XAC. Tat tu 28/10/2026: xuc xac nem ra nam tren san, nguoi choi doc " +
+                 "mat tren cua no. Dong xu van hien bang nhu cu.")]
+        [SerializeField] private bool showDiceResults = false;
+
         [Header("Timing")]
         [Tooltip("Thoi gian giu bang ket qua tren man hinh truoc khi tu an")]
         [SerializeField] private float holdSeconds = 1.1f;
@@ -94,6 +99,7 @@ namespace Coinpybara.UI
 
         private void HandleRelicDice(PlayerController player, int value, bool isNewRelic)
         {
+            if (!showDiceResults) return;
             Show(
                 player,
                 value.ToString(),
@@ -103,6 +109,8 @@ namespace Coinpybara.UI
 
         private void HandleUtilityDice(PlayerController player, int value, string context)
         {
+            // Bật lại thì lưu ý: sự kiện này bắn lúc xúc xắc VỪA ném, nên bảng sẽ lộ số trước khi xúc xắc dừng.
+            if (!showDiceResults) return;
             Show(player, value.ToString(), context, utilityColor);
         }
 

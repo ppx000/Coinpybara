@@ -1612,3 +1612,280 @@ Từ 22/10/2026 cả game dùng **Baloo 2** (giấy phép OFL, file `Assets/Font
 
 - Chưa chạy thử trong Unity.
 - Các step thật (Addressables, server).
+
+---
+
+## Phụ lục 18: hoạt ảnh nhóm A, những chỗ người chơi bị mất thông tin — 28/10/2026
+
+Trước đợt này có bốn chỗ trong ván đấu mà người chơi không thấy chuyện gì vừa xảy ra: xu đổi chủ, tượng bị phá hoặc bị cướp, tung đồng xu, và vào/ra tù. Con số hay mô hình chỉ đổi phụt một cái.
+
+### Dựng
+
+Chạy **Coinpybara ▸ Dựng hiệu ứng ván đấu** trong scene `Gameplay` (cần chạy **Dựng sân đấu** trước để có Main Camera). Menu này **chỉ** tạo hoặc cập nhật:
+
+| Ở đâu | Là gì |
+| :--- | :--- |
+| `[GameFX]` (gốc scene) | `ArenaFx`, `CoinFlowView`, `CoinFlip3DView`, `JailCageView`. Mọi thông số chỉnh trong Inspector của object này |
+| `Main Camera/FlipCoin` | Đồng xu 3D nằm cạnh `DiceCube`: thân vàng, mỗi mặt một đĩa vàng sậm và chữ **SẤP** / **NGỬA** |
+| `Assets/Materials/Arena/` | `Arena_CoinGold`, `Arena_CoinGoldDark`, `Arena_JailBars` |
+
+Menu không đụng tới Canvas hay sân đấu. Chạy lại **Dựng sân đấu** hoặc **Dựng Canvas UI** sau đó cũng không làm mất phần này.
+
+### Asset lấy từ dự án khác
+
+| Asset | Từ đâu | Dùng cho |
+| :--- | :--- | :--- |
+| `Assets/Plugins/JMO Assets/Cartoon FX Remaster/` | `arrow_plus`, gói **Cartoon FX Remaster FREE** (bỏ phần Demo) | Khói tượng vỡ (`CFXR Magic Poof`), loé khi tượng bị cướp đáp xuống và khi ra tù (`CFXR3 Hit Light B (Air)`), bụi khi lồng đập xuống (`CFXR2 Ground Hit`) |
+| `Assets/Resources/UI/Icon_Coin.png` | `Block Crush/Assets/Art/Sprites/icon_coin.png` | Đồng xu bay giữa các bảng |
+
+Muốn đổi hiệu ứng thì kéo prefab khác vào 4 ô của `ArenaFx`. Ô nào để trống thì hoạt ảnh vẫn chạy, chỉ thiếu phần hạt.
+
+### 1. Xu bay — `CoinFlowView` + `PlayerSlotUI`
+
+- **Không cần logic báo "ai trả cho ai".** Mọi hiệu ứng chuyển xu đều trừ người này rồi cộng người kia trong **cùng một frame**. `CoinFlowView` gom thay đổi xu của một frame lại rồi ghép người mất với người được. Phần dư thì đi từ ngân hàng ra hoặc về ngân hàng, tức tâm sân chiếu lên màn hình: lương đầu vòng, Mưa tiền, trả tiền đấu giá.
+- Mỗi luồng vẽ tối đa 6 đồng (`maxCoinsPerFlow`). Các đồng bay vòng cung và cách nhau 0,07s.
+- **Bảng góc:** bị trừ thì số xu đếm xuống ngay. Được cộng thì **chờ đồng xu đầu tiên bay tới** (`CoinFlowView.ArrivalDelay`) rồi mới đếm lên, nảy một nhịp, và chữ **+N** xanh / **-N** đỏ bay lên rồi mờ đi. Mấy lần đổi liền nhau trong một frame (ví dụ Từ thiện) gộp thành một lần đếm.
+- Xu bay có giữ `PresentationGate` (khoảng 1s), nên lượt sau không chen vào giữa.
+- Không có `CoinFlowView` trong scene thì bảng vẫn đếm và vẫn có chữ ±N, chỉ là không có xu bay.
+
+### 2. Mất bảo vật — `Player3DStation`
+
+- **Bị phá** (Phá két, Huỷ giao dịch, Thao túng thị trường, Công tắc tự huỷ): tượng rung và nháy đỏ 3 nhịp (0,45s), bẹp xuống rồi biến mất kèm khói. **Ô khay giữ màu tới khi tượng vỡ xong.** Nếu tắt ngay thì kết quả lộ ra trước hoạt ảnh.
+- **Bị cướp:** chính con tượng của người mất được tách khỏi khay, bay vòng cung sang ô của người cướp và xoay 2 vòng (0,9s). Đáp xuống thì loé sáng, rồi tượng của khay người cướp nảy lên. Nếu khay người cướp đã có mô hình đó thì vẫn nảy lên con khác, đúng luật không trùng.
+- Người cướp **đã có sẵn** bảo vật số đó thì `AddRelic` trả false và không ai nhận con tượng đang bay. Frame sau nó nổ khói tại chỗ.
+- Cả hai hoạt ảnh đều giữ `PresentationGate`. Thông số nằm ở mục **Mat bao vat** / **Bi cuop** trong Inspector của từng station.
+
+### 3. Đồng xu 3D — `CoinFlipManager` + `CoinFlip3DView`
+
+- Tách thành hai mốc giống xúc xắc (Phụ lục 6):
+
+| Sự kiện | Lúc nào | Ai nghe |
+|---|---|---|
+| `OnCoinFlipStarted(player, side)` | đồng xu bắt đầu bay | `CoinFlip3DView` |
+| `OnCoinFlipResult(player, side)` | sau `revealDelay` = 2,0s, đồng xu đã thu về | `DiceResultView` |
+
+- Trước đây bảng kết quả hô SẤP/NGỬA ngay lúc tung. Hiệu ứng của thẻ (cướp 3 xu, đi tù) vẫn nổ ở mốc 2,3s như cũ (`DiceShowSeconds`).
+- Hoạt ảnh gồm: bật ra 0,15s → tung lên và lật 5 vòng quanh trục ngang, chậm dần (1,0s) → chạm "đất", nảy cỡ và lắc lư (0,3s) → giữ 0,4s → thu về. Tổng 2,0s. **Đổi tổng thời gian thì đổi `revealDelay` theo**, và giữ nó dưới 2,3s.
+- Mặt SẤP hướng về camera khi xoay (0,0,0), mặt NGỬA khi xoay X 180°.
+- Đồng xu đường kính 1,0 và tung cao 0,35, vì ở khoảng cách 4 với FOV 30 thì nửa khung hình chỉ cao khoảng 1,07. Tung cao hơn khoảng 0,5 là đồng xu bay ra khỏi màn hình.
+
+### 4. Lồng tù — `JailCageView`
+
+- **Vào tù** (đầu vòng, lúc `IsInJail` bật): lồng rơi tự do từ cao 7 xuống, nảy và bẹp nhẹ, bụi bung ra.
+- **Bị bỏ lượt:** lồng rung ngang, con `Model` của capy lắc đầu.
+- **Ra tù:** lồng nhấc bổng lên và thu nhỏ, loé sáng, capy nhảy cẫng.
+- Lồng dựng lúc chạy bằng khối có sẵn (10 song, 2 vành, nắp), **cỡ đo theo chính con capy kể cả mây**, và là con của capy. Collider bị gỡ hết, để lồng không chắn tia chạm.
+- Đang ở tù thì capy **đứng yên**: tắt `TapToMove` / `CapyWander`, ra tù thì bật lại. Bỏ tick `lockMovement` nếu muốn capy vẫn đi được.
+- Hoạt ảnh của cùng một người **xếp hàng chứ không cắt ngang**. `StopCoroutine` giữa chừng thì khối `finally` không chạy, chốt `PresentationGate` sẽ bị kẹt.
+- **Bảng góc** chuyển sang xám đen (và ngược lại) trong 0,45s (`jailFadeSeconds`), không còn đổi phụt. Nền cam "sắp đi tù" cũng chuyển dần như vậy.
+
+### Còn treo
+
+- Chưa chạy thử trong Unity, mới chỉ biên dịch kiểm tra bằng Roslyn.
+- `DiceResultView` vẫn hiện số ngay khi gặp `OnUtilityDiceRolled` (xúc xắc phụ của thẻ Cơ hội và minigame), tức lúc cục xúc xắc còn đang lăn. Lỗi này có từ trước, cùng kiểu lỗi đồng xu vừa sửa, chưa động vào.
+- Chữ trên mặt đồng xu là chữ tạm. Có ảnh mặt đồng xu riêng thì thay vào `Face_Sap_*` / `Face_Ngua_*`.
+
+---
+
+## Phụ lục 19: ném xúc xắc từ bảng góc ra sân — 28/10/2026
+
+Cục xúc xắc không còn hiện to giữa màn hình nữa. Tới lượt ai tung thì nó **bay ra từ bảng góc của người đó**, hạ xuống sân, **lật 2–3 vòng trên bàn** chậm dần, bập bênh một nhịp rồi nằm yên với **mặt kết quả ngửa lên trên**. Người chơi đọc kết quả trên chính mặt xúc xắc (lựa chọn "chỉ nằm trên sân").
+
+Không phải chạy lại builder nào. `Dice3DView` vẫn nằm trên `[Canvas_TabletopUI]`, và `DiceCube` dưới Main Camera giờ chỉ còn là **khuôn**, được nhân bản một lần ra sân.
+
+### Có thật sự ngẫu nhiên không
+
+- **Ván thường:** `DiceManager.RollD6()` gọi `Random.Range(1, 7)`, mỗi mặt có xác suất đều 1/6. Không có chỗ nào cố định seed. Bot và người chơi dùng chung một hàm.
+- **Màn Hướng dẫn có dẫn dắt:** kết quả lấy từ `scriptedDice` (định sẵn có chủ ý). Hết số định sẵn thì quay về ngẫu nhiên. Hàng đợi này không rò sang ván thường, vì mỗi lần vào Gameplay là một `DiceManager` mới.
+- **Con số được bốc trước, hoạt ảnh chạy sau.** Hoạt ảnh chỉ diễn lại con số đã bốc, nên giữ nguyên được kịch bản Hướng dẫn và nhịp 2,3s của ván.
+
+### Vì sao vẽ sẵn, không dùng vật lý
+
+Bản đầu chạy vật lý thật trong một sân ảo rồi phát lại. Chạy thử thì xúc xắc văng ra ngoài bàn và giật. Nó được ném từ tận chỗ gần camera, chạm sân với vận tốc khoảng 25 đơn vị/giây, gần như không lần ném nào kịp nằm yên, và nảy qua được tường ảo cao 1,2. Hỏng hết 16 lần thử thì code phát lại một cú ném dở dang rồi giật về tư thế nằm.
+
+Ngày 28/10/2026 user chọn **ném nhẹ, vẽ sẵn, lật khoảng 2–3 vòng trên bàn**. Vẽ sẵn thì lần nào cũng đúng số vòng, không bao giờ rời bàn, và không phải chỉnh số vật lý mò mẫm.
+
+### Cách vẽ
+
+1. **Bay ra:** xúc xắc hiện ra trên đường ngắm từ camera qua tâm bảng góc của người tung, cách camera 10 (`appearDistance`). Canvas vẽ đè lên cảnh 3D, nên xúc xắc như chui ra từ sau bảng góc. Nó bung từ 30% lên đủ cỡ trong 0,15s, rồi bay theo đường cong Hermite xuống điểm chạm sân trong 0,45s (`airSeconds`). Lúc bay, nó xoay cùng chiều và cùng tốc độ với vòng lật đầu, cộng một cú lắc tắt dần về 0 đúng lúc chạm sân. Vì vậy chỗ nối giữa bay và lật không giật. Không góc nào của khối được cắm xuống sàn.
+2. **Lật:** mỗi vòng lật là xoay đúng 90° quanh **cạnh đáy phía trước**. Tâm khối đi một vòng cung lên rồi xuống và tiến thêm đúng một cạnh, giống khối lập phương thật lăn. Số vòng ngẫu nhiên 2–3 (`tipCount`). Vòng đầu mất 0,2s, mỗi vòng sau chậm hơn 1,3 lần, vòng cuối chậm hẳn lại.
+3. **Bập bênh:** nhấc ngược lên 7° trên cạnh vừa lật qua rồi đổ xuống nằm yên (0,18s).
+4. **Ra đúng số:** dựng tư thế **cuối** trước (mặt kết quả ngửa lên, cạnh thẳng theo hướng lăn, xoay ngẫu nhiên một trong 4 hướng quanh trục đứng), rồi lùi ngược số vòng lật để ra tư thế lúc chạm sân.
+
+Tổng thời gian từ lúc ném tới lúc nằm yên khoảng 1,1–1,45s, dưới mốc lộ kết quả 2,3s.
+
+### Đường lăn
+
+- **Điểm chạm sân** nằm trên đoạn từ tâm sân tới góc sân phía người tung, ở 60% (`landTowardCorner`), lệch ngẫu nhiên trong bán kính 0,8. Góc sân phía người tung là chỗ đường ngắm qua bảng góc cắt mặt sân, kéo vào trong sân.
+- **Hướng lăn** là về phía tâm sân, lệch ngẫu nhiên tới ±30°.
+- Cả đoạn lăn phải nằm trong sân (cách mép 0,7), không đè lên chồng bài hay lá bài (nới 0,2), và không xuyên qua capy (bán kính 0,8). Không đạt thì bốc đường khác, tối đa 30 lần. Từ lần thứ 11 trở đi cho phép lăn chéo hoặc lăn ngang hẳn, vì lá bài nằm giữa sân thì đường thẳng về tâm luôn bị chặn. Hết 30 lần thì dùng đường cuối và ghi cảnh báo vào Console.
+- Cỡ xúc xắc trên sân là **1,2** (`diceSize`). Nhìn từ camera nó to khoảng 85–95px.
+
+### Nhịp
+
+- Xúc xắc nằm yên **ít nhất 0,6s**, và luôn **tới sau mốc lộ kết quả** (`DiceManager.diceShowSeconds` = 2,3s) thêm 0,4s, rồi thu về trong 0,2s. Tổng khoảng 2,9s.
+- **Tung nhiều lần liên tiếp:** cục trước thu về xong thì cục sau mới bay ra. Nếu đã có lượt tung đang chờ (người chơi bấm nhanh), cục trước thu về sớm, nhưng không trước mốc lộ kết quả.
+- Cả chuỗi ném giữ `PresentationGate` như trước.
+
+### Bảng số giữa màn hình
+
+`DiceResultView` có thêm ô **`showDiceResults`**, mặc định **tắt**: xúc xắc không còn hiện bảng số. Đồng xu vẫn hiện bảng SẤP/NGỬA. Nếu bật lại thì lưu ý: xúc xắc phụ (`OnUtilityDiceRolled`) sẽ lộ số ngay lúc vừa ném.
+
+### Chỉnh
+
+- Mọi thông số nằm trong Inspector của `Dice3DView` trên `[Canvas_TabletopUI]`. Các ô này mất khi chạy lại **Dựng Canvas UI**. Muốn giữ thì sửa giá trị mặc định trong script.
+- **Sửa giá trị mặc định của ô nào thì phải đổi tên ô đó.** Scene đã lưu giá trị cũ, và giá trị trong scene luôn thắng giá trị trong code. Đó là lý do bản này không dùng lại tên ô nào của bản vật lý có giá trị khác.
+- Cỡ và vị trí mặt sân được đọc thẳng từ `ArenaFloor` lúc chạy.
+
+### Còn treo
+
+- Chưa chạy thử bản vẽ sẵn trong Unity.
+- Capy đi dạo trong lúc xúc xắc đang lăn thì phép kiểm "không xuyên capy" có thể trượt, vì nó dùng vị trí capy lúc ném.
+
+### Cập nhật cuối ngày 28/10/2026: vật lý thả nhẹ (thay cho đường vẽ sẵn ở trên)
+
+User chê đường vẽ sẵn "lăn theo một hướng, giả trân". Bản hiện tại dùng **vật lý thật nhưng thả nhẹ từ ngay trên bàn**, còn đường vẽ sẵn ở trên chỉ là **dự phòng**.
+
+- **Bay ra (vẽ tay):** từ sau bảng góc tới điểm thả, cách mặt bàn 1,6–2,2, ở 75% đoạn từ tâm sân tới góc sân phía người tung, trong 0,4s (`carrySeconds`). Cuối đường khớp đúng vận tốc và độ xoay lúc thả.
+- **Thả (vật lý, `DiceThrowPlanner`):**
+  - Bốc trước một điểm đích có đường đi trống (không vướng chồng bài, lá bài, capy), rồi ném nhẹ về phía đó: ngang 3–5,5 đơn vị/giây, dọc −0,5 đến 1,5.
+  - Xoay lật về phía trước 12–18 rad/s, cộng 2–6 rad/s xoay lệch ngẫu nhiên. Trọng lực 25, ma sát 0,7, nảy 0,25.
+  - Mô phỏng chạy trong một scene vật lý riêng, xong thì phát lại. Xoay ruột xúc xắc để ra đúng con số đã bốc.
+- **Điều kiện nhận một lần thả:**
+  - Nằm yên trong 1,5s, nằm phẳng.
+  - **Mặt trên đổi 2–4 lần kể từ lúc chạm bàn.**
+  - Không đi sát mép, không vắt lên chồng bài hay lá bài, không xuyên capy.
+  - Tối đa 40 lần thử, rải qua nhiều khung hình (mỗi khung tối đa 4 ms, `planBudgetMs`) để game không khựng. Hết lượt thử thì dùng đường vẽ sẵn.
+- **Thống kê PhysX thật** (Unity 2022.3.62 chạy batchmode, 320 cú ném từ 4 góc):
+
+| Bộ số | Không có lá bài giữa sân | Có lá bài giữa sân |
+|---|---|---|
+| Chốt dùng | đạt 320/320, 23% lần thử đạt, trung bình 4,4 lần thử | đạt 317/320, trung bình 8,3 lần thử |
+
+  Mặt trên đổi 2 lần ở 88% cú ném, 3 lần ở 12%. Lăn 1,3s, nảy cao trung bình 0,5. Các bộ giảm trọng lực xuống 12–20 đều tệ hơn hẳn, vì xúc xắc lăn quá lâu, không kịp dừng.
+- Mỗi lần ném ghi một dòng `[Dice3DView]` trong Console: đạt ở lần thử thứ mấy, lật mấy lần, các lần trước hỏng vì đâu.
+- Bộ số nằm ở ô `throwPhysics` của `Dice3DView`. Sửa thì nên chạy lại thống kê.
+- Chưa chạy thử trong ván.
+
+**Sửa "ra mặt rồi lại nhấc lên" (28/10/2026):** sau vòng lật cuối, khoảng 12% cú ném (40/320 theo thống kê) còn dư đà, nên nhấc lên trên một cạnh hơn 3° rồi đổ ngược về. Đoạn nắn phẳng cuối cùng cũng có thể hạ xuống một nhịp bập bênh bị tưởng là đã dừng. Giờ `DiceThrowPlanner` cắt bản ghi ở **lần đầu xúc xắc nằm phẳng trên mặt cuối** (lệch dưới 2,5°, trượt chậm hơn 1,2 đơn vị/giây, ô `restTiltDegrees` / `restCutSpeed`). Phần bập bênh và lết sau đó bị bỏ, xúc xắc "cạch" xuống rồi đứng im. Lăn trung bình 1,11s thay vì 1,31s. Chỉ 1/637 cú không tìm được điểm cắt.
+
+---
+
+## Phụ lục 20: đồng xu cũng tung xuống bàn — 28/10/2026
+
+Đồng xu không còn lật giữa màn hình nữa. Nó tung xuống bàn theo đúng kiểu xúc xắc ở Phụ lục 19: bay ra từ bảng góc của người tung, được tung **lên** ngay trên bàn, lật nhanh nhiều vòng trên không, rơi xuống, nảy, lắc lư rồi nằm phẳng với đúng mặt **SẤP / NGỬA** ngửa lên. Không phải chạy lại builder nào.
+
+- **Phần ném dùng chung** nằm ở `TableThrowView`: mang ra từ bảng góc, thả bằng vật lý, dừng hình đúng lúc vừa nằm phẳng, nằm tới sau mốc lộ kết quả, thu về, xếp hàng. `Dice3DView` và `CoinFlip3DView` chỉ còn phần riêng: khuôn, bộ số, cách xoay ruột, đường dự phòng. Các ô cũ của `Dice3DView` giữ nguyên tên, nên giá trị trong scene không mất.
+- **`DiceThrowPlanner` biết hai hình dạng:** khối lập phương và đồng xu (hình trụ lồi, mặt SẤP ở −Z, NGỬA ở +Z, khớp với `FlipCoin`). Đồng xu đếm số lần đổi mặt **tính cả lúc còn trên không**. Ra sai mặt thì lật ruột 180° quanh trục ngang.
+- **Bộ số đồng xu** (`DiceThrowPlanner.Settings.CoinDefaults`, ô `coinPhysics` trên `CoinFlip3DView`):
+  - Đường kính 1,4 (khuôn 1,0 phóng 1,4 lần), dày 0,17.
+  - Thả cao 1,2–1,6, ở 85% đoạn từ tâm sân tới góc người tung.
+  - Tung lên 3–5, ngang 1,5–3. Lật 16–26 rad/s.
+  - Nảy 0,3, hãm xoay 4 sau khi chạm bàn.
+- **Thống kê PhysX thật:** 320/320 cú đạt cả khi giữa sân trống lẫn khi có lá bài, trung bình 1,6–1,9 lần thử, mất khoảng 7 ms. Đổi mặt 2–5 lần, nằm yên sau khoảng 0,9s. Bộ số thử trước đó, rơi gần tâm hơn, chỉ đạt 217/320 khi có lá bài, vì đồng xu hay rơi lên lá bài.
+- **Mốc lộ kết quả** là `CoinFlipManager.RevealDelay` (2,0s). Bảng SẤP/NGỬA giữa màn hình vẫn hiện như cũ.
+- Hết lượt thử vật lý thì dùng đường vẽ sẵn: lật 4–7 nửa vòng, đáp phẳng, lắc lư nhẹ.
+- Chưa chạy thử trong ván.
+
+**Sửa "xoay mạnh giữa không trung rồi khựng lại mới rơi" (28/10/2026, cả xúc xắc lẫn đồng xu):**
+
+- **Hãm xoay bật quá sớm.** `DiceThrowPlanner` coi khối "đã chạm bàn" theo độ cao tâm: đồng xu dưới 0,77, xúc xắc dưới 1,08. Nhưng đồng xu nằm phẳng thì tâm chỉ cách bàn 0,085, nên lực hãm xoay của mặt bàn (đồng xu mức 4) bật lên khi nó còn đang bay. Kết quả là đồng xu đang lật nhanh thì khựng giữa không trung rồi mới rơi. Giờ chạm bàn được xét theo **điểm thấp nhất của khối** (`LowestPointOffset`, tính đúng cho khối lập phương và hình trụ).
+- **Đường bay ra phanh gấp.** Đường Hermite cũ đi nhanh ở giữa rồi phải chậm hẳn lại cho khớp vận tốc thả. Giờ đường bay (`TableThrowView.CarryPath`) là cong Bezier, tiếp tuyến cuối trùng hướng thả, tốc độ giảm đều như có sức cản không khí: `v(t) = vEnd + (vStart − vEnd)·(e^(−kt) − E)/(1 − E)`. Phần giảm tốc dồn về đầu đường, tới điểm thả thì vận tốc đúng bằng vận tốc thả. Nếu đường quá ngắn thì bay đều tay.
+- **Thống kê sau khi sửa:**
+  - Xúc xắc: đạt 320/320 khi giữa sân trống, 311/320 khi có lá bài. 9 cú còn lại dùng đường vẽ sẵn.
+  - Đồng xu: đạt 320/320 ở cả hai trường hợp.
+
+**Bỏ đoạn bay ra từ sau bảng góc, xúc xắc chỉ lăn 0–2 lần (28/10/2026):**
+
+- **Vì sao bỏ:** tính bằng số thật thì đường ngắm qua bảng góc cách điểm thả 8–10 đơn vị theo phương ngang.
+  - Bay vẽ tay (16–19 đơn vị trong 0,4s) thì phải giảm tốc từ khoảng 130 xuống 4,6 đơn vị/giây. Làm êm thế nào cũng vẫn thấy "xoay mạnh rồi khựng".
+  - Bay liền mạch theo đường cầu vồng thì chạm bàn khoảng 18–22 đơn vị/giây, gần như bản đầu tiên bị văng.
+  - User chọn **hiện ra ở mép bàn**.
+- **Giờ:** khối hiện ra kèm một làn khói (`ArenaFx.throwAppear`, mặc định `CFXR Magic Poof`; chưa chạy lại menu thì dùng khói tượng vỡ) ngay tại điểm thả, phía trên góc sân của người tung. Nó bung từ 30% lên đủ cỡ trong 0,15s, còn vật lý chạy liền mạch từ đó. Đường dự phòng cũng xuất phát từ góc đó (cao 2,2, ô `fallbackPopHeight`).
+- **Xúc xắc lăn 0–2 lần:** bộ số mới nằm ở ô **`diceToss`**, tên mới để scene không đè bộ số cũ 2–4 lần. Lực ném giữ như cũ. Thống kê: đạt 320/320 cả khi có lá bài lẫn không, trung bình 1,6–2,6 lần thử. Lăn 0 lần 19%, 1 lần 58%, 2 lần 24%. Đường dự phòng lật 1–2 vòng (ô `fallbackTips`).
+- Đồng xu giữ bộ số cũ.
+- **Chạy lại menu "Dựng hiệu ứng ván đấu"** để gán làn khói riêng. Không chạy thì vẫn có khói (mượn khói tượng vỡ).
+
+**Quay lại ném từ bảng góc, nhẹ hơn, liền mạch (28/10/2026):**
+
+- User chê kiểu "bung ra từ hư không" và kiểu "lần thật lần giả", rồi chọn quay lại ném từ góc nhưng nhẹ hơn.
+- **Ném liền mạch:** vật lý chạy từ ngay sau bảng góc (trên đường ngắm qua bảng, cao 4 so với mặt bàn, ô `startHeight`) tới lúc nằm yên. Không còn đoạn bay vẽ tay, nên không phanh giữa không trung. Khối nấp sau bảng góc ở đủ cỡ rồi bay ra, không có khói.
+- **Nhẹ hơn:**
+  - Xúc xắc dùng trọng lực 16 (trước là 25), chạm bàn khoảng 14 đơn vị/giây. Bản đầu tiên bị văng chạm ở khoảng 25.
+  - Đồng xu dùng trọng lực 20, chạm khoảng 16 và rơi vào sâu (0,3) để vượt qua capy đứng ở góc khi còn trên cao.
+  - Sân ảo có gờ thấp 0,5 như gờ thật để đường bay vượt qua được. "Sát mép" chỉ xét sau khi đã chạm bàn.
+- **Không còn lần thật lần giả:** hết lượt thử thì dùng lần vật lý khá nhất (`BestFallback`). Đường vẽ sẵn chỉ dùng khi không lần nào nằm yên trong sân.
+- **Thống kê PhysX (100 cú mỗi trường hợp):**
+
+| | Sân trống | Có lá bài | Lăn / lật | Tổng thời gian |
+|---|---|---|---|---|
+| Xúc xắc | 100/100 | 90/100 | lăn 0–2, đa số 1–2 | ~1,8s |
+| Đồng xu | 100/100 | 89/100 | lật 5–8 lần trên không | ~1,5s |
+
+- **Mốc hiện SẤP/NGỬA** lùi từ 2,0s sang **2,2s** (ô mới `coinRevealSeconds`), vẫn trước mốc hiệu ứng thẻ 2,3s.
+- **Ô bộ số mới:** `diceThrow` (`DiceThrowPlanner.Settings.DiceDefaults`) và `coinThrow` (`CoinDefaults`). Đổi tên để giá trị cũ đã lưu trong scene không đè lên.
+
+**Bake sẵn, phát nhanh hơn, lộ kết quả đúng lúc nằm yên (28/10/2026):** user thấy "hơi chậm" và chọn làm cả 3 việc.
+
+1. **Bake sẵn:** menu **Coinpybara ▸ Bake cú ném xúc xắc + đồng xu** (`ThrowBakeMenu`, chạy trong preview scene nên không đụng scene đang mở) ghi `Assets/Resources/Throws/Dice.bytes` và `Coin.bytes`, định dạng nhị phân của `ThrowLibrary`.
+   - Mỗi file có 120 cú cho mỗi góc màn hình, mỗi cú là dãy vị trí + góc xoay 50 Hz tính tới lúc vừa nằm phẳng. Lúc bake chỉ tính chồng bài, không tính capy hay lá bài.
+   - Lúc chơi, `TableThrowView` bốc ngẫu nhiên một cú của đúng góc, loại những cú có đường đi xuyên capy hoặc đè lá bài (theo vị trí lúc đó), rồi phát lại. Không phải mô phỏng nên ném ngay. Điểm xuất phát thật (theo bảng góc trên màn hình đang chạy) lệch chút so với lúc bake (tỉ lệ màn hình 1,9), nên phần lệch được kéo dần về 0 trong 0,45s đầu (`startBlendSeconds`).
+   - Không còn cú nào hợp thì mô phỏng tại chỗ như trước.
+   - **Đổi bộ số, cỡ sân, góc camera hay bố cục bảng góc thì phải bake lại.**
+   - Lần bake 28/10 (chạy ngầm bằng Unity, cùng bộ số mặc định): xúc xắc 480 cú, 1,84s, lăn 0/1/2 lần = 72/235/173; đồng xu 480 cú, 1,46s, lật 5–8 vòng. Hai file nặng 1,2 MB và 1 MB.
+2. **Phát nhanh hơn 1,2 lần** (`playbackSpeed`).
+3. **Lộ kết quả đúng lúc nằm yên:** `Core.ThrowSync`. View gọi `Begin` khi nhận cú ném và `Settled` khi khối nằm phẳng.
+   - `DiceManager.WaitForDiceShown()` chờ xúc xắc nằm phẳng rồi thêm 0,15s. Nó thay cho mốc cố định 2,3s ở mọi chỗ tung: tìm bảo vật, `CardResolver.PromptRoll`, `MinigameManager.PromptRoll`. Chờ tối đa 4s.
+   - `CoinFlipManager` lộ SẤP/NGỬA lúc đồng xu nằm phẳng (+0,15s). `WaitForCoinShown()` chờ tới lúc đó rồi thêm 0,35s cho người chơi đọc, trước khi hiệu ứng của thẻ chạy. Nó thay cho mốc cố định 2,2/2,3s ở các `PromptFlip`.
+   - Khối nằm yên thêm 1,0s sau khi dừng (`holdAfterSettle`) rồi thu về.
+   - Không có view thì không ai gọi `Begin`, bên chờ đi tiếp ngay.
+   - `GameManager.StartNewMatch` gọi `ThrowSync.Reset()`.
+   - **Kết quả:** xúc xắc lộ ở khoảng 1,7s thay vì 2,3s, đồng xu ở khoảng 1,4s thay vì 2,2s, và không còn khoảng chờ tính toán trước khi ném.
+
+## Phụ lục 21: xúc xắc capy và đồng xu dán ảnh — 29/10/2026
+
+Xúc xắc và đồng xu dùng bộ ảnh vẽ trong Figma (page `Coinpybara UI Assets`) thay cho khối trắng chấm cầu và đồng xu chữ SẤP/NGỬA. Ảnh nằm ở `Assets/Textures/Dice` và `Assets/Textures/Coin`.
+
+- **Ghép mặt đồng xu (user chốt):** capy là **NGỬA** (+Z), quả quýt là **SẤP** (−Z), đúng như tài liệu kèm ảnh. Lưu ý tên dễ nhầm: trong code `CoinSide.Heads` là Sấp, nhưng file `Coin_Heads.png` lại là mặt capy, tức NGỬA. Luật chơi và enum giữ nguyên.
+- **Mặt capy trên xúc xắc (user chốt):** để ngẫu nhiên như xúc xắc thật. Ra 1 thì mặt capy có thể nằm nghiêng hoặc ngược so với camera.
+- **Code nằm ở `ThrowPieceSkin.cs`.** Nó đặt import settings cho 5 ảnh theo bảng trong tài liệu kèm ảnh, tạo material, và dựng mesh xúc xắc. `ArenaBuilder.BuildDice` và `GameFxBuilder.BuildCoin` gọi nó, nên chạy lại hai menu đó vẫn ra bản có texture.
+- **Xúc xắc:**
+  - Mesh `Assets/Meshes/Dice_AtlasCube.asset` là cube cạnh 1, 24 đỉnh. Mỗi mặt lấy một ô trên atlas 3×2.
+  - Mặt trải theo `DiceThrowPlanner.FaceNormal` (1 ở +Y, 2 ở +Z, 3 ở +X, 4 ở −X, 5 ở −Z, 6 ở −Y). Không theo bảng của tài liệu (1 ở −Z), để thư viện cú ném đã bake vẫn đúng mặt.
+  - Không dùng script `DiceAtlasUV` của tài liệu, vì UV đã nằm sẵn trong asset.
+  - Material `Arena_DiceCapy`: URP Lit, metallic 0, smoothness 0,55. Normal map lấy từ `Dice_Height` (Create from Grayscale, Bumpiness 0,25) để chấm lõm vào.
+  - Bỏ 21 chấm cầu. Material `Arena_DiceBody` và `Arena_DicePip` không còn được dùng.
+- **Đồng xu:**
+  - Giữ khung FlipCoin (trục Z, đường kính 1, dày 0,12), vì các cú ném bake theo đúng cỡ này.
+  - Thân dán vân khía (`Arena_CoinEdge`, metallic 0,8).
+  - Hai mặt là Quad dán ảnh (`Arena_CoinNgua`, `Arena_CoinSap`), Alpha Clipping 0,5, metallic 0,2, vì ảnh đã vẽ sẵn sáng tối. Hình tròn trên ảnh chiếm 492/512 px, nên Quad to hơn đường kính 4% để mép ảnh khít mép thân.
+  - `Arena_CoinGold` và `Arena_CoinGoldDark` không còn được dùng.
+- **Không thêm Rigidbody hay Collider** như tài liệu ghi: vật lý chạy riêng trong `DiceThrowPlanner`, còn khuôn dưới camera vẫn không có collider.
+- **Áp vào scene:** chạy **Dựng sân đấu** (xúc xắc), rồi **Dựng hiệu ứng ván đấu** (đồng xu). Không cần bake lại cú ném.
+- Chưa chạy thử trong Unity.
+
+## Phụ lục 22: xúc xắc bo góc, chỉ phát cú bake — 03/11/2026
+
+User chốt ba việc: bo góc xúc xắc cả hình lẫn khối vật lý, chỉ bake những cú không chạm lá bài và chồng bài, và bỏ hẳn đường vẽ sẵn. Ném xuyên capy thì không sao.
+
+- **Bo góc:** `RoundedCubeMesh` dựng khối lập phương bo cạnh và góc, bán kính 8% cạnh (`DiceThrowPlanner.DiceRounding`).
+  - Mesh hiển thị `Dice_AtlasCube` (216 đỉnh, 300 tam giác) và khối va chạm lúc bake (MeshCollider lồi) dùng cùng một hàm. Vì vậy lúc xúc xắc chống trên cạnh hay góc, hình vẫn chạm đúng mặt bàn.
+  - Phần giữa mỗi mặt giữ nguyên toạ độ và UV của khối vuông, nên ảnh mặt không co. Dải bo lấy 8% mép ngoài của ô atlas, phần màu cam trơn.
+- **Bake tránh chồng bài và chỗ lá bài:**
+  - Vật cản lúc bake là chồng bài cộng chỗ lá bài nằm ở `CenterPoint`. Chỗ lá bài gộp cả hai hướng (thẻ thường dọc, thẻ Minigame xoay 90°), thành hình vuông 3,2 × 3,2 giữa bàn. Lá bài đang tắt trong scene vẫn đo được, vì kích thước tính từ mesh.
+  - Cú nào có hộp bao của khối đến gần vật cản dưới 0,1 thì bị loại (`Fail.HitObstacle`). Bay qua phía trên thì không tính.
+  - Capy không còn được tính ở đâu nữa.
+- **Lúc chơi chỉ bốc cú bake:** `TableThrowView` bốc ngẫu nhiên một cú của đúng góc, không lọc gì.
+  - Bỏ mô phỏng tại chỗ (scene vật lý lúc chạy, `planBudgetMs`), bỏ "lần vật lý khá nhất", bỏ đường vẽ sẵn của cả xúc xắc lẫn đồng xu (`FallbackThrow`, các ô `fallback*`, `airSeconds`…).
+  - Thiếu file bake, hoặc file còn là bản cũ (định dạng `ThrowLibrary` lên phiên bản 2), thì Console báo lỗi đỏ và lượt đó không ném. Code không throw exception, vì làm vậy thì `PresentationGate` bị kẹt và ván đứng.
+- **Bộ số mới (thống kê PhysX thật, 120 cú mỗi bộ):** bộ cũ rơi ở 40% đoạn từ tâm ra góc, mà chỗ đó nằm trong vùng lá bài, nên đạt **0/200**. Giờ cả hai rơi sát góc người tung (`landTowardCorner` 1.1, lệch 0,5).
+
+| | Đạt | Đạt mỗi lần thử | Lăn / lật | Thời gian |
+|---|---|---|---|---|
+| Xúc xắc bo góc, hãm 3/5 sau khi chạm bàn | 120/120 | 38% | lăn 0/1/2 lần = 33/78/9 | 1,74s |
+| Đồng xu | 120/120 | 63% | lật 4–9 vòng | 1,38s |
+
+  - Ô bộ số đổi tên thành `diceCornerThrow` và `coinCornerThrow`, để giá trị cũ trong scene không đè mặc định mới.
+- **Áp vào scene:** chạy **Dựng sân đấu** (mesh bo góc), rồi **Bake cú ném xúc xắc + đồng xu** (phải bake lại).
+- **Cần để ý khi chạy thử:** xúc xắc giờ nằm quanh (±2,9; ±2,9), gần chỗ capy đứng (±3,8; ±3,8). Có lúc nó sẽ nằm sát hoặc lấp sau con capy.
+- Chưa chạy thử trong Unity.
