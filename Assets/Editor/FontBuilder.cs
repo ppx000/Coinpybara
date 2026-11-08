@@ -28,6 +28,9 @@ namespace Coinpybara.EditorTools
         /// <summary>Ô 700 (Bold) trong bảng độ đậm của TMP.</summary>
         private const int BoldWeightSlot = 7;
 
+        /// <summary>Cạnh atlas của cả hai font asset (một atlas duy nhất, xem SetSource).</summary>
+        private const int AtlasSize = 2048;
+
         private static string BoldAssetPath => Path.ChangeExtension(UIKit.FontPath, null) + " ExtraBold.asset";
 
         [MenuItem("Coinpybara/Công cụ lẻ/Đặt font chữ", false, 103)]
@@ -88,6 +91,20 @@ namespace Coinpybara.EditorTools
             var creationGuid = so.FindProperty("m_CreationSettings.sourceFontFileGUID");
             if (creationGuid != null) creationGuid.stringValue = guid;
             so.FindProperty("m_AtlasPopulationMode").intValue = (int)AtlasPopulationMode.Dynamic;
+
+            // Một atlas 2048² (~400 glyph ở cỡ 90, đủ bộ chữ Việt có dấu), KHÔNG mở thêm atlas. Atlas 1024 cũ đầy ở
+            // ~160 glyph; TMP mở atlas thứ hai trong bộ nhớ nhưng không lưu thành asset con, nên lần sau mở Unity
+            // nó thành tham chiếu rỗng và thêm chữ mới là văng UnassignedReferenceException giữa ván (04/11/2026).
+            so.FindProperty("m_AtlasWidth").intValue = AtlasSize;
+            so.FindProperty("m_AtlasHeight").intValue = AtlasSize;
+            so.FindProperty("m_IsMultiAtlasTexturesEnabled").boolValue = false;
+            var atlases = so.FindProperty("m_AtlasTextures");
+            if (atlases.arraySize > 1) atlases.arraySize = 1;   // bỏ ô atlas thứ hai đang trỏ vào rỗng
+            so.FindProperty("m_AtlasTextureIndex").intValue = 0;
+            var cw = so.FindProperty("m_CreationSettings.atlasWidth");
+            var ch = so.FindProperty("m_CreationSettings.atlasHeight");
+            if (cw != null) cw.intValue = AtlasSize;
+            if (ch != null) ch.intValue = AtlasSize;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             asset.faceInfo = face;

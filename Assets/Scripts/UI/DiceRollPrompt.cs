@@ -9,9 +9,9 @@ namespace Coinpybara.UI
     /// <summary>
     /// Ngắt nhịp mỗi lượt tung xúc xắc ra thành một khoảnh khắc riêng.
     ///
-    /// Tới lượt ai thì hiện tên người đó cùng một nút duy nhất và đồng hồ đếm ngược 5 giây.
-    /// Người chơi thật bấm nút để tung, hoặc để hết giờ thì tự tung. Bot chỉ dừng một nhịp
-    /// ngắn cho người xem kịp theo dõi rồi tung luôn.
+    /// Tới lượt ai thì hiện tên người đó cùng một nút duy nhất. Người chơi thật có 5 giây để bấm — thời gian
+    /// còn lại hiện bằng viền giảm dần quanh bảng góc của họ (PanelTimer, Figma Gameplay_RollPrompt), hết giờ
+    /// thì tự tung. Bot chỉ hiện dòng "Lượt tung của …" (bảng nhỏ lại), dừng một nhịp ngắn rồi tung luôn.
     ///
     /// Trong lúc này thanh đấu giá bị ẩn — chỉ còn đúng một nút trên màn hình, không thể bấm nhầm.
     ///
@@ -24,9 +24,19 @@ namespace Coinpybara.UI
         [Header("Panel")]
         [SerializeField] private GameObject panel;
         [SerializeField] private TextMeshProUGUI ownerText;
+        [Tooltip("De trong: thoi gian hien bang vien quanh bang goc (PanelTimer)")]
         [SerializeField] private TextMeshProUGUI countdownText;
         [SerializeField] private Button rollButton;
         [SerializeField] private TextMeshProUGUI rollButtonText;
+
+        [Tooltip("Icon tren nut: xuc xac hay dong xu tuy luot tung")]
+        [SerializeField] private Image rollIcon;
+        [SerializeField] private Sprite diceIcon;
+        [SerializeField] private Sprite coinIcon;
+
+        [Tooltip("Co bang: luot ban (co nut) va luot bot (chi mot dong chu) — Figma RollPrompt / RollPrompt_Bot")]
+        [SerializeField] private Vector2 humanPanelSize = new Vector2(660f, 150f);
+        [SerializeField] private Vector2 botPanelSize = new Vector2(520f, 68f);
 
         [Tooltip("Thanh dau gia — tu an trong luc dang cho tung xuc xac")]
         [SerializeField] private GameObject auctionBar;
@@ -90,11 +100,26 @@ namespace Coinpybara.UI
             bool hadAuctionBar = auctionBar != null && auctionBar.activeSelf;
             if (hadAuctionBar) auctionBar.SetActive(false);
 
-            panel.SetActive(true);
-            if (ownerText != null) ownerText.text = $"Lượt tung của {player.playerName}";
-            if (rollButtonText != null) rollButtonText.text = action;
-
             bool isHuman = !player.isAI;
+            if (panel.transform is RectTransform prt) prt.sizeDelta = isHuman ? humanPanelSize : botPanelSize;
+
+            panel.SetActive(true);
+            if (ownerText != null)
+            {
+                ownerText.text = $"Lượt tung của {player.playerName}";
+                // Neo trên, giãn ngang: lượt bạn chữ nằm trên nút, lượt bot chữ căn giữa bảng thấp.
+                var ort = ownerText.rectTransform;
+                ort.anchoredPosition = new Vector2(ort.anchoredPosition.x, isHuman ? -6f : -4f);
+                ort.sizeDelta = new Vector2(ort.sizeDelta.x, isHuman ? 46f : 60f);
+            }
+            if (rollButtonText != null) rollButtonText.text = action;
+            if (rollIcon != null)
+            {
+                bool coin = action.Contains("ĐỒNG XU");
+                var icon = coin ? coinIcon : diceIcon;
+                if (icon != null) rollIcon.sprite = icon;
+            }
+
             if (rollButton != null) rollButton.gameObject.SetActive(isHuman);
 
             if (isHuman)
@@ -106,21 +131,35 @@ namespace Coinpybara.UI
                 bool untimed = Tutorial.TutorialManager.UntimedDiceRoll;
                 if (untimed && countdownText != null) countdownText.text = string.Empty;
 
-                while ((untimed || left > 0f) && !clicked)
+                try
                 {
-                    left -= Time.deltaTime;
-                    if (!untimed && countdownText != null)
+                    while ((untimed || left > 0f) && !clicked)
                     {
-                        countdownText.text = Mathf.CeilToInt(Mathf.Max(0f, left)).ToString();
-                        countdownText.color = (left <= urgentThreshold) ? urgentColor : normalColor;
+                        left -= Time.deltaTime;
+                        if (!untimed)
+                        {
+                            PanelTimer.Show(player, Mathf.Max(0f, left), humanSeconds, urgentThreshold);
+                            if (countdownText != null)
+                            {
+                                countdownText.text = Mathf.CeilToInt(Mathf.Max(0f, left)).ToString();
+                                countdownText.color = (left <= urgentThreshold) ? urgentColor : normalColor;
+                            }
+                        }
+                        yield return null;
                     }
-                    yield return null;
+                }
+                finally
+                {
+                    PanelTimer.Hide();
                 }
             }
             else
             {
                 if (countdownText != null) countdownText.text = string.Empty;
-                yield return new WaitForSeconds(Random.Range(botPauseMin, botPauseMax));
+                float pause = Random.Range(botPauseMin, botPauseMax);
+                // Bot cũng có viền đếm giờ như người thật — trừ màn hướng dẫn không bấm giờ.
+                if (Tutorial.TutorialManager.UntimedDiceRoll) yield return new WaitForSeconds(pause);
+                else yield return PanelTimer.BotCountdown(player, pause, humanSeconds, urgentThreshold);
             }
 
             panel.SetActive(false);

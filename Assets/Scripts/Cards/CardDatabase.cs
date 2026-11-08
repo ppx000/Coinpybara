@@ -138,7 +138,7 @@ namespace Coinpybara.Cards
             var card = ScriptableObject.CreateInstance<CardData>();
             card.cardId = id;
             // Ảnh mặt thẻ nạp theo đúng cardId: Assets/Resources/Cards/<id>.png
-            // Thẻ nào chưa có ảnh (hiện là MINI_07) thì cardFace = null và Card3DView
+            // Thẻ nào chưa có ảnh thì cardFace = null và Card3DView
             // tự quay về vẽ bằng TextMeshPro, không crash.
             card.cardFace = Resources.Load<Sprite>("Cards/" + id);
             card.cardName = name;

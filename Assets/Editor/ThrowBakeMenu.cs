@@ -13,7 +13,8 @@ namespace Coinpybara.EditorTools
     /// Assets/Resources/Throws/Dice.bytes, Coin.bytes. Lúc chơi TableThrowView chỉ bốc ra phát lại, không phải
     /// mô phỏng nên không có khoảng chờ trước khi ném.
     ///
-    /// Vật cản: chồng bài và chỗ lá bài nằm giữa bàn (cả hai hướng: thẻ thường dọc, thẻ Minigame xoay ngang).
+    /// Vật cản: chồng bài, chỗ lá bài nằm giữa bàn (cả hai hướng: thẻ thường dọc, thẻ Minigame xoay ngang),
+    /// và 4 cột đá góc của sân khung đá.
     /// Cú nào chạm vào bị loại, nên lúc chơi không phải lọc.
     ///
     /// Bộ số lấy từ Dice3DView / CoinFlip3DView trong scene đang mở (không có thì dùng mặc định trong code),
@@ -50,6 +51,15 @@ namespace Coinpybara.EditorTools
             if (CardSpot(out var card)) blocks.Add(card);
             else Debug.LogWarning("[ThrowBakeMenu] Không thấy Card3DView / CenterPoint / CardRoot — bake không tránh chỗ lá bài.");
 
+            // Sân khung đá: 4 cột đá góc (kèm quả quýt) đứng ngay đường ném từ sau bảng góc ra sân.
+            int columns = AddColumnBlocks(blocks);
+            if (columns != 4)
+            {
+                EditorUtility.DisplayDialog("Bake cú ném",
+                    $"Tìm thấy {columns}/4 cột đá góc dưới [3D_Tabletop]/SanKhungDa — chạy Coinpybara ▸ Dựng sân đấu trước.", "OK");
+                return;
+            }
+
             var dice = Object.FindObjectOfType<Dice3DView>(true);
             var coin = Object.FindObjectOfType<CoinFlip3DView>(true);
 
@@ -70,6 +80,21 @@ namespace Coinpybara.EditorTools
 
             AssetDatabase.Refresh();
             Debug.Log("<color=#6FC2B0>[ThrowBakeMenu] Bake xong.</color>\n" + summary);
+        }
+
+        /// <summary>Hộp bao từng cột đá góc của sân (ArenaBuilder đặt tên con CotDa_Goc*). Trả về số cột tìm được.</summary>
+        private static int AddColumnBlocks(List<Bounds> blocks)
+        {
+            var arena = GameObject.Find("[3D_Tabletop]/SanKhungDa");
+            if (arena == null) return 0;
+            int n = 0;
+            foreach (var r in arena.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.name.StartsWith("CotDa_Goc")) continue;
+                blocks.Add(r.bounds);
+                n++;
+            }
+            return n;
         }
 
         /// <summary>

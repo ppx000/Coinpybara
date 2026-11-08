@@ -41,6 +41,10 @@ namespace Coinpybara.UI
         [Tooltip("Kich thuoc anh the khi phong to, theo chieu DOC. Anh goc 1620x2700 nen ty le phai la 0.6.")]
         [SerializeField] private Vector2 portraitSize = new Vector2(540f, 900f);
 
+        [Tooltip("Bong do duoi la bai (ZoomCardGroup/Shadow, neo gian theo cum). The Minigame xoay ngang thi " +
+                 "bong doi khung sang ngang theo, do lech bong van huong xuong.")]
+        [SerializeField] private RectTransform cardShadow;
+
         [Header("Noi dung the (du phong khi the chua co anh)")]
         [Tooltip("GameObject cha cua ca the ve bang chu (ZoomCard). The nao co anh thi ca cum nay tu tat di.")]
         [SerializeField] private GameObject textCardRoot;
@@ -321,6 +325,7 @@ namespace Coinpybara.UI
             if (sprite == null)
             {
                 cardFaceImage.enabled = false;
+                FitShadow(false);   // thẻ vẽ bằng chữ luôn dọc
                 return false;
             }
 
@@ -333,8 +338,31 @@ namespace Coinpybara.UI
             // Mặt lưng luôn dọc; chỉ mặt trước của thẻ Minigame mới nằm ngang.
             bool landscape = !hidden && currentCard.cardType == CardType.Minigame;
             rt.localRotation = landscape ? Quaternion.Euler(0f, 0f, -90f) : Quaternion.identity;
+            FitShadow(landscape);
 
             return true;
+        }
+
+        private bool shadowCached;
+        private Vector2 shadowOffsetMin, shadowOffsetMax;
+
+        /// <summary>
+        /// Bóng dựng theo khung dọc (cụm ZoomCardGroup 540×900, lề bóng nằm trong offset). Thẻ nằm ngang thì
+        /// nới ngang + thu dọc mỗi phía (cao − rộng)/2 để thành khung 900×540 cùng tâm. Không xoay bóng,
+        /// để bóng vẫn đổ xuống dưới như Figma.
+        /// </summary>
+        private void FitShadow(bool landscape)
+        {
+            if (cardShadow == null) return;
+            if (!shadowCached)
+            {
+                shadowOffsetMin = cardShadow.offsetMin;
+                shadowOffsetMax = cardShadow.offsetMax;
+                shadowCached = true;
+            }
+            float d = landscape ? (portraitSize.y - portraitSize.x) * 0.5f : 0f;
+            cardShadow.offsetMin = shadowOffsetMin + new Vector2(-d, d);
+            cardShadow.offsetMax = shadowOffsetMax + new Vector2(d, -d);
         }
 
         private void ClearTextLayer()

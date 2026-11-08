@@ -16,8 +16,9 @@ namespace Coinpybara.UI
     /// nên phải hỏi. Trước đây code tự trừ tiền và kích hoạt luôn, nên bốc trúng Nghỉ dưỡng
     /// hay Công tắc tự hủy là người thắng lãnh đủ mà không được nói một câu.
     ///
-    /// Bảng hiện ảnh lá bài được chào, giá sàn, và hai nút MUA / BỎ QUA kèm đếm ngược.
-    /// Hết giờ = BỎ QUA — không bao giờ tự tiêu tiền của người chơi.
+    /// Bảng hiện ảnh lá bài được chào và hai nút MUA / BỎ QUA (giá ghi trên nút). Thời gian còn lại hiện bằng
+    /// viền quanh bảng góc (PanelTimer), không còn số đếm riêng. Hết giờ = BỎ QUA — không bao giờ tự tiêu tiền
+    /// của người chơi. Ô offerText / countdownText để trống được (Figma bỏ hai dòng này).
     ///
     /// Script đặt trên [Canvas_TabletopUI], KHÔNG đặt trên panel mà nó bật/tắt.
     /// </summary>
@@ -151,7 +152,7 @@ namespace Coinpybara.UI
                 buyButton.interactable = affordable;
             }
             if (buyButtonText != null)
-                buyButtonText.text = affordable ? $"MUA — {price} XU" : "KHÔNG ĐỦ XU";
+                buyButtonText.text = affordable ? $"MUA - {price} XU" : "KHÔNG ĐỦ XU";
             if (skipButton != null) skipButton.gameObject.SetActive(isHuman);
 
             panel.SetActive(true);
@@ -163,15 +164,25 @@ namespace Coinpybara.UI
                 answered = false;
                 answerWasBuy = false;
                 float left = humanSeconds;
-                while (left > 0f && !answered)
+                // Thời gian còn lại hiện bằng viền quanh bảng góc của người được hỏi (Figma Gameplay_BlackMarket);
+                // bảng đó được nhấc lên trên lớp phủ tối.
+                try
                 {
-                    left -= Time.deltaTime;
-                    if (countdownText != null)
+                    while (left > 0f && !answered)
                     {
-                        countdownText.text = Mathf.CeilToInt(Mathf.Max(0f, left)).ToString();
-                        countdownText.color = (left <= urgentThreshold) ? urgentColor : normalColor;
+                        left -= Time.deltaTime;
+                        PanelTimer.Show(buyer, Mathf.Max(0f, left), humanSeconds, urgentThreshold);
+                        if (countdownText != null)
+                        {
+                            countdownText.text = Mathf.CeilToInt(Mathf.Max(0f, left)).ToString();
+                            countdownText.color = (left <= urgentThreshold) ? urgentColor : normalColor;
+                        }
+                        yield return null;
                     }
-                    yield return null;
+                }
+                finally
+                {
+                    PanelTimer.Hide();
                 }
                 // Hết giờ mà không bấm gì = bỏ qua. Không tự tiêu tiền của người chơi.
                 buy = answered && answerWasBuy;
@@ -179,7 +190,11 @@ namespace Coinpybara.UI
             else
             {
                 if (countdownText != null) countdownText.text = string.Empty;
-                yield return new WaitForSeconds(UnityEngine.Random.Range(botPauseMin, botPauseMax));
+                float pause = UnityEngine.Random.Range(botPauseMin, botPauseMax);
+                // Bot cũng có viền đếm giờ như người thật. Người thật thiếu xu cũng rơi vào nhánh này
+                // nhưng không có gì để chọn, nên không bấm giờ.
+                if (isHuman) yield return new WaitForSeconds(pause);
+                else yield return PanelTimer.BotCountdown(buyer, pause, humanSeconds, urgentThreshold);
                 buy = affordable && WantsToBuy(buyer, card, price);
                 if (!buy) yield return new WaitForSeconds(botShowSeconds);
             }

@@ -4,14 +4,18 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using Coinpybara.Player;
 
 namespace Coinpybara.UI
 {
     /// <summary>
-    /// Bảng cho người chơi thật tự chọn mục tiêu của thẻ bài:
-    /// chọn đối thủ (Cảnh sát đây, Phá két, Cướp kho bạc, Gán nợ...) hoặc chọn số bảo vật (Máy gắp bảo vật).
+    /// Bảng cho người chơi thật chọn ĐỐI THỦ làm mục tiêu của thẻ bài (Cảnh sát đây, Phá két, Cướp kho bạc,
+    /// Gán nợ...) — Figma Gameplay_TargetOpponent: tên thẻ, câu yêu cầu, mỗi đối thủ một thẻ có avatar trên nền
+    /// màu ghế, tên và dòng "2/6 bảo vật • 7 xu". Không giới hạn thời gian, không có nút huỷ: phải chọn một.
     ///
-    /// CardResolver gọi RequestChoice() và dừng coroutine lại cho tới khi người chơi bấm.
+    /// Chọn SỐ bảo vật (Máy gắp, Huỷ giao dịch) không còn ở đây: người chơi bấm thẳng lên khay (TraySelectView).
+    ///
+    /// CardResolver gọi RequestPlayer() và dừng coroutine lại cho tới khi người chơi bấm.
     /// Nếu KHÔNG gắn script này vào scene, CardResolver tự động chọn mục tiêu như trước - game vẫn chạy được.
     /// </summary>
     public class TargetSelectionUI : MonoBehaviour
@@ -22,18 +26,21 @@ namespace Coinpybara.UI
         [Tooltip("GameObject cha cua bang chon muc tieu - se duoc bat/tat tu dong")]
         [SerializeField] private GameObject panel;
 
-        [Tooltip("Dong tieu de mo ta dang chon gi")]
+        [Tooltip("Dong tren: ten the (vd. CANH SAT DAY!)")]
+        [SerializeField] private TextMeshProUGUI titleText;
+
+        [Tooltip("Dong duoi: yeu cau (vd. Chon 1 doi thu de bo tu o vong sau:)")]
         [SerializeField] private TextMeshProUGUI promptText;
 
-        [Header("Nut lua chon (toi da 6 - du cho 3 doi thu hoac 6 bao vat)")]
+        [Header("The doi thu (toi da 3)")]
         [SerializeField] private List<Button> optionButtons = new List<Button>();
-
-        [Tooltip("Text ben trong tung nut, cung thu tu voi Option Buttons")]
+        [Tooltip("Ten doi thu, cung thu tu voi Option Buttons")]
         [SerializeField] private List<TextMeshProUGUI> optionLabels = new List<TextMeshProUGUI>();
-
-        [Header("Settings")]
-        [Tooltip("0 = cho nguoi choi bam vo han. Lon hon 0 = tu dong chon lua chon dau tien sau tung nay giay.")]
-        [SerializeField] private float timeoutSeconds = 0f;
+        [Tooltip("Dong phu: so bao vat va so xu")]
+        [SerializeField] private List<TextMeshProUGUI> optionSubLabels = new List<TextMeshProUGUI>();
+        [Tooltip("Nen avatar — nhuom mau ghe")]
+        [SerializeField] private List<Image> optionAvatarBgs = new List<Image>();
+        [SerializeField] private List<Image> optionAvatars = new List<Image>();
 
         private int selectedIndex = -1;
         private bool isWaiting = false;
@@ -61,10 +68,10 @@ namespace Coinpybara.UI
         }
 
         /// <summary>
-        /// Hiện bảng chọn và dừng lại cho tới khi người chơi bấm 1 nút.
-        /// Trả kết quả qua onChosen: index của lựa chọn, hoặc -1 nếu không chọn được.
+        /// Hiện bảng chọn đối thủ và dừng lại cho tới khi người chơi bấm một thẻ.
+        /// Trả kết quả qua onChosen: index trong <paramref name="options"/>, hoặc -1 nếu không chọn được.
         /// </summary>
-        public IEnumerator RequestChoice(string prompt, List<string> options, Action<int> onChosen)
+        public IEnumerator RequestPlayer(string title, string request, List<PlayerController> options, Action<int> onChosen)
         {
             if (panel == null || options == null || options.Count == 0)
             {
@@ -76,13 +83,12 @@ namespace Coinpybara.UI
             selectedIndex = -1;
             isWaiting = true;
 
-            if (promptText != null) promptText.text = prompt;
+            if (titleText != null) titleText.text = title;
+            if (promptText != null) promptText.text = request;
 
             int shown = Mathf.Min(options.Count, optionButtons.Count);
             if (shown < options.Count)
-            {
-                Debug.LogWarning($"[TargetSelectionUI] Chi co {optionButtons.Count} nut nhung can {options.Count} lua chon! Hay them nut vao Option Buttons.");
-            }
+                Debug.LogError($"[TargetSelectionUI] Chi co {optionButtons.Count} the nhung can {options.Count} lua chon — chay lai Coinpybara ▸ Dung Canvas UI.");
 
             for (int i = 0; i < optionButtons.Count; i++)
             {
@@ -98,31 +104,28 @@ namespace Coinpybara.UI
                 btn.onClick.AddListener(() => Select(captured));
                 btn.interactable = true;
 
-                if (i < optionLabels.Count && optionLabels[i] != null)
+                var p = options[i];
+                SetText(optionLabels, i, p.playerName);
+                SetText(optionSubLabels, i, $"{p.RelicCount}/6 bảo vật  •  {p.Coins} xu");
+                if (i < optionAvatarBgs.Count && optionAvatarBgs[i] != null) optionAvatarBgs[i].color = p.playerColor;
+                if (i < optionAvatars.Count && optionAvatars[i] != null)
                 {
-                    optionLabels[i].text = options[i];
+                    var face = PlayerPalette.GetAvatar(p.playerId);
+                    optionAvatars[i].sprite = face;
+                    optionAvatars[i].enabled = face != null;
                 }
             }
 
             panel.SetActive(true);
-
-            float elapsed = 0f;
-            while (isWaiting)
-            {
-                if (timeoutSeconds > 0f)
-                {
-                    elapsed += Time.deltaTime;
-                    if (elapsed >= timeoutSeconds)
-                    {
-                        Debug.Log("[TargetSelectionUI] Het gio cho -> tu dong chon lua chon dau tien.");
-                        Select(0);
-                    }
-                }
-                yield return null;
-            }
+            while (isWaiting) yield return null;
 
             panel.SetActive(false);
             onChosen?.Invoke(selectedIndex);
+        }
+
+        private static void SetText(List<TextMeshProUGUI> list, int i, string s)
+        {
+            if (i < list.Count && list[i] != null) list[i].text = s;
         }
 
         private void Select(int index)

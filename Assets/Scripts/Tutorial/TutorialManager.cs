@@ -542,14 +542,14 @@ namespace Coinpybara.Tutorial
             {
                 string primary = (next != null) ? "MÀN TIẾP" : "VỀ DANH SÁCH";
                 System.Action onPrimary = (next != null) ? () => LoadLevel(next.levelIndex) : (System.Action)GoToMenu;
-                overlay.ShowResult("HOÀN THÀNH!", subtitle, note,
+                overlay.ShowResult(true, "HOÀN THÀNH!", subtitle, note,
                                    primary, onPrimary,
                                    (next != null) ? "VỀ DANH SÁCH" : null, GoToMenu);
             }
             else
             {
                 string who = (winner != null) ? $"{winner.playerName} đã về nhất." : string.Empty;
-                overlay.ShowResult("CHƯA VỀ NHẤT", subtitle + "\n" + who, note,
+                overlay.ShowResult(false, "CHƯA VỀ NHẤT", subtitle + "\n" + who, note,
                                    "THỬ LẠI", () => LoadLevel(level.levelIndex),
                                    "VỀ DANH SÁCH", GoToMenu);
             }

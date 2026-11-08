@@ -1168,6 +1168,74 @@ MeshRenderer:
     type: 3}
   m_PrefabInstance: {fileID: 234896655}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &239754710
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 239754713}
+  - component: {fileID: 239754712}
+  - component: {fileID: 239754711}
+  m_Layer: 0
+  m_Name: EventSystem
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &239754711
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 239754710}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f231c4fb786f3946a6b90b886c48677, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_SendPointerHoverToParent: 1
+  m_HorizontalAxis: Horizontal
+  m_VerticalAxis: Vertical
+  m_SubmitButton: Submit
+  m_CancelButton: Cancel
+  m_InputActionsPerSecond: 10
+  m_RepeatDelay: 0.5
+  m_ForceModuleActive: 0
+--- !u!114 &239754712
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 239754710}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 76c392e42b5098c458856cdf6ecaaaa1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_FirstSelected: {fileID: 0}
+  m_sendNavigationEvents: 1
+  m_DragThreshold: 10
+--- !u!4 &239754713
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 239754710}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &255669795
 GameObject:
   m_ObjectHideFlags: 0
@@ -1230,7 +1298,8 @@ MonoBehaviour:
   - {fileID: 195958677}
   - {fileID: 866947849}
   - {fileID: 1145782053}
-  cellEmptyColor: {r: 0.2, g: 0.17, b: 0.13, a: 1}
+  cellEmptyShadeColor: {r: 0.16, g: 0.14, b: 0.12, a: 1}
+  cellEmptyShade: 0.6
   cellHitWhiten: 0.55
   cellMissFlashColor: {r: 0.12, g: 0.12, b: 0.13, a: 1}
   cellFlashDuration: 0.9
@@ -1526,7 +1595,8 @@ MonoBehaviour:
   - {fileID: 924530986}
   - {fileID: 1572685702}
   - {fileID: 7814931}
-  cellEmptyColor: {r: 0.2, g: 0.17, b: 0.13, a: 1}
+  cellEmptyShadeColor: {r: 0.16, g: 0.14, b: 0.12, a: 1}
+  cellEmptyShade: 0.6
   cellHitWhiten: 0.55
   cellMissFlashColor: {r: 0.12, g: 0.12, b: 0.13, a: 1}
   cellFlashDuration: 0.9
@@ -3929,7 +3999,8 @@ MonoBehaviour:
   - {fileID: 425253330}
   - {fileID: 1191011601}
   - {fileID: 220473673}
-  cellEmptyColor: {r: 0.2, g: 0.17, b: 0.13, a: 1}
+  cellEmptyShadeColor: {r: 0.16, g: 0.14, b: 0.12, a: 1}
+  cellEmptyShade: 0.6
   cellHitWhiten: 0.55
   cellMissFlashColor: {r: 0.12, g: 0.12, b: 0.13, a: 1}
   cellFlashDuration: 0.9
@@ -5238,7 +5309,8 @@ MonoBehaviour:
   - {fileID: 1376463138}
   - {fileID: 1733309422}
   - {fileID: 1145788464}
-  cellEmptyColor: {r: 0.2, g: 0.17, b: 0.13, a: 1}
+  cellEmptyShadeColor: {r: 0.16, g: 0.14, b: 0.12, a: 1}
+  cellEmptyShade: 0.6
   cellHitWhiten: 0.55
   cellMissFlashColor: {r: 0.12, g: 0.12, b: 0.13, a: 1}
   cellFlashDuration: 0.9
@@ -5871,3 +5943,4 @@ SceneRoots:
   - {fileID: 1281477565}
   - {fileID: 127251322}
   - {fileID: 1711891127}
+  - {fileID: 239754713}

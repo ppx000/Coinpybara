@@ -40,8 +40,12 @@ namespace Coinpybara.Menu
         [Tooltip("So man da xong / tong so man, goc tren nut Huong dan")]
         [SerializeField] private TextMeshProUGUI tutorialBadgeText;
         [Tooltip("Nut Huong dan gian het hang khi Xep hang con khoa")]
-        [SerializeField] private float tutorialHalfWidth = 255f;
-        [SerializeField] private float tutorialFullWidth = 530f;
+        [SerializeField] private float tutorialHalfWidth = 257f;
+        [SerializeField] private float tutorialFullWidth = 532f;
+        [Tooltip("Anh nut Huong dan khi Xep hang da mo (rong tutorialHalfWidth)")]
+        [SerializeField] private Sprite tutorialSprite;
+        [Tooltip("Anh nut Huong dan khi Xep hang con khoa (rong tutorialFullWidth)")]
+        [SerializeField] private Sprite tutorialWideSprite;
 
         [Header("Khung nguoi choi")]
         [SerializeField] private GameObject titleBadge;
@@ -127,11 +131,12 @@ namespace Coinpybara.Menu
             if (rankingButton != null) rankingButton.gameObject.SetActive(rankingOpen);
             if (shopButton != null) shopButton.gameObject.SetActive(shopOpen);
 
-            // Xếp hạng còn khoá thì nút Hướng dẫn giãn ra lấp chỗ trống.
+            // Xếp hạng còn khoá thì nút Hướng dẫn lấp chỗ trống: đổi sang ảnh rộng riêng, không kéo giãn ảnh hẹp.
             if (tutorialButton != null)
             {
                 var rt = (RectTransform)tutorialButton.transform;
                 rt.sizeDelta = new Vector2(rankingOpen ? tutorialHalfWidth : tutorialFullWidth, rt.sizeDelta.y);
+                tutorialButton.image.sprite = rankingOpen ? tutorialSprite : tutorialWideSprite;
             }
 
             RefreshProgress(shopOpen);

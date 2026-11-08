@@ -276,8 +276,8 @@ namespace Coinpybara.Cards
                         else
                         {
                             int relicToDestroy = -1;
-                            yield return StartCoroutine(ChooseRelicNumber(winner, ownedRelics,
-                                $"Chon bao vat cua {pickTarget.playerName} de huy:", n => relicToDestroy = n));
+                            yield return StartCoroutine(ChooseRelicNumber(winner, pickTarget, ownedRelics, true,
+                                $"Chọn 1 bảo vật của {pickTarget.playerName} để huỷ", n => relicToDestroy = n));
 
                             if (relicToDestroy > 0 && pickTarget.RemoveRelic(relicToDestroy))
                             {
@@ -395,8 +395,8 @@ namespace Coinpybara.Cards
                     if (missing.Count > 0)
                     {
                         int pickedRelic = -1;
-                        yield return StartCoroutine(ChooseRelicNumber(winner, missing,
-                            "MAY GAP BAO VAT!\nChon 1 bao vat bat ky de nhan ngay:", n => pickedRelic = n));
+                        yield return StartCoroutine(ChooseRelicNumber(winner, winner, missing, false,
+                            "Chọn 1 bảo vật chưa có để nhận ngay", n => pickedRelic = n));
 
                         if (pickedRelic > 0)
                         {
@@ -475,24 +475,26 @@ namespace Coinpybara.Cards
                 yield break;
             }
 
-            var labels = opponents
-                .Select(o => $"{o.playerName}\n<size=65%>{o.RelicCount}/6 bảo vật  •  {o.Coins} xu</size>")
-                .ToList();
+            // Câu hỏi có dạng "TÊN THẺ!\nYêu cầu" — dòng đầu là tiêu đề lớn, phần sau là câu yêu cầu.
+            int nl = prompt.IndexOf('\n');
+            string title = nl >= 0 ? prompt.Substring(0, nl) : prompt;
+            string request = nl >= 0 ? prompt.Substring(nl + 1) : string.Empty;
 
             int picked = -1;
             GameManager.Instance?.SetPhase(GamePhase.TargetSelection);
-            yield return StartCoroutine(TargetSelectionUI.Instance.RequestChoice(prompt, labels, i => picked = i));
+            yield return StartCoroutine(TargetSelectionUI.Instance.RequestPlayer(title, request, opponents, i => picked = i));
             GameManager.Instance?.SetPhase(GamePhase.CardResolution);
 
             result?.Invoke((picked >= 0 && picked < opponents.Count) ? opponents[picked] : GetDefaultTarget(opponents));
         }
 
         /// <summary>
-        /// Để người chơi thật chọn 1 số bảo vật trong danh sách cho trước. Bot chọn ngẫu nhiên.
-        /// Trả về số bảo vật 1-6, hoặc -1 nếu danh sách rỗng.
+        /// Để người chơi thật chọn 1 số bảo vật trong danh sách cho trước bằng cách bấm thẳng lên khay của
+        /// <paramref name="trayOwner"/> (TraySelectView): Máy gắp bảo vật thì khay mình, Huỷ giao dịch thì khay
+        /// đối thủ (destroy = true, ô tô đỏ). Bot chọn ngẫu nhiên. Trả về số bảo vật 1-6, hoặc -1 nếu danh sách rỗng.
         /// </summary>
-        private IEnumerator ChooseRelicNumber(PlayerController chooser, List<int> relicNumbers,
-            string prompt, Action<int> result)
+        private IEnumerator ChooseRelicNumber(PlayerController chooser, PlayerController trayOwner, List<int> relicNumbers,
+            bool destroy, string hint, Action<int> result)
         {
             if (relicNumbers == null || relicNumbers.Count == 0)
             {
@@ -500,20 +502,26 @@ namespace Coinpybara.Cards
                 yield break;
             }
 
-            if (chooser == null || chooser.isAI || TargetSelectionUI.Instance == null)
+            if (chooser == null || chooser.isAI)
             {
                 result?.Invoke(relicNumbers[UnityEngine.Random.Range(0, relicNumbers.Count)]);
                 yield break;
             }
 
-            var labels = relicNumbers.Select(n => $"Bảo vật\n#{n}").ToList();
+            if (TraySelectView.Instance == null)
+            {
+                Debug.LogError("[CardResolver] Khong co TraySelectView trong scene — chay Coinpybara ▸ Dung Canvas UI. " +
+                               "Lan nay chon thay nguoi choi.");
+                result?.Invoke(relicNumbers[UnityEngine.Random.Range(0, relicNumbers.Count)]);
+                yield break;
+            }
 
             int picked = -1;
             GameManager.Instance?.SetPhase(GamePhase.TargetSelection);
-            yield return StartCoroutine(TargetSelectionUI.Instance.RequestChoice(prompt, labels, i => picked = i));
+            yield return StartCoroutine(TraySelectView.Instance.RequestRelic(trayOwner, relicNumbers, destroy, hint, n => picked = n));
             GameManager.Instance?.SetPhase(GamePhase.CardResolution);
 
-            result?.Invoke((picked >= 0 && picked < relicNumbers.Count) ? relicNumbers[picked] : relicNumbers[0]);
+            result?.Invoke(relicNumbers.Contains(picked) ? picked : relicNumbers[0]);
         }
 
         private PlayerController GetDefaultTarget(List<PlayerController> opponents)

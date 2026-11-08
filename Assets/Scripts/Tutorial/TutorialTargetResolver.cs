@@ -67,14 +67,12 @@ namespace Coinpybara.Tutorial
                 }
 
                 case TutorialTarget.Announcements:
-                    return (ui != null && ui.AnnouncementText != null) ? ui.AnnouncementText.gameObject : null;
+                    return (ui != null && ui.AnnouncementRoot != null) ? ui.AnnouncementRoot.gameObject : null;
                 case TutorialTarget.ChatLog:
                     return (ChatLogView.Instance != null) ? ChatLogView.Instance.Panel : null;
                 case TutorialTarget.BidTimer:
-                {
-                    var timer = Object.FindObjectOfType<BidTimerView>();
-                    return (timer != null) ? timer.Panel : null;
-                }
+                    // Đồng hồ đặt giá giờ là vạch thời gian quanh bảng góc của bạn (Figma Timed).
+                    return SlotObject(ui, HumanId());
 
                 case TutorialTarget.AuctionBar:  return (ui != null) ? ui.AuctionPanel : null;
                 case TutorialTarget.BidControls: return (ui != null) ? ui.BidControls : null;

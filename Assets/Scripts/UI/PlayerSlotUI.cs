@@ -8,52 +8,99 @@ using Coinpybara.Player;
 
 namespace Coinpybara.UI
 {
+    /// <summary>
+    /// Bảng người chơi ở góc màn hình (Figma component PlayerPanel, 6 trạng thái):
+    ///   Normal      — nền theo màu ghế (đổi avatar vẫn nhận ra ai), avatar, tên, chip xu;
+    ///   Spotlight   — vòng sáng màu ghế bao quanh, khi người này đang được chiếu đèn (TurnSpotlight);
+    ///   Timed       — vạch thời gian giảm dần quanh bảng khi đồng hồ của người này chạy (PanelTimer),
+    ///   TimedUrgent — vạch vàng trên rãnh đỏ khi sắp hết giờ;
+    ///   Warning     — viền sọc cam/navy + biểu tượng cảnh báo khi sắp đi tù;
+    ///   Jail        — nền xám, avatar và chữ mờ, không bao giờ có viền sáng; chuyển qua lại từ từ.
+    /// Thêm một nhãn trạng thái gắn với bảng (ở tù, sắp đi tù, đóng băng lương, cộng lương).
+    ///
+    /// Đang bị đếm giờ thì bảng nhấc lên trên lớp phủ tối của các bảng bật lên (Chợ đen...), để người chơi
+    /// thấy thời gian còn lại — như frame Gameplay_BlackMarket.
+    /// </summary>
     public class PlayerSlotUI : MonoBehaviour
     {
         [Header("Player Details")]
         [SerializeField] private TextMeshProUGUI playerNameText;
+        [Tooltip("Nen avatar (anh trang) — nhuom mau ghe")]
         [SerializeField] private Image playerAvatarBg;
+        [Tooltip("Vong vien trang quanh avatar")]
+        [SerializeField] private Image avatarRing;
         [Tooltip("Anh mat capy, nam de len playerAvatarBg. De trong thi tu tao luc gan nguoi choi.")]
         [SerializeField] private Image playerAvatar;
         [SerializeField] private TextMeshProUGUI coinCountText;
+        [Tooltip("Vien thuoc nen cua so xu + icon dong xu")]
+        [SerializeField] private Image coinChip;
+        [SerializeField] private Image coinIcon;
 
         [Header("Relics Display (6 Slots)")]
         [SerializeField] private List<Image> relicSlotImages; // 6 slots
         [SerializeField] private Color acquiredRelicColor = new Color(1.0f, 0.85f, 0.15f, 1.0f); // Bright Gold
         [SerializeField] private Color missingRelicColor = new Color(0.25f, 0.28f, 0.35f, 0.5f);  // Dimmed
 
-        [Header("Status Indicators")]
-        [SerializeField] private TextMeshProUGUI statusBadgeText;
-        [Tooltip("Nen cua bang — doi mau theo trang thai tu/buff. KHONG phai vien sang toi luot.")]
+        [Header("Nen bang")]
+        [Tooltip("Nen theo mau ghe (Normal)")]
         [SerializeField] private Image slotBackground;
+        [Tooltip("Nen xam khi o tu — nam de len slotBackground, hien dan ra")]
+        [SerializeField] private Image jailBackground;
+
+        [Header("Nhan trang thai")]
+        [SerializeField] private GameObject statusRoot;
+        [SerializeField] private Image statusPill;
+        [SerializeField] private Image statusIcon;
+        [SerializeField] private TextMeshProUGUI statusBadgeText;
+        [Tooltip("Thu tu: O tu, Sap di tu, Dong bang luong, Cong luong")]
+        [SerializeField] private Sprite[] statusPills = new Sprite[4];
+        [SerializeField] private Sprite[] statusIcons = new Sprite[4];
 
         [Header("Dang o tu")]
-        [Tooltip("Nen bang khi nguoi nay dang o tu — xam den cho nhin phat ra ngay")]
-        [SerializeField] private Color jailPanelColor = new Color(0.10f, 0.10f, 0.11f, 0.95f);
-
-        [Tooltip("Mau avatar khi o tu — mau rieng cua nguoi choi bi rut het thanh xam")]
-        [SerializeField] private Color jailAvatarColor = new Color(0.30f, 0.30f, 0.32f, 1f);
-
+        [SerializeField] private Color jailAvatarColor = new Color32(0x6E, 0x74, 0x7E, 255);
+        [SerializeField] private Color jailRingColor = new Color32(0x9A, 0xA0, 0xA9, 255);
         [Tooltip("Nhuom anh mat capy khi o tu")]
-        [SerializeField] private Color jailPortraitTint = new Color(0.45f, 0.45f, 0.47f, 1f);
-
+        [SerializeField] private Color jailPortraitTint = new Color(0.62f, 0.63f, 0.66f, 0.75f);
         [Tooltip("Mau chu khi o tu")]
-        [SerializeField] private Color jailTextColor = new Color(0.52f, 0.52f, 0.55f);
+        [SerializeField] private Color jailNameColor = new Color(0.78f, 0.80f, 0.82f, 0.7f);
+        [SerializeField] private Color jailCoinColor = new Color(0.78f, 0.80f, 0.82f, 0.65f);
+        [Tooltip("Do mo cua chip xu khi o tu")]
+        [Range(0f, 1f)] [SerializeField] private float jailChipAlpha = 0.65f;
+        [Tooltip("Vat lieu chu khi o tu (vien xam than #23262B thay cho navy)")]
+        [SerializeField] private Material jailTextMaterial;
 
         [Tooltip("Bang chuyen sang mau tu (va nguoc lai) trong bao lau")]
         [SerializeField] private float jailFadeSeconds = 0.45f;
 
-        [Header("Toi luot nguoi nay")]
-        [Tooltip("Vien sang quanh bang, bat/tat theo luot. De trong cung duoc.")]
+        [Header("Toi luot nguoi nay (Spotlight)")]
+        [Tooltip("Vong sang mau ghe quanh bang, bat/tat theo luot. De trong cung duoc.")]
         [SerializeField] private GameObject turnHighlight;
+
+        [Header("Dong ho (Timed / TimedUrgent)")]
+        [SerializeField] private GameObject timedRoot;
+        [SerializeField] private PerimeterBar timedTrack;
+        [SerializeField] private PerimeterBar timedBar;
+        [SerializeField] private Color timedTrackColor = new Color32(0x14, 0x20, 0x3E, 153);
+        [SerializeField] private Color urgentTrackColor = new Color32(0xB3, 0x12, 0x2A, 255);
+        [SerializeField] private Color urgentTrackGlow = new Color32(0xFF, 0x2D, 0x3D, 200);
+        [SerializeField] private Color urgentBarColor = new Color32(0xFF, 0xE2, 0x7A, 255);
+        [SerializeField] private Color urgentBarGlow = new Color32(0xFF, 0xD4, 0x5E, 200);
+        [Tooltip("Canvas tren chinh bang nay: dang bi dem gio thi nhac len tren lop phu toi")]
+        [SerializeField] private Canvas liftCanvas;
+        [SerializeField] private int liftSortingOrder = 5;
+
+        [Header("Sap di tu (Warning)")]
+        [SerializeField] private GameObject warningRoot;
 
         [Header("Hoat anh so xu")]
         [Tooltip("So xu chay tu so cu toi so moi trong bao lau")]
         [SerializeField] private float coinCountSeconds = 0.45f;
 
-        [Tooltip("Chu +N / -N bay len tu o so xu")]
-        [SerializeField] private Color coinGainColor = new Color(0.30f, 0.85f, 0.35f);
-        [SerializeField] private Color coinLossColor = new Color(0.95f, 0.30f, 0.25f);
+        [Tooltip("Chu +N / -N bay len canh chip xu")]
+        [SerializeField] private RectTransform deltaAnchor;
+        [SerializeField] private float deltaFontSize = 40f;
+        [SerializeField] private Color coinGainColor = new Color32(0x8E, 0xF0, 0xB0, 255);
+        [SerializeField] private Color coinLossColor = new Color32(0xFF, 0x9A, 0xA8, 255);
 
         [Tooltip("Chu +N / -N bay len bao xa (don vi Canvas) va trong bao lau")]
         [SerializeField] private float deltaRise = 56f;
@@ -75,15 +122,30 @@ namespace Coinpybara.UI
         // nằm ở TurnSpotlight và được ưu tiên hơn giá trị này.
         private int baseTurnId = -1;
 
-        // Màu gốc của chữ, chụp lại lúc khởi động để còn đường quay về sau khi ra tù.
+        // Màu và vật liệu gốc của chữ, chụp lại lúc khởi động để còn đường quay về sau khi ra tù.
         private Color normalNameColor = Color.white;
         private Color normalCoinColor = Color.white;
+        private Material normalTextMaterial;
         private bool isJailed;
+        private bool isTimed;
+        private Color timedBarColor, timedBarGlow;
 
         private void Awake()
         {
-            if (playerNameText != null) normalNameColor = playerNameText.color;
+            if (playerNameText != null)
+            {
+                normalNameColor = playerNameText.color;
+                normalTextMaterial = playerNameText.fontSharedMaterial;
+            }
             if (coinCountText != null) normalCoinColor = coinCountText.color;
+            if (timedBar != null)
+            {
+                timedBarColor = timedBar.color;
+                timedBarGlow = timedBar.GlowColor;
+            }
+            if (timedRoot != null) timedRoot.SetActive(false);
+            if (warningRoot != null) warningRoot.SetActive(false);
+            if (statusRoot != null) statusRoot.SetActive(false);
         }
 
         /// <summary>Bật/tắt viền sáng báo "đang tới lượt người này".</summary>
@@ -94,8 +156,9 @@ namespace Coinpybara.UI
 
         private void ApplySpotlight()
         {
-            // Ở tù thì không đi lượt, không đấu giá — viền sáng không bao giờ được bật.
-            if (isJailed) { SetActiveTurn(false); return; }
+            // Ở tù thì không đi lượt, không đấu giá — viền sáng không bao giờ được bật. Đang bị đếm giờ
+            // thì vạch thời gian thay chỗ vòng sáng.
+            if (isJailed || isTimed) { SetActiveTurn(false); return; }
 
             int lit = TurnSpotlight.HasFocus ? TurnSpotlight.CurrentId : baseTurnId;
             SetActiveTurn(boundPlayer != null && lit == boundPlayer.playerId);
@@ -105,7 +168,8 @@ namespace Coinpybara.UI
         public int BoundPlayerId => (boundPlayer != null) ? boundPlayer.playerId : -1;
 
         /// <summary>Ô số xu — cho màn hướng dẫn khoanh sáng.</summary>
-        public RectTransform CoinTextRect => (coinCountText != null) ? coinCountText.rectTransform : null;
+        public RectTransform CoinTextRect => (coinChip != null) ? coinChip.rectTransform
+                                           : (coinCountText != null) ? coinCountText.rectTransform : null;
 
         public void Bind(PlayerController player)
         {
@@ -129,6 +193,7 @@ namespace Coinpybara.UI
             boundPlayer.OnPlayerStatusChanged += UpdateStatus;
 
             RefreshAll();
+            ApplyTimer();
             ApplySpotlight();   // gắn muộn thì vẫn phải bắt kịp viền sáng đang bật cho ai
         }
 
@@ -155,6 +220,8 @@ namespace Coinpybara.UI
 
             TurnSpotlight.OnChanged -= ApplySpotlight;
             TurnSpotlight.OnChanged += ApplySpotlight;
+            PanelTimer.OnChanged -= ApplyTimer;
+            PanelTimer.OnChanged += ApplyTimer;
 
             SetActiveTurn(false);
         }
@@ -175,6 +242,7 @@ namespace Coinpybara.UI
         private void OnDestroy()
         {
             TurnSpotlight.OnChanged -= ApplySpotlight;
+            PanelTimer.OnChanged -= ApplyTimer;
 
             if (TurnManager.Instance != null)
             {
@@ -205,6 +273,53 @@ namespace Coinpybara.UI
             }
             UpdateStatus(boundPlayer);
         }
+
+        // ============================================================
+        //  ĐỒNG HỒ (Timed / TimedUrgent)
+        // ============================================================
+
+        private void ApplyTimer()
+        {
+            bool timed = boundPlayer != null && !isJailed && PanelTimer.PlayerId == boundPlayer.playerId;
+            if (timed != isTimed)
+            {
+                isTimed = timed;
+                if (timedRoot != null) timedRoot.SetActive(timed);
+                if (liftCanvas != null)
+                {
+                    liftCanvas.overrideSorting = timed;
+                    liftCanvas.sortingOrder = timed ? liftSortingOrder : 0;
+                }
+                ApplySpotlight();
+            }
+            if (!timed) return;
+
+            bool urgent = PanelTimer.Urgent;
+            if (timedBar != null)
+            {
+                timedBar.Fill = PanelTimer.Fraction;
+                timedBar.color = urgent ? urgentBarColor : timedBarColor;
+            }
+            if (timedTrack != null) timedTrack.color = urgent ? urgentTrackColor : timedTrackColor;
+            if (!urgent)
+            {
+                if (timedTrack != null) timedTrack.GlowColor = Color.clear;
+                if (timedBar != null) timedBar.GlowColor = timedBarGlow;
+            }
+        }
+
+        private void Update()
+        {
+            // Sắp hết giờ: quầng đỏ đập nhịp.
+            if (!isTimed || !PanelTimer.Urgent) return;
+            float k = 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * Mathf.PI * 2f));
+            if (timedTrack != null) { var g = urgentTrackGlow; g.a *= k; timedTrack.GlowColor = g; }
+            if (timedBar != null) { var g = urgentBarGlow; g.a *= k; timedBar.GlowColor = g; }
+        }
+
+        // ============================================================
+        //  SỐ XU
+        // ============================================================
 
         private void UpdateCoins(int coins)
         {
@@ -261,10 +376,10 @@ namespace Coinpybara.UI
             coinRoutine = null;
         }
 
-        /// <summary>Chữ +N xanh / −N đỏ bật ra cạnh ô số xu, bay lên rồi mờ dần.</summary>
+        /// <summary>Chữ +N xanh / −N đỏ bật ra cạnh chip xu, bay lên rồi mờ dần.</summary>
         private void SpawnDeltaText(int delta)
         {
-            var src = coinCountText.rectTransform;
+            var src = (deltaAnchor != null) ? deltaAnchor : coinCountText.rectTransform;
             var go = new GameObject("CoinDelta", typeof(RectTransform));
             var rt = (RectTransform)go.transform;
             rt.SetParent(src.parent, false);
@@ -279,10 +394,10 @@ namespace Coinpybara.UI
 
             var txt = go.AddComponent<TextMeshProUGUI>();
             txt.font = coinCountText.font;
-            txt.fontSharedMaterial = coinCountText.fontSharedMaterial;
-            txt.fontSize = coinCountText.fontSize;
+            txt.fontSharedMaterial = normalTextMaterial != null ? normalTextMaterial : coinCountText.fontSharedMaterial;
+            txt.fontSize = deltaFontSize;
             txt.fontStyle = FontStyles.Bold;
-            txt.alignment = coinCountText.alignment;
+            txt.alignment = TextAlignmentOptions.Center;
             txt.raycastTarget = false;
             txt.enableWordWrapping = false;
             txt.text = (delta > 0) ? $"+{delta}" : $"-{-delta}";   // gạch ASCII: atlas font đã bake không có dấu trừ U+2212
@@ -320,63 +435,50 @@ namespace Coinpybara.UI
             }
         }
 
-        private static readonly Color NormalPanel  = new Color(0.14f, 0.16f, 0.21f, 0.95f);
-        private static readonly Color WarningPanel = new Color(0.22f, 0.18f, 0.12f, 0.95f);
-
-        // Nền có sprite khung thì màu là tint NHÂN vào ảnh: trắng = giữ nguyên khung nâu–vàng.
-        // Dùng màu phẳng ở trên cho khung thì cả viền vàng bị nhuộm thành xanh than.
-        private static readonly Color FrameWarningTint = new Color(1.00f, 0.78f, 0.55f, 1f);
-        private bool HasFrame => slotBackground != null && slotBackground.sprite != null;
-        private Color NormalPanelColor  => HasFrame ? Color.white : NormalPanel;
-        private Color WarningPanelColor => HasFrame ? FrameWarningTint : WarningPanel;
+        // ============================================================
+        //  TRẠNG THÁI: Ở TÙ / SẮP ĐI TÙ / NHÃN
+        // ============================================================
 
         private void UpdateStatus(PlayerController player)
         {
             if (player == null) return;
 
-            // Đang ở tù là trạng thái NẶNG nhất: cả bảng chuyển xám đen, avatar mất màu riêng,
+            // Đang ở tù là trạng thái NẶNG nhất: cả bảng chuyển xám, avatar mất màu riêng,
             // chữ mờ đi — liếc qua là biết ngay người này vòng này coi như không tồn tại.
             bool jailed = player.IsInJail;
-            Color panel = jailed ? jailPanelColor
-                        : player.willBeInJailNextRound ? WarningPanelColor
-                        : NormalPanelColor;
 
             // Lần đầu gắn người chơi thì hiện thẳng; về sau đổi trạng thái thì chuyển màu từ từ.
             bool instant = !statusKnown || !isActiveAndEnabled;
             statusKnown = true;
-            SetJailedLook(jailed, player, panel, instant);
+            SetJailedLook(jailed, player, instant);
 
-            if (statusBadgeText == null) return;
+            if (warningRoot != null) warningRoot.SetActive(!jailed && player.willBeInJailNextRound);
 
+            // Mỗi lúc một nhãn, theo thứ tự ưu tiên: ở tù, sắp đi tù, đóng băng lương, cộng lương.
             if (jailed)
-            {
-                statusBadgeText.gameObject.SetActive(true);
-                statusBadgeText.text = (player.JailRoundsLeft > 1)
-                    ? $"<color=#FF5555>[Ở TÙ — CÒN {player.JailRoundsLeft} VÒNG]</color>"
-                    : "<color=#FF5555>[ĐANG Ở TÙ — 0 XU]</color>";
-            }
+                ShowStatus(0, (player.JailRoundsLeft > 1) ? $"Ở TÙ — CÒN {player.JailRoundsLeft} VÒNG" : "ĐANG Ở TÙ — 0 XU");
             else if (player.willBeInJailNextRound)
-            {
-                statusBadgeText.gameObject.SetActive(true);
-                statusBadgeText.text = (player.PendingJailRounds > 1)
-                    ? $"<color=#FFA500>[SẼ ĐI TÙ {player.PendingJailRounds} VÒNG]</color>"
-                    : "<color=#FFA500>[SẼ ĐI TÙ VÒNG SAU]</color>";
-            }
+                ShowStatus(1, (player.PendingJailRounds > 1) ? $"SẼ ĐI TÙ {player.PendingJailRounds} VÒNG" : "SẼ ĐI TÙ VÒNG SAU");
             else if (player.isIncomeFrozenNextRound)
-            {
-                statusBadgeText.gameObject.SetActive(true);
-                statusBadgeText.text = "<color=#00BFFF>[ĐÓNG BĂNG LƯƠNG]</color>";
-            }
+                ShowStatus(2, "ĐÓNG BĂNG LƯƠNG");
             else if (player.activeIncomeBuffs.Count > 0)
             {
                 var b = player.activeIncomeBuffs[0];
-                statusBadgeText.gameObject.SetActive(true);
-                statusBadgeText.text = $"<color=#00FF7F>[+{b.coinsPerRound} xu ({b.roundsRemaining} vòng)]</color>";
+                ShowStatus(3, $"+{b.coinsPerRound} xu ({b.roundsRemaining} vòng)");
             }
-            else
-            {
-                statusBadgeText.gameObject.SetActive(false);
-            }
+            else ShowStatus(-1, null);
+        }
+
+        private void ShowStatus(int kind, string text)
+        {
+            bool show = kind >= 0;
+            if (statusRoot != null) statusRoot.SetActive(show);
+            else if (statusBadgeText != null) statusBadgeText.gameObject.SetActive(show);
+            if (!show) return;
+
+            if (statusBadgeText != null) statusBadgeText.text = text;
+            if (statusPill != null && kind < statusPills.Length && statusPills[kind] != null) statusPill.sprite = statusPills[kind];
+            if (statusIcon != null && kind < statusIcons.Length && statusIcons[kind] != null) statusIcon.sprite = statusIcons[kind];
         }
 
         /// <summary>
@@ -402,29 +504,42 @@ namespace Coinpybara.UI
             playerAvatar.enabled = sprite != null;
         }
 
-        private void SetJailedLook(bool jailed, PlayerController player, Color panelColor, bool instant)
+        private void SetJailedLook(bool jailed, PlayerController player, bool instant)
         {
+            bool changed = jailed != isJailed;
             isJailed = jailed;
 
-            // Cùng thứ tự với GraphicsForLook(): nền, avatar, ảnh mặt, tên, số xu.
+            // Cùng thứ tự với GraphicsForLook(): nền tù, avatar, vòng avatar, ảnh mặt, tên, số xu, chip, icon xu.
             var to = new[]
             {
-                panelColor,
+                jailed ? Color.white : new Color(1f, 1f, 1f, 0f),
                 jailed ? jailAvatarColor : player.playerColor,
+                jailed ? jailRingColor : Color.white,
                 jailed ? jailPortraitTint : Color.white,
-                jailed ? jailTextColor : normalNameColor,
-                jailed ? jailTextColor : normalCoinColor,
+                jailed ? jailNameColor : normalNameColor,
+                jailed ? jailCoinColor : normalCoinColor,
+                new Color(1f, 1f, 1f, jailed ? jailChipAlpha : 1f),
+                new Color(1f, 1f, 1f, jailed ? jailChipAlpha : 1f),
             };
+
+            // Viền chữ đổi navy ↔ xám than ngay, màu thì chuyển dần.
+            if (jailTextMaterial != null && normalTextMaterial != null)
+            {
+                var m = jailed ? jailTextMaterial : normalTextMaterial;
+                if (playerNameText != null) playerNameText.fontSharedMaterial = m;
+                if (coinCountText != null) coinCountText.fontSharedMaterial = m;
+            }
 
             if (jailFadeRoutine != null) { StopCoroutine(jailFadeRoutine); jailFadeRoutine = null; }
             if (instant || jailFadeSeconds <= 0f) ApplyLook(to, 1f, null);
             else jailFadeRoutine = StartCoroutine(FadeLookRoutine(to));
 
+            if (changed) ApplyTimer();
             ApplySpotlight();
         }
 
         private Graphic[] GraphicsForLook() =>
-            new Graphic[] { slotBackground, playerAvatarBg, playerAvatar, playerNameText, coinCountText };
+            new Graphic[] { jailBackground, playerAvatarBg, avatarRing, playerAvatar, playerNameText, coinCountText, coinChip, coinIcon };
 
         private IEnumerator FadeLookRoutine(Color[] to)
         {

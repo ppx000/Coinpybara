@@ -19,7 +19,6 @@ namespace Coinpybara.UI
         [Header("Top Header HUD")]
         [SerializeField] private TextMeshProUGUI roundText;
         [SerializeField] private TextMeshProUGUI turnStatusText;
-        [SerializeField] private TextMeshProUGUI eventAnnouncementText;
 
         [Header("Card Center Area")]
         [SerializeField] private GameObject cardPanel;
@@ -32,6 +31,8 @@ namespace Coinpybara.UI
 
         [Header("Auction Controls Panel")]
         [SerializeField] private GameObject auctionPanel;
+        [Tooltip("O thong tin gia (Gia hien tai | Tra cao nhat) — doi cho theo luot bot / luot ban")]
+        [SerializeField] private RectTransform bidInfoPill;
         [SerializeField] private TextMeshProUGUI currentBidText;
         [SerializeField] private TextMeshProUGUI highestBidderText;
         [SerializeField] private TextMeshProUGUI currentTurnBidderText;
@@ -51,20 +52,22 @@ namespace Coinpybara.UI
                  "Nam trong Fill Area de khop toa do voi phan to vang.")]
         [SerializeField] private RectTransform bidSliderLockedZone;
 
+        [Tooltip("Doan to cam tu cuoi doan khoa toi num (Figma 'Doan da chon'). Slider KHONG giu fillRect " +
+                 "vi Slider cua Unity luon to tu 0; TabletopUIManager tu dat neo.")]
+        [SerializeField] private RectTransform bidSliderFill;
+
         [Tooltip("Chu canh thanh keo, hien so xu dat THEM so voi gia hien tai (vd. +2 xu).")]
         [SerializeField] private TextMeshProUGUI bidSliderValueText;
 
         [Header("Player Display Slots (Up to 4 players)")]
         [SerializeField] private List<PlayerSlotUI> playerSlots = new List<PlayerSlotUI>();
 
-        [Header("Victory Screen")]
-        [SerializeField] private GameObject victoryPanel;
-        [SerializeField] private TextMeshProUGUI winnerText;
-        [SerializeField] private Button restartButton;
-
         [Header("Bang tin su kien")]
-        [Tooltip("Hien toi da may dong gan nhat cung luc. Dong moi nhat nam duoi cung.")]
-        [SerializeField] private int announceMaxLines = 3;
+        [Tooltip("Khung bang tin (neo tren-giua). Moi dong la mot vien thuoc rieng xep tu tren xuong.")]
+        [SerializeField] private RectTransform announcementRoot;
+
+        [Tooltip("Cac vien thuoc dong tin, moi cai co CanvasGroup va mot TextMeshProUGUI con. So vien = so dong toi da.")]
+        [SerializeField] private List<RectTransform> announcementPills = new List<RectTransform>();
 
         [Tooltip("Moi dong song bao lau roi tu bien mat")]
         [SerializeField] private float announceLifetime = 5f;
@@ -72,8 +75,11 @@ namespace Coinpybara.UI
         [Tooltip("Mo dan trong bao nhieu giay cuoi doi")]
         [SerializeField] private float announceFadeSeconds = 1.2f;
 
-        [Tooltip("Do mo cua cac dong CU hon dong moi nhat (0..1)")]
-        [Range(0.2f, 1f)][SerializeField] private float announceOlderAlpha = 0.55f;
+        [Tooltip("Do mo theo thu tu tu dong moi nhat tro di (Figma: 1, 0.8, 0.55)")]
+        [SerializeField] private float[] announceRankAlpha = { 1f, 0.8f, 0.55f };
+
+        [Tooltip("Chu trong vien thuoc rong toi da bay nhieu, dai hon thi xuong hang")]
+        [SerializeField] private float announceMaxTextWidth = 1080f;
 
         // Chỉ đọc — cho màn hướng dẫn biết phải khoanh sáng chỗ nào.
         public GameObject AuctionPanel => auctionPanel;
@@ -81,7 +87,7 @@ namespace Coinpybara.UI
         public Slider BidSlider => bidSlider;
         public Button BidButton => bidButton;
         public Button PassButton => passButton;
-        public TextMeshProUGUI AnnouncementText => eventAnnouncementText;
+        public RectTransform AnnouncementRoot => announcementRoot;
 
         /// <summary>Bảng góc đang gắn với người chơi này, hoặc null.</summary>
         public PlayerSlotUI GetSlotFor(int playerId)
@@ -91,6 +97,8 @@ namespace Coinpybara.UI
         {
             if (Instance == null) Instance = this;
             else Destroy(gameObject);
+            // Ngay từ Awake: dòng tin đầu ván có thể tới trước Start của script này.
+            CacheAnnouncementPills();
         }
 
         private void Start()
@@ -101,7 +109,6 @@ namespace Coinpybara.UI
             // Hide panels initially
             if (cardPanel != null) cardPanel.SetActive(false);
             if (auctionPanel != null) auctionPanel.SetActive(false);
-            if (victoryPanel != null) victoryPanel.SetActive(false);
 
             if (TurnManager.Instance != null && TurnManager.Instance.Players != null && TurnManager.Instance.Players.Count > 0)
             {
@@ -129,12 +136,6 @@ namespace Coinpybara.UI
                 bidSlider.onValueChanged.RemoveAllListeners();
                 bidSlider.onValueChanged.AddListener(OnBidSliderChanged);
             }
-
-            if (restartButton != null)
-            {
-                restartButton.onClick.RemoveAllListeners();
-                restartButton.onClick.AddListener(OnUserClickRestart);
-            }
         }
 
         public void SubscribeEvents()
@@ -155,9 +156,7 @@ namespace Coinpybara.UI
 
                 TurnManager.Instance.OnPlayerSkippedJail -= HandlePlayerSkippedJail;
                 TurnManager.Instance.OnPlayerSkippedJail += HandlePlayerSkippedJail;
-
-                TurnManager.Instance.OnGameWon -= ShowVictoryScreen;
-                TurnManager.Instance.OnGameWon += ShowVictoryScreen;
+                // Màn thắng (podium) do VictoryPodiumView tự nghe OnGameWon.
             }
 
             if (DeckManager.Instance != null)
@@ -432,7 +431,7 @@ namespace Coinpybara.UI
             var currentBidder = AuctionManager.Instance.CurrentBidder;
             var highest = AuctionManager.Instance.HighestBidder;
 
-            if (currentBidText != null) currentBidText.text = $"Giá hiện tại: <color=#FFD700><b>{AuctionManager.Instance.CurrentBid} xu</b></color>";
+            if (currentBidText != null) currentBidText.text = $"Giá hiện tại: <color=#FFD45E>{AuctionManager.Instance.CurrentBid} xu</color>";
             if (highestBidderText != null) highestBidderText.text = highest != null ? $"Trả cao nhất: {highest.playerName}" : "Chưa ai đặt giá";
 
             bool isHumanTurn = (currentBidder != null && !currentBidder.isAI);
@@ -440,13 +439,18 @@ namespace Coinpybara.UI
 
             if (currentTurnBidderText != null && currentBidder != null)
             {
+                // Figma: lượt bạn chữ vàng canh trái cạnh ô giá; lượt bot chữ trắng canh giữa phía trên ô giá.
                 if (isHumanTurn)
                 {
-                    currentTurnBidderText.text = $"<color=#FFD700><b>>>> ĐẾN LƯỢT BẠN ({currentBidder.playerName}) <<<</b></color>";
+                    currentTurnBidderText.text = $"ĐẾN LƯỢT BẠN ({currentBidder.playerName})";
+                    currentTurnBidderText.color = TurnYou;
+                    currentTurnBidderText.alignment = TextAlignmentOptions.MidlineLeft;
                 }
                 else
                 {
-                    currentTurnBidderText.text = $"Đang chờ: <color=#{ColorUtility.ToHtmlStringRGB(currentBidder.playerColor)}>{currentBidder.playerName} đang suy nghĩ...</color>";
+                    currentTurnBidderText.text = $"Đang chờ: {currentBidder.playerName} đang suy nghĩ...";
+                    currentTurnBidderText.color = Color.white;
+                    currentTurnBidderText.alignment = TextAlignmentOptions.Center;
                 }
             }
 
@@ -454,6 +458,8 @@ namespace Coinpybara.UI
             {
                 passButtonText.text = "Bỏ cuộc";
             }
+
+            LayoutAuctionBar(!isHumanTurn ? AuctionLayout.Bot : canAfford ? AuctionLayout.You : AuctionLayout.YouCantAfford);
 
             // Hai nút + thanh kéo chỉ hiện khi tới lượt BẠN. Lượt bot (hay khi bạn ở tù, vốn không
             // được vào phiên) thì ẩn cả cụm — dòng thông tin phía trên vẫn hiện để theo dõi.
@@ -491,17 +497,68 @@ namespace Coinpybara.UI
                 // Chỉ có đúng một mức giá thì khoá lại, nhưng vẫn hiện.
                 bidSlider.interactable = coins > minBid;
 
+                // Figma YourBid: đoạn xám luôn từ 0 tới GIÁ HIỆN TẠI. Chưa ai đặt thì núm đứng ngay
+                // cuối đoạn xám (được đặt đúng giá sàn); có người đặt rồi thì núm cách đó 1 xu.
+                bidLockedTo = Mathf.Clamp01(AuctionManager.Instance.CurrentBid / (float)coins);
                 if (bidSliderLockedZone != null)
                 {
-                    // Khoá mọi mức DƯỚI mức tối thiểu: có người đặt rồi thì tới đúng giá hiện tại,
-                    // chưa ai đặt thì tới ngay dưới giá sàn (lượt đầu được đặt đúng giá sàn).
-                    float lockedTo = Mathf.Clamp01((minBid - 1) / (float)coins);
                     bidSliderLockedZone.anchorMin = new Vector2(0f, 0f);
-                    bidSliderLockedZone.anchorMax = new Vector2(lockedTo, 1f);
+                    bidSliderLockedZone.anchorMax = new Vector2(bidLockedTo, 1f);
                 }
+                UpdateBidSliderFill();
             }
 
             RefreshBidLabels();
+        }
+
+        // ============================================================
+        //  BỐ CỤC THANH ĐẤU GIÁ (Figma Gameplay_BotBidding / YourBid / YourBid_CantAfford)
+        // ============================================================
+
+        private static readonly Color TurnYou = new Color32(0xFF, 0xD4, 0x5E, 255);
+
+        private enum AuctionLayout { Bot, You, YouCantAfford }
+
+        /// <summary>
+        /// Thanh neo dưới-giữa, nên đổi chiều cao là mép trên nhích lên; các phần con neo theo mép trên.
+        /// Toạ độ (x, y) tính từ góc trên-trái của thanh, chép từ frame Figma.
+        /// </summary>
+        private void LayoutAuctionBar(AuctionLayout layout)
+        {
+            var bar = (auctionPanel != null) ? auctionPanel.transform as RectTransform : null;
+            if (bar == null) return;
+
+            switch (layout)
+            {
+                case AuctionLayout.Bot:
+                    bar.sizeDelta = new Vector2(680f, 106f);
+                    PlaceTopLeft(currentTurnBidderText != null ? currentTurnBidderText.rectTransform : null, 20f, 6f, 640f, 44f);
+                    PlaceTopLeft(bidInfoPill, 80f, 52f, 520f, 44f);
+                    break;
+
+                case AuctionLayout.You:
+                    bar.sizeDelta = new Vector2(900f, 186f);
+                    PlaceTopLeft(currentTurnBidderText != null ? currentTurnBidderText.rectTransform : null, 22f, 6f, 330f, 44f);
+                    PlaceTopLeft(bidInfoPill, 360f, 6f, 520f, 44f);
+                    PlaceTopLeft(passButton != null ? passButton.transform as RectTransform : null, 462f, 52f, 280f, 72f);
+                    break;
+
+                default:
+                    // Không đủ xu: chỉ còn nút Bỏ cuộc, dạt vào giữa, thanh thấp lại.
+                    bar.sizeDelta = new Vector2(900f, 142f);
+                    PlaceTopLeft(currentTurnBidderText != null ? currentTurnBidderText.rectTransform : null, 22f, 6f, 330f, 44f);
+                    PlaceTopLeft(bidInfoPill, 360f, 6f, 520f, 44f);
+                    PlaceTopLeft(passButton != null ? passButton.transform as RectTransform : null, 330f, 8f, 240f, 72f);
+                    break;
+            }
+        }
+
+        private static void PlaceTopLeft(RectTransform rt, float x, float y, float w, float h)
+        {
+            if (rt == null) return;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(x, -y);
+            rt.sizeDelta = new Vector2(w, h);
         }
 
         private void OnBidSliderChanged(float value)
@@ -512,7 +569,21 @@ namespace Coinpybara.UI
             if (bidSlider != null && auction != null && auction.IsAuctionActive && value < auction.MinNextBid)
                 bidSlider.SetValueWithoutNotify(auction.MinNextBid);
 
+            UpdateBidSliderFill();
             RefreshBidLabels();
+        }
+
+        /// <summary>Tỉ lệ (0..1) trên thanh tại giá hiện tại — mép phải đoạn xám, mép trái đoạn cam.</summary>
+        private float bidLockedTo;
+
+        /// <summary>Đoạn cam chạy từ cuối đoạn xám tới tâm núm, hai viên chạm đầu nhau như Figma.</summary>
+        private void UpdateBidSliderFill()
+        {
+            if (bidSlider == null || bidSliderFill == null) return;
+            float to = Mathf.Max(bidLockedTo, bidSlider.normalizedValue);
+            bidSliderFill.anchorMin = new Vector2(bidLockedTo, 0f);
+            bidSliderFill.anchorMax = new Vector2(to, 1f);
+            bidSliderFill.offsetMin = bidSliderFill.offsetMax = Vector2.zero;
         }
 
         /// <summary>Mức giá đang chọn trên thanh kéo, luôn nằm trong [mức tối thiểu, số xu đang có].</summary>
@@ -572,71 +643,92 @@ namespace Coinpybara.UI
         {
             if (string.IsNullOrEmpty(message)) return;
 
-            // Bảng tin trên đầu chỉ giữ 3 dòng rồi cho rụng; ô thoại bên phải giữ tất.
+            // Bảng tin trên đầu chỉ giữ vài dòng rồi cho rụng; ô thoại bên phải giữ tất.
             ChatLogView.Log(message);
 
             announceLines.Add(new AnnounceLine { text = message, born = Time.time });
-            while (announceLines.Count > Mathf.Max(1, announceMaxLines)) announceLines.RemoveAt(0);
+            while (announceLines.Count > Mathf.Max(1, announcementPills.Count)) announceLines.RemoveAt(0);
 
+            announceLayoutDirty = true;
             announceDirty = true;
             RenderAnnouncements();
         }
 
         private void Update()
         {
-            // Chỉ vẽ lại khi còn dòng sống — hết thì thôi, không đụng vào ô chữ mỗi frame.
+            // Chỉ vẽ lại khi còn dòng sống — hết thì thôi, không đụng vào bảng tin mỗi frame.
             if (announceDirty) RenderAnnouncements();
         }
 
+        private TextMeshProUGUI[] pillTexts = new TextMeshProUGUI[0];
+        private CanvasGroup[] pillGroups = new CanvasGroup[0];
+        private bool announceLayoutDirty;
+
+        private void CacheAnnouncementPills()
+        {
+            int n = announcementPills.Count;
+            pillTexts = new TextMeshProUGUI[n];
+            pillGroups = new CanvasGroup[n];
+            for (int i = 0; i < n; i++)
+            {
+                var p = announcementPills[i];
+                if (p == null) continue;
+                pillTexts[i] = p.GetComponentInChildren<TextMeshProUGUI>(true);
+                pillGroups[i] = p.GetComponent<CanvasGroup>();
+                p.gameObject.SetActive(false);
+            }
+        }
+
+        private const float PillPadX = 20f, PillMinH = 42f, PillGap = 2f;
+
+        /// <summary>
+        /// Mỗi dòng một viên thuốc (Figma Bảng tin sự kiện), canh giữa, xếp từ trên xuống, dòng mới nhất dưới
+        /// cùng. Dòng cũ mờ hơn dòng mới theo thứ tự (announceRankAlpha), và mờ dần trong giây cuối đời.
+        /// Độ mờ đi qua CanvasGroup nên thẻ màu của nhãn [ ... ] không bị kéo về đậm như khi dùng thẻ &lt;alpha&gt;.
+        /// </summary>
         private void RenderAnnouncements()
         {
-            if (eventAnnouncementText == null) { announceDirty = false; return; }
+            if (pillTexts.Length == 0) { announceDirty = false; return; }
 
             float now = Time.time;
             for (int i = announceLines.Count - 1; i >= 0; i--)
             {
-                if (now - announceLines[i].born >= announceLifetime) announceLines.RemoveAt(i);
+                if (now - announceLines[i].born >= announceLifetime) { announceLines.RemoveAt(i); announceLayoutDirty = true; }
             }
 
-            if (announceLines.Count == 0)
+            int count = announceLines.Count;
+            float y = 0f;
+            for (int i = 0; i < pillTexts.Length; i++)
             {
-                eventAnnouncementText.text = string.Empty;
-                announceDirty = false;
-                return;
-            }
+                var pill = announcementPills[i];
+                if (pill == null) continue;
+                bool used = i < count;
+                if (pill.gameObject.activeSelf != used) pill.gameObject.SetActive(used);
+                if (!used) continue;
 
-            var sb = new System.Text.StringBuilder();
-            for (int i = 0; i < announceLines.Count; i++)
-            {
-                float age = now - announceLines[i].born;
-                float left = announceLifetime - age;
-
-                // Mờ dần ở cuối đời, và dòng cũ vốn đã mờ hơn dòng mới nhất.
-                float fade = (announceFadeSeconds > 0f) ? Mathf.Clamp01(left / announceFadeSeconds) : 1f;
-                bool newest = (i == announceLines.Count - 1);
-                float a = fade * (newest ? 1f : announceOlderAlpha);
-
-                if (i > 0) sb.Append('\n');
-                sb.Append("<alpha=#").Append(Mathf.RoundToInt(a * 255f).ToString("X2")).Append('>');
-                sb.Append(announceLines[i].text);
-            }
-
-            eventAnnouncementText.text = sb.ToString();
-        }
-
-        private void ShowVictoryScreen(PlayerController winner)
-        {
-            // Màn hướng dẫn có bảng kết quả riêng (Thử lại / Về danh sách).
-            if (Tutorial.TutorialManager.IsActive) return;
-
-            if (victoryPanel != null)
-            {
-                victoryPanel.SetActive(true);
-                if (winnerText != null)
+                var line = announceLines[i];
+                var txt = pillTexts[i];
+                if (announceLayoutDirty && txt != null)
                 {
-                    winnerText.text = $"CHIẾN THẮNG!\n<color=#{ColorUtility.ToHtmlStringRGB(winner.playerColor)}>{winner.playerName}</color>\nĐã thu thập đủ 6 Bảo Vật!";
+                    txt.text = EventTagColors.Decorate(line.text, null);
+                    Vector2 pref = txt.GetPreferredValues(txt.text, announceMaxTextWidth, 0f);
+                    float w = Mathf.Min(pref.x, announceMaxTextWidth) + PillPadX * 2f;
+                    float h = Mathf.Max(PillMinH, pref.y + 4f);
+                    pill.anchorMin = pill.anchorMax = pill.pivot = new Vector2(0.5f, 1f);
+                    pill.anchoredPosition = new Vector2(0f, -y);
+                    pill.sizeDelta = new Vector2(w, h);
+                    y += h + PillGap;
                 }
+
+                float left = announceLifetime - (now - line.born);
+                float fade = (announceFadeSeconds > 0f) ? Mathf.Clamp01(left / announceFadeSeconds) : 1f;
+                int rank = count - 1 - i;   // 0 = mới nhất
+                float a = (announceRankAlpha != null && announceRankAlpha.Length > 0)
+                    ? announceRankAlpha[Mathf.Min(rank, announceRankAlpha.Length - 1)] : 1f;
+                if (pillGroups[i] != null) pillGroups[i].alpha = fade * a;
             }
+            announceLayoutDirty = false;
+            if (count == 0) announceDirty = false;
         }
 
         private void OnUserClickBid()
@@ -659,12 +751,6 @@ namespace Coinpybara.UI
                 if (!Tutorial.TutorialManager.AllowHumanPass()) return;
                 AuctionManager.Instance.Pass(bidder);
             }
-        }
-
-        private void OnUserClickRestart()
-        {
-            if (victoryPanel != null) victoryPanel.SetActive(false);
-            GameManager.Instance.StartNewMatch(4);
         }
 
         private string GetCardTypeDisplayName(CardType type)

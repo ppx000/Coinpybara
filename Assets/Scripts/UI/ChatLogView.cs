@@ -38,9 +38,8 @@ namespace Coinpybara.UI
         [SerializeField] private int maxLines = 150;
 
         [Header("Mau")]
-        [Tooltip("Mau cua phan nhan trong ngoac vuong, vi du [DAU GIA]")]
-        [SerializeField] private Color tagColor = new Color(0.91f, 0.77f, 0.35f);
-        [SerializeField] private Color bodyColor = new Color(0.88f, 0.86f, 0.80f);
+        [Tooltip("Mau phan chu sau nhan. Mau cua nhan [ ... ] lay tu EventTagColors, giong bang tin.")]
+        [SerializeField] private Color bodyColor = Color.white;
 
         [Tooltip("Coi la 'dang o day' khi con cach day duoi nguong nay (0..1)")]
         [SerializeField] private float stickThreshold = 0.03f;
@@ -117,25 +116,7 @@ namespace Coinpybara.UI
             scrollToBottomNextFrame = false;
         }
 
-        /// <summary>Tô màu riêng cho phần nhãn [ ... ] ở đầu dòng để mắt lướt cho nhanh.</summary>
-        private string Decorate(string message)
-        {
-            string body = ColorTag(bodyColor);
-
-            if (message.Length > 2 && message[0] == '[')
-            {
-                int close = message.IndexOf(']');
-                if (close > 0)
-                {
-                    string tag = message.Substring(0, close + 1);
-                    string rest = message.Substring(close + 1);
-                    return $"<color=#{ColorTag(tagColor)}>{tag}</color><color=#{body}>{rest}</color>";
-                }
-            }
-
-            return $"<color=#{body}>{message}</color>";
-        }
-
-        private static string ColorTag(Color c) => ColorUtility.ToHtmlStringRGB(c);
+        /// <summary>Tô màu riêng cho phần nhãn [ ... ] ở đầu dòng để mắt lướt cho nhanh — cùng màu với bảng tin.</summary>
+        private string Decorate(string message) => EventTagColors.Decorate(message, ColorUtility.ToHtmlStringRGB(bodyColor));
     }
 }

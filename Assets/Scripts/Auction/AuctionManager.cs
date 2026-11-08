@@ -42,7 +42,7 @@ namespace Coinpybara.Auction
         /// <summary>(nguoi dang toi luot, so giay con lai). Ban moi frame khi dong ho chay.</summary>
         public event Action<PlayerController, float> OnBidTimerTick;
 
-        /// <summary>Dong ho dung lai (het luot, het phien dau gia, hoac dang la luot bot).</summary>
+        /// <summary>Dong ho dung lai (het luot, het phien dau gia, hoac bot het gio).</summary>
         public event Action OnBidTimerStopped;
 
         private float bidTimeRemaining;
@@ -77,6 +77,8 @@ namespace Coinpybara.Auction
             {
                 var timedOut = currentBidder;
                 StopBidTimer();
+                // Bot không bị tự Bỏ cuộc: đồng hồ của bot chỉ để hiện viền, bot vẫn tự quyết theo nhịp của GameManager.
+                if (timedOut != null && timedOut.isAI) return;
                 Debug.Log($"[Auction] {timedOut?.playerName} het gio suy nghi -> tu dong BO CUOC.");
                 lastPassWasTimeout = true;
                 Pass(timedOut);
@@ -84,13 +86,13 @@ namespace Coinpybara.Auction
         }
 
         /// <summary>
-        /// Bật đồng hồ cho lượt hiện tại. Chỉ chạy khi người đang tới lượt là người chơi thật —
-        /// bot vốn tự quyết trong khoảng 1 giây nên bấm giờ chúng là vô nghĩa.
+        /// Bật đồng hồ cho lượt hiện tại — cả người thật lẫn bot, để bảng góc nào cũng có viền đếm giờ.
+        /// Bot quyết xong (PlaceBid/Pass) là sang lượt khác nên viền tắt theo; hết giờ thì chỉ người thật bị Bỏ cuộc hộ.
         /// </summary>
         private void RestartBidTimer()
         {
-            if (bidTimeoutSeconds <= 0f || currentBidder == null || currentBidder.isAI
-                || Tutorial.TutorialManager.BidTimerDisabled)
+            if (bidTimeoutSeconds <= 0f || currentBidder == null
+                ||Tutorial.TutorialManager.BidTimerDisabled)
             {
                 StopBidTimer();
                 return;

@@ -36,8 +36,6 @@ namespace Coinpybara.EditorTools
         private const string UIFolder    = Root + "/UI";
         internal const string CatalogPath = Root + "/TutorialCatalog.asset";
         private const string OverlayPath = Root + "/TutorialOverlay.prefab";
-        private const string HandPath    = UIFolder + "/HandPointer.png";
-        private const string FramePath   = UIFolder + "/HoleFrame.png";
 
         // ============================================================
         //  MENU
@@ -55,8 +53,6 @@ namespace Coinpybara.EditorTools
             EnsureFolder(LevelFolder);
             EnsureFolder(UIFolder);
 
-            var hand = EnsureSprite(HandPath, DrawHand, new Vector2(0.42f, 0.98f), Vector4.zero);
-            var frame = EnsureSprite(FramePath, DrawFrame, new Vector2(0.5f, 0.5f), new Vector4(22, 22, 22, 22));
 
             int created = 0, filled = 0;
             foreach (var def in DefaultLevels())
@@ -73,7 +69,7 @@ namespace Coinpybara.EditorTools
                 Object.DestroyImmediate(def);
             }
 
-            var overlay = BuildOverlayPrefab(hand, frame);
+            var overlay = BuildOverlayPrefab();
             var inGameMenu = MainMenuBuilder.BuildInGameMenuPrefab(Root);
             var catalog = BuildCatalog(overlay, inGameMenu);
             ValidateDecks(catalog);
@@ -491,113 +487,110 @@ namespace Coinpybara.EditorTools
         //  PREFAB TutorialOverlay
         // ============================================================
 
-        private static TutorialOverlay BuildOverlayPrefab(Sprite hand, Sprite frame)
+        private static TutorialOverlay BuildOverlayPrefab()
         {
-            var font = LoadFont("TutorialBuilder");
             var root = MakeCanvasRoot("TutorialOverlay", 500);   // trên mọi UI của ván đấu
             var go = root.gameObject;
+            var navy = GameplaySkin.NavyOutline;
 
-            // ---------- Hướng dẫn từng bước ----------
+            // ---------- Hướng dẫn từng bước: nền tối khoét sáng bo góc + khung nhấp nháy ----------
             var coach = Stretch(root, "Coach");
-            var dimCol = new Color(0f, 0f, 0f, 0.62f);
-            var dimTop    = Piece(coach, "DimTop", dimCol, true);
-            var dimBottom = Piece(coach, "DimBottom", dimCol, true);
-            var dimLeft   = Piece(coach, "DimLeft", dimCol, true);
-            var dimRight  = Piece(coach, "DimRight", dimCol, true);
-            var blocker   = Piece(coach, "HoleBlocker", new Color(0, 0, 0, 0), true);
-            var holeFrame = Piece(coach, "HoleFrame", ColGold, false);
-            holeFrame.sprite = frame;
-            holeFrame.type = Image.Type.Sliced;
+            var frameSkin = FigmaSkin.Bake("TutorialHoleFrame", 140f, 112f, FigmaSkin.Slice.Full,
+                FigmaSkin.RR(0, 0, 140, 112, 32, null, FigmaSkin.Solid("#FFD45E"), 5, FigmaSkin.Align.Inside,
+                             FigmaSkin.Drop("#FFD45E", 0.95f, 0, 0, 16, 1)));
+            var mask = CanvasBuilder.BuildHoleMask(coach, FigmaSkin.Hex("#0A1430", 0.74f), 26f, frameSkin);
+            var blocker = Piece(coach, "HoleBlocker", new Color(0, 0, 0, 0), true);
 
-            var handImg = Img(coach, "Hand", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(96, 120), Color.white);
-            handImg.sprite = hand;
-            handImg.raycastTarget = false;
-            handImg.rectTransform.pivot = new Vector2(0.42f, 0.98f);   // đầu ngón tay
+            // Bong bóng 780×270 (Figma Tutorial_Step): nền trắng → xanh nhạt, viền xanh, mascot ngồi góc trên phải.
+            var bubble = GameplaySkin.Box(coach, "Bubble", 0, 0, 780, 270);
+            bubble.anchorMin = bubble.anchorMax = bubble.pivot = new Vector2(0.5f, 0.5f);
+            FigmaSkin.Place(bubble, FigmaSkin.Bake("TutorialBubble", 92f, 270f, FigmaSkin.Slice.Horizontal,
+                FigmaSkin.RR(0, 0, 92, 270, 30, FigmaSkin.V("#FFFFFF", "#DFF1FF"), FigmaSkin.Solid("#4DB2F5"), 6,
+                             FigmaSkin.Align.Inside, FigmaSkin.Drop("#0A142E", 0.5f, 0, 10, 30))), "Bg", raycast: true);
+            GameplaySkin.IconImage(bubble, "Mascot", 646, -92, 136, 136, GameplaySkin.Icon("Mascot.png", 512));
+            var header = GameplaySkin.FText(bubble, "HeaderText", 40, 10, 600, 38, 25f, true, FigmaSkin.Hex("#1E78D6"),
+                                            TextAlignmentOptions.MidlineLeft, null);
+            var body = GameplaySkin.FText(bubble, "BodyText", 40, 50, 700, 130, 32f, false, FigmaSkin.Hex("#1E3A5F"),
+                                          TextAlignmentOptions.MidlineLeft, null);
+            body.enableAutoSizing = true;   // lời dài thì tự co, tối đa khoảng 4 dòng
+            body.fontSizeMin = 20;
+            body.fontSizeMax = 32;
 
-            const float BW = 780f, BH = 270f;
-            var bubbleImg = Img(coach, "Bubble", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BW, BH), ColDark);
-            var bubble = bubbleImg.rectTransform;
-            Img(bubble, "Accent", new Vector2(0f, 0.5f), new Vector2(5, 0), new Vector2(10, BH), ColGold).raycastTarget = false;
-
-            var header = Txt(bubble, "HeaderText", new Vector2(0.5f, 1f), new Vector2(10, -26), new Vector2(BW - 60, 30),
-                             20, FontStyles.Bold, ColGold, TextAlignmentOptions.Left, font);
-            var body = Txt(bubble, "BodyText", new Vector2(0.5f, 1f), new Vector2(10, -112), new Vector2(BW - 60, 130),
-                           28, FontStyles.Normal, ColInk, TextAlignmentOptions.TopLeft, font);
-            body.enableAutoSizing = true;
-            body.fontSizeMin = 18;
-            body.fontSizeMax = 28;
-            var hint = Txt(bubble, "HintText", new Vector2(0f, 0f), new Vector2(30, 40), new Vector2(BW - 290, 44),
-                           22, FontStyles.Bold, ColHint, TextAlignmentOptions.Left, font, new Vector2(0f, 0.5f));
+            // Ô nhắc khi làm sai: nền hồng, viền cam, icon cảnh báo, chữ đỏ (Figma "Lời nhắc khi làm sai").
+            var hintBox = GameplaySkin.Framed(bubble, "Hint", 30, 196, 720, 56,
+                GameplaySkin.FlatBox("TutorialHint", 18, "#FFE7DF", 1f, "#FF8A65", 1f, 3f));
+            GameplaySkin.IconImage(hintBox, "Icon", 10, 8, 40, 40, GameplaySkin.Icon("Icon_Warning.png", 128));
+            var hint = GameplaySkin.FText(hintBox, "HintText", 56, 0, 656, 56, 27f, false, FigmaSkin.Hex("#C2361A"),
+                                          TextAlignmentOptions.MidlineLeft, null);
             hint.enableAutoSizing = true;
-            hint.fontSizeMin = 16;
-            hint.fontSizeMax = 22;
-            var next = Btn(bubble, "NextButton", "TIẾP", ColGold, ColBtnInk, font, out _);
-            var nrt = (RectTransform)next.transform;
-            nrt.anchorMin = nrt.anchorMax = nrt.pivot = new Vector2(1f, 0f);
-            nrt.anchoredPosition = new Vector2(-22, 18);
-            nrt.sizeDelta = new Vector2(200, 60);
+            hint.fontSizeMin = 18;
+            hint.fontSizeMax = 27;
 
-            // ---------- Popup (giới thiệu mục tiêu màn, "Khám phá hoàn tất!") ----------
+            var next = GameplaySkin.MakeButton(bubble, "NextButton", 558, 192, 200, 64, GameplaySkin.Kind.Orange, "TIẾP", 32f, out _);
+
+            // ---------- Popup (giới thiệu mục tiêu màn, "Khám phá hoàn tất!") — Canvas 650, phủ cả nút cài đặt ----------
             var popup = Stretch(root, "Popup");
-            FullDim(popup, new Color(0, 0, 0, 0.7f));
-            var pBox = Img(popup, "PopupBox", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920, 520), ColDark).rectTransform;
-            Img(pBox, "Accent", new Vector2(0.5f, 1f), new Vector2(0, -5), new Vector2(920, 10), ColGold).raycastTarget = false;
-            var pTitle = Txt(pBox, "PopupTitle", new Vector2(0.5f, 1f), new Vector2(0, -64), new Vector2(860, 64),
-                             42, FontStyles.Bold, ColGold, TextAlignmentOptions.Center, font);
+            AboveSettings(popup.gameObject);
+            GameplaySkin.Dim(popup, "Dim", GameplaySkin.DimColor);
+            var pf = Frame1080(popup);
+            var pBox = GameplaySkin.Framed(pf, "PopupBox", 500, 280, 920, 520, GameplaySkin.PopupBox("Popup520", 520));
+            GameplaySkin.IconImage(pBox, "Mascot", 800, -130, 200, 200, GameplaySkin.Icon("Mascot.png", 512));
+            var pTitle = GameplaySkin.FText(pBox, "PopupTitle", 30, 26, 860, 76, 48f, true, GameplaySkin.Gold,
+                                            TextAlignmentOptions.Center, navy);
             pTitle.enableAutoSizing = true;
-            pTitle.fontSizeMin = 26;
-            pTitle.fontSizeMax = 42;
-            var pBody = Txt(pBox, "PopupBody", new Vector2(0.5f, 0.5f), new Vector2(0, 14), new Vector2(840, 290),
-                            28, FontStyles.Normal, ColInk, TextAlignmentOptions.Left, font);
+            pTitle.fontSizeMin = 28;
+            pTitle.fontSizeMax = 48;
+            var pBody = GameplaySkin.FText(pBox, "PopupBody", 40, 101, 840, 290, 34f, false, Color.white,
+                                           TextAlignmentOptions.Center, null);
             pBody.enableAutoSizing = true;
-            pBody.fontSizeMin = 20;
-            pBody.fontSizeMax = 28;
-            pBody.lineSpacing = 6f;
-            var pBtn = Btn(pBox, "PopupButton", "TIẾP TỤC", ColGold, ColBtnInk, font, out var pBtnLabel);
-            var prt = (RectTransform)pBtn.transform;
-            prt.anchorMin = prt.anchorMax = prt.pivot = new Vector2(0.5f, 0f);
-            prt.anchoredPosition = new Vector2(0, 32);
-            prt.sizeDelta = new Vector2(300, 72);
+            pBody.fontSizeMin = 22;
+            pBody.fontSizeMax = 34;
+            var pBtn = GameplaySkin.MakeButton(pBox, "PopupButton", 310, 410, 300, 78, GameplaySkin.Kind.Orange, "TIẾP TỤC", 36f, out var pBtnLabel);
 
-            // ---------- Bảng kết quả ----------
+            // ---------- Bảng kết quả (Tutorial_Result_Win / _Lose) — Canvas 650 ----------
             var result = Stretch(root, "Result");
-            FullDim(result, new Color(0, 0, 0, 0.82f));
-            var rBox = Img(result, "ResultBox", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(860, 540), ColDark).rectTransform;
-            var rTitle = Txt(rBox, "ResultTitle", new Vector2(0.5f, 1f), new Vector2(0, -80), new Vector2(800, 90),
-                             64, FontStyles.Bold, ColGold, TextAlignmentOptions.Center, font);
-            var rSub = Txt(rBox, "ResultSubtitle", new Vector2(0.5f, 1f), new Vector2(0, -168), new Vector2(780, 80),
-                           28, FontStyles.Normal, ColInk, TextAlignmentOptions.Center, font);
-            var rReward = Txt(rBox, "ResultReward", new Vector2(0.5f, 0.5f), new Vector2(0, -20), new Vector2(760, 110),
-                              36, FontStyles.Bold, ColGold, TextAlignmentOptions.Center, font);
-            rReward.enableAutoSizing = true;
-            rReward.fontSizeMin = 22;
-            rReward.fontSizeMax = 36;
-            var rPrimary = Btn(rBox, "PrimaryButton", "MÀN TIẾP", ColGold, ColBtnInk, font, out var rPrimaryLabel);
-            var rSecondary = Btn(rBox, "SecondaryButton", "VỀ DANH SÁCH", new Color(0.42f, 0.40f, 0.36f), ColInk,
-                                 font, out var rSecondaryLabel);
-            var r1 = (RectTransform)rPrimary.transform;
-            var r2 = (RectTransform)rSecondary.transform;
-            r1.anchorMin = r1.anchorMax = r1.pivot = new Vector2(0.5f, 0f);
-            r2.anchorMin = r2.anchorMax = r2.pivot = new Vector2(0.5f, 0f);
-            r1.anchoredPosition = new Vector2(170, 44);
-            r2.anchoredPosition = new Vector2(-170, 44);
-            r1.sizeDelta = r2.sizeDelta = new Vector2(300, 76);
+            AboveSettings(result.gameObject);
+            GameplaySkin.Dim(result, "Dim", GameplaySkin.DimColor);
+            var rf = Frame1080(result);
+            var winDeco = GameplaySkin.Box(rf, "WinDeco", 0, 0, 1920, 1080);
+            var confetti = GameplaySkin.IconImage(winDeco, "Confetti", 260, -260, 1400, 1400, GameplaySkin.Icon("FX_Confetti.png", 1024));
+            confetti.color = new Color(1f, 1f, 1f, 0.9f);
+            GameplaySkin.IconImage(winDeco, "Medal", 865, 92, 190, 190, GameplaySkin.Icon("Medal.png", 512));   // Figma: dưới hộp, chỉ lộ phần trên
+            var loseDeco = GameplaySkin.Box(rf, "LoseDeco", 0, 0, 1920, 1080);
+            GameplaySkin.IconImage(loseDeco, "Mascot", 860, 100, 200, 200, GameplaySkin.Icon("Mascot.png", 512));
+
+            var rBox = GameplaySkin.Framed(rf, "ResultBox", 530, 270, 860, 540, GameplaySkin.PopupBox("Popup540", 540));
+            var rTitle = GameplaySkin.FText(rBox, "ResultTitle", 30, 30, 800, 96, 72f, true, GameplaySkin.Gold, TextAlignmentOptions.Center, navy);
+            var rSub = GameplaySkin.FText(rBox, "ResultSubtitle", 40, 122, 780, 92, 32f, false, Color.white, TextAlignmentOptions.Center, null);
+
+            var rReward = GameplaySkin.Framed(rBox, "RewardBox", 50, 220, 760, 130,
+                GameplaySkin.FlatBox("TutorialReward", 26, "#14203E", 0.65f, "#8FD3FF", 0.6f, 2f));
+            var quytRow = GameplaySkin.Box(rReward, "QuytRow", 0, 0, 760, 92);
+            GameplaySkin.IconImage(quytRow, "Icon", 218, 8, 76, 76, GameplaySkin.Icon("Icon_Quyt.png", 256));
+            var quytText = GameplaySkin.FText(quytRow, "QuytText", 298, 4, 400, 84, 50f, true, GameplaySkin.Gold, TextAlignmentOptions.MidlineLeft, navy);
+            var unlock = GameplaySkin.FText(rReward, "UnlockText", 20, 78, 720, 46, 28f, false, Color.white, TextAlignmentOptions.Center, null);
+            unlock.enableAutoSizing = true;
+            unlock.fontSizeMin = 18;
+            unlock.fontSizeMax = 28;
+            var note = GameplaySkin.FText(rReward, "NoteText", 20, 20, 720, 90, 40f, true, Color.white, TextAlignmentOptions.Center, navy);
+            note.enableAutoSizing = true;
+            note.fontSizeMin = 22;
+            note.fontSizeMax = 40;
+
+            var rSecondary = GameplaySkin.MakeButton(rBox, "SecondaryButton", 110, 418, 300, 78, GameplaySkin.Kind.Blue, "VỀ DANH SÁCH", 30f, out var rSecondaryLabel);
+            var rPrimary = GameplaySkin.MakeButton(rBox, "PrimaryButton", 450, 418, 300, 78, GameplaySkin.Kind.Orange, "MÀN TIẾP", 32f, out var rPrimaryLabel);
 
             // ---------- Nối tham chiếu ----------
             var view = go.AddComponent<TutorialOverlay>();
             var so = new SerializedObject(view);
             so.FindProperty("canvasRect").objectReferenceValue = root;
             so.FindProperty("coachRoot").objectReferenceValue = coach.gameObject;
-            so.FindProperty("dimTop").objectReferenceValue = dimTop.rectTransform;
-            so.FindProperty("dimBottom").objectReferenceValue = dimBottom.rectTransform;
-            so.FindProperty("dimLeft").objectReferenceValue = dimLeft.rectTransform;
-            so.FindProperty("dimRight").objectReferenceValue = dimRight.rectTransform;
+            so.FindProperty("mask").objectReferenceValue = mask;
             so.FindProperty("holeBlocker").objectReferenceValue = blocker;
-            so.FindProperty("holeFrame").objectReferenceValue = holeFrame;
-            so.FindProperty("hand").objectReferenceValue = handImg.rectTransform;
             so.FindProperty("bubble").objectReferenceValue = bubble;
             so.FindProperty("headerText").objectReferenceValue = header;
             so.FindProperty("bodyText").objectReferenceValue = body;
+            so.FindProperty("hintRoot").objectReferenceValue = hintBox.gameObject;
             so.FindProperty("hintText").objectReferenceValue = hint;
             so.FindProperty("nextButton").objectReferenceValue = next;
             so.FindProperty("popupRoot").objectReferenceValue = popup.gameObject;
@@ -610,7 +603,13 @@ namespace Coinpybara.EditorTools
             so.FindProperty("resultBox").objectReferenceValue = rBox;
             so.FindProperty("resultTitle").objectReferenceValue = rTitle;
             so.FindProperty("resultSubtitle").objectReferenceValue = rSub;
-            so.FindProperty("resultReward").objectReferenceValue = rReward;
+            so.FindProperty("resultWinDeco").objectReferenceValue = winDeco.gameObject;
+            so.FindProperty("resultLoseDeco").objectReferenceValue = loseDeco.gameObject;
+            so.FindProperty("resultRewardBox").objectReferenceValue = rReward.gameObject;
+            so.FindProperty("resultQuytRow").objectReferenceValue = quytRow.gameObject;
+            so.FindProperty("resultQuytText").objectReferenceValue = quytText;
+            so.FindProperty("resultUnlockText").objectReferenceValue = unlock;
+            so.FindProperty("resultNote").objectReferenceValue = note;
             so.FindProperty("resultPrimary").objectReferenceValue = rPrimary;
             so.FindProperty("resultPrimaryLabel").objectReferenceValue = rPrimaryLabel;
             so.FindProperty("resultSecondary").objectReferenceValue = rSecondary;
@@ -618,6 +617,7 @@ namespace Coinpybara.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
 
             hint.text = string.Empty;
+            hintBox.gameObject.SetActive(false);
             coach.gameObject.SetActive(false);
             popup.gameObject.SetActive(false);
             result.gameObject.SetActive(false);
@@ -628,94 +628,22 @@ namespace Coinpybara.EditorTools
             return prefab.GetComponent<TutorialOverlay>();
         }
 
-        // ============================================================
-        //  SPRITE VẼ BẰNG CODE
-        // ============================================================
-
-        private delegate float Sdf(float x, float y);
-
-        private static Sprite EnsureSprite(string path, System.Func<Texture2D> draw, Vector2 pivot, Vector4 border)
+        /// <summary>Canvas riêng sort 650 — trên nút cài đặt (InGameMenu, 600): ở popup / kết quả nút nằm dưới lớp phủ.</summary>
+        private static void AboveSettings(GameObject g)
         {
-            if (!File.Exists(path))
-            {
-                var tex = draw();
-                File.WriteAllBytes(path, tex.EncodeToPNG());
-                Object.DestroyImmediate(tex);
-                AssetDatabase.ImportAsset(path);
-            }
-
-            var ti = (TextureImporter)AssetImporter.GetAtPath(path);
-            if (ti.textureType != TextureImporterType.Sprite || ti.spriteBorder != border)
-            {
-                ti.textureType = TextureImporterType.Sprite;
-                ti.spriteImportMode = SpriteImportMode.Single;
-                ti.alphaIsTransparency = true;
-                ti.mipmapEnabled = false;
-                var st = new TextureImporterSettings();
-                ti.ReadTextureSettings(st);
-                st.spriteAlignment = (int)SpriteAlignment.Custom;
-                st.spritePivot = pivot;
-                st.spriteBorder = border;
-                ti.SetTextureSettings(st);
-                ti.SaveAndReimport();
-            }
-            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            var c = g.AddComponent<Canvas>();
+            c.overrideSorting = true;
+            c.sortingOrder = 650;
+            g.AddComponent<GraphicRaycaster>();
         }
 
-        /// <summary>Bàn tay trắng viền nâu, ngón trỏ chỉ LÊN. Ghép từ vài hình tròn/viên thuốc.</summary>
-        private static Texture2D DrawHand()
+        /// <summary>Khung 1920×1080 giữa canvas — con đặt bằng toạ độ frame Figma.</summary>
+        private static RectTransform Frame1080(RectTransform parent)
         {
-            const int W = 128, H = 160;
-            Sdf shape = (x, y) => Mathf.Min(
-                Mathf.Min(Capsule(x, y, 54, 100, 54, 144, 13f),          // ngón trỏ
-                          RoundBox(x, y, 66, 58, 34, 40, 16f)),          // lòng bàn tay
-                Mathf.Min(Mathf.Min(Circle(x, y, 79, 96, 12f), Circle(x, y, 96, 90, 11f)),   // đốt ngón gập
-                          Capsule(x, y, 34, 70, 18, 92, 10f)));          // ngón cái
-            return Paint(W, H, shape, 5f, Color.white, new Color(0.24f, 0.16f, 0.08f));
-        }
-
-        /// <summary>Khung bo góc để 9-slice quanh ô sáng.</summary>
-        private static Texture2D DrawFrame()
-        {
-            const int S = 64;
-            Sdf ring = (x, y) => Mathf.Abs(RoundBox(x, y, 32, 32, 27, 27, 14f)) - 3f;
-            return Paint(S, S, ring, 0f, Color.white, Color.white);
-        }
-
-        private static Texture2D Paint(int w, int h, Sdf sdf, float outline, Color fill, Color edge)
-        {
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
-            var px = new Color[w * h];
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++)
-                {
-                    float d = sdf(x + 0.5f, y + 0.5f);
-                    float alpha = Mathf.Clamp01(0.5f - d);                 // khử răng cưa mép ngoài
-                    float inner = Mathf.Clamp01(0.5f - (d + outline));    // phần ruột, trừ viền
-                    Color c = Color.Lerp(edge, fill, inner);
-                    c.a = alpha;
-                    px[y * w + x] = c;
-                }
-            tex.SetPixels(px);
-            tex.Apply();
-            return tex;
-        }
-
-        private static float Circle(float x, float y, float cx, float cy, float r)
-            => new Vector2(x - cx, y - cy).magnitude - r;
-
-        private static float Capsule(float x, float y, float ax, float ay, float bx, float by, float r)
-        {
-            var p = new Vector2(x - ax, y - ay);
-            var ba = new Vector2(bx - ax, by - ay);
-            float t = Mathf.Clamp01(Vector2.Dot(p, ba) / Vector2.Dot(ba, ba));
-            return (p - ba * t).magnitude - r;
-        }
-
-        private static float RoundBox(float x, float y, float cx, float cy, float hx, float hy, float r)
-        {
-            var q = new Vector2(Mathf.Abs(x - cx) - (hx - r), Mathf.Abs(y - cy) - (hy - r));
-            return Vector2.Max(q, Vector2.zero).magnitude + Mathf.Min(Mathf.Max(q.x, q.y), 0f) - r;
+            var rt = GameplaySkin.Box(parent, "Frame", 0, 0, 1920, 1080);
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            return rt;
         }
 
     }

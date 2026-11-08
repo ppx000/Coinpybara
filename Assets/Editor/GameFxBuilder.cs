@@ -25,7 +25,6 @@ namespace Coinpybara.EditorTools
         private const string RootName  = "[GameFX]";
         private const string CoinName  = "FlipCoin";
         private const string MatFolder = "Assets/Materials/Arena";
-        private const string CoinIcon  = "Assets/Resources/UI/Icon_Coin.png";
 
         private const string CfxrDir = "Assets/Plugins/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/";
         private const string FxRelicBreak  = CfxrDir + "Misc/CFXR Magic Poof.prefab";
@@ -127,28 +126,9 @@ namespace Coinpybara.EditorTools
         {
             var view = Comp<CoinFlowView>(root);
             var so = new SerializedObject(view);
-            so.FindProperty("coinSprite").objectReferenceValue = CoinSprite();
+            // Icon xu của bộ Figma (thay ảnh mượn tạm Resources/UI/Icon_Coin), cùng ảnh với chip xu ở bảng góc.
+            so.FindProperty("coinSprite").objectReferenceValue = GameplaySkin.Icon("Icon_Xu.png", 128);
             so.ApplyModifiedProperties();
-        }
-
-        /// <summary>Ảnh đồng xu phải import dạng Sprite thì Image mới dùng được.</summary>
-        private static Sprite CoinSprite()
-        {
-            var ti = AssetImporter.GetAtPath(CoinIcon) as TextureImporter;
-            if (ti == null)
-            {
-                Debug.LogWarning($"[GameFxBuilder] Không thấy {CoinIcon} — xu bay sẽ không hiện.");
-                return null;
-            }
-            if (ti.textureType != TextureImporterType.Sprite || ti.mipmapEnabled)
-            {
-                ti.textureType = TextureImporterType.Sprite;
-                ti.spriteImportMode = SpriteImportMode.Single;
-                ti.alphaIsTransparency = true;
-                ti.mipmapEnabled = false;
-                ti.SaveAndReimport();
-            }
-            return AssetDatabase.LoadAssetAtPath<Sprite>(CoinIcon);
         }
 
         private static void WireCoinFlip(GameObject root, GameObject coin)

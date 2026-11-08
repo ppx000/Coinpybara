@@ -486,7 +486,7 @@ Cấu trúc cần dựng:
 │   │   └── HighestBidderText
 │   └── BidControls               (CHI hien khi toi luot ban dat gia)
 │       ├── BidSliderRow
-│       │   ├── BidSlider          (Slider 0 → toan bo xu; Fill Area/LockedZone to xam 0 → gia hien tai)
+│       │   ├── BidSlider          (Slider 0 → toan bo xu; Fill Area/LockedZone xam 0 → gia hien tai, Fill cam tu do toi num)
 │       │   └── BidSliderValueText ("+2 xu")
 │       └── ButtonRow  (Horizontal Layout Group)
 │           ├── BidButton  → BidButtonText   ("Đặt 4 xu")
@@ -805,6 +805,7 @@ Gắn component **`CardZoomView` lên `[Canvas_TabletopUI]`** (không phải lê
 | `Card Face Image` | ⭐ `ZoomCardFace` |
 | `Back Mystery Sprite` | ⭐ `Assets/Sprites/Cards/BACK_Mystery` |
 | `Portrait Size` | ⭐ `540 × 900` |
+| `Card Shadow` | `ZoomCardGroup/Shadow` (từ 05/11/2026) |
 | `Text Card Root` | ⭐ `ZoomCard` |
 | `Header Background` | `ZoomHeaderBg` |
 | `Card Type Text` | `ZoomCardType` |
@@ -908,6 +909,7 @@ Chọn `[Canvas_TabletopUI]`, kéo thả vào component `TabletopUIManager`:
 | | `Bid Slider` | `BidSlider` |
 | | `Bid Slider Value Text` | `BidSliderValueText` |
 | | `Bid Slider Locked Zone` | `BidSlider/Fill Area/LockedZone` |
+| | `Bid Slider Fill` | `BidSlider/Fill Area/Fill` (Slider để trống `Fill Rect`, từ 05/11/2026) |
 | **Player Display Slots** | `Player Slots` — Size `4` | Element 0: `HUD_Bottom`<br>Element 1: `HUD_Left`<br>Element 2: `HUD_Top`<br>Element 3: `HUD_Right` |
 | **Victory Screen** | `Victory Panel` | `VictoryPanel` |
 | | `Winner Text` | `WinnerText` |
@@ -1889,3 +1891,128 @@ User chốt ba việc: bo góc xúc xắc cả hình lẫn khối vật lý, ch�
 - **Áp vào scene:** chạy **Dựng sân đấu** (mesh bo góc), rồi **Bake cú ném xúc xắc + đồng xu** (phải bake lại).
 - **Cần để ý khi chạy thử:** xúc xắc giờ nằm quanh (±2,9; ±2,9), gần chỗ capy đứng (±3,8; ±3,8). Có lúc nó sẽ nằm sát hoặc lấp sau con capy.
 - Chưa chạy thử trong Unity.
+
+## Phụ lục 23: sân khung đá và giao diện ván đấu theo Figma — 04/11/2026
+
+Gói bàn giao `Downloads/Coinpybara_BanGiao` bản 2 (`HANDOFF.md`): sân khung đá lát `models/san_khung_da`, nền `BG_SanDau_V2.png`, và 21 frame Figma "Coinpybara Gameplay UI". Bản 1 (bàn gỗ có hốc, thư mục `_ban_cu`) không dùng.
+
+**Chạy theo thứ tự (mở scene Gameplay):**
+
+1. **Dựng sân đấu**: sân đá, mặt cỏ, bóng giả, nền, ô đá, ánh sáng, camera.
+2. **Dựng Canvas UI**: toàn bộ HUD ván đấu.
+3. **Dựng màn thắng**: cảnh bục 3D. Menu mới, priority 14. Chạy trước hay sau bước 2 đều được, hai bên tự nối nhau.
+4. **Dựng hiệu ứng ván đấu**: xu bay đổi sang icon `Icon_Xu` của Figma.
+5. **Dựng dữ liệu Hướng dẫn**: dựng lại prefab lớp phủ Hướng dẫn và prefab nút cài đặt `InGameMenu`. Màn chơi nào đã có thì giữ nguyên.
+6. **Bake cú ném xúc xắc + đồng xu**: bắt buộc chạy lại, vì camera đổi và có thêm 4 cột đá làm vật cản.
+
+**Asset đã chép vào project:**
+
+| Chỗ | Nội dung |
+|---|---|
+| `Assets/Meshes/SanKhungDa/` | `SanDau_KhungDa.fbx`, `O_BaoVat_Da.fbx`. Không để trong `Assets/Model`, vì menu thư viện tượng sẽ biến mọi FBX trong đó thành tượng. Builder tách ô ra `O_BaoVat_Vien.asset` (gờ) và `O_BaoVat_Nen.asset` (nền ô). |
+| `Assets/Textures/Arena/` | `Co_San`, `Da_Lat`, `Da_Cot`, `Da_Tuong`, `BongGia_Ban` (bóng giả, builder tự vẽ) |
+| `Assets/Sprites/Arena/BG_SanDau_V2.png` | Nền 4096×1738, nén ASTC 6x6 trên Android |
+| `Assets/Sprites/UI/Gameplay/` | Icon trong ván (xu, tù, cảnh báo, đóng băng, thưởng, khoá, xúc xắc, bánh răng, quýt), mascot, huy chương, confetti. Thư mục con `Generated/` chứa hình vẽ lại theo spec Figma. |
+
+Font Baloo 2, nút và khung `Frames_Bright`, texture xúc xắc và đồng xu đã có sẵn nên không chép lại.
+
+### Sân đấu
+
+- **Camera và nền:** camera cũ thật ra là camera Blender phóng 13/3 lần, cùng góc 50°, FOV 30° và cho ra cùng hình thang trong brief. Vì vậy sân được phóng `TableScale` = 13/3: khung 3,0 thành 13, đúng cỡ bàn cũ.
+  - Mặt cỏ giữ ở y = 0,1 như mặt sàn cũ, nên lá bài, chồng bài, capy, xúc xắc không phải dời toạ độ.
+  - Mặt cỏ của bàn đá chỉ thấp hơn mặt đá 0,15, trong khi bàn cũ thấp 0,4. Nên camera hạ xuống khoảng 0,25 để đứng đúng chỗ so với mặt đá như camera Blender (user chốt). Mọi số nằm ở các hằng `Bl*` và `TableScale` đầu `ArenaBuilder`.
+- **Nền `[Background_SanDau]`:** Canvas Screen Space - Camera đặt cách camera 400. Ảnh cao bằng màn hình, canh giữa, giữ tỉ lệ (`AspectRatioFitter`), nên đổi tỉ lệ màn hình thì nền và sân vẫn khớp, chỉ hai bên bị cắt. Camera xoá bằng màu mép ảnh, nên màn rộng hơn tỉ lệ 2,36 sẽ hở hai bên một dải màu đó, không lộ skybox.
+- **Unity nhập FBX:** đúng mét, trục Y lên, pháp tuyến khớp chiều mặt (đã thử batchmode). Riêng mô hình bị xoay 180° quanh trục đứng so với Blender, nên `SanKhungDa` xoay lại 180°.
+- **`ArenaFloor` giờ là mặt cỏ của FBX** (đúng UV, `Co_San` phủ một lần), kèm BoxCollider mỏng. Mặt cỏ gốc trong FBX bị tắt. Sân chơi rộng 10,49 thay vì 10. Bốn gờ hộp `Ledge_*` cũ bị xoá.
+- **Ô bảo vật** là `Relic_Cell` được sửa tại chỗ, giữ GUID: `CellBase` mang mesh gờ đá, `CellSocket` mang mesh nền ô, đặt ở mặt đá. Tượng đứng trên nền ô và thu nhỏ còn ×0,83 cho vừa ô mới (rộng 0,75, cách nhau 0,89).
+  - Logic `Player3DStation` giữ nguyên: tới lượt thì gờ đá nhuộm màu ghế, ô có bảo vật mang màu ghế, tung hụt thì loé xám.
+  - **Đổi (user chốt):** ô trống cũng mang màu ghế nhưng pha tối, qua `cellEmptyShadeColor` × `cellEmptyShade` 0,6. Không còn màu nâu cố định.
+- **Bóng tiếp đất:** bóng giả `BongGia_Ban`, một tấm mờ dưới chân bàn (user chốt, bóng thật vẫn tắt). Muốn đổi độ nhoè thì xoá `BongGia_Ban.png` rồi chạy lại.
+- **Ánh sáng theo ảnh mẫu:** nắng ấm cường độ 0,8, môi trường Trilight xanh nhạt (hằng `Sun*`, `Ambient*`). Cường độ quy đổi để cỏ ra đúng màu ảnh mẫu (xanh tươi). Đèn cũ trắng cường độ 2 nên capy, xúc xắc, đồng xu sẽ dịu hơn trước. Ánh sáng môi trường không nằm trong Undo.
+- **Bake:** `ThrowBakeMenu` thêm 4 cột đá góc vào vật cản. Cột cao khoảng 2,5, đứng ngay đường ném từ sau bảng góc, nên hai góc gần có thể còn ít cú hơn. Xem số cú theo góc trong Console sau khi bake.
+
+### Giao diện ván đấu
+
+- **Hình vẽ lại theo spec** (`FigmaSkin`, `GameplaySkin`): chữ nhật bo góc, gradient dọc, viền, bóng đổ, bóng trong, vẽ gấp đôi rồi 9-slice. Ảnh chỉ vẽ lại khi thông số đổi. Chữ dùng chung material viền navy với màn hình chính. Chữ bảng đang ở tù dùng viền xám than; số hạng màn thắng dùng viền nâu.
+- **Bảng góc, 6 trạng thái (`PlayerSlotUI`):**
+  - Normal: nền theo màu ghế, avatar có viền trắng, chip xu.
+  - Spotlight: vòng sáng màu ghế.
+  - Timed / TimedUrgent: vạch thời gian giảm dần, chạy từ giữa cạnh trên theo chiều kim đồng hồ; sắp hết giờ thì đỏ và đập nhịp.
+  - Warning: viền sọc cam/navy kèm biểu tượng cảnh báo.
+  - Jail: nền xám, mờ dần trong 0,45 giây.
+  - Các viền vẽ bằng `PerimeterBar` (mesh uGUI).
+  - Nhãn trạng thái nằm dưới bảng ở hai ghế trên, trên bảng ở hai ghế dưới.
+  - Chữ +N bay lên phía trong màn hình của chip xu.
+- **Bỏ đồng hồ đặt giá riêng.** Ba đồng hồ của người chơi (đặt giá 18 giây, bảng mời tung 5 giây, Chợ đen 12 giây) cùng báo vào `PanelTimer` và hiện bằng vạch thời gian quanh bảng góc. Lấy theo frame RollPrompt và BlackMarket: hai frame này cũng bỏ số đếm.
+  - Đang bị đếm giờ thì bảng nhấc lên trên lớp phủ tối (Canvas con, sort 5).
+  - `BidTimerView` giờ chỉ chuyển nhịp đếm, không còn huy hiệu số.
+- **Bảng tin:** mỗi dòng một viên thuốc, canh giữa, cách đỉnh 10. Dòng cũ mờ theo thứ tự 1 / 0,8 / 0,55. Nhãn `[...]` tô màu theo `EventTagColors`, dùng chung với nhật ký.
+- **Nhật ký:** 356×520, neo phải-giữa, chữ trắng cỡ 20.
+- **Thanh đấu giá** đổi cỡ theo lượt (`TabletopUIManager.LayoutAuctionBar`):
+  - Lượt bot 680×106, một dòng chữ trắng.
+  - Lượt bạn 900×186: dòng vàng bên trái, ô giá bên phải, thanh kéo với đoạn khoá có ổ khoá, núm là đồng xu.
+  - Không đủ xu 900×142, chỉ còn nút Bỏ cuộc ở giữa.
+- **Bảng mời tung:** lượt bạn 660×150, nút có icon xúc xắc (tung đồng xu thì icon xu); lượt bot 520×68, chỉ một dòng.
+- **Kết quả đồng xu:** viền vàng, mặt đồng xu dùng chung ảnh với đồng xu 3D (`Coin_Tails` là quả quýt = SẤP, `Coin_Heads` là capy = NGỬA), tên người tung màu trắng.
+- **Phóng to thẻ:** thêm bóng đổ và viên thuốc gợi ý. Thẻ chưa có ảnh hiện trên nền thẻ màu kem.
+- **Chợ đen:** theo frame, bỏ dòng chi tiết và số đếm; giá ghi trên nút ("MUA - 3 XU").
+- **Chọn đối thủ:** mỗi đối thủ một thẻ xanh, avatar trên nền màu ghế, tên và dòng "2/6 bảo vật • 7 xu". Câu hỏi tách thành tên thẻ và câu yêu cầu. API mới là `TargetSelectionUI.RequestPlayer`.
+- **Máy gắp bảo vật và Huỷ giao dịch: bấm thẳng lên khay** (`TraySelectView`), không còn hàng nút số.
+  - Màn hình tối đi, khay có ô sáng bo góc và khung vàng (`HoleMask`). Mỗi ô chọn được hiện một ô số đặt theo vị trí ô khay trên màn hình.
+  - Máy gắp: khay của bạn, ô chưa có, màu vàng, gợi ý "Chọn 1 bảo vật chưa có để nhận ngay".
+  - Huỷ giao dịch: khay đối thủ, ô đã có, màu đỏ (user chốt).
+- **Màn thắng (`VictoryPodiumView` + cảnh `[Podium]`):**
+  - Bục đá 3D đặt cách sân 500, có camera riêng vẽ vào RenderTexture.
+  - Xếp hạng theo số bảo vật, bằng nhau thì so xu, vẫn bằng thì theo ghế (user chốt).
+  - Capy của từng ghế đứng trên bục; số hạng và bảng tên màu ghế bám theo bục.
+  - Bỏ nút Chơi lại, dòng tiêu đề và chữ "(BẠN)". Chạm bất kỳ đâu để về màn hình chính.
+  - Canvas riêng sort 650 nên phủ lên cả nút cài đặt.
+- **Nút cài đặt** thay nút MENU (`InGameMenu` + `DragToEdge`):
+  - Nút tròn bánh răng mờ, kéo đi đâu cũng được, thả ra thì lùi về cạnh gần nhất, không né bảng góc (user chốt). Vị trí chỉ giữ trong ván đang chơi.
+  - Bấm vào mở popup CÀI ĐẶT 1120×780 có nút × và RỜI TRẬN; RỜI TRẬN qua hộp hỏi "Về màn hình chính?" (user chốt).
+  - Popup và hộp hỏi mở thì ván đứng yên.
+- **Lớp phủ Hướng dẫn:**
+  - Bỏ bàn tay chỉ. Ô `showHandPointer` trong dữ liệu màn chơi vẫn còn nhưng không còn tác dụng.
+  - Nền tối khoét lỗ bo góc với khung nhấp nháy.
+  - Bong bóng trắng viền xanh có mascot, ô nhắc làm sai màu hồng.
+  - Ô sáng nằm trong thanh đấu giá thì bong bóng tránh cả thanh, để vẫn thấy giá và thanh kéo.
+  - Popup và bảng kết quả theo Figma (confetti và huy chương khi thắng, mascot khi thua, dòng "+100 Quýt" có icon quýt), Canvas sort 650.
+  - Đích `BidTimer` giờ trỏ vào bảng góc của bạn.
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch bằng Roslyn, và đã vẽ thử các hình Figma trong một project tạm. Cần để ý khi chạy:
+
+- Viền chữ navy dùng chung độ dày với màn hình chính (0,22), mảnh hơn trong Figma.
+- Nền và sân có khớp ở 16:9 và 20:9 không.
+- Cỏ có đúng độ tươi không.
+- Hai góc gần sau khi bake lại còn bao nhiêu cú ném.
+- Cây ở góc trên nền (HANDOFF mục 6) vẫn để nguyên.
+
+### Sửa sau lần chạy thử đầu — 05/11/2026
+
+User chạy thử: bàn mất độ dày, không thấy ảnh nền. Đọc Editor.log thấy thêm hai lỗi.
+
+- **Mất độ dày và mất nền** có chung một nguyên nhân là `[3D_Tabletop]/Ground`, một khối xám 100 × 0,15 × 100 dựng tay từ hồi đầu, mặt trên ở y −0,175.
+  - Trước đây nó nằm dưới sàn cũ nên không ai thấy.
+  - Sân đá hạ chân xuống −1,57, nên khối này vùi mất tường đá dưới mép bàn và che luôn ảnh nền phía sau.
+  - **Dựng sân đấu** giờ xoá nó, như xoá 4 gờ hộp. Mặt đất do `BG_SanDau_V2` vẽ.
+- **Lỗi font khi chạy:** `UnassignedReferenceException: m_AtlasTextures of TMP_FontAsset`.
+  - Atlas 1024² của font ExtraBold đầy ở khoảng 160 glyph. TMP mở atlas thứ hai trong bộ nhớ nhưng không lưu, nên lần sau nó thành tham chiếu rỗng.
+  - Lỗi này có từ trước, giữa commit 5d78a2b và eaf3d75. Nó nổ ngay trong lúc bảng tin đo chữ, giữa `AuctionManager.Pass`, nên lượt đấu giá bị kẹt.
+  - **Công cụ lẻ ▸ Đặt font chữ** giờ đặt cả hai font về một atlas 2048², tắt chế độ nhiều atlas, xoá ô atlas rỗng rồi làm mới glyph. Atlas 2048² chứa khoảng 400 glyph, đủ chữ Việt; lỡ đầy thì chỉ hiện ô vuông, không văng lỗi.
+- **Bake xúc xắc** ra `Dice: 241 cú (theo góc 1, 120, 120, 0)`: hai góc gần gần như không còn cú nào.
+  - Chạy lại vòng bake bằng PhysX trong project tạm thì thấy thủ phạm là 4 cột đá: bỏ cột khỏi vật cản thì cả 4 góc đều 30/30.
+  - Xuất phát cao 5 thì được 18/30 và 28/30; cao 6 thì 30/30 cả bốn góc; giữ cao 4 mà đáp ×0,9 cũng 30/30.
+  - User chọn **xuất phát cao 6**. `CanvasBuilder.WireDiceCube` ghi `startHeight` = 6 cho `Dice3DView`; đồng xu vẫn 4 và vẫn đủ 120 cú mỗi góc.
+- **Thanh kéo giá lệch Figma** (`Gameplay_YourBid`), lộ ra ở lượt đầu đặt đúng giá sàn.
+  - Đoạn khoá từng tính tới `mức tối thiểu − 1`. Khi đã có người đặt giá thì con số này trùng giá hiện tại. Lượt đầu thì nó về 0: mất đoạn xám, ổ khoá dồn ra mép trái.
+  - Giờ đoạn xám luôn chạy **0 → giá hiện tại**. Lượt đầu, núm đứng ngay cuối đoạn xám; khi đã có người đặt thì núm cách đó 1 xu.
+  - Figma vẽ đoạn cam ("Đoạn đã chọn") thành viên riêng, bắt đầu từ cuối đoạn xám, hai viên chạm đầu nhau. Slider của Unity luôn tô `fillRect` từ 0, nên bỏ `fillRect`. `TabletopUIManager.UpdateBidSliderFill` tự đặt neo `Fill`, gọi lúc đổi lượt và lúc kéo.
+  - Núm có thêm bóng đổ như Figma (mờ 6, lệch xuống 3, #0A142E 45%). Bóng là hình tròn Ø40, bằng đĩa xu trong ảnh `Icon_Xu`.
+    - Slider kéo dãn `Handle` theo chiều dọc, nên bóng và đồng xu nằm trong khung con `Knob` cố định 46×46.
+  - Đã dựng lại thanh trong project thử và chụp hai trạng thái (túi 12 xu, giá 5, kéo tới 7; túi 2 xu, giá sàn 1). Đoạn xám ra 0,417, đoạn cam 0,417 → 0,583, khớp Figma (295,5 và 119 trên 710 px).
+- **Thẻ Minigame phóng to bị lệch** lên góc trên-trái và tràn khỏi màn hình.
+  - `CanvasBuilder` dựng `ZoomCardFace` bằng `Box(...)`, nên chốt xoay nằm ở góc trên-trái. `CardZoomView` xoay ảnh Minigame −90° quanh chính góc đó, nên cả tấm văng sang trái `ZoomCardGroup`. Thẻ dọc không xoay nên không lộ.
+  - Giờ `ZoomCardFace` neo và chốt xoay ở giữa (0,5; 0,5), đúng như mục b) ở trên. `OfferCardFace` của Chợ Đen cũng sửa y như vậy. Ở đó lỗi chưa lộ ra vì Chợ Đen gặp Minigame thì cho cả bàn chơi luôn, không mời mua.
+  - Bóng `ZoomCardGroup/Shadow` là khung dọc 540×900, nên thẻ ngang sẽ lòi bóng ra trên và dưới. Brief viết "lá được xoay 90°", nên bóng đi theo lá: `CardZoomView.FitShadow` nới ngang và thu dọc mỗi phía 180, thành khung 900×540 cùng tâm. Bóng không xoay, nên vẫn đổ xuống dưới như Figma.
+  - Đã chụp lại bằng ảnh `MINI_01` trong project thử: thẻ ngang nằm giữa, bóng bao đúng khung.
+- **Chạy lại theo thứ tự:** Dựng sân đấu → Công cụ lẻ ▸ Đặt font chữ → Dựng Canvas UI → Bake cú ném xúc xắc + đồng xu.

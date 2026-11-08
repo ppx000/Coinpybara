@@ -35,6 +35,14 @@ namespace Coinpybara.UI
         [Tooltip("Dong mo ta ket qua: nhan bao vat / hut / +xu...")]
         [SerializeField] private TextMeshProUGUI resultText;
 
+        [Header("Mat dong xu (Figma Gameplay_CoinResult)")]
+        [Tooltip("O hien mat dong xu vua tung. Dung chung texture voi dong xu 3D tren ban.")]
+        [SerializeField] private RawImage coinFace;
+        [Tooltip("Mat SAP = qua quyt (CoinSide.Heads)")]
+        [SerializeField] private Texture sapFace;
+        [Tooltip("Mat NGUA = capy (CoinSide.Tails)")]
+        [SerializeField] private Texture nguaFace;
+
         [Header("Colors")]
         [SerializeField] private Color newRelicColor = new Color(1.00f, 0.84f, 0.15f); // Vang kim
         [SerializeField] private Color duplicateColor = new Color(0.45f, 0.48f, 0.55f); // Xam
@@ -116,6 +124,13 @@ namespace Coinpybara.UI
 
         private void HandleCoinFlip(PlayerController player, CoinSide side)
         {
+            // CoinSide.Heads chú thích là "Sấp" — mặt quả quýt; Tails là "Ngửa" — mặt capy.
+            if (coinFace != null)
+            {
+                var face = (side == CoinSide.Heads) ? sapFace : nguaFace;
+                coinFace.texture = face;
+                coinFace.enabled = face != null;
+            }
             Show(player, side == CoinSide.Heads ? "SẤP" : "NGỬA", "Tung đồng xu", coinFlipColor);
         }
 
@@ -127,8 +142,8 @@ namespace Coinpybara.UI
 
             if (ownerText != null)
             {
+                // Figma: tên người tung màu trắng, không nhuộm màu ghế.
                 ownerText.text = (player != null) ? player.playerName : string.Empty;
-                if (player != null) ownerText.color = player.playerColor;
             }
 
             if (valueText != null)

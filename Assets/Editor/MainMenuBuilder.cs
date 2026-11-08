@@ -322,8 +322,9 @@ namespace Coinpybara.EditorTools
         //  CANVAS 2D
         // ============================================================
 
-        // Toạ độ lấy từ Docs/MainMenu_Mockup.png: (x, y) là góc trên-trái phần NHÌN THẤY của từng ô,
-        // tính trong khung 1920×1080. Khung/nút đã cắt bỏ lề trong suốt nên ô = đúng phần nhìn thấy.
+        // Toạ độ tính trong khung 1920×1080, (x, y) là góc trên-trái. Ô 9-slice (Frame_Panel, Button_Gray) đã cắt
+        // lề trong suốt nên ô = phần nhìn thấy. Nút chế độ chơi và pill (Figma MainMenu_Mockup 218:2079) thì
+        // ô = đúng khung PNG export, kể cả phần dư do Layer Blur.
         private static readonly Vector2 Ref1080 = new Vector2(1920f, 1080f);
 
         private static void BuildMenuUI(RectTransform root, TutorialCatalog catalog)
@@ -337,14 +338,14 @@ namespace Coinpybara.EditorTools
             // ---------- Khung người chơi (trái trên) ----------
             var avatarFrame = Framed(main, "AvatarFrame", TL, 54, 46, 112, 112, Ref1080, s.panel, 1f);
             Whole(avatarFrame);
-            var avatar = Img(avatarFrame.rectTransform, "Avatar", Center, Vector2.zero, new Vector2(88, 88), Color.white);
+            var avatar = Img(avatarFrame.rectTransform, "Avatar", Center, Vector2.zero, new Vector2(96, 96), Color.white);   // Figma 62, 54, 96×96
             avatar.sprite = LoadSprite(MenuSpriteDir + "Icon_Character.png")
                             ?? AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Resources/Avatars/Avatar_0.png");
             avatar.preserveAspect = true;
             avatar.raycastTarget = false;
 
-            var namePill = Framed(main, "NamePill", TL, 198, 42, 334, 56, Ref1080, s.pill, PillPpu(56));
-            Label(namePill.rectTransform, "NameText", "Người chơi", 26, 0, 290, 56, 30, TextAlignmentOptions.MidlineLeft, font, outline);
+            var namePill = Picture(main, "NamePill", TL, 196, 40, 340, 60, Ref1080, s.pillName);
+            Label(namePill.rectTransform, "NameText", "Người chơi", 26, 6, 288, 48, 30, TextAlignmentOptions.MidlineLeft, font, outline);
 
             // Chưa tốt nghiệp: thanh tiến độ. Có danh hiệu: huy hiệu thay vào đúng chỗ đó.
             var progress = Framed(main, "TutorialProgress", TL, 202, 116, 380, 36, Ref1080, s.track, 1f).rectTransform;
@@ -362,18 +363,18 @@ namespace Coinpybara.EditorTools
             Label(titleBadge, "TitleText", "Danh hiệu Tốt nghiệp", 0, 0, 380, 36, 20, TextAlignmentOptions.Center, font, outline);
 
             // ---------- Chat thế giới (giữa trên) ----------
-            var world = Framed(main, "WorldChatBar", TC, 683, 46, 554, 56, Ref1080, s.pill, PillPpu(56)).rectTransform;
-            Icon(world, "WorldChatIcon", "Icon_WorldChat", 5, 2, 52, null, font, outline);
-            var worldText = Label(world, "WorldChatText", "Thế giới: sắp ra mắt", 65, 0, 470, 56, 24,
+            var world = Picture(main, "WorldChatBar", TC, 680, 44, 560, 60, Ref1080, s.pillChat).rectTransform;
+            Icon(world, "WorldChatIcon", "Icon_WorldChat", 8, 4, 52, null, font, outline);
+            var worldText = Label(world, "WorldChatText", "Thế giới: sắp ra mắt", 68, 11, 462, 38, 24,
                                   TextAlignmentOptions.MidlineLeft, font, outline);
             worldText.enableWordWrapping = false;
             worldText.overflowMode = TextOverflowModes.Ellipsis;
             worldText.richText = false;
 
             // ---------- Quýt · Cài đặt · Hộp thư · wifi · pin (phải trên) ----------
-            var quytPill = Framed(main, "QuytPill", TR, 1276, 43, 296, 60, Ref1080, s.pill, PillPpu(60)).rectTransform;
-            Icon(quytPill, "QuytIcon", "Icon_Quyt", 6, 3, 54, null, font, outline);
-            var quyt = Label(quytPill, "QuytText", "0", 64, 0, 208, 60, 32, TextAlignmentOptions.Center, font, outline);
+            var quytPill = Picture(main, "QuytPill", TR, 1274, 41, 300, 64, Ref1080, s.pillCurrency).rectTransform;
+            Icon(quytPill, "QuytIcon", "Icon_Quyt", 8, 5, 54, null, font, outline);
+            var quyt = Label(quytPill, "QuytText", "0", 66, 6.5f, 208, 51, 32, TextAlignmentOptions.Center, font, outline);
 
             var settings = FramedButton(main, "SettingsButton", TR, 1604, 44, 58, 58, Ref1080, s.panel, 1.25f);
             Whole(settings.GetComponent<Image>());
@@ -392,47 +393,53 @@ namespace Coinpybara.EditorTools
             // ---------- Cột trái: Cửa hàng / thẻ màn kế (cùng một chỗ) ----------
             var shop = FramedButton(main, "ShopButton", TL, 54, 265, 112, 112, Ref1080, s.panel, 1f);
             Whole(shop.GetComponent<Image>());
-            Icon((RectTransform)shop.transform, "Icon", "Icon_Shop", 19, 4, 74, null, font, outline);
-            Label((RectTransform)shop.transform, "Label", "Cửa hàng", 0, 80, 112, 26, 17, TextAlignmentOptions.Center, font, outline);
+            Icon((RectTransform)shop.transform, "Icon", "Icon_Shop", 11, 3, 90, null, font, outline);            // Figma 65, 268, 90×90
+            Label((RectTransform)shop.transform, "Label", "Cửa hàng", 4.2f, 79.8f, 103.6f, 27, 17,              // Figma 58.2, 344.8, 103.6×27
+                  TextAlignmentOptions.Center, font, outline);
 
             var next = Framed(main, "NextLevelCard", TL, 54, 265, 460, 170, Ref1080, s.panel, 1f).rectTransform;
-            var nextLabel = Label(next, "NextLevelLabel", "Màn tiếp theo · 1", 30, 22, 270, 30, 20, TextAlignmentOptions.MidlineLeft, font, null);
+            // Cột chữ x 30…280, chừa 16px trước nút CHƠI (x 296) — rộng hơn là tên màn dài chui xuống dưới nút.
+            var nextLabel = Label(next, "NextLevelLabel", "Màn tiếp theo · 1", 30, 22, 250, 30, 20, TextAlignmentOptions.MidlineLeft, font, null);
             nextLabel.color = ColNavy;
-            var nextTitle = Label(next, "NextLevelTitle", "Tên màn", 30, 58, 270, 44, 28, TextAlignmentOptions.MidlineLeft, font, null);
+            var nextTitle = Label(next, "NextLevelTitle", "Tên màn", 30, 58, 250, 44, 28, TextAlignmentOptions.MidlineLeft, font, null);
             nextTitle.color = ColNavy;
             nextTitle.fontStyle = FontStyles.Bold;
             nextTitle.enableAutoSizing = true;
             nextTitle.fontSizeMin = 18;
             nextTitle.fontSizeMax = 28;
-            var nextReward = Label(next, "NextLevelReward", "+100 Quýt", 30, 108, 270, 34, 22, TextAlignmentOptions.MidlineLeft, font, null);
+            var nextReward = Label(next, "NextLevelReward", "+100 Quýt", 30, 108, 250, 34, 22, TextAlignmentOptions.MidlineLeft, font, null);
             nextReward.color = ColOrangeText;
             nextReward.fontStyle = FontStyles.Bold;
-            var nextPlay = FramedButton(next, "PlayNextButton", MR, 296, 48, 140, 74, new Vector2(460, 170), s.orange, 1.15f);
+            // Cùng ảnh với nút Chế độ Thường, thu nhỏ giữ tỉ lệ → phần ảnh hiện ra khoảng 140×66 giữa ô 140×74.
+            var nextPlay = PictureButton(next, "PlayNextButton", MR, 296, 48, 140, 74, new Vector2(460, 170), s.orange);
             Label((RectTransform)nextPlay.transform, "Label", "CHƠI", 0, 0, 140, 74, 28, TextAlignmentOptions.Center, font, outline);
 
             // ---------- Cột phải: chế độ chơi (neo giữa mép phải) ----------
-            var normal = FramedButton(main, "NormalButton", MR, 1352, 252, 526, 246, Ref1080, s.orange, 1f);
+            // Ô = khung PNG: Layer Blur làm ảnh dư 1px trái, phải, trên so với khung Figma (không dư dưới).
+            // Toạ độ con tính từ góc trên-trái của khung PNG.
+            var normal = PictureButton(main, "NormalButton", MR, 1349, 249, 532, 251, Ref1080, s.orange);
             var nrt = (RectTransform)normal.transform;
-            Art(nrt, "Art", "Mode_Normal", 8, 10, 230, "Assets/Resources/Cards/BACK_Normal.png", 216f, 0.49f);
-            var nTitle = Label(nrt, "Title", "Chế độ\nThường", 240, 20, 264, 206, 58, TextAlignmentOptions.Center, font, outline);
+            Art(nrt, "Art", "Mode_Normal", 11, 13, 230, "Assets/Resources/Cards/BACK_Normal.png", 216f, 0.49f);
+            var nTitle = Label(nrt, "Title", "Chế độ\nThường", 243, 30, 264, 186, 58, TextAlignmentOptions.Center, font, outline);
             nTitle.enableAutoSizing = true;
             nTitle.fontSizeMin = 36;
             nTitle.fontSizeMax = 58;
 
-            // Neo mép trái để MainMenuController chỉ cần đổi bề ngang khi Xếp hạng còn khoá.
-            var tutorial = FramedButton(main, "TutorialButton", MR, 1352, 532, 252, 184, Ref1080, s.blue, 1f);
+            // Neo mép trái (hai trạng thái cùng bắt đầu ở x = 1349) để MainMenuController chỉ cần đổi bề ngang
+            // và ảnh khi Xếp hạng còn khoá: Button_Blue 257 ↔ Button_Blue_Wide 532. Icon và chữ neo giữa nên tự theo.
+            var tutorial = PictureButton(main, "TutorialButton", MR, 1349, 529, 257, 191, Ref1080, s.blue);
             var trt = (RectTransform)tutorial.transform;
             trt.pivot = new Vector2(0f, 0.5f);
             trt.anchoredPosition -= new Vector2(trt.sizeDelta.x, 0f);   // giữ nguyên chỗ sau khi dời pivot sang mép trái
-            Art(trt, "Art", "Mode_Tutorial", 74, 10, 104, "Assets/Resources/Cards/ART_01.png", 145f, 0.38f, centerX: true);
-            Label(trt, "Title", "Hướng dẫn", 0, 114, 252, 42, 26, TextAlignmentOptions.Center, font, outline, centerX: true);
+            Art(trt, "Art", "Mode_Tutorial", 0, 1, 150, "Assets/Resources/Cards/ART_01.png", 145f, 0.38f, centerX: true);
+            Label(trt, "Title", "Hướng dẫn", 0, 139, 223, 42, 26, TextAlignmentOptions.Center, font, outline, centerX: true);
             var badge = Framed(trt, "ProgressBadge", TR, 166, 20, 64, 28, new Vector2(252, 184), s.track, 1.3f).rectTransform;
             var tutorialBadge = Label(badge, "Text", "0/10", 0, 0, 64, 28, 17, TextAlignmentOptions.Center, font, outline);
 
-            var ranking = FramedButton(main, "RankingButton", MR, 1628, 532, 250, 184, Ref1080, s.purple, 1f);
+            var ranking = PictureButton(main, "RankingButton", MR, 1624, 529, 257, 191, Ref1080, s.purple);
             var rrt = (RectTransform)ranking.transform;
-            Icon(rrt, "Icon", "Icon_Ranking", 73, 10, 104, null, font, outline);
-            Label(rrt, "Title", "Xếp hạng", 0, 114, 250, 42, 26, TextAlignmentOptions.Center, font, outline);
+            Icon(rrt, "Icon", "Icon_Ranking", 54, 1, 150, null, font, outline);
+            Label(rrt, "Title", "Xếp hạng", 17, 138, 223, 42, 26, TextAlignmentOptions.Center, font, outline);
 
             // ---------- Thanh dưới (phải dưới) ----------
             var bar = Framed(main, "BottomBar", BR, 1160, 932, 720, 116, Ref1080, s.bar, 1f).rectTransform;
@@ -495,8 +502,10 @@ namespace Coinpybara.EditorTools
             so.FindProperty("quytText").objectReferenceValue = quyt;
             so.FindProperty("toastText").objectReferenceValue = toast;
             so.FindProperty("tutorialBadgeText").objectReferenceValue = tutorialBadge;
-            so.FindProperty("tutorialHalfWidth").floatValue = 252f;
-            so.FindProperty("tutorialFullWidth").floatValue = 526f;
+            so.FindProperty("tutorialHalfWidth").floatValue = 257f;
+            so.FindProperty("tutorialFullWidth").floatValue = 532f;
+            so.FindProperty("tutorialSprite").objectReferenceValue = s.blue;
+            so.FindProperty("tutorialWideSprite").objectReferenceValue = s.blueWide;
             so.FindProperty("titleBadge").objectReferenceValue = titleBadge.gameObject;
             so.FindProperty("progressGroup").objectReferenceValue = progress.gameObject;
             so.FindProperty("progressFill").objectReferenceValue = barFill;
@@ -527,7 +536,8 @@ namespace Coinpybara.EditorTools
             titleBadge.gameObject.SetActive(false);
             shop.gameObject.SetActive(false);
             ranking.gameObject.SetActive(false);
-            trt.sizeDelta = new Vector2(526f, trt.sizeDelta.y);
+            trt.sizeDelta = new Vector2(532f, trt.sizeDelta.y);
+            tutorial.image.sprite = s.blueWide;
             invBadge.gameObject.SetActive(false);
             barFill.gameObject.SetActive(false);   // 0 màn đã xong
         }
@@ -543,17 +553,21 @@ namespace Coinpybara.EditorTools
             }
         }
 
-        /// <summary>Một ô trong thanh dưới: icon 56 trên, chữ dưới, nền trong suốt (khung là của cả thanh).</summary>
+        /// <summary>Mép trái icon 115×115 của 4 ô thanh dưới trong Figma (khung 1920×1080), y = 895 — trồi lên trên thanh.</summary>
+        private static readonly float[] BarIconX = { 1208f, 1377f, 1547f, 1717f };
+
+        /// <summary>Một ô trong thanh dưới: icon 115 trên (trồi khỏi mép thanh), chữ dưới, nền trong suốt (khung là của cả thanh).</summary>
         private static Button BarButton(RectTransform bar, int index, string name, string icon, string label,
                                         TMP_FontAsset font, Material outline)
         {
-            // Icon ở x = 77 + 170·i trong thanh rộng 720 (theo mockup), ô bấm rộng 150 căn giữa icon.
-            var img = Framed(bar, name, TL, 30 + 170 * index, 6, 150, 104, new Vector2(720, 116), null, 1f);
+            // Ô bấm 150×104 ở x = 1190 + 170·i, y = 938 (khung 1920×1080); thanh ở 1160, 932.
+            float cellX = 30 + 170 * index;
+            var img = Framed(bar, name, TL, cellX, 6, 150, 104, new Vector2(720, 116), null, 1f);
             img.color = Color.clear;
             var b = img.gameObject.AddComponent<Button>();
             b.targetGraphic = img;
-            Icon(img.rectTransform, "Icon", icon, 47, 6, 56, null, font, outline);
-            Label(img.rectTransform, "Label", label, 0, 64, 150, 30, 19, TextAlignmentOptions.Center, font, outline);
+            Icon(img.rectTransform, "Icon", icon, BarIconX[index] - 1160f - cellX, 895f - 938f, 115, null, font, outline);
+            Label(img.rectTransform, "Label", label, 0, 64, 150, 38, 19, TextAlignmentOptions.Center, font, outline);   // Figma y = 1002, 150×38
             return b;
         }
 
@@ -563,7 +577,7 @@ namespace Coinpybara.EditorTools
         {
             var group = Place(main, "DeviceStatus", TR, 1782, 45, 102, 56, Ref1080);
 
-            var wifi = Fill(Place(group, "Wifi", TL, 0, 6, 44, 44, new Vector2(102, 56)), Color.white);
+            var wifi = Fill(Place(group, "Wifi", TL, 0, 5, 44, 44, new Vector2(102, 56)), Color.white);   // Figma 1782, 50
             wifi.sprite = LoadSprite(MenuSpriteDir + "Icon_Wifi_Good.png");
             wifi.preserveAspect = true;
             wifi.raycastTarget = false;
@@ -649,7 +663,7 @@ namespace Coinpybara.EditorTools
             }
 
             // Nút gửi chỉ là icon máy bay giấy (theo mockup), vùng bấm trong suốt.
-            var sendImg = Framed(box, "SendButton", TL, 472, 104, 56, 56, size, null, 1f);
+            var sendImg = Framed(box, "SendButton", TL, 472, 96, 56, 56, size, null, 1f);   // Figma Icon_Send 512, 976
             sendImg.color = Color.clear;
             var send = sendImg.gameObject.AddComponent<Button>();
             send.targetGraphic = sendImg;
@@ -673,25 +687,32 @@ namespace Coinpybara.EditorTools
 
         private struct MenuSkin
         {
-            public Sprite panel, pill, orange, blue, purple, gray;   // ảnh Figma, đã cắt lề trong suốt
-            public Sprite bar, chat, track, fill;                     // vẽ bằng code
+            public Sprite panel, gray;                            // ảnh Figma 9-slice, đã cắt lề trong suốt
+            public Sprite orange, blue, blueWide, purple;         // nút export nguyên khung (Simple, không 9-slice)
+            public Sprite pillName, pillChat, pillCurrency;       // pill export nguyên khung, độ mờ nằm sẵn trong PNG
+            public Sprite bar, chat, track, fill;                 // vẽ bằng code
         }
 
         /// <summary>
-        /// Border và lề trong suốt (trái, dưới, phải, trên) đo trên ảnh gốc 21/10/2026. Border = lề + phần góc phải
-        /// giữ nguyên (bán kính bo góc, dải bóng sáng trên nút). KHÔNG dùng số trong Docs/figma-ui-assets.md mục 4:
-        /// số đó mỏng hơn bán kính bo góc thật nên góc bị kéo méo. Thay ảnh khác thì đo lại hai bộ số này.
+        /// Frame_Panel và Button_Gray: border và lề trong suốt (trái, dưới, phải, trên) đo trên ảnh gốc 21/10/2026.
+        /// Border = lề + phần góc phải giữ nguyên (bán kính bo góc, dải bóng sáng trên nút). KHÔNG dùng số trong
+        /// Docs/figma-ui-assets.md mục 4: số đó mỏng hơn bán kính bo góc thật nên góc bị kéo méo.
+        /// Nút chế độ chơi và các pill (08/11/2026): mỗi cái một PNG export đúng kích thước hiển thị, không kéo giãn.
+        /// Nút cần rộng hơn thì dùng ảnh rộng riêng (Button_Blue ↔ Button_Blue_Wide).
         /// </summary>
         private static MenuSkin LoadSkin()
         {
             return new MenuSkin
             {
                 panel  = LoadCroppedFrame(BrightDir + "Frame_Panel.png",   new Vector4(63, 63, 63, 63), new Vector4(25, 25, 25, 25), Who),
-                pill   = LoadCroppedFrame(BrightDir + "Frame_Pill.png",    new Vector4(60, 64, 60, 64), new Vector4(19, 22, 19, 22), Who),
-                orange = LoadCroppedFrame(BrightDir + "Button_Orange.png", new Vector4(53, 52, 53, 66), new Vector4(17, 18, 17, 18), Who),
-                blue   = LoadCroppedFrame(BrightDir + "Button_Blue.png",   new Vector4(52, 44, 52, 80), new Vector4(18, 12, 18, 12), Who),
-                purple = LoadCroppedFrame(BrightDir + "Button_Purple.png", new Vector4(56, 55, 56, 79), new Vector4(16, 17, 16, 17), Who),
                 gray   = LoadCroppedFrame(BrightDir + "Button_Gray.png",   new Vector4(49, 48, 49, 72), new Vector4(9, 8, 9, 9), Who),
+                orange   = LoadWholeSprite(BrightDir + "Button_Orange.png", Who),      // 532×251
+                blue     = LoadWholeSprite(BrightDir + "Button_Blue.png", Who),        // 257×191
+                blueWide = LoadWholeSprite(BrightDir + "Button_Blue_Wide.png", Who),   // 532×191
+                purple   = LoadWholeSprite(BrightDir + "Button_Purple.png", Who),      // 257×191
+                pillName     = LoadWholeSprite(BrightDir + "Frame_Pill_PlayerName.png", Who),   // 340×60
+                pillChat     = LoadWholeSprite(BrightDir + "Frame_Pill_WorldChat.png", Who),    // 560×60
+                pillCurrency = LoadWholeSprite(BrightDir + "Frame_Pill_Currency.png", Who),     // 300×64
                 // Thanh dưới: bo 26, gradient #2A4E7F → #1E3A5F (95% — mockup ghi 85% nhưng nền sáng lộ qua loang lổ), viền trong #8FD3FF 3px.
                 bar   = RoundedSprite("Panel_Bar", 128, 128, 26f, new Color(0.165f, 0.306f, 0.498f, 0.95f),
                                       new Color(0.118f, 0.227f, 0.373f, 0.95f), 3f, ColRim),
@@ -705,9 +726,6 @@ namespace Coinpybara.EditorTools
                 fill  = RoundedSprite("Bar_Fill", 56, 28, 14f, Color.white, new Color(0.88f, 0.88f, 0.88f), 0f, Color.clear),
             };
         }
-
-        /// <summary>Hệ số Pixels Per Unit cho Frame_Pill: hai đầu luôn là nửa hình tròn (ảnh đã cắt lề cao 84px).</summary>
-        private static float PillPpu(float height) => 84f / height;
 
         /// <summary>
         /// Khung chữ nhật bo góc vẽ bằng code (khử răng cưa), lưu PNG vào Generated/ rồi nạp làm sprite 9-slice.
@@ -828,6 +846,28 @@ namespace Coinpybara.EditorTools
         }
 
         /// <summary>
+        /// Ô hiện nguyên một ảnh export sẵn (Simple + giữ tỉ lệ, không 9-slice). Ô đặt đúng bằng khung PNG
+        /// thì ảnh hiện 1:1; ô khác tỉ lệ thì ảnh thu vừa ô, không bị kéo méo.
+        /// </summary>
+        private static Image Picture(RectTransform parent, string name, Vector2 anchor, float x, float y, float w, float h,
+                                     Vector2 refSize, Sprite sprite)
+        {
+            var img = Fill(Place(parent, name, anchor, x, y, w, h, refSize), Color.white);
+            img.sprite = sprite;
+            Whole(img);
+            return img;
+        }
+
+        private static Button PictureButton(RectTransform parent, string name, Vector2 anchor, float x, float y, float w, float h,
+                                            Vector2 refSize, Sprite sprite)
+        {
+            var img = Picture(parent, name, anchor, x, y, w, h, refSize, sprite);
+            var b = img.gameObject.AddComponent<Button>();
+            b.targetGraphic = img;
+            return b;
+        }
+
+        /// <summary>
         /// Chữ trắng viền xanh đậm (<paramref name="outline"/> = null thì giữ material gốc của font).
         /// Toạ độ tính trong ô cha; <paramref name="centerX"/> = true thì neo giữa theo chiều ngang, để
         /// chữ vẫn nằm giữa khi ô cha đổi bề ngang (nút Hướng dẫn).
@@ -937,55 +977,100 @@ namespace Coinpybara.EditorTools
         }
 
         // ============================================================
-        //  NÚT MENU TRONG VÁN
+        //  NÚT CÀI ĐẶT TRONG VÁN (Figma Gameplay_SettingsButton_Drag / Gameplay_Settings / Gameplay_MenuConfirm)
         // ============================================================
 
+        /// <summary>
+        /// Prefab InGameMenu: nút tròn bánh răng mờ kéo thả được (bám cạnh trái-giữa lúc đầu), popup CÀI ĐẶT
+        /// lớn giữa màn hình (× ở góc, RỜI TRẬN ở góc dưới phải), hộp hỏi "Về màn hình chính?".
+        /// Hình vẽ theo spec Figma bằng FigmaSkin / GameplaySkin, chung bộ với ván đấu.
+        /// </summary>
         internal static InGameMenu BuildInGameMenuPrefab(string folder)
         {
-            var font = LoadFont("MainMenuBuilder");
-            // 600: trên cả lớp phủ hướng dẫn (500) — lúc nào cũng thoát ra được.
+            // 600: trên cả lớp phủ hướng dẫn (500); màn kết quả có Canvas 650 nên phủ lên nút này.
             var root = MakeCanvasRoot("InGameMenu", 600);
 
-            var btn = Btn(root, "MenuButton", "MENU", new Color(0.071f, 0.063f, 0.043f, 0.85f), ColInk, font, out var label);
-            var brt = (RectTransform)btn.transform;
-            brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0f, 0.5f);
-            brt.anchoredPosition = new Vector2(26, 0);
-            brt.sizeDelta = new Vector2(150, 56);
-            label.fontSize = 24;
-            label.rectTransform.sizeDelta = new Vector2(140, 44);
+            // ---------- Nút bánh răng 76×76 (Figma "Nút cài đặt": viền xanh nhạt + ruột navy) ----------
+            var gear = GameplaySkin.Box(root, "SettingsButton", 0, 0, 76, 76);
+            gear.anchorMin = gear.anchorMax = new Vector2(0f, 0.5f);
+            gear.pivot = new Vector2(0.5f, 0.5f);
+            gear.anchoredPosition = new Vector2(26f + 38f, 0f);
 
+            var glowSkin = FigmaSkin.Bake("GearDragGlow", 116, 116, FigmaSkin.Slice.None,
+                FigmaSkin.Circle(0, 0, 116, FigmaSkin.Solid("#8FD3FF", 0.4f), null, 0, FigmaSkin.Align.Inside,
+                                 FigmaSkin.Drop("#8FD3FF", 0.9f, 0, 0, 20, 2)));
+            var glow = GameplaySkin.Box(gear, "DragGlow", -20, -20, 116, 116);
+            FigmaSkin.Place(glow, glowSkin, "Bg");
+
+            var gearSkin = FigmaSkin.Bake("GearButton", 76, 76, FigmaSkin.Slice.None,
+                FigmaSkin.Circle(0, 0, 76, FigmaSkin.V("#B4E2FB", "#8BCBF1"), null, 0, FigmaSkin.Align.Inside,
+                                 FigmaSkin.Drop("#0A142E", 0.4f, 0, 3, 8)),
+                FigmaSkin.Circle(5, 5, 66, FigmaSkin.V("#2F5B8E", 0f, "#1E3F70", 0.5f, "#14203E", 1f), null, 0,
+                                 FigmaSkin.Align.Inside, FigmaSkin.Inner("#FFFFFF", 0.3f, 0, 3, 3)));
+            var gearBg = FigmaSkin.Place(gear, gearSkin, "Bg", raycast: true);
+            var icon = GameplaySkin.IconImage(gear, "Icon", 14, 14, 48, 48, GameplaySkin.Icon("Icon_Gear.png"));
+            icon.color = new Color(1f, 1f, 1f, 0.72f);   // "Biểu tượng bánh răng (mờ)"
+
+            var btn = gear.gameObject.AddComponent<Button>();
+            btn.targetGraphic = gearBg;
+            var drag = gear.gameObject.AddComponent<DragToEdge>();
+            var dso = new SerializedObject(drag);
+            dso.FindProperty("dragGlow").objectReferenceValue = glow.gameObject;
+            dso.ApplyModifiedPropertiesWithoutUndo();
+
+            // ---------- Popup CÀI ĐẶT 1120×780 giữa màn hình ----------
+            var settings = Stretch(root, "Settings");
+            GameplaySkin.Dim(settings, "Dim", GameplaySkin.DimColor);
+            var sf = Frame1080(settings);
+            GameplaySkin.Framed(sf, "Box", 400, 150, 1120, 780, GameplaySkin.PopupBox("Popup780", 780));
+            GameplaySkin.FText(sf, "Title", 520, 164, 880, 96, 58f, true, GameplaySkin.Gold, TextAlignmentOptions.Center,
+                               GameplaySkin.NavyOutline, "CÀI ĐẶT");
+            GameplaySkin.Framed(sf, "Content", 440, 266, 1040, 516,
+                                GameplaySkin.FlatBox("SettingsContent", 24, "#14203E", 0.35f, "#8FD3FF", 0.55f, 2f));
+            var note = GameplaySkin.FText(sf, "ContentNote", 460, 266, 1000, 516, 34f, false, GameplaySkin.Pale,
+                                          TextAlignmentOptions.Center, null, "Các mục cài đặt sẽ bổ sung sau");
+            note.alpha = 0.75f;
+            var close = GameplaySkin.MakeButton(sf, "CloseButton", 1416, 172, 80, 84, GameplaySkin.Kind.Gray, "×", 54f, out _, 40f);
+            var leaveMatch = GameplaySkin.MakeButton(sf, "LeaveMatchButton", 1180, 810, 300, 88, GameplaySkin.Kind.Red, "RỜI TRẬN", 38f, out _);
+
+            // ---------- Hộp hỏi thoát 720×330 ----------
             var confirm = Stretch(root, "Confirm");
-            FullDim(confirm, new Color(0, 0, 0, 0.7f));
-            var box = Img(confirm, "ConfirmBox", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720, 330), ColDark).rectTransform;
-            var t = Txt(box, "ConfirmTitle", new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(660, 60),
-                        40, FontStyles.Bold, ColGold, TextAlignmentOptions.Center, font);
-            t.text = "Về màn hình chính?";
-            var b = Txt(box, "ConfirmBody", new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(660, 60),
-                        26, FontStyles.Normal, ColInk, TextAlignmentOptions.Center, font);
-            b.text = "Ván đang chơi sẽ không được lưu.";
-
-            var stay = Btn(box, "StayButton", "Ở LẠI", ColGray, ColInk, font, out _);
-            var leave = Btn(box, "LeaveButton", "VỀ MENU", ColGold, ColBtnInk, font, out _);
-            var s = (RectTransform)stay.transform;
-            var l = (RectTransform)leave.transform;
-            s.anchorMin = s.anchorMax = s.pivot = new Vector2(0.5f, 0f);
-            l.anchorMin = l.anchorMax = l.pivot = new Vector2(0.5f, 0f);
-            s.anchoredPosition = new Vector2(-160, 36);
-            l.anchoredPosition = new Vector2(160, 36);
-            s.sizeDelta = l.sizeDelta = new Vector2(280, 72);
+            GameplaySkin.Dim(confirm, "Dim", GameplaySkin.DimColor);
+            var cf = Frame1080(confirm);
+            GameplaySkin.Framed(cf, "ConfirmBox", 600, 375, 720, 330, GameplaySkin.PopupBox("Popup330", 330));
+            GameplaySkin.FText(cf, "ConfirmTitle", 630, 402, 660, 84, 52f, true, GameplaySkin.Gold, TextAlignmentOptions.Center,
+                               GameplaySkin.NavyOutline, "Về màn hình chính?");
+            GameplaySkin.FText(cf, "ConfirmBody", 630, 484, 660, 60, 34f, false, Color.white, TextAlignmentOptions.Center,
+                               null, "Ván đang chơi sẽ không được lưu.");
+            var stay = GameplaySkin.MakeButton(cf, "StayButton", 660, 590, 280, 78, GameplaySkin.Kind.Orange, "Ở LẠI", 34f, out _);
+            var leave = GameplaySkin.MakeButton(cf, "LeaveButton", 980, 590, 280, 78, GameplaySkin.Kind.Gray, "VỀ MENU", 34f, out _);
 
             var menu = root.gameObject.AddComponent<InGameMenu>();
             var so = new SerializedObject(menu);
             so.FindProperty("menuButton").objectReferenceValue = btn;
+            so.FindProperty("settingsPanel").objectReferenceValue = settings.gameObject;
+            so.FindProperty("closeButton").objectReferenceValue = close;
+            so.FindProperty("leaveMatchButton").objectReferenceValue = leaveMatch;
             so.FindProperty("confirmPanel").objectReferenceValue = confirm.gameObject;
             so.FindProperty("stayButton").objectReferenceValue = stay;
             so.FindProperty("leaveButton").objectReferenceValue = leave;
             so.ApplyModifiedPropertiesWithoutUndo();
+            glow.gameObject.SetActive(false);
+            settings.gameObject.SetActive(false);
             confirm.gameObject.SetActive(false);
 
             var prefab = PrefabUtility.SaveAsPrefabAsset(root.gameObject, $"{folder}/InGameMenu.prefab");
             Object.DestroyImmediate(root.gameObject);
             return prefab.GetComponent<InGameMenu>();
+        }
+
+        /// <summary>Khung 1920×1080 giữa canvas — con đặt bằng toạ độ frame Figma.</summary>
+        private static RectTransform Frame1080(RectTransform parent)
+        {
+            var rt = GameplaySkin.Box(parent, "Frame", 0, 0, 1920, 1080);
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            return rt;
         }
     }
 }

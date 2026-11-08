@@ -171,6 +171,36 @@ namespace Coinpybara.EditorTools
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
+        /// <summary>
+        /// Nạp ảnh export nguyên khung (nút, pill — hiển thị Simple, không 9-slice): Sprite Mode Single, border 0.
+        /// Khác <see cref="LoadSprite"/> ở chỗ đặt lại cả ảnh đang là Multiple (từng nạp bằng
+        /// <see cref="LoadCroppedFrame"/>), nếu không Unity vẫn cắt ảnh mới theo sprite rect cũ.
+        /// Không có file thì báo lỗi và trả null.
+        /// </summary>
+        internal static Sprite LoadWholeSprite(string path, string who)
+        {
+            var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (ti == null)
+            {
+                Debug.LogError($"[{who}] Không thấy {path}.");
+                return null;
+            }
+            if (ti.textureType != TextureImporterType.Sprite || ti.spriteImportMode != SpriteImportMode.Single
+                || ti.spriteBorder != Vector4.zero || ti.mipmapEnabled || !ti.alphaIsTransparency
+                || ti.textureCompression != UiCompression(ti))
+            {
+                ti.textureCompression = UiCompression(ti);
+                ti.textureType = TextureImporterType.Sprite;
+                ti.spriteImportMode = SpriteImportMode.Single;
+                ti.spritesheet = new SpriteMetaData[0];
+                ti.spriteBorder = Vector4.zero;
+                ti.alphaIsTransparency = true;
+                ti.mipmapEnabled = false;
+                ti.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
         internal static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path)) return;

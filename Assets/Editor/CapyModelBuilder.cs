@@ -77,6 +77,10 @@ namespace Coinpybara.EditorTools
             Undo.CollapseUndoOperations(group);
         }
 
+        /// <summary>Prefab model capy của ghế <paramref name="seat"/> (cùng con với capy cưỡi mây) — cho màn thắng.</summary>
+        internal static GameObject ModelPrefabFor(int seat)
+            => (seat >= 0 && seat < Riders.Length) ? GetOrCreateModelPrefab(Riders[seat]) : null;
+
         /// <summary>Gắn model cho Capy_0..3 dưới <paramref name="root"/>. ArenaBuilder gọi hàm này.</summary>
         internal static void Apply(GameObject root)
         {

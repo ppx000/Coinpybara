@@ -35,8 +35,13 @@ namespace Coinpybara.Player
         [Tooltip("Keo Renderer cua 6 o khay vao day de o sang len khi nhan bao vat. De trong cung duoc - tuong van hien binh thuong.")]
         public List<Renderer> relicCells = new List<Renderer>();
 
-        [Tooltip("Mau o khay khi CHUA co bao vat")]
-        public Color cellEmptyColor = new Color(0.20f, 0.17f, 0.13f);
+        // Ô trống cũng mang màu ghế, chỉ pha tối đi (user chốt 04/11/2026, sân đá): nhìn khay là biết của ai,
+        // mà ô đã có bảo vật vẫn sáng rõ hơn ô trống. Tên mới để bỏ màu nâu cố định cũ đã lưu trong scene.
+        [Tooltip("O khay khi CHUA co bao vat: mau nguoi choi pha voi mau toi nay...")]
+        public Color cellEmptyShadeColor = new Color(0.16f, 0.14f, 0.12f);
+
+        [Tooltip("...theo ty le nay (0 = mau nguoi choi nguyen ven, 1 = toi han)")]
+        [Range(0f, 1f)] public float cellEmptyShade = 0.6f;
 
         // Ô ĐÃ CÓ bảo vật mang màu của chính người chơi (PlayerController.playerColor), còn lúc
         // vừa trúng ô mới thì loé màu đó pha sáng thêm — không còn ô màu nào phải chỉnh tay.
@@ -610,11 +615,13 @@ namespace Coinpybara.Player
             var cell = relicCells[index];
             if (cell == null) return;
 
-            cell.material.color = isAcquired ? OwnerColor : cellEmptyColor;
+            cell.material.color = isAcquired ? OwnerColor : EmptyCellColor;
         }
 
         /// <summary>Màu của người giữ khay này — lấy từ người chơi thật, chưa bind thì từ bảng màu.</summary>
         private Color OwnerColor => (boundPlayer != null) ? boundPlayer.playerColor : PlayerPalette.Get(targetPlayerId);
+
+        private Color EmptyCellColor => Color.Lerp(OwnerColor, cellEmptyShadeColor, cellEmptyShade);
 
         /// <summary>
         /// Loé ô ứng với con số vừa tung được. Gọi SAU khi cục xúc xắc đã dừng — nếu không thì
@@ -654,7 +661,7 @@ namespace Coinpybara.Player
         private Color RestingCellColor(int index)
         {
             bool filled = boundPlayer != null && boundPlayer.HasRelic(index + 1);
-            return filled ? OwnerColor : cellEmptyColor;
+            return filled ? OwnerColor : EmptyCellColor;
         }
 
         // ============================================================

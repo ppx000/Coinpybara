@@ -7,52 +7,28 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Coinpybara.UI;
 using Coinpybara.Player;
+using static Coinpybara.EditorTools.FigmaSkin;
+using static Coinpybara.EditorTools.GameplaySkin;
 
 namespace Coinpybara.EditorTools
 {
     /// <summary>
-    /// Dựng lại toàn bộ `[Canvas_TabletopUI]` từ đầu theo Phần 5 của Docs/walkthrough.md,
-    /// và kéo thả sẵn mọi tham chiếu cho 5 script UI.
+    /// Dựng lại toàn bộ `[Canvas_TabletopUI]` theo Figma "Coinpybara Gameplay UI" (gói bàn giao 04/11/2026)
+    /// và kéo thả sẵn mọi tham chiếu cho các script UI. Toạ độ chép từ figma/spec/frames: (x, y) góc trên-trái,
+    /// khung 1920×1080; phần nào neo cạnh/góc thì giữ đúng khoảng cách tới cạnh đó.
     ///
+    /// Hình (nền bảng, nút, viên thuốc...) vẽ bằng FigmaSkin thành PNG trong Sprites/UI/Gameplay/Generated.
     /// Chạy lại được: Canvas cũ (nếu còn) bị xoá rồi dựng mới, nằm gọn trong một nhóm Undo.
     /// </summary>
     public static class CanvasBuilder
     {
         private const string CanvasName = "[Canvas_TabletopUI]";
         private const float W = 1920f, H = 1080f;
-
-        // Panel góc — cùng bộ số với công cụ mockup (310 × 0.35, Cỡ bảng 1.15×)
         private const float PanelW = 356f, PanelH = 125f, PanelMargin = 26f;
 
-        private static readonly Color ColInk    = new Color(0.949f, 0.918f, 0.855f);
-        private static readonly Color ColGold   = new Color(0.910f, 0.769f, 0.353f);
-        private static readonly Color ColDark   = new Color(0.071f, 0.063f, 0.043f, 0.82f);
-        private static readonly Color ColDim    = new Color(0f, 0f, 0f, 0.72f);
-        private static readonly Color ColBtnInk = new Color(0.15f, 0.12f, 0.06f);
-        private static readonly Color ColGray   = new Color(0.42f, 0.40f, 0.36f);
-
-        // Khung 9-slice lấy từ arrow_plus, đã đổi ruột tím sang nâu cho hợp tông vàng–tối.
-        // Thiếu file nào thì phần đó quay về ô màu phẳng như cũ.
-        private const string FrameDir = "Assets/Sprites/UI/Frames/";
-        // Pixels Per Unit Multiplier: số càng lớn viền càng mảnh. Chỉnh ở đây chứ không sửa border.
-        private const float PanelPPU = 1.5f, PillPPU = 2.3f, ButtonPPU = 1.7f;
-        private static Sprite _framePanel, _frameGlow, _framePill, _btnGold, _btnGray;
-
-        private struct SeatUI
-        {
-            public string panel, name;
-            public int id;
-            public Vector2 anchor;     // (0,1) TL · (1,1) TR · (0,0) BL · (1,0) BR
-            public Color color;
-        }
-
-        private static readonly SeatUI[] Seats =
-        {
-            new SeatUI { panel="Panel_Ban",      name="Bạn",      id=0, anchor=new Vector2(0,0), color=PlayerPalette.Get(0) },
-            new SeatUI { panel="Panel_BotTrai",  name="Bot Trái", id=1, anchor=new Vector2(0,1), color=PlayerPalette.Get(1) },
-            new SeatUI { panel="Panel_BotTren",  name="Bot Trên", id=2, anchor=new Vector2(1,1), color=PlayerPalette.Get(2) },
-            new SeatUI { panel="Panel_BotPhai",  name="Bot Phải", id=3, anchor=new Vector2(1,0), color=PlayerPalette.Get(3) },
-        };
+        private static readonly string[] PanelNames = { "Panel_Ban", "Panel_BotTrai", "Panel_BotTren", "Panel_BotPhai" };
+        // Ghế 0 dưới-trái, 1 trên-trái, 2 trên-phải, 3 dưới-phải.
+        private static readonly Vector2[] PanelCorner = { new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0) };
 
         // ============================================================
 
@@ -60,8 +36,9 @@ namespace Coinpybara.EditorTools
         private static void Build()
         {
             if (!EditorUtility.DisplayDialog("Dựng Canvas UI Coinpybara",
-                "Sẽ dựng lại toàn bộ [Canvas_TabletopUI]: 4 bảng góc, thanh đấu giá, đồng hồ đếm ngược, " +
-                "DicePanel, TargetPanel, CardZoomPanel, VictoryPanel — và kéo thả sẵn mọi tham chiếu.\n\n" +
+                "Sẽ dựng lại toàn bộ [Canvas_TabletopUI] theo Figma: 4 bảng góc (6 trạng thái), bảng tin, nhật ký, " +
+                "thanh đấu giá, bảng mời tung, kết quả đồng xu, phóng to thẻ, Chợ đen, chọn đối thủ, chọn bảo vật " +
+                "trên khay, màn thắng — và kéo thả sẵn mọi tham chiếu.\n\n" +
                 "Canvas cũ nếu còn sẽ bị XOÁ.\n\nCtrl+Z một lần là hoàn tác hết.",
                 "Dựng", "Huỷ")) return;
 
@@ -71,34 +48,29 @@ namespace Coinpybara.EditorTools
             var old = GameObject.Find(CanvasName);
             if (old != null) Undo.DestroyObjectImmediate(old);
 
+            EnsureFont();
             EnsureEventSystem();
-            LoadFrames();
             var canvas = MakeCanvas();
 
             var slots = new List<PlayerSlotUI>();
-            foreach (var s in Seats) slots.Add(BuildCornerPanel(canvas, s));
+            for (int seat = 0; seat < 4; seat++) slots.Add(BuildCornerPanel(canvas, seat));
 
-            // Bảng tin nhiều dòng: ô cao gấp ba, neo mép trên và xếp chữ từ trên xuống,
-            // để dòng mới đẩy xuống dưới chứ không làm cả cụm nhảy lên nhảy xuống.
-            var ann = MakeText(canvas, "EventAnnouncementText", new Vector2(0.5f, 1f), new Vector2(0, -64),
-                               new Vector2(1200, 132), 30, FontStyles.Bold, ColInk,
-                               TextAlignmentOptions.Top, new Vector2(0.5f, 1f));
-            ann.text = string.Empty;
-            Outline(ann, 0.25f);
-
-            var auction = BuildAuctionBar(canvas);
-            var timer   = BuildBidTimer(canvas);
-            var dice    = BuildDicePanel(canvas);
-            var target  = BuildTargetPanel(canvas);
-            var zoom    = BuildCardZoomPanel(canvas);
-            var victory = BuildVictoryPanel(canvas);
-
-            BuildRollPrompt(canvas, auction.panel);
-            BuildOfferPrompt(canvas, auction.panel);
+            var feed = BuildFeed(canvas, out var pills);
             BuildChatLog(canvas);
+            var auction = BuildAuctionBar(canvas);
+            BuildRollPrompt(canvas, auction.panel);
+            BuildCoinResult(canvas);
+            BuildCardZoomPanel(canvas);
+            BuildOfferPrompt(canvas, auction.panel);
+            BuildTargetPanel(canvas);
+            BuildTraySelect(canvas);
+            var victory = BuildVictory(canvas);
+            Undo.AddComponent<BidTimerView>(canvas.gameObject);   // đồng hồ đặt giá → viền bảng góc
 
-            WireManagers(canvas, slots, ann, auction, victory, dice, target, zoom, timer);
+            WireManagers(canvas, slots, feed, pills, auction);
             WireDiceCube(canvas);
+            if (!PodiumBuilder.Wire(victory))
+                Debug.LogWarning("[CanvasBuilder] Chưa có cảnh bục [Podium] — chạy Coinpybara ▸ Dựng màn thắng để nối màn thắng.");
             ApplyPacing();
 
             Undo.CollapseUndoOperations(group);
@@ -106,8 +78,8 @@ namespace Coinpybara.EditorTools
             Selection.activeGameObject = canvas.gameObject;
             EditorGUIUtility.PingObject(canvas.gameObject);
 
-            Debug.Log("<color=#6FC2B0>[CanvasBuilder] Dựng Canvas xong.</color> " +
-                      "Bấm Play — tới lượt bạn thì 2 nút Bid/Pass phải sáng lên.");
+            Debug.Log("<color=#6FC2B0>[CanvasBuilder] Dựng Canvas xong (Figma Gameplay UI).</color> " +
+                      "Bấm Play — tới lượt bạn thì thanh đấu giá mở rộng và viền thời gian chạy quanh bảng góc.");
         }
 
         // ============================================================
@@ -119,47 +91,6 @@ namespace Coinpybara.EditorTools
             if (Object.FindObjectOfType<EventSystem>() != null) return;
             var g = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
             Undo.RegisterCreatedObjectUndo(g, "Tạo EventSystem");
-        }
-
-        private static void LoadFrames()
-        {
-            // border = (trái, dưới, phải, trên) tính bằng pixel ảnh
-            _framePanel = LoadFrame("Frame_Panel.png", new Vector4(60, 60, 60, 68));
-            _frameGlow  = LoadFrame("Frame_Glow.png",  new Vector4(60, 60, 60, 68));
-            _framePill  = LoadFrame("Frame_Pill.png",  new Vector4(54, 50, 54, 50));
-            _btnGold    = LoadFrame("Button_Gold.png", new Vector4(48, 52, 48, 52));
-            _btnGray    = LoadFrame("Button_Gray.png", new Vector4(48, 52, 48, 52));
-        }
-
-        private static Sprite LoadFrame(string file, Vector4 border)
-        {
-            string path = FrameDir + file;
-            var ti = AssetImporter.GetAtPath(path) as TextureImporter;
-            if (ti == null)
-            {
-                Debug.LogWarning($"[CanvasBuilder] Không thấy {path} — phần này dùng ô màu phẳng.");
-                return null;
-            }
-            if (ti.textureType != TextureImporterType.Sprite || ti.spriteBorder != border || ti.mipmapEnabled)
-            {
-                ti.textureType = TextureImporterType.Sprite;
-                ti.spriteImportMode = SpriteImportMode.Single;
-                ti.alphaIsTransparency = true;
-                ti.mipmapEnabled = false;
-                ti.spriteBorder = border;
-                ti.SaveAndReimport();
-            }
-            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
-        }
-
-        /// <summary>Gắn khung 9-slice vào Image. Không có sprite thì giữ nguyên ô màu phẳng.</summary>
-        private static bool Skin(Image img, Sprite frame, float ppu)
-        {
-            if (frame == null) return false;
-            img.sprite = frame;
-            img.type = Image.Type.Sliced;
-            img.pixelsPerUnitMultiplier = ppu;
-            return true;
         }
 
         private static RectTransform MakeCanvas()
@@ -180,628 +111,175 @@ namespace Coinpybara.EditorTools
         }
 
         // ============================================================
-        //  4 BẢNG GÓC
+        //  4 BẢNG GÓC (component PlayerPanel)
         // ============================================================
 
-        private static PlayerSlotUI BuildCornerPanel(RectTransform canvas, SeatUI s)
+        private static PlayerSlotUI BuildCornerPanel(RectTransform canvas, int seat)
         {
-            // Neo theo góc Canvas → tự đúng ở mọi tỉ lệ màn hình, không cần PlayerHudFollow.
-            float px = s.anchor.x < 0.5f ? PanelMargin : -PanelMargin;
-            float py = s.anchor.y < 0.5f ? PanelMargin : -PanelMargin;
-            bool flip = s.anchor.x > 0.5f;   // hai bảng bên phải soi gương lại
+            var corner = PanelCorner[seat];
+            bool right = corner.x > 0.5f, bottom = corner.y < 0.5f;
+            Color seatColor = PlayerPalette.Get(seat);
 
-            var panel = MakeRect(canvas, s.panel, s.anchor, s.anchor, s.anchor,
-                                 new Vector2(px, py), new Vector2(PanelW, PanelH));
+            // Neo theo góc Canvas → tự đúng ở mọi tỉ lệ màn hình.
+            var panel = Anchored(canvas, PanelNames[seat], corner, corner,
+                                 new Vector2(right ? -PanelMargin : PanelMargin, bottom ? PanelMargin : -PanelMargin),
+                                 new Vector2(PanelW, PanelH));
 
-            // Viền sáng dùng bóng cùng hình với khung, để bo góc khớp nhau.
-            var glow = MakeImage(panel, "TurnGlow", new Vector2(0.5f, 0.5f), Vector2.zero,
-                                 new Vector2(PanelW + 12, PanelH + 12), Fade(s.color, 0.65f));
-            Skin(glow, _frameGlow, PanelPPU);
+            // Bị đếm giờ thì PlayerSlotUI bật overrideSorting để nhấc bảng lên trên lớp phủ tối.
+            var lift = Undo.AddComponent<Canvas>(panel.gameObject);
+            lift.overrideSorting = false;
+
+            // Spotlight: vòng sáng màu ghế, ra ngoài bảng 6px (Figma "Viền sáng" 368×137, r32, nét 6, toả 24).
+            var glow = Inset(panel, "TurnGlow", -6f);
+            var glowBar = Bar(glow, "Ring", 32f, 3f, 6f, 24f, seatColor, Fade(seatColor, 0.7f));
             glow.gameObject.SetActive(false);
 
-            // Có khung thì màu là tint nhân vào ảnh — trắng là giữ nguyên. PlayerSlotUI cũng theo quy ước này.
-            var bg = MakeImage(panel, "PanelBg", new Vector2(0.5f, 0.5f), Vector2.zero,
-                               new Vector2(PanelW, PanelH), ColDark);
-            bool framed = Skin(bg, _framePanel, PanelPPU);
-            if (framed) bg.color = Color.white;
+            // Timed: rãnh tối kín vòng + vạch sáng giảm dần ("Rãnh thời gian" + "Viền thời gian").
+            var timed = Inset(panel, "Timed", -6f);
+            var track = Bar(timed, "Track", 32f, 3f, 6f, 26f, Hex("#14203E", 0.6f), Color.clear);
+            var bar = Bar(timed, "Bar", 32f, 3f, 6f, 22f, SeatLightColor(seat), Fade(seatColor, 0.6f));
+            timed.gameObject.SetActive(false);
 
-            // Avatar luôn nằm về phía mép màn hình. Có khung thì dời vào trong cho khỏi đè viền vàng.
-            float avatarSize = framed ? 78f : 85f;
-            float inset = framed ? 60f : 50f;
-            float ax = flip ? -inset : inset;
-            var avatarAnchor = new Vector2(flip ? 1f : 0f, 0.5f);
-            var avatar = MakeImage(panel, "Avatar", avatarAnchor, new Vector2(ax, 0),
-                                   new Vector2(avatarSize, avatarSize), s.color);
-            // Ảnh mặt capy đè lên ô màu; sprite gắn lúc chơi theo id người chơi (PlayerPalette.GetAvatar).
-            var portrait = MakeImage(avatar, "Portrait", new Vector2(0.5f, 0.5f), Vector2.zero,
-                                     new Vector2(avatarSize, avatarSize), Color.white);
-            portrait.preserveAspect = true;
-            portrait.raycastTarget = false;
+            var bg = Place(panel, Panel(seat), "PanelBg");
+            var jailBg = Place(panel, PanelJail(seat), "JailBg");
+            jailBg.color = new Color(1f, 1f, 1f, 0f);
+
+            // Warning: viền sọc cam/navy 7px phía trong mép bảng + biểu tượng cảnh báo ở góc trên phía trong màn hình.
+            var warn = Inset(panel, "Warning", 0f);
+            var stripes = Bar(warn, "Stripes", 26f, 3.5f, 7f, 0f, Hex("#FFB020"), Color.clear);
+            stripes.SetDash(14f, Hex("#1E2A3A"));
+            IconImage(warn, "Icon", right ? -10f : 318f, -14f, 48f, 48f, Icon("Icon_Warning.png"));
+            warn.gameObject.SetActive(false);
+
+            // Avatar luôn về phía mép màn hình (hai bảng bên phải soi gương).
+            var av = Box(panel, "Avatar", right ? 257f : 21f, 24f, 78f, 78f);
+            var avFill = Place(av, AvatarFill(), "Fill");
+            avFill.color = seatColor;
+            var portrait = IconImage(av, "Portrait", 4f, 4f, 70f, 70f, null);
             portrait.enabled = false;
+            var ring = Place(av, AvatarRing(), "Ring");
 
-            // Chữ neo theo CẠNH của nó (pivot 0 hoặc 1) chứ không phải tâm — nếu để pivot giữa
-            // thì ô chữ rộng 235 sẽ thò ngược lại và đè lên avatar.
-            float textEdge = 105f;                       // avatar hết ở 92.5 (có khung: 99), còn lại là khoảng thở
-            float textW = PanelW - textEdge - 16f;       // 235
-            var textPivot = new Vector2(flip ? 1f : 0f, 0.5f);
-            var align = flip ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
-            float tx = flip ? -textEdge : textEdge;
+            var align = right ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft;
+            var nameT = FText(panel, "NameText", right ? 16f : 105f, 23f, 235f, 44f, 30f, true, Color.white, align, NavyOutline, SeatName[seat]);
+            nameT.enableWordWrapping = false;
 
-            var nameT = MakeText(panel, "NameText", avatarAnchor, new Vector2(tx, 16),
-                                 new Vector2(textW, 40), 30, FontStyles.Bold, ColInk, align, textPivot);
-            var coinT = MakeText(panel, "CoinText", avatarAnchor, new Vector2(tx, -22),
-                                 new Vector2(textW, 36), 28, FontStyles.Bold, ColGold, align, textPivot);
-            coinT.text = "0 xu";
+            // Chip xu: viên thuốc co theo chữ, icon trước số (Figma "Số xu" / "Chip xu").
+            var chip = Box(panel, "CoinChip", right ? 251f : 105f, 65f, 113f, 38f);
+            if (right) { chip.pivot = new Vector2(1f, 1f); chip.anchoredPosition = new Vector2(251f, -65f); }
+            var chipBg = Place(chip, Pill("CoinChip", 38f, "#14203E", 0.42f), "Bg");
+            IgnoreLayout(chipBg.gameObject);
+            Row(chip, 5, 14, 6);
+            var coinIcon = IconImage(chip, "Icon", 0f, 0f, 30f, 30f, Icon("Icon_Xu.png", 128));
+            Fixed(coinIcon.gameObject, 30f, 30f);
+            var coinT = FText(chip, "CoinText", 0f, 0f, 60f, 42f, 26f, false, Color.white, TextAlignmentOptions.MidlineLeft, NavyOutline, "0 xu");
+            coinT.enableWordWrapping = false;
+
+            // Chữ +N bay lên phía trong màn hình của chip (Figma "+3 bay lên").
+            var delta = Box(panel, "CoinDeltaAnchor", right ? 58f : 238f, 53f, 60f, 56f);
+
+            // Nhãn trạng thái: dưới bảng ở hai ghế trên, trên bảng ở hai ghế dưới; cách bảng 8px.
+            var status = Box(panel, "Status", right ? PanelW : 0f, bottom ? -50f : PanelH + 8f, 200f, 42f);
+            if (right) { status.pivot = new Vector2(1f, 1f); status.anchoredPosition = new Vector2(PanelW, status.anchoredPosition.y); }
+            var statusBg = Place(status, StatusPill(StatusKind.Jail), "Bg");
+            IgnoreLayout(statusBg.gameObject);
+            Row(status, 6, 18, 6);
+            var statusIcon = IconImage(status, "Icon", 0f, 0f, 36f, 36f, Icon("Icon_Jail.png", 128));
+            Fixed(statusIcon.gameObject, 36f, 36f);
+            var statusT = FText(status, "StatusText", 0f, 0f, 160f, 35f, 22f, true, Color.white, TextAlignmentOptions.Midline, NavyOutline, "");
+            statusT.enableWordWrapping = false;
+            status.gameObject.SetActive(false);
 
             var comp = Undo.AddComponent<PlayerSlotUI>(panel.gameObject);
             var so = new SerializedObject(comp);
             so.FindProperty("playerNameText").objectReferenceValue = nameT;
-            so.FindProperty("coinCountText").objectReferenceValue = coinT;
-            so.FindProperty("playerAvatarBg").objectReferenceValue = avatar;
+            so.FindProperty("playerAvatarBg").objectReferenceValue = avFill;
+            so.FindProperty("avatarRing").objectReferenceValue = ring;
             so.FindProperty("playerAvatar").objectReferenceValue = portrait;
-            // slotBackground = NỀN bảng (đổi màu theo tù/buff), turnHighlight = VIỀN SÁNG theo lượt.
-            // Nối nhầm hai cái này thì màu trạng thái sẽ sơn đè lên viền sáng.
+            so.FindProperty("coinCountText").objectReferenceValue = coinT;
+            so.FindProperty("coinChip").objectReferenceValue = chipBg;
+            so.FindProperty("coinIcon").objectReferenceValue = coinIcon;
             so.FindProperty("slotBackground").objectReferenceValue = bg;
+            so.FindProperty("jailBackground").objectReferenceValue = jailBg;
+            so.FindProperty("statusRoot").objectReferenceValue = status.gameObject;
+            so.FindProperty("statusPill").objectReferenceValue = statusBg;
+            so.FindProperty("statusIcon").objectReferenceValue = statusIcon;
+            so.FindProperty("statusBadgeText").objectReferenceValue = statusT;
+            FillList(so.FindProperty("statusPills"), new List<Object>
+            {
+                StatusPill(StatusKind.Jail).sprite, StatusPill(StatusKind.Warning).sprite,
+                StatusPill(StatusKind.Freeze).sprite, StatusPill(StatusKind.Bonus).sprite,
+            });
+            FillList(so.FindProperty("statusIcons"), new List<Object>
+            {
+                Icon("Icon_Jail.png", 128), Icon("Icon_Warning.png", 128), Icon("Icon_Freeze.png", 128), Icon("Icon_Bonus.png", 128),
+            });
+            so.FindProperty("jailTextMaterial").objectReferenceValue = GrayOutline;
             so.FindProperty("turnHighlight").objectReferenceValue = glow.gameObject;
-            // Màu tù là tint nhân vào khung: giá trị mặc định (gần đen) sẽ biến cả khung thành cục đen.
-            if (framed) so.FindProperty("jailPanelColor").colorValue = new Color(0.55f, 0.55f, 0.58f, 1f);
+            so.FindProperty("timedRoot").objectReferenceValue = timed.gameObject;
+            so.FindProperty("timedTrack").objectReferenceValue = track;
+            so.FindProperty("timedBar").objectReferenceValue = bar;
+            so.FindProperty("liftCanvas").objectReferenceValue = lift;
+            so.FindProperty("warningRoot").objectReferenceValue = warn.gameObject;
+            so.FindProperty("deltaAnchor").objectReferenceValue = delta;
             so.ApplyModifiedPropertiesWithoutUndo();
-
-            nameT.text = s.name;
             return comp;
         }
 
         // ============================================================
-        //  THANH ĐẤU GIÁ
+        //  BẢNG TIN (HUD Bảng tin sự kiện) — neo trên-giữa
         // ============================================================
 
-        private class AuctionRefs
+        private static RectTransform BuildFeed(RectTransform canvas, out List<RectTransform> pills)
         {
-            public GameObject panel, controls;
-            public TextMeshProUGUI curBid, highest, turn, bidLabel, passLabel, sliderValue;
-            public Button bid, pass;
-            public Slider slider;
-            public RectTransform lockedZone;
-        }
-
-        /// <summary>Cao thanh đấu giá: thông tin ở trên, cụm điều khiển (thanh kéo + 2 nút) ở dưới.</summary>
-        private const float AuctionBarHeight = 220f;
-
-        private static AuctionRefs BuildAuctionBar(RectTransform canvas)
-        {
-            var r = new AuctionRefs();
-            var bar = MakeRect(canvas, "AuctionBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                               new Vector2(0.5f, 0f), new Vector2(0, 20), new Vector2(660, AuctionBarHeight));
-            r.panel = bar.gameObject;
-
-            r.turn = MakeText(bar, "CurBidderTurnText", new Vector2(0.5f, 1f), new Vector2(0, -16),
-                              new Vector2(640, 32), 24, FontStyles.Normal, ColInk, TextAlignmentOptions.Center);
-            Outline(r.turn);   // AuctionBar không có nền, chữ nằm thẳng trên gờ cát
-
-            var pill = MakeImage(bar, "BidInfoPill", new Vector2(0.5f, 1f), new Vector2(0, -56),
-                                 new Vector2(420, 44), new Color(0, 0, 0, 0.55f));
-            if (Skin(pill, _framePill, PillPPU)) pill.color = Color.white;
-            r.curBid  = MakeText(pill, "CurrentBidText", new Vector2(0f, 0.5f), new Vector2(120, 0),
-                                 new Vector2(230, 34), 26, FontStyles.Bold, ColGold, TextAlignmentOptions.Left);
-            r.highest = MakeText(pill, "HighestBidderText", new Vector2(1f, 0.5f), new Vector2(-120, 0),
-                                 new Vector2(230, 34), 22, FontStyles.Normal, ColInk, TextAlignmentOptions.Right);
-
-            // Cụm điều khiển của người chơi — TabletopUIManager chỉ bật nó khi tới lượt bạn.
-            var controls = MakeRect(bar, "BidControls", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                                    new Vector2(0.5f, 0f), Vector2.zero, new Vector2(620, 140));
-            r.controls = controls.gameObject;
-
-            BuildBidSlider(controls, r);
-
-            var row = MakeRect(controls, "ButtonRow", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                               new Vector2(0.5f, 0f), new Vector2(0, 14), new Vector2(560, 74));
-            var hl = Undo.AddComponent<HorizontalLayoutGroup>(row.gameObject);
-            hl.spacing = 24; hl.childAlignment = TextAnchor.MiddleCenter;
-            hl.childControlWidth = false; hl.childControlHeight = false;
-            hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
-
-            r.bid  = MakeButton(row, "BidButton",  "ĐẶT GIÁ", true,  out r.bidLabel);
-            r.pass = MakeButton(row, "PassButton", "BỎ CUỘC", false, out r.passLabel);
-
-            r.controls.SetActive(false);
-            return r;
-        }
-
-        /// <summary>
-        /// Thanh kéo chọn mức giá (mỗi nấc 1 xu) + chữ "+N xu" bên phải. Dựng bằng DefaultControls
-        /// với sprite có sẵn của Unity, nên núm kéo tròn thật chứ không phải ô vuông.
-        /// </summary>
-        private static void BuildBidSlider(RectTransform controls, AuctionRefs r)
-        {
-            var sliderRow = MakeRect(controls, "BidSliderRow", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                                     new Vector2(0.5f, 0.5f), new Vector2(0, 112), new Vector2(560, 36));
-
-            var res = new DefaultControls.Resources
+            var feed = Anchored(canvas, "EventFeed", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(1120f, 130f));
+            var pillSkin = Bake("FeedPill", 92f, 42f, Slice.Full, RR(0, 0, 92, 42, 21, Solid("#14203E", 0.62f)));
+            pills = new List<RectTransform>();
+            for (int i = 0; i < 3; i++)
             {
-                standard   = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd"),
-                background = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd"),
-                knob       = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd"),
-            };
-            var go = DefaultControls.CreateSlider(res);
-            go.name = "BidSlider";
-            Undo.RegisterCreatedObjectUndo(go, "Tạo BidSlider");
-
-            var rt = (RectTransform)go.transform;
-            rt.SetParent(sliderRow, false);
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 0.5f);
-            rt.anchoredPosition = Vector2.zero;
-            rt.sizeDelta = new Vector2(410, 26);
-
-            var bg = go.transform.Find("Background")?.GetComponent<Image>();
-            if (bg != null) bg.color = new Color(0f, 0f, 0f, 0.55f);
-            var fill = go.transform.Find("Fill Area/Fill")?.GetComponent<Image>();
-            if (fill != null) fill.color = ColGold;
-            var knob = go.transform.Find("Handle Slide Area/Handle")?.GetComponent<Image>();
-            if (knob != null) knob.color = Color.white;
-
-            // Đoạn xám từ 0 tới giá hiện tại — phần không được chọn. Nằm TRONG Fill Area, đứng
-            // sau Fill, nên cùng hệ toạ độ với phần tô vàng và vẽ đè lên nó: phần vàng còn lộ ra
-            // chính là số xu đặt THÊM. TabletopUIManager kéo anchorMax.x mỗi lượt.
-            if (fill != null)
-            {
-                var lockedImg = MakeImage((RectTransform)fill.transform.parent, "LockedZone",
-                                          Vector2.zero, Vector2.zero, Vector2.zero, new Color(0.38f, 0.37f, 0.35f, 1f));
-                var lz = lockedImg.rectTransform;
-                lz.anchorMin = Vector2.zero;
-                lz.anchorMax = new Vector2(0.4f, 1f);
-                // Pivot, vị trí và đệm ngang lấy y hệt Fill, thì hai mép trái khớp nhau đúng pixel.
-                lz.pivot = fill.rectTransform.pivot;
-                lz.anchoredPosition = fill.rectTransform.anchoredPosition;
-                lz.sizeDelta = fill.rectTransform.sizeDelta;
-                lockedImg.sprite = fill.sprite;
-                lockedImg.type = fill.type;
-                lockedImg.raycastTarget = false;
-                lz.SetSiblingIndex(fill.transform.GetSiblingIndex() + 1);
-                r.lockedZone = lz;
+                var p = Anchored(feed, $"Line_{i}", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -44f * i), new Vector2(600f, 42f));
+                Undo.AddComponent<CanvasGroup>(p.gameObject).blocksRaycasts = false;
+                Place(p, pillSkin, "Bg");
+                var t = FText(p, "Text", 0, 0, 600, 42, 26f, true, Color.white, TextAlignmentOptions.Center, NavyOutline, "");
+                StretchInside(t.rectTransform, 20f, 0f);
+                p.gameObject.SetActive(false);
+                pills.Add(p);
             }
-
-            var slider = go.GetComponent<Slider>();
-            slider.wholeNumbers = true;
-            // Thanh vẽ theo cả túi tiền (0 → số xu); giá trị thật do TabletopUIManager đặt mỗi lượt.
-            slider.minValue = 0;
-            slider.maxValue = 10;
-            slider.value = 5;
-            r.slider = slider;
-
-            r.sliderValue = MakeText(sliderRow, "BidSliderValueText", new Vector2(1f, 0.5f), Vector2.zero,
-                                     new Vector2(130, 34), 26, FontStyles.Bold, ColGold,
-                                     TextAlignmentOptions.Right, new Vector2(1f, 0.5f));
-            r.sliderValue.text = "+1 xu";
-            Outline(r.sliderValue);   // nằm thẳng trên gờ cát, không có hộp nền
-        }
-
-        /// <summary>primary = nút vàng chữ nâu (hành động chính), còn lại là nút xám chữ kem.</summary>
-        private static Button MakeButton(RectTransform parent, string name, string label,
-                                         bool primary, out TextMeshProUGUI labelText)
-        {
-            var rt = MakeRect(parent, name, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                              new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(240, 68));
-            var img = Undo.AddComponent<Image>(rt.gameObject);
-            img.color = primary ? ColGold : ColGray;
-            if (Skin(img, primary ? _btnGold : _btnGray, ButtonPPU)) img.color = Color.white;
-            Color fg = primary ? ColBtnInk : ColInk;
-            var btn = Undo.AddComponent<Button>(rt.gameObject);
-            btn.targetGraphic = img;
-
-            labelText = MakeText(rt, name + "Text", new Vector2(0.5f, 0.5f), Vector2.zero,
-                                 new Vector2(230, 50), 28, FontStyles.Bold, fg, TextAlignmentOptions.Center);
-            labelText.text = label;
-            return btn;
+            return feed;
         }
 
         // ============================================================
-        //  ĐỒNG HỒ ĐẾM NGƯỢC
-        // ============================================================
-
-        private static BidTimerView BuildBidTimer(RectTransform canvas)
-        {
-            // Chỉ là CHỮ SỐ, không vòng không hộp. Image trong uGUI mà không gán sprite thì
-            // Unity vẽ ra hình vuông — "vòng tròn" đếm ngược sẽ thành một cục vuông xoay vòng.
-            // Muốn có vòng thật thì phải có sprite hình khuyên rồi mới dùng Filled/Radial360.
-            // Ngay trên đỉnh thanh đấu giá (đáy 20 + cao AuctionBarHeight) — thanh cao thêm thì số đếm lên theo.
-            var badge = MakeRect(canvas, "BidTimerBadge", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                                 new Vector2(0.5f, 0f), new Vector2(0, 20 + AuctionBarHeight + 18), new Vector2(240, 80));
-
-            var secs = MakeText(badge, "SecondsText", new Vector2(0.5f, 0.5f), Vector2.zero,
-                                new Vector2(240, 80), 60, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
-            Outline(secs, 0.3f);
-
-            badge.gameObject.SetActive(false);
-
-            var view = Undo.AddComponent<BidTimerView>(canvas.gameObject);
-            var so = new SerializedObject(view);
-            so.FindProperty("panel").objectReferenceValue = badge.gameObject;
-            so.FindProperty("secondsText").objectReferenceValue = secs;
-            // BidTimerView ghi đè màu chữ mỗi frame, nên phải đặt màu Ở ĐÂY mới ăn.
-            so.FindProperty("normalColor").colorValue = new Color(1.00f, 0.97f, 0.88f);
-            so.FindProperty("urgentColor").colorValue = new Color(1.00f, 0.42f, 0.35f);
-            // ringBackground / ringFill để trống — BidTimerView đã null-check cả hai.
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return view;
-        }
-
-        // ============================================================
-        //  DICE PANEL
-        // ============================================================
-
-        private static DiceResultView BuildDicePanel(RectTransform canvas)
-        {
-            // Cục xúc xắc 3D chiếm khoảng ±265px quanh tâm màn hình, nên bảng này phải xuống
-            // dưới hẳn — nếu không hai thứ đè lên nhau đúng lúc cần nhìn nhất.
-            var p = MakeRect(canvas, "DicePanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                             new Vector2(0.5f, 0.5f), new Vector2(0, -330), new Vector2(460, 170));
-            var bg = MakeImage(p, "ValueBg", new Vector2(0f, 0.5f), new Vector2(60, 0),
-                               new Vector2(92, 92), new Color(1f, 0.84f, 0.15f));
-            var owner = MakeText(p, "DiceOwnerText", new Vector2(0.5f, 1f), new Vector2(0, -20),
-                                 new Vector2(440, 38), 26, FontStyles.Normal, ColInk, TextAlignmentOptions.Center);
-            var value = MakeText(bg, "DiceValueText", new Vector2(0.5f, 0.5f), Vector2.zero,
-                                 new Vector2(88, 84), 54, FontStyles.Bold, new Color(0.13f, 0.10f, 0.04f), TextAlignmentOptions.Center);
-            var result = MakeText(p, "DiceResultText", new Vector2(0.5f, 0f), new Vector2(26, 26),
-                                  new Vector2(370, 44), 26, FontStyles.Bold, ColInk, TextAlignmentOptions.Center);
-            Outline(owner);
-            Outline(result);
-
-            p.gameObject.SetActive(false);
-
-            var view = Undo.AddComponent<DiceResultView>(canvas.gameObject);
-            var so = new SerializedObject(view);
-            so.FindProperty("panel").objectReferenceValue = p.gameObject;
-            so.FindProperty("popTarget").objectReferenceValue = bg.rectTransform;
-            so.FindProperty("valueBackground").objectReferenceValue = bg;
-            so.FindProperty("ownerText").objectReferenceValue = owner;
-            so.FindProperty("valueText").objectReferenceValue = value;
-            so.FindProperty("resultText").objectReferenceValue = result;
-            // Bảng kết quả giờ chỉ hiện SAU khi cục xúc xắc dừng, nên phải giữ lâu hơn —
-            // 1.1s cũ là tắt trước cả lúc người chơi kịp đọc.
-            so.FindProperty("holdSeconds").floatValue = 1.8f;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return view;
-        }
-
-        // ============================================================
-        //  TARGET PANEL
-        // ============================================================
-
-        private static TargetSelectionUI BuildTargetPanel(RectTransform canvas)
-        {
-            var p = MakeFullScreen(canvas, "TargetPanel");
-            MakeImage(p, "Dimmer", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H), ColDim);
-
-            var prompt = MakeText(p, "TargetPrompt", new Vector2(0.5f, 0.5f), new Vector2(0, 120),
-                                  new Vector2(1000, 60), 34, FontStyles.Bold, ColInk, TextAlignmentOptions.Center);
-
-            var row = MakeRect(p, "OptionRow", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                               new Vector2(0.5f, 0.5f), new Vector2(0, -30), new Vector2(960, 160));
-            var hl = Undo.AddComponent<HorizontalLayoutGroup>(row.gameObject);
-            hl.spacing = 16; hl.childAlignment = TextAnchor.MiddleCenter;
-            hl.childControlWidth = false; hl.childControlHeight = false;
-            hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
-
-            var buttons = new List<Button>();
-            var labels = new List<TextMeshProUGUI>();
-            for (int i = 1; i <= 6; i++)
-            {
-                var rt = MakeRect(row, $"Option_{i}", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                                  new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(140, 150));
-                var img = Undo.AddComponent<Image>(rt.gameObject);
-                img.color = new Color(0.18f, 0.21f, 0.27f);
-                var b = Undo.AddComponent<Button>(rt.gameObject);
-                b.targetGraphic = img;
-                var lab = MakeText(rt, $"Option_{i}_Label", new Vector2(0.5f, 0.5f), Vector2.zero,
-                                   new Vector2(128, 138), 20, FontStyles.Normal, ColInk, TextAlignmentOptions.Center);
-                buttons.Add(b); labels.Add(lab);
-            }
-
-            p.gameObject.SetActive(false);
-
-            var view = Undo.AddComponent<TargetSelectionUI>(canvas.gameObject);
-            var so = new SerializedObject(view);
-            so.FindProperty("panel").objectReferenceValue = p.gameObject;
-            so.FindProperty("promptText").objectReferenceValue = prompt;
-            FillList(so.FindProperty("optionButtons"), buttons.ConvertAll(x => (Object)x));
-            FillList(so.FindProperty("optionLabels"), labels.ConvertAll(x => (Object)x));
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return view;
-        }
-
-        // ============================================================
-        //  CARD ZOOM PANEL
-        // ============================================================
-
-        private static CardZoomView BuildCardZoomPanel(RectTransform canvas)
-        {
-            var p = MakeFullScreen(canvas, "CardZoomPanel");
-
-            // Alpha 0: vẫn ăn click để bấm ra ngoài là đóng, nhưng KHÔNG làm tối màn hình.
-            var dim = MakeImage(p, "ZoomDimmer", new Vector2(0.5f, 0.5f), Vector2.zero,
-                                new Vector2(W, H), new Color(0, 0, 0, 0f));
-            var dismiss = Undo.AddComponent<Button>(dim.gameObject);
-            dismiss.targetGraphic = dim;
-            dismiss.transition = Selectable.Transition.None;
-
-            // Cụm chứa cả hai lớp thẻ, để hiệu ứng bung ra / thu về phóng ĐÚNG tấm thẻ —
-            // phóng cả panel thì nút bấm-ra-ngoài phủ toàn màn hình cũng co lại theo,
-            // và dòng chữ gợi ý dưới đáy nhảy vào giữa.
-            var group = MakeRect(p, "ZoomCardGroup", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                                 new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(540, 900));
-
-            // Lớp dự phòng cho thẻ chưa có ảnh (hiện chỉ còn MINI_07)
-            var textCard = MakeImage(group, "ZoomCard", new Vector2(0.5f, 0.5f), Vector2.zero,
-                                     new Vector2(540, 900), new Color(0.992f, 0.980f, 0.949f));
-            var headerBg = MakeImage(textCard, "ZoomHeaderBg", new Vector2(0.5f, 1f), new Vector2(0, -66),
-                                     new Vector2(540, 132), ColGold);
-            var tType = MakeText(textCard, "ZoomCardType", new Vector2(0.5f, 0.5f), new Vector2(0, 384),
-                                 new Vector2(480, 60), 44, FontStyles.Bold, Color.black, TextAlignmentOptions.Center);
-            var tName = MakeText(textCard, "ZoomCardName", new Vector2(0.5f, 0.5f), new Vector2(0, 268),
-                                 new Vector2(480, 70), 52, FontStyles.Bold, Color.black, TextAlignmentOptions.Center);
-            var tDesc = MakeText(textCard, "ZoomCardDesc", new Vector2(0.5f, 0.5f), new Vector2(0, 118),
-                                 new Vector2(460, 220), 32, FontStyles.Normal, Color.black, TextAlignmentOptions.Center);
-            var tPrice = MakeText(textCard, "ZoomCardPrice", new Vector2(0.5f, 0.5f), new Vector2(0, -290),
-                                  new Vector2(360, 60), 36, FontStyles.Bold, new Color(0.60f, 0.42f, 0.09f), TextAlignmentOptions.Center);
-
-            var face = MakeImage(group, "ZoomCardFace", new Vector2(0.5f, 0.5f), Vector2.zero,
-                                 new Vector2(540, 900), Color.white);
-            face.preserveAspect = false;
-
-            var hint = MakeText(p, "ZoomHint", new Vector2(0.5f, 0f), new Vector2(0, 52),
-                                new Vector2(520, 40), 24, FontStyles.Normal,
-                                new Color(0.847f, 0.804f, 0.706f), TextAlignmentOptions.Center);
-            hint.text = "Bấm ra ngoài để đóng";
-            Outline(hint);   // lớp mờ đã trong suốt nên chữ này cũng nằm thẳng trên cảnh
-
-            p.gameObject.SetActive(false);
-
-            var view = Undo.AddComponent<CardZoomView>(canvas.gameObject);
-            var so = new SerializedObject(view);
-            so.FindProperty("panel").objectReferenceValue = p.gameObject;
-            so.FindProperty("dismissButton").objectReferenceValue = dismiss;
-            so.FindProperty("cardFaceImage").objectReferenceValue = face;
-            so.FindProperty("backMysterySprite").objectReferenceValue =
-                AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Resources/Cards/BACK_Mystery.png");
-            so.FindProperty("portraitSize").vector2Value = new Vector2(540, 900);
-            so.FindProperty("popTarget").objectReferenceValue = group;
-            so.FindProperty("textCardRoot").objectReferenceValue = textCard.gameObject;
-            so.FindProperty("headerBackground").objectReferenceValue = headerBg;
-            so.FindProperty("cardTypeText").objectReferenceValue = tType;
-            so.FindProperty("cardNameText").objectReferenceValue = tName;
-            so.FindProperty("cardDescText").objectReferenceValue = tDesc;
-            so.FindProperty("cardPriceText").objectReferenceValue = tPrice;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return view;
-        }
-
-        // ============================================================
-        //  VICTORY PANEL
-        // ============================================================
-
-        private class VictoryRefs { public GameObject panel; public TextMeshProUGUI winner; public Button restart; }
-
-        private static VictoryRefs BuildVictoryPanel(RectTransform canvas)
-        {
-            var p = MakeFullScreen(canvas, "VictoryPanel");
-            MakeImage(p, "Dimmer", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H),
-                      new Color(0, 0, 0, 0.82f));
-            var winner = MakeText(p, "WinnerText", new Vector2(0.5f, 0.5f), new Vector2(0, 60),
-                                  new Vector2(1200, 120), 64, FontStyles.Bold, ColGold, TextAlignmentOptions.Center);
-            var restart = MakeButton(p, "RestartButton", "CHƠI LẠI", true, out _);
-            var rrt = (RectTransform)restart.transform;
-            rrt.anchorMin = rrt.anchorMax = rrt.pivot = new Vector2(0.5f, 0.5f);
-            rrt.anchoredPosition = new Vector2(0, -90);
-
-            p.gameObject.SetActive(false);
-            return new VictoryRefs { panel = p.gameObject, winner = winner, restart = restart };
-        }
-
-        // ============================================================
-        //  KÉO THẢ TabletopUIManager
-        // ============================================================
-
-        private static void WireManagers(RectTransform canvas, List<PlayerSlotUI> slots,
-            TextMeshProUGUI announce, AuctionRefs a, VictoryRefs v,
-            DiceResultView dice, TargetSelectionUI target, CardZoomView zoom, BidTimerView timer)
-        {
-            var mgr = canvas.GetComponent<TabletopUIManager>();
-            if (mgr == null) mgr = Undo.AddComponent<TabletopUIManager>(canvas.gameObject);
-
-            var so = new SerializedObject(mgr);
-            so.FindProperty("eventAnnouncementText").objectReferenceValue = announce;
-            // roundText / turnStatusText: để trống — không còn thanh HUD trên đỉnh
-            so.FindProperty("auctionPanel").objectReferenceValue = a.panel;
-            so.FindProperty("currentBidText").objectReferenceValue = a.curBid;
-            so.FindProperty("highestBidderText").objectReferenceValue = a.highest;
-            so.FindProperty("currentTurnBidderText").objectReferenceValue = a.turn;
-            so.FindProperty("bidButton").objectReferenceValue = a.bid;
-            so.FindProperty("passButton").objectReferenceValue = a.pass;
-            so.FindProperty("bidButtonText").objectReferenceValue = a.bidLabel;
-            so.FindProperty("passButtonText").objectReferenceValue = a.passLabel;
-            so.FindProperty("bidControls").objectReferenceValue = a.controls;
-            so.FindProperty("bidSlider").objectReferenceValue = a.slider;
-            so.FindProperty("bidSliderValueText").objectReferenceValue = a.sliderValue;
-            so.FindProperty("bidSliderLockedZone").objectReferenceValue = a.lockedZone;
-            so.FindProperty("victoryPanel").objectReferenceValue = v.panel;
-            so.FindProperty("winnerText").objectReferenceValue = v.winner;
-            so.FindProperty("restartButton").objectReferenceValue = v.restart;
-            // Nhóm Card Center Area PHẢI để trống — thẻ bài do Card3DView lo, kéo vào là đá nhau.
-            FillList(so.FindProperty("playerSlots"), slots.ConvertAll(x => (Object)x));
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        // ============================================================
-        //  TIỆN ÍCH
-        // ============================================================
-
-        // ============================================================
-        //  BẢNG NHẮC TUNG XÚC XẮC
-        // ============================================================
-
-        private static DiceRollPrompt BuildRollPrompt(RectTransform canvas, GameObject auctionBar)
-        {
-            // Nằm cùng dải đáy với thanh đấu giá — hai cái thay phiên nhau, không bao giờ
-            // cùng hiện, nên người chơi chỉ thấy đúng một nút tại một thời điểm.
-            var p = MakeRect(canvas, "RollPromptPanel", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                             new Vector2(0.5f, 0f), new Vector2(0, 20), new Vector2(660, 200));
-
-            var owner = MakeText(p, "RollOwnerText", new Vector2(0.5f, 1f), new Vector2(0, -22),
-                                 new Vector2(640, 44), 30, FontStyles.Bold, ColInk, TextAlignmentOptions.Center);
-            Outline(owner);
-
-            var count = MakeText(p, "RollCountdownText", new Vector2(0.5f, 1f), new Vector2(0, -74),
-                                 new Vector2(200, 60), 48, FontStyles.Bold, ColGold, TextAlignmentOptions.Center);
-            Outline(count, 0.3f);
-
-            var btn = MakeButton(p, "RollButton", "TUNG XÚC XẮC", true, out var btnLabel);
-            var brt = (RectTransform)btn.transform;
-            brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 0f);
-            brt.anchoredPosition = new Vector2(0, 16);
-            brt.sizeDelta = new Vector2(360, 76);
-
-            p.gameObject.SetActive(false);
-
-            var view = Undo.AddComponent<DiceRollPrompt>(canvas.gameObject);
-            var so = new SerializedObject(view);
-            so.FindProperty("panel").objectReferenceValue = p.gameObject;
-            so.FindProperty("ownerText").objectReferenceValue = owner;
-            so.FindProperty("countdownText").objectReferenceValue = count;
-            so.FindProperty("rollButton").objectReferenceValue = btn;
-            so.FindProperty("rollButtonText").objectReferenceValue = btnLabel;
-            so.FindProperty("auctionBar").objectReferenceValue = auctionBar;
-            so.FindProperty("humanSeconds").floatValue = 5f;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return view;
-        }
-
-        // ============================================================
-        //  BẢNG CHÀO MUA (CHỢ ĐEN)
-        // ============================================================
-
-        private static CardOfferPrompt BuildOfferPrompt(RectTransform canvas, GameObject auctionBar)
-        {
-            // Phủ kín màn hình, nền tối — đây là một quyết định phải dừng lại mà cân nhắc,
-            // khác hẳn nút tung xúc xắc chỉ nằm nép dưới đáy.
-            var p = MakeFullScreen(canvas, "CardOfferPanel");
-            var dim = MakeImage(p, "OfferDim", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H), ColDim);
-            dim.raycastTarget = true;   // chặn click xuyên xuống thẻ 3D phía sau
-
-            var title = MakeText(p, "OfferTitleText", new Vector2(0.5f, 1f), new Vector2(0, -110),
-                                 new Vector2(1200, 50), 36, FontStyles.Bold, ColGold, TextAlignmentOptions.Center);
-            Outline(title, 0.25f);
-
-            var face = MakeImage(p, "OfferCardFace", new Vector2(0.5f, 0.5f), new Vector2(0, 70),
-                                 new Vector2(324, 540), Color.white);
-            face.preserveAspect = true;
-            face.raycastTarget = false;
-
-            // Cụm chữ dự phòng nằm ĐÈ đúng chỗ ảnh, cho thẻ chưa có file ảnh.
-            var fb = MakeRect(p, "OfferTextFallback", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                              new Vector2(0.5f, 0.5f), new Vector2(0, 70), new Vector2(324, 540));
-            MakeImage(fb, "FallbackBg", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(324, 540), ColDark);
-            var fbName = MakeText(fb, "FallbackNameText", new Vector2(0.5f, 1f), new Vector2(0, -40),
-                                  new Vector2(292, 80), 32, FontStyles.Bold, ColInk, TextAlignmentOptions.Center);
-            var fbDesc = MakeText(fb, "FallbackDescText", new Vector2(0.5f, 0.5f), new Vector2(0, -20),
-                                  new Vector2(292, 320), 24, FontStyles.Normal, ColInk, TextAlignmentOptions.Top);
-
-            var offer = MakeText(p, "OfferDetailText", new Vector2(0.5f, 0.5f), new Vector2(0, -240),
-                                 new Vector2(1000, 44), 28, FontStyles.Bold, ColInk, TextAlignmentOptions.Center);
-            Outline(offer, 0.2f);
-
-            var count = MakeText(p, "OfferCountdownText", new Vector2(0.5f, 0.5f), new Vector2(0, -292),
-                                 new Vector2(200, 56), 44, FontStyles.Bold, ColGold, TextAlignmentOptions.Center);
-            Outline(count, 0.3f);
-
-            var buy = MakeButton(p, "OfferBuyButton", "MUA", true, out var buyLabel);
-            var brt = (RectTransform)buy.transform;
-            brt.anchoredPosition = new Vector2(-150, -372);
-            brt.sizeDelta = new Vector2(280, 74);
-
-            var skip = MakeButton(p, "OfferSkipButton", "BỎ QUA", false, out _);
-            var srt = (RectTransform)skip.transform;
-            srt.anchoredPosition = new Vector2(150, -372);
-            srt.sizeDelta = new Vector2(280, 74);
-
-            p.gameObject.SetActive(false);
-
-            var view = Undo.AddComponent<CardOfferPrompt>(canvas.gameObject);
-            var so = new SerializedObject(view);
-            so.FindProperty("panel").objectReferenceValue = p.gameObject;
-            so.FindProperty("titleText").objectReferenceValue = title;
-            so.FindProperty("offerText").objectReferenceValue = offer;
-            so.FindProperty("countdownText").objectReferenceValue = count;
-            so.FindProperty("cardFaceImage").objectReferenceValue = face;
-            so.FindProperty("textFallbackRoot").objectReferenceValue = fb.gameObject;
-            so.FindProperty("fallbackNameText").objectReferenceValue = fbName;
-            so.FindProperty("fallbackDescText").objectReferenceValue = fbDesc;
-            so.FindProperty("buyButton").objectReferenceValue = buy;
-            so.FindProperty("buyButtonText").objectReferenceValue = buyLabel;
-            so.FindProperty("skipButton").objectReferenceValue = skip;
-            so.FindProperty("auctionBar").objectReferenceValue = auctionBar;
-            so.FindProperty("humanSeconds").floatValue = 12f;
-            // CardOfferPrompt ghi đè màu chữ đếm ngược mỗi frame, nên phải đặt màu Ở ĐÂY mới ăn.
-            so.FindProperty("normalColor").colorValue = new Color(1.00f, 0.97f, 0.88f);
-            so.FindProperty("urgentColor").colorValue = new Color(1.00f, 0.42f, 0.35f);
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return view;
-        }
-
-        // ============================================================
-        //  Ô THOẠI LỊCH SỬ (LỀ PHẢI)
+        //  NHẬT KÝ VÁN ĐẤU (HUD Nhật ký) — neo phải-giữa
         // ============================================================
 
         private static ChatLogView BuildChatLog(RectTransform canvas)
         {
-            // Lề phải rộng ~394px vẫn đang bỏ trống. Ô này cao 520 nên nằm gọn giữa hai bảng
-            // góc phải (mỗi bảng cao 125, cách mép 26) mà không chạm vào cái nào.
-            const float LogW = 380f, LogH = 520f, TitleH = 34f;
-            // Có khung thì lề trong rộng hơn, chữ và thanh cuộn mới nằm trong viền vàng.
-            float Pad = _framePanel != null ? 26f : 14f;
+            const float LogW = 356f, LogH = 520f;
+            var p = Anchored(canvas, "ChatLogPanel", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-PanelMargin, 0f), new Vector2(LogW, LogH));
 
-            var p = MakeRect(canvas, "ChatLogPanel", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                             new Vector2(1f, 0.5f), new Vector2(-PanelMargin, 0), new Vector2(LogW, LogH));
+            // Nền phải bắt được raycast: ScrollRect nằm trên panel, con trỏ chạm vào nền này — sự kiện kéo nổi bọt lên.
+            var bg = Place(p, NavyPanel("LogPanel", LogH, 26f, 0.9f), "Bg", raycast: true);
 
-            // Nền phải bắt được raycast: ScrollRect nằm trên panel, nhưng con trỏ thì chạm vào
-            // nền này — sự kiện kéo nổi bọt lên panel. Nền trong suốt là không kéo được.
-            var bg = MakeImage(p, "ChatLogBg", new Vector2(0.5f, 0.5f), Vector2.zero,
-                               new Vector2(LogW, LogH), new Color(0.06f, 0.055f, 0.04f, 0.88f));
-            if (Skin(bg, _framePanel, PanelPPU)) bg.color = Color.white;
-            bg.raycastTarget = true;
+            var title = FText(p, "ChatLogTitle", 12, 6, 332, 44, 27f, true, Color.white, TextAlignmentOptions.Center, NavyOutline, "NHẬT KÝ VÁN ĐẤU");
+            Flat(p, "TitleRule", 18, 52, 320, 2, Hex("#8FD3FF", 0.55f));
 
-            var title = MakeText(p, "ChatLogTitle", new Vector2(0f, 1f), new Vector2(Pad, -Pad),
-                                 new Vector2(LogW - Pad * 2f, TitleH), 22, FontStyles.Bold, ColGold,
-                                 TextAlignmentOptions.Left, new Vector2(0f, 1f));
-            title.text = "NHẬT KÝ VÁN ĐẤU";
-
-            var viewport = MakeRect(p, "ChatLogViewport", Vector2.zero, Vector2.one,
-                                    new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            viewport.offsetMin = new Vector2(Pad, Pad);
-            viewport.offsetMax = new Vector2(-Pad - 10f, -(Pad + TitleH + 6f));   // chừa 10px cho thanh cuộn
+            var viewport = Box(p, "ChatLogViewport", 16, 60, 314, 448);
             Undo.AddComponent<RectMask2D>(viewport.gameObject);
 
-            // Content chính là ô chữ: neo dính mép trên và giãn ngang, chiều cao do
-            // ContentSizeFitter tự tính. Pivot phải là mép TRÊN thì ScrollRect mới hiểu
-            // verticalNormalizedPosition = 0 nghĩa là đáy.
-            var logText = MakeText(viewport, "ChatLogText", new Vector2(0.5f, 1f), Vector2.zero,
-                                   new Vector2(0, 40), 20, FontStyles.Normal, ColInk,
-                                   TextAlignmentOptions.TopLeft, new Vector2(0.5f, 1f));
+            // Content chính là ô chữ: neo mép trên, giãn ngang, chiều cao do ContentSizeFitter tính.
+            // Pivot mép TRÊN thì ScrollRect mới hiểu verticalNormalizedPosition = 0 là đáy.
+            var logText = FText(viewport, "ChatLogText", 0, 0, 314, 40, 20f, false, Color.white, TextAlignmentOptions.TopLeft, null, "");
             var lrt = logText.rectTransform;
             lrt.anchorMin = new Vector2(0f, 1f);
             lrt.anchorMax = new Vector2(1f, 1f);
             lrt.pivot = new Vector2(0.5f, 1f);
             lrt.anchoredPosition = Vector2.zero;
             lrt.sizeDelta = new Vector2(0, 40);
-            logText.text = string.Empty;
-            logText.enableWordWrapping = true;
-            logText.raycastTarget = false;
-            logText.lineSpacing = 8f;
-
+            logText.paragraphSpacing = 30f;   // Figma: mỗi dòng cách nhau 6px (cỡ chữ 20)
             var fitter = Undo.AddComponent<ContentSizeFitter>(logText.gameObject);
             fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            var bar = BuildScrollbar(p, Pad, TitleH);
+            var bar = BuildScrollbar(p);
 
             var scroll = Undo.AddComponent<ScrollRect>(p.gameObject);
             scroll.viewport = viewport;
@@ -819,37 +297,643 @@ namespace Coinpybara.EditorTools
             so.FindProperty("panel").objectReferenceValue = p.gameObject;
             so.FindProperty("scroll").objectReferenceValue = scroll;
             so.FindProperty("logText").objectReferenceValue = logText;
+            so.FindProperty("bodyColor").colorValue = Color.white;
             so.ApplyModifiedPropertiesWithoutUndo();
             return view;
         }
 
-        private static Scrollbar BuildScrollbar(RectTransform panel, float pad, float titleH)
+        /// <summary>Rãnh 6px #FFF@0.14, thanh #8FD3FF@0.85 (Figma "Rãnh cuộn" / "Thanh cuộn").</summary>
+        private static Scrollbar BuildScrollbar(RectTransform panel)
         {
-            var rt = MakeRect(panel, "ChatLogScrollbar", new Vector2(1f, 0f), new Vector2(1f, 1f),
-                              new Vector2(1f, 0.5f), Vector2.zero, Vector2.zero);
-            rt.offsetMin = new Vector2(-pad - 8f, pad);
-            rt.offsetMax = new Vector2(-pad, -(pad + titleH + 6f));
-
+            var round = Bake("RoundBar6", 6f, 14f, Slice.Full, RR(0, 0, 6, 14, 3, Solid("#FFFFFF")));
+            var rt = Box(panel, "ChatLogScrollbar", 336, 64, 6, 440);
             var track = Undo.AddComponent<Image>(rt.gameObject);
-            track.color = new Color(1f, 1f, 1f, 0.06f);
+            Apply(track, round);
+            track.color = new Color(1f, 1f, 1f, 0.14f);
 
-            var area = MakeRect(rt, "SlidingArea", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
-                                Vector2.zero, Vector2.zero);
-            area.offsetMin = Vector2.zero;
-            area.offsetMax = Vector2.zero;
-
-            var handle = MakeRect(area, "Handle", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
-                                  Vector2.zero, Vector2.zero);
-            handle.offsetMin = Vector2.zero;
-            handle.offsetMax = Vector2.zero;
+            var area = Box(rt, "SlidingArea", 0, 0, 6, 440);
+            StretchInside(area, 0f, 0f);
+            var handle = Box(area, "Handle", 0, 0, 6, 160);
+            StretchInside(handle, 0f, 0f);
             var handleImg = Undo.AddComponent<Image>(handle.gameObject);
-            handleImg.color = new Color(0.91f, 0.77f, 0.35f, 0.55f);
+            Apply(handleImg, round);
+            handleImg.color = Hex("#8FD3FF", 0.85f);
 
             var bar = Undo.AddComponent<Scrollbar>(rt.gameObject);
             bar.targetGraphic = handleImg;
             bar.handleRect = handle;
             bar.direction = Scrollbar.Direction.BottomToTop;
             return bar;
+        }
+
+        // ============================================================
+        //  THANH ĐẤU GIÁ — neo dưới-giữa, cao 106 / 186 / 142 tuỳ lượt (TabletopUIManager xếp lại)
+        // ============================================================
+
+        private class AuctionRefs
+        {
+            public GameObject panel, controls;
+            public RectTransform infoPill, lockedZone, fill;
+            public TextMeshProUGUI curBid, highest, turn, bidLabel, passLabel, sliderValue;
+            public Button bid, pass;
+            public Slider slider;
+        }
+
+        private static AuctionRefs BuildAuctionBar(RectTransform canvas)
+        {
+            var r = new AuctionRefs();
+            var bar = Anchored(canvas, "AuctionBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(900f, 186f));
+            r.panel = bar.gameObject;
+            Place(bar, NavyPanel("AuctionPanel", 186f, 28f, 1f, Slice.Full), "Bg");
+
+            r.turn = FText(bar, "CurBidderTurnText", 22, 6, 330, 44, 26f, true, Gold, TextAlignmentOptions.MidlineLeft, NavyOutline, "");
+            r.turn.enableWordWrapping = false;
+
+            // Ô thông tin giá: "Giá hiện tại: 5 xu" | "Trả cao nhất: Capy Xù".
+            r.infoPill = Box(bar, "BidInfoPill", 360, 6, 520, 44);
+            Place(r.infoPill, Pill("InfoPill", 44f, "#14203E", 0.9f, "#8FD3FF", 1f, 2f), "Bg");
+            r.curBid = FText(r.infoPill, "CurrentBidText", 10, 0, 190, 44, 24f, false, Color.white, TextAlignmentOptions.Center, null, "");
+            Flat(r.infoPill, "Divider", 204, 9, 2, 26, Hex("#8FD3FF", 0.6f));
+            r.highest = FText(r.infoPill, "HighestBidderText", 208, 0, 304, 44, 24f, false, Color.white, TextAlignmentOptions.Center, null, "");
+
+            // Cụm điều khiển của người chơi — TabletopUIManager chỉ bật nó khi tới lượt bạn.
+            var controls = Box(bar, "BidControls", 0, 52, 900, 134);
+            r.controls = controls.gameObject;
+            BuildBidSlider(controls, r);
+
+            r.sliderValue = FText(controls, "BidSliderValueText", 750, 2, 124, 44, 28f, true, Hex("#FFE27A"), TextAlignmentOptions.MidlineRight, NavyOutline, "+1 xu");
+            r.bid = MakeButton(controls, "BidButton", 158, 52, 280, 72, Kind.Orange, "Đặt giá", 32f, out r.bidLabel);
+            r.pass = MakeButton(controls, "PassButton", 462, 52, 280, 72, Kind.Gray, "Bỏ cuộc", 32f, out r.passLabel);
+
+            r.controls.SetActive(false);
+            return r;
+        }
+
+        /// <summary>
+        /// Thanh kéo chọn giá theo cả túi tiền (Figma "Thanh kéo chọn giá"): rãnh navy viền xanh, đoạn khoá xám
+        /// có ổ khoá từ 0 tới giá hiện tại, đoạn đã chọn cam tới núm đồng xu. TabletopUIManager kéo đoạn khoá mỗi lượt.
+        /// </summary>
+        private static void BuildBidSlider(RectTransform controls, AuctionRefs r)
+        {
+            var root = Box(controls, "BidSlider", 26, 2, 714, 44);
+            var slider = Undo.AddComponent<Slider>(root.gameObject);
+
+            var trackRt = Box(root, "Background", 0, 11, 714, 22);
+            Place(trackRt, Bake("SliderTrack", 44f, 22f, Slice.Horizontal, RR(0, 0, 44, 22, 11, Solid("#14203E"), Solid("#8FD3FF"), 2)), "Bg");
+
+            // Fill Area thụt vào 2px như Figma ("Đoạn khoá" bắt đầu ở x 538 trong rãnh 536).
+            // Hai viên tách nhau như Figma: "Đoạn khoá" 0 → giá hiện tại, "Đoạn đã chọn" từ đó tới núm.
+            // Slider của Unity luôn tô fillRect từ 0 nên KHÔNG giao fillRect; TabletopUIManager đặt neo đoạn cam.
+            var fillArea = Box(root, "Fill Area", 2, 13, 710, 18);
+            var fill = Box(fillArea, "Fill", 0, 0, 0, 18);
+            fill.anchorMin = new Vector2(0.4f, 0f);
+            fill.anchorMax = new Vector2(0.5f, 1f);
+            fill.pivot = new Vector2(0f, 0.5f);
+            fill.offsetMin = fill.offsetMax = Vector2.zero;
+            var fillImg = Undo.AddComponent<Image>(fill.gameObject);
+            Apply(fillImg, Bake("SliderFill", 40f, 18f, Slice.Horizontal, RR(0, 0, 40, 18, 9, V("#FFE27A", "#F79902"))));
+            fillImg.raycastTarget = false;
+
+            var locked = Box(fillArea, "LockedZone", 0, 0, 0, 18);
+            locked.anchorMin = Vector2.zero;
+            locked.anchorMax = new Vector2(0.4f, 1f);
+            locked.pivot = new Vector2(0f, 0.5f);
+            locked.offsetMin = locked.offsetMax = Vector2.zero;
+            var lockedImg = Undo.AddComponent<Image>(locked.gameObject);
+            Apply(lockedImg, Bake("SliderLocked", 40f, 18f, Slice.Horizontal, RR(0, 0, 40, 18, 9, V("#7A8798", "#5A6676"))));
+            lockedImg.raycastTarget = false;
+            var lockIcon = IconImage(locked, "Lock", 0, 0, 34, 34, Icon("Icon_Lock.png", 128));
+            var lrt = lockIcon.rectTransform;
+            lrt.anchorMin = lrt.anchorMax = lrt.pivot = new Vector2(0.5f, 0.5f);
+            lrt.anchoredPosition = Vector2.zero;
+            r.lockedZone = locked;
+
+            var handleArea = Box(root, "Handle Slide Area", 2, 0, 710, 44);
+            var handle = Box(handleArea, "Handle", 0, 0, 46, 46);
+            handle.anchorMin = new Vector2(0.5f, 0.5f);
+            handle.anchorMax = new Vector2(0.5f, 0.5f);
+            handle.pivot = new Vector2(0.5f, 0.5f);
+            handle.anchoredPosition = Vector2.zero;
+            // Slider kéo dãn Handle theo chiều dọc (neo y 0..1) nên núm nằm trong khung cố định 46×46 giữa Handle.
+            var knobBox = Box(handle, "Knob", 0, 0, 46, 46);
+            knobBox.anchorMin = knobBox.anchorMax = knobBox.pivot = new Vector2(0.5f, 0.5f);
+            knobBox.anchoredPosition = Vector2.zero;
+            // Bóng đổ của "Núm" (Figma: mờ 6, lệch xuống 3, #0A142E 45%) theo đĩa xu: Icon_Xu kín 888/1024
+            // ô ảnh → đĩa Ø40 giữa ô 46. Vẽ trước để nằm dưới đồng xu.
+            Place(knobBox, Bake("SliderKnobShadow", 46f, 46f, Slice.None,
+                  Circle(3, 3, 40, Solid("#0A142E", 0f), null, 0f, Align.Inside, Drop("#0A142E", 0.45f, 0, 3, 6))), "Shadow");
+            var knob = IconImage(knobBox, "Coin", 0, 0, 46, 46, Icon("Icon_Xu.png", 128));
+            var krt = knob.rectTransform;
+            krt.anchorMin = Vector2.zero;
+            krt.anchorMax = Vector2.one;
+            krt.pivot = new Vector2(0.5f, 0.5f);
+            krt.offsetMin = krt.offsetMax = Vector2.zero;
+
+            // Ô bắt chạm phủ cả thanh — kéo ở đâu trên rãnh cũng được.
+            var hit = Undo.AddComponent<Image>(root.gameObject);
+            hit.color = new Color(0f, 0f, 0f, 0f);
+
+            r.fill = fill;
+            slider.fillRect = null;
+            slider.handleRect = handle;
+            slider.targetGraphic = knob;
+            slider.direction = Slider.Direction.LeftToRight;
+            slider.wholeNumbers = true;
+            // Thanh vẽ theo cả túi tiền (0 → số xu); giá trị thật do TabletopUIManager đặt mỗi lượt.
+            slider.minValue = 0;
+            slider.maxValue = 10;
+            slider.value = 5;
+            r.slider = slider;
+        }
+
+        // ============================================================
+        //  BẢNG MỜI TUNG (Gameplay_RollPrompt / _Bot) — cùng dải đáy với thanh đấu giá
+        // ============================================================
+
+        private static DiceRollPrompt BuildRollPrompt(RectTransform canvas, GameObject auctionBar)
+        {
+            var p = Anchored(canvas, "RollPromptPanel", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(660f, 150f));
+            Place(p, NavyPanel("AuctionPanel", 186f, 28f, 1f, Slice.Full), "Bg");
+
+            var owner = FText(p, "RollOwnerText", 10, 6, 640, 46, 30f, true, Color.white, TextAlignmentOptions.Center, NavyOutline, "");
+            var ort = owner.rectTransform;
+            ort.anchorMin = new Vector2(0f, 1f);
+            ort.anchorMax = new Vector2(1f, 1f);
+            ort.pivot = new Vector2(0.5f, 1f);
+            ort.offsetMin = new Vector2(10f, ort.offsetMin.y);
+            ort.offsetMax = new Vector2(-10f, ort.offsetMax.y);
+            ort.anchoredPosition = new Vector2(0f, -6f);
+            ort.sizeDelta = new Vector2(-20f, 46f);
+
+            // Nút tung 360×80: icon 70×70 ở đầu nút, chữ nằm trong 280px còn lại.
+            var btn = MakeButton(p, "RollButton", 150, 58, 360, 80, Kind.Orange, "TUNG XÚC XẮC", 32f, out var label);
+            var brt = (RectTransform)btn.transform;
+            brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 1f);
+            brt.anchoredPosition = new Vector2(0f, -58f);
+            var lrt = label.rectTransform;
+            lrt.anchoredPosition = new Vector2(80f, 0f);
+            lrt.sizeDelta = new Vector2(280f, 73f);
+            var icon = IconImage(brt, "Icon", 8, 0, 70, 70, Icon("Icon_Dice.png"));
+
+            p.gameObject.SetActive(false);
+
+            var view = Undo.AddComponent<DiceRollPrompt>(canvas.gameObject);
+            var so = new SerializedObject(view);
+            so.FindProperty("panel").objectReferenceValue = p.gameObject;
+            so.FindProperty("ownerText").objectReferenceValue = owner;
+            so.FindProperty("rollButton").objectReferenceValue = btn;
+            so.FindProperty("rollButtonText").objectReferenceValue = label;
+            so.FindProperty("rollIcon").objectReferenceValue = icon;
+            so.FindProperty("diceIcon").objectReferenceValue = Icon("Icon_Dice.png");
+            so.FindProperty("coinIcon").objectReferenceValue = Icon("Icon_Xu.png", 128);
+            so.FindProperty("auctionBar").objectReferenceValue = auctionBar;
+            so.FindProperty("humanSeconds").floatValue = 5f;
+            so.FindProperty("humanPanelSize").vector2Value = new Vector2(660f, 150f);
+            so.FindProperty("botPanelSize").vector2Value = new Vector2(520f, 68f);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return view;
+        }
+
+        // ============================================================
+        //  KẾT QUẢ ĐỒNG XU (Gameplay_CoinResult) — dưới-giữa
+        // ============================================================
+
+        private static DiceResultView BuildCoinResult(RectTransform canvas)
+        {
+            var p = Anchored(canvas, "DicePanel", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(460f, 170f));
+            p.pivot = new Vector2(0.5f, 0.5f);   // nảy quanh tâm
+            p.anchoredPosition = new Vector2(0f, 20f + 85f);
+            Place(p, Bake("CoinResultPanel", 460f, 170f, Slice.Horizontal,
+                          RR(0, 0, 460, 170, 30, V("#2A4E7F", "#1E3A5F"), Solid("#FFD45E"), 4, Align.Inside,
+                             Drop("#FFD45E", 0.6f, 0, 0, 18), Drop("#0A142E", 0.35f, 0, 6, 14))), "Bg");
+
+            var faceRt = Box(p, "CoinFace", 20, 23, 124, 124);
+            var face = Undo.AddComponent<RawImage>(faceRt.gameObject);
+            face.raycastTarget = false;
+
+            var owner = FText(p, "DiceOwnerText", 150, 8, 296, 44, 30f, true, Color.white, TextAlignmentOptions.Center, NavyOutline, "");
+            var value = FText(p, "DiceValueText", 150, 44, 296, 76, 60f, true, Gold, TextAlignmentOptions.Center, NavyOutline, "");
+            var result = FText(p, "DiceResultText", 150, 116, 296, 40, 26f, false, Color.white, TextAlignmentOptions.Center, NavyOutline, "");
+
+            p.gameObject.SetActive(false);
+
+            var view = Undo.AddComponent<DiceResultView>(canvas.gameObject);
+            var so = new SerializedObject(view);
+            so.FindProperty("panel").objectReferenceValue = p.gameObject;
+            so.FindProperty("popTarget").objectReferenceValue = p;
+            so.FindProperty("ownerText").objectReferenceValue = owner;
+            so.FindProperty("valueText").objectReferenceValue = value;
+            so.FindProperty("resultText").objectReferenceValue = result;
+            so.FindProperty("coinFace").objectReferenceValue = face;
+            // Cùng ảnh với đồng xu 3D: Coin_Heads là mặt capy (NGỬA), Coin_Tails là quả quýt (SẤP).
+            so.FindProperty("sapFace").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Coin/Coin_Tails.png");
+            so.FindProperty("nguaFace").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Coin/Coin_Heads.png");
+            so.FindProperty("coinFlipColor").colorValue = Gold;
+            // Bảng chỉ hiện SAU khi đồng xu dừng, nên phải giữ đủ lâu để đọc.
+            so.FindProperty("holdSeconds").floatValue = 1.8f;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return view;
+        }
+
+        // ============================================================
+        //  PHÓNG TO THẺ (Gameplay_CardZoom)
+        // ============================================================
+
+        private static Baked CardShadow() =>
+            Bake("CardShadow", 200f, 300f, Slice.Full, RR(0, 0, 200, 300, 32, null, null, 0, Align.Inside, Drop("#0A142E", 0.5f, 0, 14, 36)));
+
+        private static Baked CreamCard() =>
+            Bake("CreamCard", 200f, 300f, Slice.Full, RR(0, 0, 200, 300, 32, V("#FFFBF1", "#F4E4C6"), Solid("#E0AE4E"), 7.56f));
+
+        private static CardZoomView BuildCardZoomPanel(RectTransform canvas)
+        {
+            var p = Full(canvas, "CardZoomPanel");
+
+            // Trong suốt: vẫn ăn click để bấm ra ngoài là đóng, nhưng KHÔNG làm tối màn hình.
+            var dim = Dim(p, "ZoomDimmer", new Color(0, 0, 0, 0f));
+            var dismiss = Undo.AddComponent<Button>(dim.gameObject);
+            dismiss.targetGraphic = dim;
+            dismiss.transition = Selectable.Transition.None;
+
+            // Cụm chứa cả hai lớp thẻ, để hiệu ứng bung ra / thu về phóng ĐÚNG tấm thẻ.
+            var group = Anchored(p, "ZoomCardGroup", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(540f, 900f));
+            var zoomShadow = Place(group, CardShadow(), "Shadow");
+
+            // Lớp dự phòng cho thẻ chưa có ảnh (hiện chỉ còn MINI_07)
+            var textCard = Box(group, "ZoomCard", 0, 0, 540, 900);
+            var tcImg = Place(textCard, CreamCard(), "Bg");
+            var headerBg = Flat(textCard, "ZoomHeaderBg", 26, 26, 488, 120, Gold);
+            var ink = Hex("#7A5A33");
+            var tType = FText(textCard, "ZoomCardType", 30, 36, 480, 60, 40f, true, Color.white, TextAlignmentOptions.Center, NavyOutline, "");
+            var tName = FText(textCard, "ZoomCardName", 30, 170, 480, 120, 48f, true, ink, TextAlignmentOptions.Center, null, "");
+            var tDesc = FText(textCard, "ZoomCardDesc", 40, 300, 460, 360, 32f, false, ink, TextAlignmentOptions.Top, null, "");
+            var tPrice = FText(textCard, "ZoomCardPrice", 90, 760, 360, 60, 36f, true, Hex("#B9781A"), TextAlignmentOptions.Center, null, "");
+
+            // Neo + pivot GIỮA: thẻ Minigame được CardZoomView xoay −90° quanh pivot — pivot góc thì cả tấm văng ra ngoài.
+            var faceRt = Box(group, "ZoomCardFace", 0, 0, 540, 900);
+            faceRt.anchorMin = faceRt.anchorMax = faceRt.pivot = new Vector2(0.5f, 0.5f);
+            faceRt.anchoredPosition = Vector2.zero;
+            var face = Undo.AddComponent<Image>(faceRt.gameObject);
+            face.preserveAspect = false;
+
+            // Gợi ý: viên thuốc tối dưới đáy (Figma Gợi ý 440×50, cách đáy 24).
+            var hint = Anchored(p, "ZoomHint", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(440f, 50f));
+            Place(hint, Pill("HintPill50", 50f, "#14203E", 0.72f), "Bg");
+            FText(hint, "Text", 0, 0, 440, 50, 28f, false, Color.white, TextAlignmentOptions.Center, NavyOutline, "Bấm ra ngoài để đóng");
+
+            p.gameObject.SetActive(false);
+
+            var view = Undo.AddComponent<CardZoomView>(canvas.gameObject);
+            var so = new SerializedObject(view);
+            so.FindProperty("panel").objectReferenceValue = p.gameObject;
+            so.FindProperty("dismissButton").objectReferenceValue = dismiss;
+            so.FindProperty("cardFaceImage").objectReferenceValue = face;
+            so.FindProperty("backMysterySprite").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Resources/Cards/BACK_Mystery.png");
+            so.FindProperty("portraitSize").vector2Value = new Vector2(540, 900);
+            so.FindProperty("cardShadow").objectReferenceValue = zoomShadow.rectTransform;
+            so.FindProperty("popTarget").objectReferenceValue = group;
+            so.FindProperty("textCardRoot").objectReferenceValue = textCard.gameObject;
+            so.FindProperty("headerBackground").objectReferenceValue = headerBg;
+            so.FindProperty("cardTypeText").objectReferenceValue = tType;
+            so.FindProperty("cardNameText").objectReferenceValue = tName;
+            so.FindProperty("cardDescText").objectReferenceValue = tDesc;
+            so.FindProperty("cardPriceText").objectReferenceValue = tPrice;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return view;
+        }
+
+        // ============================================================
+        //  CHỢ ĐEN (Gameplay_BlackMarket)
+        // ============================================================
+
+        private static CardOfferPrompt BuildOfferPrompt(RectTransform canvas, GameObject auctionBar)
+        {
+            // Phủ kín màn hình, nền tối — một quyết định phải dừng lại mà cân nhắc.
+            var p = Full(canvas, "CardOfferPanel");
+            Dim(p, "OfferDim", Hex("#0A1430", 0.80f));   // chặn click xuyên xuống thẻ 3D phía sau
+            var f = CenterFrame(p);
+
+            var title = FText(f, "OfferTitleText", 360, 78, 1200, 90, 48f, true, Gold, TextAlignmentOptions.Center, NavyOutline, "");
+
+            var cardRt = Box(f, "OfferCard", 798, 200, 324, 540);
+            Place(cardRt, CardShadow(), "Shadow");
+            // Neo + pivot GIỮA: CardOfferPrompt xoay thẻ Minigame −90° quanh pivot (như ZoomCardFace).
+            var faceRt = Box(cardRt, "OfferCardFace", 0, 0, 324, 540);
+            faceRt.anchorMin = faceRt.anchorMax = faceRt.pivot = new Vector2(0.5f, 0.5f);
+            faceRt.anchoredPosition = Vector2.zero;
+            var face = Undo.AddComponent<Image>(faceRt.gameObject);
+            face.preserveAspect = true;
+            face.raycastTarget = false;
+
+            // Cụm chữ dự phòng nằm ĐÈ đúng chỗ ảnh, cho thẻ chưa có file ảnh.
+            var fb = Box(cardRt, "OfferTextFallback", 0, 0, 324, 540);
+            Place(fb, CreamCard(), "Bg");
+            var ink = Hex("#7A5A33");
+            var fbName = FText(fb, "FallbackNameText", 16, 40, 292, 80, 30f, true, ink, TextAlignmentOptions.Center, null, "");
+            var fbDesc = FText(fb, "FallbackDescText", 16, 140, 292, 320, 22f, false, ink, TextAlignmentOptions.Top, null, "");
+
+            var buy = MakeButton(f, "OfferBuyButton", 670, 816, 280, 74, Kind.Orange, "MUA", 32f, out var buyLabel);
+            var skip = MakeButton(f, "OfferSkipButton", 970, 816, 280, 74, Kind.Gray, "BỎ QUA", 32f, out _);
+
+            p.gameObject.SetActive(false);
+
+            var view = Undo.AddComponent<CardOfferPrompt>(canvas.gameObject);
+            var so = new SerializedObject(view);
+            so.FindProperty("panel").objectReferenceValue = p.gameObject;
+            so.FindProperty("titleText").objectReferenceValue = title;
+            so.FindProperty("cardFaceImage").objectReferenceValue = face;
+            so.FindProperty("textFallbackRoot").objectReferenceValue = fb.gameObject;
+            so.FindProperty("fallbackNameText").objectReferenceValue = fbName;
+            so.FindProperty("fallbackDescText").objectReferenceValue = fbDesc;
+            so.FindProperty("buyButton").objectReferenceValue = buy;
+            so.FindProperty("buyButtonText").objectReferenceValue = buyLabel;
+            so.FindProperty("skipButton").objectReferenceValue = skip;
+            so.FindProperty("auctionBar").objectReferenceValue = auctionBar;
+            so.FindProperty("humanSeconds").floatValue = 12f;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return view;
+        }
+
+        // ============================================================
+        //  CHỌN ĐỐI THỦ (Gameplay_TargetOpponent)
+        // ============================================================
+
+        private static TargetSelectionUI BuildTargetPanel(RectTransform canvas)
+        {
+            var p = Full(canvas, "TargetPanel");
+            Dim(p, "Dimmer", DimColor);
+            var f = CenterFrame(p);
+
+            var title = FText(f, "TargetTitle", 360, 310, 1200, 90, 64f, true, Gold, TextAlignmentOptions.Center, NavyOutline, "");
+            var prompt = FText(f, "TargetPrompt", 360, 398, 1200, 56, 36f, false, Color.white, TextAlignmentOptions.Center, NavyOutline, "");
+
+            // Tối đa 3 đối thủ, thẻ 280×224 cách nhau 24, căn giữa hàng (thẻ ẩn thì hàng tự co).
+            var row = Box(f, "OptionRow", 360, 476, 1200, 224);
+            var hl = Undo.AddComponent<HorizontalLayoutGroup>(row.gameObject);
+            hl.spacing = 24; hl.childAlignment = TextAnchor.UpperCenter;
+            hl.childControlWidth = false; hl.childControlHeight = false;
+            hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
+
+            var buttons = new List<Object>();
+            var names = new List<Object>();
+            var subs = new List<Object>();
+            var avBgs = new List<Object>();
+            var avs = new List<Object>();
+            for (int i = 0; i < 3; i++)
+            {
+                var b = MakeButton(row, $"Option_{i + 1}", 0, 0, 280, 224, Kind.Blue, "", 94f, out var hidden, 44f);
+                hidden.gameObject.SetActive(false);   // Figma: Label của nút ẩn, dùng chữ riêng bên dưới
+                var brt = (RectTransform)b.transform;
+                var av = Box(brt, "Avatar", 92, 14, 96, 96);
+                var fill = Place(av, AvatarFill(), "Fill");
+                var face = IconImage(av, "Portrait", 4, 4, 88, 88, null);
+                Place(av, AvatarRing(), "Ring");
+                var nm = FText(brt, "Name", 6, 108, 268, 50, 32f, true, Color.white, TextAlignmentOptions.Center, NavyOutline, "");
+                var sub = FText(brt, "Sub", 6, 152, 268, 44, 24f, false, Color.white, TextAlignmentOptions.Center, NavyOutline, "");
+                buttons.Add(b); names.Add(nm); subs.Add(sub); avBgs.Add(fill); avs.Add(face);
+            }
+
+            p.gameObject.SetActive(false);
+
+            var view = Undo.AddComponent<TargetSelectionUI>(canvas.gameObject);
+            var so = new SerializedObject(view);
+            so.FindProperty("panel").objectReferenceValue = p.gameObject;
+            so.FindProperty("titleText").objectReferenceValue = title;
+            so.FindProperty("promptText").objectReferenceValue = prompt;
+            FillList(so.FindProperty("optionButtons"), buttons);
+            FillList(so.FindProperty("optionLabels"), names);
+            FillList(so.FindProperty("optionSubLabels"), subs);
+            FillList(so.FindProperty("optionAvatarBgs"), avBgs);
+            FillList(so.FindProperty("optionAvatars"), avs);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return view;
+        }
+
+        // ============================================================
+        //  CHỌN BẢO VẬT TRÊN KHAY (Gameplay_TargetRelic)
+        // ============================================================
+
+        private static TraySelectView BuildTraySelect(RectTransform canvas)
+        {
+            var p = Full(canvas, "TraySelectPanel");
+            var mask = BuildHoleMask(p, Hex("#0A1430", 0.66f), 24f,
+                                     Bake("TrayFrame", 140f, 127f, Slice.Full,
+                                          RR(0, 0, 140, 127, 30, null, Solid("#FFD45E"), 5, Align.Inside, Drop("#FFD45E", 1f, 0, 0, 18, 2))));
+
+            var pick = Bake("TilePick", 62f, 48f, Slice.None,
+                            RR(0, 0, 62, 48, 9, V("#FFE27A", "#F7A81E"), Solid("#FFF6CF"), 3, Align.Inside, Drop("#FFD45E", 1f, 0, 0, 20, 3)));
+            // Huỷ giao dịch: cùng kiểu ô, tông đỏ để khỏi lẫn với "nhận".
+            var destroy = Bake("TileDestroy", 62f, 48f, Slice.None,
+                               RR(0, 0, 62, 48, 9, V("#FF9A8A", "#E5393F"), Solid("#FFE0DC"), 3, Align.Inside, Drop("#FF5A5F", 1f, 0, 0, 20, 3)));
+
+            var badges = new List<Object>();
+            for (int i = 0; i < 6; i++)
+            {
+                var b = Anchored(p, $"Relic_{i + 1}", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(76f, 104f));
+                var hit = Undo.AddComponent<Image>(b.gameObject);
+                hit.color = new Color(0f, 0f, 0f, 0f);   // vùng bấm trong suốt
+                var btn = Undo.AddComponent<Button>(b.gameObject);
+                btn.targetGraphic = hit;
+                var tile = Anchored(b, "Tile", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(62f, 48f));
+                Place(tile, pick, "Bg");
+                var num = FText(b, "Number", 0, 0, 62, 48, 30f, true, Color.white, TextAlignmentOptions.Center, NavyOutline, $"{i + 1}");
+                var nrt = num.rectTransform;
+                nrt.anchorMin = nrt.anchorMax = nrt.pivot = new Vector2(0.5f, 0f);
+                nrt.anchoredPosition = Vector2.zero;
+                badges.Add(btn);
+            }
+
+            // Gợi ý dưới khay (Figma Gợi ý 620×56, cách đáy 134).
+            var hint = Anchored(p, "Hint", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 134f), new Vector2(620f, 56f));
+            Place(hint, Pill("HintPill56", 56f, "#14203E", 0.85f, "#8FD3FF", 1f, 2f), "Bg");
+            var hintT = FText(hint, "Text", 0, 0, 620, 56, 30f, false, Color.white, TextAlignmentOptions.Center, NavyOutline, "");
+
+            p.gameObject.SetActive(false);
+
+            var view = Undo.AddComponent<TraySelectView>(canvas.gameObject);
+            var so = new SerializedObject(view);
+            so.FindProperty("panel").objectReferenceValue = p.gameObject;
+            so.FindProperty("mask").objectReferenceValue = mask;
+            so.FindProperty("hintText").objectReferenceValue = hintT;
+            FillList(so.FindProperty("badges"), badges);
+            so.FindProperty("pickTile").objectReferenceValue = pick.sprite;
+            so.FindProperty("destroyTile").objectReferenceValue = destroy.sprite;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return view;
+        }
+
+        /// <summary>
+        /// Nền tối khoét sáng: 4 tấm bao + 4 mảnh góc bo + khung sáng. Mọi mảnh neo giữa <paramref name="p"/>
+        /// (cùng hệ toạ độ với canvas), HoleMask đặt bằng toạ độ. Dùng chung cho lớp phủ Hướng dẫn (TutorialBuilder).
+        /// </summary>
+        internal static HoleMask BuildHoleMask(RectTransform p, Color dim, float radius, Baked frameSkin)
+        {
+            var mask = Undo.AddComponent<HoleMask>(p.gameObject);
+            var dims = new List<Object>();
+            foreach (var n in new[] { "DimTop", "DimBottom", "DimLeft", "DimRight" })
+            {
+                var img = Flat(p, n, 0, 0, 0, 0, dim, raycast: true);
+                Center(img.rectTransform);
+                dims.Add(img.rectTransform);
+            }
+            var cornerSkin = BakeHoleCorner($"HoleCorner_{radius}", radius);
+            var corners = new List<Object>();
+            foreach (var n in new[] { "CornerTL", "CornerTR", "CornerBR", "CornerBL" })
+            {
+                var img = Flat(p, n, 0, 0, 0, 0, dim, raycast: true);
+                img.sprite = cornerSkin.sprite;
+                Center(img.rectTransform);
+                img.gameObject.SetActive(false);
+                corners.Add(img.rectTransform);
+            }
+            Image frame = null;
+            if (frameSkin != null)
+            {
+                frame = Flat(p, "HoleFrame", 0, 0, 0, 0, Color.white);
+                Apply(frame, frameSkin);
+                Center(frame.rectTransform);
+                frame.gameObject.SetActive(false);
+            }
+
+            var so = new SerializedObject(mask);
+            so.FindProperty("canvasRect").objectReferenceValue = p;
+            FillList(so.FindProperty("dims"), dims);
+            FillList(so.FindProperty("corners"), corners);
+            so.FindProperty("frame").objectReferenceValue = frame;
+            so.FindProperty("radius").floatValue = radius;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return mask;
+        }
+
+        // ============================================================
+        //  MÀN THẮNG (Gameplay_Victory)
+        // ============================================================
+
+        private static VictoryPodiumView BuildVictory(RectTransform canvas)
+        {
+            var p = Full(canvas, "VictoryPanel");
+            // Canvas riêng, sort 650: phủ lên cả nút cài đặt (InGameMenu, 600) — ở màn kết quả nút nằm dưới lớp phủ.
+            var c = Undo.AddComponent<Canvas>(p.gameObject);
+            c.overrideSorting = true;
+            c.sortingOrder = 650;
+            Undo.AddComponent<GraphicRaycaster>(p.gameObject);
+
+            var overlay = Dim(p, "Overlay", Color.white);
+            Apply(overlay, BakeVGradient("VictoryOverlay", Alpha(V("#0D1834", 0f, "#1A2C57", 0.6f, "#0D1834", 1f), 0.97f)));
+            overlay.type = Image.Type.Simple;
+
+            var f = CenterFrame(p);
+            var light = Box(f, "StageLight", 125, -285, 1300, 1200);
+            var lightImg = Undo.AddComponent<Image>(light.gameObject);
+            Apply(lightImg, BakeRadial("RadialGlow"));
+            lightImg.color = Hex("#FFD173", 0.42f);
+            lightImg.raycastTarget = false;
+            var confetti = IconImage(f, "Confetti", 60, -360, 1800, 1800, Icon("FX_Confetti.png", 1024));
+            confetti.color = new Color(1f, 1f, 1f, 0.22f);
+
+            // Ảnh cảnh bục 3D (camera bục vẽ vào RenderTexture), phủ kín màn hình.
+            var podiumRt = Box(p, "Podium3D", 0, 0, W, H);
+            StretchInside(podiumRt, 0f, 0f);
+            var podium = Undo.AddComponent<RawImage>(podiumRt.gameObject);
+            podium.raycastTarget = false;
+
+            // Số hạng: gradient vàng, viền nâu đậm; cỡ theo bục (Figma 140 / 115 / 105 / 82,5).
+            float[] rankSize = { 140f, 115f, 105f, 82.5f };
+            var ranks = new List<Object>();
+            for (int r = 0; r < 4; r++)
+            {
+                var t = FText(p, $"Rank_{r + 1}", 0, 0, 337.5f, rankSize[r] * 1.25f, rankSize[r], true, Color.white,
+                              TextAlignmentOptions.Center, BrownOutline, $"{r + 1}");
+                t.rectTransform.anchorMin = t.rectTransform.anchorMax = t.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                t.enableVertexGradient = true;
+                t.colorGradient = new VertexGradient(Hex("#FFF0A8"), Hex("#FFF0A8"), Hex("#E9A91E"), Hex("#E9A91E"));
+                ranks.Add(t.rectTransform);
+            }
+
+            // Bảng tên theo màu ghế, viền vàng nhạt (Figma "Biển tên" 312,5×52,5).
+            var plateSkins = new List<Object>();
+            for (int s = 0; s < 4; s++) plateSkins.Add(NamePlate(s).sprite);
+            var plates = new List<Object>();
+            for (int r = 0; r < 4; r++)
+            {
+                var pl = Box(p, $"NamePlate_{r + 1}", 0, 0, 312.5f, 52.5f);
+                pl.anchorMin = pl.anchorMax = new Vector2(0.5f, 0.5f);
+                pl.pivot = new Vector2(0.5f, 0.5f);
+                var img = Undo.AddComponent<Image>(pl.gameObject);
+                Apply(img, NamePlate(0));
+                img.raycastTarget = false;
+                FText(pl, "Name", 5, 0, 302.5f, 52.5f, 31.25f, true, Color.white, TextAlignmentOptions.Center, NavyOutline, "");
+                plates.Add(pl);
+            }
+
+            var hint = Anchored(p, "Hint", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 94f), new Vector2(500f, 56f));
+            Place(hint, Pill("HintPill56Dark", 56f, "#14203E", 0.72f), "Bg");
+            FText(hint, "Text", 0, 0, 500, 56, 30f, false, Color.white, TextAlignmentOptions.Center, NavyOutline, "Bấm để trở về màn hình chính");
+
+            // Chạm bất kỳ đâu: về màn hình chính.
+            var tap = Dim(p, "TapAnywhere", new Color(0f, 0f, 0f, 0f));
+            var tapBtn = Undo.AddComponent<Button>(tap.gameObject);
+            tapBtn.targetGraphic = tap;
+            tapBtn.transition = Selectable.Transition.None;
+
+            p.gameObject.SetActive(false);
+
+            var view = Undo.AddComponent<VictoryPodiumView>(canvas.gameObject);
+            var so = new SerializedObject(view);
+            so.FindProperty("panel").objectReferenceValue = p.gameObject;
+            so.FindProperty("podiumImage").objectReferenceValue = podium;
+            so.FindProperty("tapAnywhere").objectReferenceValue = tapBtn;
+            FillList(so.FindProperty("rankLabels"), ranks);
+            FillList(so.FindProperty("namePlates"), plates);
+            FillList(so.FindProperty("plateBySeat"), plateSkins);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return view;
+        }
+
+        private static readonly string[][] PlateGrad =
+        {
+            new[] { "#F27377", "#E5484D", "#B92C32" },
+            new[] { "#6CB0EE", "#3E8EDE", "#2463AE" },
+            new[] { "#74D485", "#46B85A", "#2B8A40" },
+            new[] { "#FADC6E", "#F2C230", "#C8950E" },
+        };
+
+        private static Baked NamePlate(int seat) =>
+            Bake($"NamePlate_Seat{seat}", 312.5f, 52.5f, Slice.Horizontal,
+                 RR(0, 0, 312.5f, 52.5f, 26.25f, V(PlateGrad[seat][0], 0f, PlateGrad[seat][1], 0.45f, PlateGrad[seat][2], 1f),
+                    Solid("#FFD27A"), 3.13f, Align.Inside, Inner("#FFFFFF", 0.3f, 0, 2.5f, 2.5f)));
+
+        // ============================================================
+        //  KÉO THẢ TabletopUIManager
+        // ============================================================
+
+        private static void WireManagers(RectTransform canvas, List<PlayerSlotUI> slots, RectTransform feed,
+                                         List<RectTransform> pills, AuctionRefs a)
+        {
+            var mgr = canvas.GetComponent<TabletopUIManager>();
+            if (mgr == null) mgr = Undo.AddComponent<TabletopUIManager>(canvas.gameObject);
+
+            var so = new SerializedObject(mgr);
+            so.FindProperty("announcementRoot").objectReferenceValue = feed;
+            FillList(so.FindProperty("announcementPills"), pills.ConvertAll(x => (Object)x));
+            so.FindProperty("auctionPanel").objectReferenceValue = a.panel;
+            so.FindProperty("bidInfoPill").objectReferenceValue = a.infoPill;
+            so.FindProperty("currentBidText").objectReferenceValue = a.curBid;
+            so.FindProperty("highestBidderText").objectReferenceValue = a.highest;
+            so.FindProperty("currentTurnBidderText").objectReferenceValue = a.turn;
+            so.FindProperty("bidButton").objectReferenceValue = a.bid;
+            so.FindProperty("passButton").objectReferenceValue = a.pass;
+            so.FindProperty("bidButtonText").objectReferenceValue = a.bidLabel;
+            so.FindProperty("passButtonText").objectReferenceValue = a.passLabel;
+            so.FindProperty("bidControls").objectReferenceValue = a.controls;
+            so.FindProperty("bidSlider").objectReferenceValue = a.slider;
+            so.FindProperty("bidSliderValueText").objectReferenceValue = a.sliderValue;
+            so.FindProperty("bidSliderLockedZone").objectReferenceValue = a.lockedZone;
+            so.FindProperty("bidSliderFill").objectReferenceValue = a.fill;
+            // Nhóm Card Center Area PHẢI để trống — thẻ bài do Card3DView lo, kéo vào là đá nhau.
+            FillList(so.FindProperty("playerSlots"), slots.ConvertAll(x => (Object)x));
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         // ============================================================
@@ -872,8 +956,14 @@ namespace Coinpybara.EditorTools
 
             var so = new SerializedObject(view);
             so.FindProperty("diceCube").objectReferenceValue = cube.gameObject;
+            // Sân khung đá: ném từ độ cao 4 thì xúc xắc ở hai góc gần đâm vào cột đá (bake 1/30 và 0/30 cú).
+            // Từ độ cao 6 thì đủ cả 4 góc (thống kê PhysX 04/11/2026); user chọn cách này thay vì dời chỗ đáp.
+            // Đồng xu tung vòng lên cao nên vẫn để 4 (GameFxBuilder).
+            so.FindProperty("startHeight").floatValue = DiceStartHeight;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
+
+        private const float DiceStartHeight = 6f;
 
         // ============================================================
         //  NHỊP ĐỘ VÁN ĐẤU
@@ -928,23 +1018,15 @@ namespace Coinpybara.EditorTools
         //  FONT TIẾNG VIỆT
         // ============================================================
 
-        private static TMP_FontAsset _font;
-
         /// <summary>
         /// Font asset stock của TMP (LiberationSans SDF) chỉ nướng sẵn ASCII — mọi dấu tiếng Việt
-        /// sẽ ra ô vuông. Ở đây tạo một font asset chế độ **Dynamic**: TMP tự nạp glyph từ file
-        /// .ttf gốc khi gặp ký tự mới, nên đủ dấu mà không phải nướng lại atlas bằng tay.
+        /// sẽ ra ô vuông. Chưa có font của dự án thì tạo một font asset chế độ **Dynamic** từ file
+        /// .ttf trong Assets/Fonts. Font Baloo 2 thật do Công cụ lẻ ▸ Đặt font chữ lắp vào.
         /// </summary>
-        private static TMP_FontAsset EnsureFont()
+        private static void EnsureFont()
         {
-            if (_font != null) return _font;
+            if (AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(UIKit.FontPath) != null) return;
 
-            const string outPath = "Assets/Fonts/Coinpybara SDF.asset";
-            _font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(outPath);
-            if (_font != null) return _font;
-
-            // Ưu tiên font người dùng tự bỏ vào Assets/Fonts/ (Be Vietnam Pro, Baloo 2…),
-            // không có thì dùng LiberationSans của TMP.
             Font src = null;
             foreach (var guid in AssetDatabase.FindAssets("t:Font", new[] { "Assets/Fonts" }))
             {
@@ -952,35 +1034,31 @@ namespace Coinpybara.EditorTools
                 if (src != null) break;
             }
             if (src == null)
-                src = AssetDatabase.LoadAssetAtPath<Font>("Assets/TextMesh Pro/Fonts/LiberationSans.ttf");
-
-            if (src == null)
             {
-                Debug.LogWarning("[CanvasBuilder] Không tìm thấy file font nào — dùng font mặc định của TMP. " +
-                                 "Dấu tiếng Việt có thể ra ô vuông.");
-                return null;
+                Debug.LogWarning("[CanvasBuilder] Không tìm thấy file font nào trong Assets/Fonts — dấu tiếng Việt có thể ra ô vuông.");
+                return;
             }
 
-            System.IO.Directory.CreateDirectory("Assets/Fonts");
-            _font = TMP_FontAsset.CreateFontAsset(src);
-            _font.name = "Coinpybara SDF";
-            AssetDatabase.CreateAsset(_font, outPath);
-            if (_font.atlasTextures != null && _font.atlasTextures.Length > 0)
+            var font = TMP_FontAsset.CreateFontAsset(src);
+            font.name = "Coinpybara SDF";
+            AssetDatabase.CreateAsset(font, UIKit.FontPath);
+            if (font.atlasTextures != null && font.atlasTextures.Length > 0)
             {
-                _font.atlasTextures[0].name = "Atlas";
-                AssetDatabase.AddObjectToAsset(_font.atlasTextures[0], _font);
+                font.atlasTextures[0].name = "Atlas";
+                AssetDatabase.AddObjectToAsset(font.atlasTextures[0], font);
             }
-            if (_font.material != null)
+            if (font.material != null)
             {
-                _font.material.name = "Coinpybara SDF Material";
-                AssetDatabase.AddObjectToAsset(_font.material, _font);
+                font.material.name = "Coinpybara SDF Material";
+                AssetDatabase.AddObjectToAsset(font.material, font);
             }
             AssetDatabase.SaveAssets();
-
-            Debug.Log($"[CanvasBuilder] Đã tạo font động <b>{outPath}</b> từ <b>{src.name}</b>. " +
-                      "Nếu dấu tiếng Việt vẫn lỗi, bỏ một file .ttf có đủ dấu vào Assets/Fonts/ rồi xoá file này và chạy lại.");
-            return _font;
+            Debug.Log($"[CanvasBuilder] Đã tạo font động <b>{UIKit.FontPath}</b> từ <b>{src.name}</b>.");
         }
+
+        // ============================================================
+        //  TIỆN ÍCH
+        // ============================================================
 
         private static void FillList(SerializedProperty list, List<Object> values)
         {
@@ -992,72 +1070,94 @@ namespace Coinpybara.EditorTools
 
         private static Color Fade(Color c, float a) { c.a = a; return c; }
 
-        /// <summary>
-        /// Viền đen cho chữ nằm THẲNG trên cảnh 3D (không có hộp nền phía sau).
-        /// Mặt sân và gờ đều sáng màu nên chữ không viền là chìm nghỉm.
-        /// </summary>
-        private static void Outline(TextMeshProUGUI t, float width = 0.22f)
+        /// <summary>RectTransform neo theo anchor/pivot cho trước (bảng góc, dải đáy...).</summary>
+        private static RectTransform Anchored(RectTransform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
         {
-            t.outlineWidth = width;
-            t.outlineColor = Color.black;
-        }
-
-        private static RectTransform MakeFullScreen(RectTransform parent, string name)
-        {
-            var rt = MakeRect(parent, name, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
-                              Vector2.zero, Vector2.zero);
-            rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            var rt = Box(parent, name, 0, 0, size.x, size.y);
+            rt.anchorMin = rt.anchorMax = anchor;
+            rt.pivot = pivot;
+            rt.anchoredPosition = pos;
             return rt;
         }
 
-        private static RectTransform MakeRect(RectTransform parent, string name, Vector2 aMin, Vector2 aMax,
-                                              Vector2 pivot, Vector2 pos, Vector2 size)
+        /// <summary>Kín cha.</summary>
+        private static RectTransform Full(RectTransform parent, string name)
         {
-            var g = new GameObject(name, typeof(RectTransform));
-            Undo.RegisterCreatedObjectUndo(g, "Tạo " + name);
-            var rt = (RectTransform)g.transform;
-            rt.SetParent(parent, false);
-            rt.anchorMin = aMin; rt.anchorMax = aMax; rt.pivot = pivot;
-            rt.anchoredPosition = pos; rt.sizeDelta = size;
-            rt.localScale = Vector3.one;
+            var rt = Box(parent, name, 0, 0, 0, 0);
+            StretchInside(rt, 0f, 0f);
             return rt;
         }
 
-        // Overload tiện tay: nhận thẳng Image làm cha thay vì phải .rectTransform mỗi lần.
-        private static Image MakeImage(Image parent, string name, Vector2 anchor, Vector2 pos,
-                                       Vector2 size, Color color)
-            => MakeImage(parent.rectTransform, name, anchor, pos, size, color);
-
-        private static TextMeshProUGUI MakeText(Image parent, string name, Vector2 anchor, Vector2 pos,
-                                                Vector2 size, float fontSize, FontStyles style,
-                                                Color color, TextAlignmentOptions align)
-            => MakeText(parent.rectTransform, name, anchor, pos, size, fontSize, style, color, align);
-
-        private static Image MakeImage(RectTransform parent, string name, Vector2 anchor, Vector2 pos,
-                                       Vector2 size, Color color)
+        /// <summary>Khung 1920×1080 giữa màn hình — con đặt thẳng bằng toạ độ frame Figma.</summary>
+        private static RectTransform CenterFrame(RectTransform parent)
         {
-            var rt = MakeRect(parent, name, anchor, anchor, new Vector2(0.5f, 0.5f), pos, size);
-            var img = Undo.AddComponent<Image>(rt.gameObject);
-            img.color = color;
-            return img;
+            var rt = Box(parent, "Frame", 0, 0, W, H);
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            return rt;
         }
 
-        private static TextMeshProUGUI MakeText(RectTransform parent, string name, Vector2 anchor, Vector2 pos,
-                                                Vector2 size, float fontSize, FontStyles style,
-                                                Color color, TextAlignmentOptions align, Vector2? pivot = null)
+        /// <summary>Con kín cha, nới ra (âm) hoặc thụt vào (dương) <paramref name="inset"/> mỗi phía.</summary>
+        private static RectTransform Inset(RectTransform parent, string name, float inset)
         {
-            var rt = MakeRect(parent, name, anchor, anchor, pivot ?? new Vector2(0.5f, 0.5f), pos, size);
-            var t = Undo.AddComponent<TextMeshProUGUI>(rt.gameObject);
-            var f = EnsureFont();
-            if (f != null) t.font = f;
-            t.fontSize = fontSize;
-            t.fontStyle = style;
-            t.color = color;
-            t.alignment = align;
-            t.enableWordWrapping = true;
-            t.raycastTarget = false;
-            t.text = name;
-            return t;
+            var rt = Box(parent, name, 0, 0, 0, 0);
+            StretchInside(rt, inset, inset);
+            return rt;
+        }
+
+        private static void StretchInside(RectTransform rt, float padX, float padY)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.offsetMin = new Vector2(padX, padY);
+            rt.offsetMax = new Vector2(-padX, -padY);
+        }
+
+        /// <summary>Neo giữa cha, pivot góc dưới-trái — HoleMask đặt bằng toạ độ.</summary>
+        private static void Center(RectTransform rt)
+        {
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = Vector2.zero;
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = Vector2.zero;
+        }
+
+        private static PerimeterBar Bar(RectTransform parent, string name, float radius, float inset, float line, float glow,
+                                        Color color, Color glowColor)
+        {
+            var rt = Inset(parent, name, 0f);
+            var b = Undo.AddComponent<PerimeterBar>(rt.gameObject);
+            b.Configure(radius, inset, line, glow);
+            b.color = color;
+            b.GlowColor = glowColor;
+            b.raycastTarget = false;
+            return b;
+        }
+
+        /// <summary>Hàng ngang co theo nội dung (chip xu, nhãn trạng thái): đệm trái/phải, khoảng cách, căn giữa dọc.</summary>
+        private static void Row(RectTransform rt, int padLeft, int padRight, float spacing)
+        {
+            var hl = Undo.AddComponent<HorizontalLayoutGroup>(rt.gameObject);
+            hl.padding = new RectOffset(padLeft, padRight, 0, 0);
+            hl.spacing = spacing;
+            hl.childAlignment = TextAnchor.MiddleLeft;
+            hl.childControlWidth = true;
+            hl.childControlHeight = false;
+            hl.childForceExpandWidth = false;
+            hl.childForceExpandHeight = false;
+            var fit = Undo.AddComponent<ContentSizeFitter>(rt.gameObject);
+            fit.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fit.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+        }
+
+        private static void IgnoreLayout(GameObject g) => Undo.AddComponent<LayoutElement>(g).ignoreLayout = true;
+
+        private static void Fixed(GameObject g, float w, float h)
+        {
+            var le = Undo.AddComponent<LayoutElement>(g);
+            le.minWidth = le.preferredWidth = w;
+            le.minHeight = le.preferredHeight = h;
         }
     }
 }

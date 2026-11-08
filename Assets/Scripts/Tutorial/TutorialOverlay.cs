@@ -3,17 +3,20 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Coinpybara.UI;
 
 namespace Coinpybara.Tutorial
 {
     /// <summary>
-    /// Lớp phủ của chế độ Hướng dẫn: nền tối khoét sáng, bàn tay chỉ, bong bóng lời thoại,
-    /// popup thông báo và bảng kết quả. Là một Canvas riêng, sort order cao, nằm trên mọi UI khác.
+    /// Lớp phủ của chế độ Hướng dẫn (Figma Tutorial_Step / StepNext / Popup / Result_Win / Result_Lose):
+    /// nền tối khoét sáng bo góc + khung nhấp nháy (HoleMask), bong bóng lời thoại có mascot, popup thông báo
+    /// và bảng kết quả. Không còn bàn tay chỉ (HANDOFF 04/11/2026).
     ///
-    /// Nền tối KHÔNG phải một tấm có lỗ — uGUI không khoét lỗ được nếu không viết shader.
-    /// Thay vào đó là 4 tấm bao quanh ô trống. Cả 4 đều chặn click, nên đang chờ thao tác thì
-    /// chỉ chỗ được chỉ là bấm được — kể cả khi chỗ đó là vật 3D (lá bài), vì ô trống không có
-    /// UI nào đè lên nên CardZoomView vẫn bắn tia trúng thẻ như bình thường.
+    /// Nền tối chặn mọi chạm trừ ô sáng, nên đang chờ thao tác thì chỉ chỗ được chỉ là bấm được — kể cả khi chỗ
+    /// đó là vật 3D (lá bài), vì ô trống không có UI nào đè lên nên CardZoomView vẫn bắn tia trúng thẻ.
+    ///
+    /// Canvas sort 500 (trên mọi UI ván đấu, dưới nút cài đặt 600). Popup và bảng kết quả có Canvas riêng
+    /// sort 650 nên phủ lên cả nút cài đặt — Figma: ở các màn này nút nằm dưới lớp phủ.
     ///
     /// Prefab dựng bằng menu Coinpybara ▸ Dựng dữ liệu Hướng dẫn — đừng kéo thả tay.
     /// </summary>
@@ -24,19 +27,16 @@ namespace Coinpybara.Tutorial
 
         [Header("Huong dan tung buoc")]
         [SerializeField] private GameObject coachRoot;
-        [SerializeField] private RectTransform dimTop;
-        [SerializeField] private RectTransform dimBottom;
-        [SerializeField] private RectTransform dimLeft;
-        [SerializeField] private RectTransform dimRight;
+        [SerializeField] private HoleMask mask;
         [Tooltip("Tam trong suot phu len o trong — bat khi buoc chi can bam Tiep, de khong bam nham xuong duoi")]
         [SerializeField] private Image holeBlocker;
-        [SerializeField] private Image holeFrame;
-        [SerializeField] private RectTransform hand;
 
         [Header("Bong bong loi thoai")]
         [SerializeField] private RectTransform bubble;
         [SerializeField] private TextMeshProUGUI headerText;
         [SerializeField] private TextMeshProUGUI bodyText;
+        [Tooltip("O nhac khi lam sai (nen hong, icon canh bao, chu do) — an khi khong co loi nhac")]
+        [SerializeField] private GameObject hintRoot;
         [SerializeField] private TextMeshProUGUI hintText;
         [SerializeField] private Button nextButton;
 
@@ -53,7 +53,20 @@ namespace Coinpybara.Tutorial
         [SerializeField] private RectTransform resultBox;
         [SerializeField] private TextMeshProUGUI resultTitle;
         [SerializeField] private TextMeshProUGUI resultSubtitle;
-        [SerializeField] private TextMeshProUGUI resultReward;
+        [Tooltip("Thang: confetti + huy chuong. Thua: mascot.")]
+        [SerializeField] private GameObject resultWinDeco;
+        [SerializeField] private GameObject resultLoseDeco;
+        [Tooltip("O thuong / ghi chu — an neu khong co gi")]
+        [SerializeField] private GameObject resultRewardBox;
+        [Tooltip("Dong +N Quyt co icon qua quyt")]
+        [SerializeField] private GameObject resultQuytRow;
+        [SerializeField] private TextMeshProUGUI resultQuytText;
+        [Tooltip("Dong nho duoi: Mo khoa ...")]
+        [SerializeField] private TextMeshProUGUI resultUnlockText;
+        [Tooltip("Ghi chu lon (thua: Lan thu thu 2.)")]
+        [SerializeField] private TextMeshProUGUI resultNote;
+        [SerializeField] private Color winTitleColor = new Color32(0xFF, 0xD4, 0x5E, 255);
+        [SerializeField] private Color loseTitleColor = new Color32(0xBF, 0xE6, 0xFF, 255);
         [SerializeField] private Button resultPrimary;
         [SerializeField] private TextMeshProUGUI resultPrimaryLabel;
         [SerializeField] private Button resultSecondary;
@@ -62,9 +75,8 @@ namespace Coinpybara.Tutorial
         [Header("Nhip")]
         [Tooltip("Khoang dem quanh doi tuong duoc khoet sang (pixel canvas)")]
         [SerializeField] private float holePadding = 14f;
-        [Tooltip("Ban tay nhun len xuong bao nhieu pixel")]
-        [SerializeField] private float handBob = 14f;
-        [SerializeField] private float handBobSpeed = 5f;
+        [Tooltip("Bong bong cach o sang bao nhieu")]
+        [SerializeField] private float bubbleGap = 26f;
         [Tooltip("Loi nhac 'lam lai' hien bao lau")]
         [SerializeField] private float hintSeconds = 3f;
 
@@ -82,6 +94,7 @@ namespace Coinpybara.Tutorial
             if (coachRoot != null) coachRoot.SetActive(false);
             if (popupRoot != null) popupRoot.SetActive(false);
             if (resultRoot != null) resultRoot.SetActive(false);
+            if (hintRoot != null) hintRoot.SetActive(false);
 
             if (nextButton != null) nextButton.onClick.AddListener(() => nextClicked = true);
             if (popupButton != null) popupButton.onClick.AddListener(ClosePopup);
@@ -101,7 +114,7 @@ namespace Coinpybara.Tutorial
 
             if (headerText != null) headerText.text = header;
             if (bodyText != null) bodyText.text = text;
-            if (hintText != null) hintText.gameObject.SetActive(false);
+            if (hintRoot != null) hintRoot.SetActive(false);
             if (nextButton != null) nextButton.gameObject.SetActive(s.waitFor == TutorialWaitFor.NextButton);
 
             if (coachRoot != null) coachRoot.SetActive(true);
@@ -122,12 +135,12 @@ namespace Coinpybara.Tutorial
             return v;
         }
 
-        /// <summary>Người chơi làm sai: hiện lời nhắc đỏ và lắc bong bóng, bước vẫn giữ nguyên.</summary>
+        /// <summary>Người chơi làm sai: hiện ô nhắc đỏ và lắc bong bóng, bước vẫn giữ nguyên.</summary>
         public void FlashHint(string message)
         {
             if (hintText == null) return;
             hintText.text = message;
-            hintText.gameObject.SetActive(true);
+            if (hintRoot != null) hintRoot.SetActive(true);
             hintUntil = Time.unscaledTime + hintSeconds;
 
             if (bubble != null && isActiveAndEnabled)
@@ -155,19 +168,19 @@ namespace Coinpybara.Tutorial
 
         private void LateUpdate()
         {
-            if (hintText != null && hintText.gameObject.activeSelf && Time.unscaledTime > hintUntil)
-                hintText.gameObject.SetActive(false);
+            if (hintRoot != null && hintRoot.activeSelf && Time.unscaledTime > hintUntil)
+                hintRoot.SetActive(false);
 
             if (IsCoachVisible) Layout();
         }
 
         /// <summary>
-        /// Xếp lại nền tối, ô sáng, bàn tay và bong bóng theo vị trí đối tượng. Chạy mỗi frame
-        /// vì capybara đi lại, lá bài bay, và cửa sổ có thể đổi cỡ.
+        /// Xếp lại nền tối, ô sáng và bong bóng theo vị trí đối tượng. Chạy mỗi frame vì capybara đi lại,
+        /// lá bài bay, và cửa sổ có thể đổi cỡ.
         /// </summary>
         private void Layout()
         {
-            if (step == null || canvasRect == null) return;
+            if (step == null || canvasRect == null || mask == null) return;
 
             Rect c = canvasRect.rect;
             bool waitingNext = step.waitFor == TutorialWaitFor.NextButton;
@@ -175,25 +188,12 @@ namespace Coinpybara.Tutorial
 
             if (hasHole)
             {
-                Rect h = ScreenToCanvas(screen);
+                Rect h = mask.ScreenToCanvas(screen);
                 h.xMin = Mathf.Max(c.xMin, h.xMin - holePadding);
                 h.yMin = Mathf.Max(c.yMin, h.yMin - holePadding);
                 h.xMax = Mathf.Min(c.xMax, h.xMax + holePadding);
                 h.yMax = Mathf.Min(c.yMax, h.yMax + holePadding);
-
-                Place(dimBottom, c.xMin, c.yMin, c.xMax, h.yMin);
-                Place(dimTop,    c.xMin, h.yMax, c.xMax, c.yMax);
-                Place(dimLeft,   c.xMin, h.yMin, h.xMin, h.yMax);
-                Place(dimRight,  h.xMax, h.yMin, c.xMax, h.yMax);
-
-                if (holeFrame != null)
-                {
-                    holeFrame.gameObject.SetActive(true);
-                    Place(holeFrame.rectTransform, h.xMin - 6f, h.yMin - 6f, h.xMax + 6f, h.yMax + 6f);
-                    var col = holeFrame.color;
-                    col.a = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 4f);
-                    holeFrame.color = col;
-                }
+                mask.Show(h);
 
                 // Chỉ cần bấm Tiếp → chặn luôn ô sáng, kẻo bấm nhầm thẻ hay nút phía dưới.
                 if (holeBlocker != null)
@@ -202,21 +202,15 @@ namespace Coinpybara.Tutorial
                     Place(holeBlocker.rectTransform, h.xMin, h.yMin, h.xMax, h.yMax);
                 }
 
-                PlaceBubbleAndHand(c, h);
+                PlaceBubble(c, AvoidAuctionBar(h));
             }
             else
             {
                 // Không có gì để chỉ. Bước bấm Tiếp → tối cả màn cho người chơi tập trung đọc.
                 // Bước chờ chuyện gì đó xảy ra (bot suy nghĩ...) → không phủ tối, để còn xem ván đấu.
-                if (waitingNext) Place(dimTop, c.xMin, c.yMin, c.xMax, c.yMax);
-                else Place(dimTop, 0f, 0f, 0f, 0f);
-                Place(dimBottom, 0f, 0f, 0f, 0f);
-                Place(dimLeft, 0f, 0f, 0f, 0f);
-                Place(dimRight, 0f, 0f, 0f, 0f);
-
-                if (holeFrame != null) holeFrame.gameObject.SetActive(false);
+                if (waitingNext) mask.Cover();
+                else mask.Clear();
                 if (holeBlocker != null) holeBlocker.gameObject.SetActive(false);
-                if (hand != null) hand.gameObject.SetActive(false);
 
                 if (bubble != null)
                 {
@@ -226,48 +220,40 @@ namespace Coinpybara.Tutorial
             }
         }
 
-        private void PlaceBubbleAndHand(Rect c, Rect h)
+        /// <summary>
+        /// Ô sáng nằm trong thanh đấu giá (nút Đặt giá, thanh kéo...) thì bong bóng tránh CẢ thanh, để người chơi
+        /// vẫn thấy giá và thanh kéo khi làm theo lời nhắc (Figma Tutorial_Step: bong bóng nằm trên thanh).
+        /// </summary>
+        private Rect AvoidAuctionBar(Rect h)
         {
-            float bw = (bubble != null) ? bubble.rect.width : 0f;
-            float bh = (bubble != null) ? bubble.rect.height : 0f;
-            float handLen = (hand != null && step.showHandPointer) ? hand.rect.height + 10f : 0f;
+            var ui = TabletopUIManager.Instance;
+            var bar = (ui != null && ui.AuctionPanel != null && ui.AuctionPanel.activeInHierarchy)
+                ? ui.AuctionPanel.transform as RectTransform : null;
+            if (bar == null) return h;
 
-            // Bong bóng nằm về phía còn nhiều chỗ trống hơn; bàn tay kẹp giữa bong bóng và đối tượng.
-            float spaceBelow = h.yMin - c.yMin;
-            float spaceAbove = c.yMax - h.yMax;
-            bool below = spaceBelow >= spaceAbove;
+            var corners = new Vector3[4];
+            bar.GetWorldCorners(corners);
+            Vector2 a = RectTransformUtility.WorldToScreenPoint(null, corners[0]);
+            Vector2 b = RectTransformUtility.WorldToScreenPoint(null, corners[2]);
+            Rect barRect = mask.ScreenToCanvas(Rect.MinMaxRect(a.x, a.y, b.x, b.y));
+            if (!barRect.Overlaps(h)) return h;
+            return Rect.MinMaxRect(Mathf.Min(h.xMin, barRect.xMin), Mathf.Min(h.yMin, barRect.yMin),
+                                   Mathf.Max(h.xMax, barRect.xMax), Mathf.Max(h.yMax, barRect.yMax));
+        }
 
-            if (hand != null)
-            {
-                hand.gameObject.SetActive(step.showHandPointer);
-                if (step.showHandPointer)
-                {
-                    float bob = Mathf.Abs(Mathf.Sin(Time.unscaledTime * handBobSpeed)) * handBob;
-                    // Sprite bàn tay chỉ LÊN, pivot ở đầu ngón. Ở phía trên thì lật ngược lại.
-                    hand.localRotation = below ? Quaternion.identity : Quaternion.Euler(0f, 0f, 180f);
-                    hand.anchoredPosition = below
-                        ? new Vector2(h.center.x, h.yMin - 4f - bob)
-                        : new Vector2(h.center.x, h.yMax + 4f + bob);
-                }
-            }
-
+        private void PlaceBubble(Rect c, Rect h)
+        {
             if (bubble == null) return;
+            float bw = bubble.rect.width, bh = bubble.rect.height;
 
-            float y = below
-                ? h.yMin - handLen - 24f - bh * 0.5f
-                : h.yMax + handLen + 24f + bh * 0.5f;
+            // Bong bóng nằm về phía còn nhiều chỗ trống hơn.
+            bool below = (h.yMin - c.yMin) >= (c.yMax - h.yMax);
+            float y = below ? h.yMin - bubbleGap - bh * 0.5f : h.yMax + bubbleGap + bh * 0.5f;
             // Đối tượng to quá (cả sân đấu) thì không còn chỗ — đành đè lên mép trong, vẫn đọc được.
             y = Mathf.Clamp(y, c.yMin + bh * 0.5f + 16f, c.yMax - bh * 0.5f - 16f);
             float x = Mathf.Clamp(h.center.x, c.xMin + bw * 0.5f + 16f, c.xMax - bw * 0.5f - 16f);
 
             bubble.anchoredPosition = new Vector2(x + shakeOffset, y);
-        }
-
-        private Rect ScreenToCanvas(Rect screen)
-        {
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screen.min, null, out Vector2 a);
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screen.max, null, out Vector2 b);
-            return Rect.MinMaxRect(a.x, a.y, b.x, b.y);
         }
 
         /// <summary>Mọi mảnh đều neo giữa Canvas, pivot góc dưới-trái — đặt thẳng bằng toạ độ local.</summary>
@@ -284,11 +270,18 @@ namespace Coinpybara.Tutorial
 
         public bool IsPopupOpen => popupRoot != null && popupRoot.activeSelf;
 
+        /// <summary>
+        /// Popup đầu màn / "Khám phá hoàn tất!". Nội dung nhiều dòng thì dòng đầu (mục tiêu màn) tô vàng như Figma.
+        /// </summary>
         public void ShowPopup(string title, string body, string buttonLabel, Action onClose)
         {
             if (popupRoot == null) { onClose?.Invoke(); return; }
             if (popupTitle != null) popupTitle.text = title;
-            if (popupBody != null) popupBody.text = body;
+            if (popupBody != null)
+            {
+                int nl = string.IsNullOrEmpty(body) ? -1 : body.IndexOf('\n');
+                popupBody.text = nl > 0 ? $"<color=#FFD45E>{body.Substring(0, nl)}</color>{body.Substring(nl)}" : body;
+            }
             if (popupButtonLabel != null) popupButtonLabel.text = buttonLabel;
             popupAction = onClose;
             popupRoot.SetActive(true);
@@ -307,20 +300,52 @@ namespace Coinpybara.Tutorial
         //  BẢNG KẾT QUẢ
         // ============================================================
 
-        /// <summary>secondaryLabel để trống thì ẩn nút phụ.</summary>
-        public void ShowResult(string title, string subtitle, string reward,
+        /// <summary>
+        /// won: thắng thì confetti + huy chương, tiêu đề vàng; thua thì mascot, tiêu đề xanh nhạt.
+        /// reward: các dòng ngăn bởi \n. Thắng: dòng "+N Quýt" hiện to kèm icon quả quýt, các dòng còn lại
+        /// (Mở khoá …) hiện nhỏ bên dưới. Thua: cả ghi chú hiện to. Trống thì ẩn ô.
+        /// secondaryLabel để trống thì ẩn nút phụ.
+        /// </summary>
+        public void ShowResult(bool won, string title, string subtitle, string reward,
                                string primaryLabel, Action onPrimary,
                                string secondaryLabel, Action onSecondary)
         {
             HideCoach();
             if (resultRoot == null) return;
 
-            if (resultTitle != null) resultTitle.text = title;
-            if (resultSubtitle != null) resultSubtitle.text = subtitle;
-            if (resultReward != null)
+            if (resultTitle != null)
             {
-                resultReward.text = reward ?? string.Empty;
-                resultReward.gameObject.SetActive(!string.IsNullOrEmpty(reward));
+                resultTitle.text = title;
+                resultTitle.color = won ? winTitleColor : loseTitleColor;
+            }
+            if (resultSubtitle != null) resultSubtitle.text = subtitle;
+            if (resultWinDeco != null) resultWinDeco.SetActive(won);
+            if (resultLoseDeco != null) resultLoseDeco.SetActive(!won);
+
+            bool any = !string.IsNullOrEmpty(reward);
+            if (resultRewardBox != null) resultRewardBox.SetActive(any);
+            string quyt = null, rest = reward;
+            if (won && any)
+            {
+                int nl = reward.IndexOf('\n');
+                string first = nl >= 0 ? reward.Substring(0, nl) : reward;
+                if (first.StartsWith("+") && first.Contains("Quýt"))
+                {
+                    quyt = first;
+                    rest = nl >= 0 ? reward.Substring(nl + 1) : string.Empty;
+                }
+            }
+            if (resultQuytRow != null) resultQuytRow.SetActive(quyt != null);
+            if (resultQuytText != null) resultQuytText.text = quyt ?? string.Empty;
+            if (resultUnlockText != null)
+            {
+                resultUnlockText.gameObject.SetActive(won && !string.IsNullOrEmpty(rest));
+                resultUnlockText.text = won ? rest : string.Empty;
+            }
+            if (resultNote != null)
+            {
+                resultNote.gameObject.SetActive(!won && any);
+                resultNote.text = won ? string.Empty : reward;
             }
 
             primaryAction = onPrimary;
