@@ -93,6 +93,16 @@ namespace Coinpybara.EditorTools
             Bake(name, radius * 2f + 12f, radius * 2f + 12f, Slice.Full,
                  RR(0, 0, radius * 2f + 12f, radius * 2f + 12f, radius, Solid(hex, a), Solid(strokeHex, strokeA), strokeW));
 
+        /// <summary>
+        /// Ô điều khiển cạnh nhật ký (HANDOFF_Coinpybara_NhatKyThuGon mục 3.2): kiểu NavyPanel — gradient dọc
+        /// #2A4E7F → #1E3A5F alpha 0,92, viền trong 3px #8FD3FF, bóng đặc 0 shadowY 0 #0A142E 28%. Ảnh đúng cỡ, không 9-slice.
+        /// Nút cài đặt 72×72 bo 22 bóng 6; dải NHẬT KÝ 72×264 bo 26 bóng 8.
+        /// </summary>
+        internal static Baked DrawerTile(string name, float w, float h, float r, float shadowY)
+            => Bake(name, w, h, Slice.None,
+                    RR(0, 0, w, h, r, Alpha(V("#2A4E7F", "#1E3A5F"), 0.92f), Solid("#8FD3FF"), 3, Align.Inside,
+                       Drop("#0A142E", 0.28f, 0, shadowY, 0)));
+
         // ---------- Nút (component Button: Base tối + Face cao hơn 7px, chữ giữa Face) ----------
         internal enum Kind { Orange, Gray, Blue, Red }
 
@@ -128,6 +138,18 @@ namespace Coinpybara.EditorTools
 
         /// <summary>Viền nâu đậm cho số hạng trên bục (Figma: Hạng, viền #3A2110).</summary>
         internal static Material BrownOutline => _brown != null ? _brown : (_brown = OutlineVariant("Brown Outline", Hex("#3A2110"), 0.3f, 0.15f));
+
+        /// <summary>Viền cam đậm cho chữ trên tab đang chọn của màn Nhân vật (mockup: chữ trắng, viền #A34E00).</summary>
+        internal static Material OrangeOutline => _orange != null ? _orange : (_orange = OutlineVariant("Orange Outline", Hex("#A34E00"), 0.25f, 0.1f));
+        private static Material _orange;
+
+        /// <summary>Viền trắng cho chữ "+N" tím khi nhận Ngọc (pop-up Nhiệm vụ).</summary>
+        internal static Material WhiteOutline => _white != null ? _white : (_white = OutlineVariant("White Outline", Color.white, 0.25f, 0.1f));
+        private static Material _white;
+
+        /// <summary>Viền tím đậm cho tên người chơi trên thẻ hồ sơ pop-up Cài đặt (mockup: viền #3A1F7A).</summary>
+        internal static Material PurpleOutline => _purple != null ? _purple : (_purple = OutlineVariant("Purple Outline", Hex("#3A1F7A"), 0.25f, 0.1f));
+        private static Material _purple;
 
         private static Material OutlineVariant(string suffix, Color color, float width, float dilate)
         {

@@ -35,6 +35,13 @@ namespace Coinpybara.Cards
         {
             if (topFace == null) topFace = GetComponent<Renderer>();
 
+            // Bộ lưng người chơi đang trang bị (màn Kho đồ) — cả bàn dùng chung, chỉ trên máy người chơi.
+            if (Coinpybara.Shop.EquippedCosmetics.TryCardBacks(out var normal, out var mystery))
+            {
+                backNormal = normal.texture;
+                backMystery = mystery.texture;
+            }
+
             // .material tạo bản sao riêng lúc chạy — không đụng vào file material trong Assets.
             if (topFace != null) runtimeMat = topFace.material;
         }

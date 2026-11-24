@@ -4,8 +4,9 @@ using UnityEngine;
 namespace Coinpybara.Tutorial
 {
     /// <summary>
-    /// Tiến trình người chơi, lưu bằng PlayerPrefs: số Quýt, màn đã xong, số lần thua từng màn,
-    /// vật phẩm và tính năng đã mở khoá. Chỉ lưu ID — Cửa hàng chưa có.
+    /// Tiến trình người chơi, lưu bằng PlayerPrefs: số Quýt, Ngọc, màn đã xong, số lần thua từng màn,
+    /// vật phẩm và tính năng đã mở khoá, món đang dùng, quà mỗi ngày. Chỉ lưu ID — danh mục hàng
+    /// (giá, ảnh) nằm ở Coinpybara.Shop.ShopCatalog.
     ///
     /// Danh sách lưu thành chuỗi ngăn bằng dấu phẩy, vì PlayerPrefs chỉ có int/float/string.
     /// </summary>
@@ -13,10 +14,21 @@ namespace Coinpybara.Tutorial
     {
         private const string Prefix        = "coinpybara.";
         private const string KeyQuyt       = Prefix + "quyt";
+        private const string KeyNgoc       = Prefix + "ngoc";
         private const string KeyCompleted  = Prefix + "levelsCompleted";
         private const string KeyItems      = Prefix + "unlockedItems";
+        private const string KeyUnseen     = Prefix + "unseenItems";
         private const string KeyFeatures   = Prefix + "unlockedFeatures";
         private const string KeyLossPrefix = Prefix + "losses.level";
+        private const string KeyEquipPrefix = Prefix + "equipped.";
+        private static readonly string[] EquipSlots = { "Character", "Dice", "CardBack", "CardFace", "Outfit" };
+        private const string KeyDailyCount = Prefix + "daily.count";
+        private const string KeyDailyLast  = Prefix + "daily.last";
+        private const string KeyOfferStart = Prefix + "offers.start";
+        private const string KeyGachaPity    = Prefix + "gacha.pity";
+        private const string KeyGachaSpins   = Prefix + "gacha.spins";
+        private const string KeyGachaHistory = Prefix + "gacha.history";
+        private const string KeyTopUpDone    = Prefix + "topup.done";
 
         public const string FeatureRanking = "XepHang";
         public const string FeatureShop    = "CuaHang";
@@ -33,6 +45,108 @@ namespace Coinpybara.Tutorial
             if (amount <= 0) return;
             PlayerPrefs.SetInt(KeyQuyt, Quyt + amount);
             PlayerPrefs.Save();
+        }
+
+        /// <summary>Trừ Quýt nếu đủ. false = không đủ, không trừ gì.</summary>
+        public static bool TrySpendQuyt(int amount)
+        {
+            if (amount < 0 || Quyt < amount) return false;
+            PlayerPrefs.SetInt(KeyQuyt, Quyt - amount);
+            PlayerPrefs.Save();
+            return true;
+        }
+
+        // ============================================================
+        //  NGỌC (tiền cao cấp — nạp ở màn Nạp Ngọc, tiêu ở gacha Rung Cây)
+        // ============================================================
+
+        public static int Ngoc => PlayerPrefs.GetInt(KeyNgoc, 0);
+
+        public static void AddNgoc(int amount)
+        {
+            if (amount <= 0) return;
+            PlayerPrefs.SetInt(KeyNgoc, Ngoc + amount);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Trừ Ngọc nếu đủ. false = không đủ, không trừ gì.</summary>
+        public static bool TrySpendNgoc(int amount)
+        {
+            if (amount < 0 || Ngoc < amount) return false;
+            PlayerPrefs.SetInt(KeyNgoc, Ngoc - amount);
+            PlayerPrefs.Save();
+            return true;
+        }
+
+        // ============================================================
+        //  MÓN ĐANG DÙNG (theo loại: Character, Dice, CardBack, CardFace, Outfit)
+        // ============================================================
+
+        /// <summary>ID món đang dùng của loại <paramref name="slot"/>. Chưa chọn bao giờ thì chuỗi rỗng (= mặc định).</summary>
+        public static string GetEquipped(string slot) => PlayerPrefs.GetString(KeyEquipPrefix + slot, string.Empty);
+
+        public static void SetEquipped(string slot, string itemId)
+        {
+            PlayerPrefs.SetString(KeyEquipPrefix + slot, itemId ?? string.Empty);
+            PlayerPrefs.Save();
+        }
+
+        // ============================================================
+        //  QUÀ MỖI NGÀY + ƯU ĐÃI (ngày theo giờ máy, dạng yyyy-MM-dd)
+        // ============================================================
+
+        /// <summary>Số ngày đã nhận trong chuỗi hiện tại (1..7) tính tới lần nhận gần nhất.</summary>
+        public static int DailyCount => PlayerPrefs.GetInt(KeyDailyCount, 0);
+
+        /// <summary>Ngày nhận quà gần nhất, rỗng nếu chưa nhận bao giờ.</summary>
+        public static string DailyLastClaim => PlayerPrefs.GetString(KeyDailyLast, string.Empty);
+
+        public static void SetDailyClaim(int count, string day)
+        {
+            PlayerPrefs.SetInt(KeyDailyCount, count);
+            PlayerPrefs.SetString(KeyDailyLast, day);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Ngày bắt đầu chu kỳ ưu đãi đầu tiên — ghi lần đầu mở Cửa hàng.</summary>
+        public static string OfferStart => PlayerPrefs.GetString(KeyOfferStart, string.Empty);
+
+        public static void SetOfferStart(string day)
+        {
+            PlayerPrefs.SetString(KeyOfferStart, day);
+            PlayerPrefs.Save();
+        }
+
+        // ============================================================
+        //  GACHA RUNG CÂY + NẠP NGỌC (luật ở Coinpybara.Shop.GachaService / TopUpService)
+        // ============================================================
+
+        /// <summary>Số lượt từ lần ra nhân vật giới hạn gần nhất (bộ đếm bảo hiểm).</summary>
+        public static int GachaPity => PlayerPrefs.GetInt(KeyGachaPity, 0);
+
+        /// <summary>Tổng số lượt đã quay — số thứ tự #N ở Lịch sử quay.</summary>
+        public static int GachaSpins => PlayerPrefs.GetInt(KeyGachaSpins, 0);
+
+        /// <summary>Lịch sử quay đã mã hoá (mỗi dòng một lượt, mới nhất ở đầu).</summary>
+        public static string GachaHistory => PlayerPrefs.GetString(KeyGachaHistory, string.Empty);
+
+        public static void SetGachaState(int pity, int spins, string history)
+        {
+            PlayerPrefs.SetInt(KeyGachaPity, pity);
+            PlayerPrefs.SetInt(KeyGachaSpins, spins);
+            PlayerPrefs.SetString(KeyGachaHistory, history ?? string.Empty);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Gói Nạp Ngọc này đã mua lần nào chưa (cho nhãn "LẦN ĐẦU ×2").</summary>
+        public static bool HasToppedUp(string packId) => ReadSet(KeyTopUpDone).Contains(packId);
+
+        /// <summary>Đã nạp Ngọc ít nhất một lần (nhắc khách liên kết trước lần nạp đầu — HANDOFF Đăng nhập mục 7).</summary>
+        public static bool HasAnyTopUp => ReadSet(KeyTopUpDone).Count > 0;
+
+        public static void MarkToppedUp(string packId)
+        {
+            if (!string.IsNullOrEmpty(packId)) AddToSet(KeyTopUpDone, packId);
         }
 
         // ============================================================
@@ -81,15 +195,64 @@ namespace Coinpybara.Tutorial
 
         public static bool HasItem(string itemId) => ReadSet(KeyItems).Contains(itemId);
 
-        /// <summary>true = vừa mở khoá lần đầu.</summary>
-        public static bool UnlockItem(string itemId) => !string.IsNullOrEmpty(itemId) && AddToSet(KeyItems, itemId);
-
-        /// <summary>Số vật phẩm hiện ở Kho đồ — không tính danh hiệu (id bắt đầu bằng "title_").</summary>
-        public static int CollectibleItemCount()
+        /// <summary>
+        /// true = vừa mở khoá lần đầu — món đó vào tập "chưa xem" (chữ MỚI ở màn Nhân vật / Kho đồ, số đỏ màn chính).
+        /// Mua ở Cửa hàng, quay Rung Cây, thưởng Hướng dẫn đều đi qua đây. Món có từ trước bản 24/11 không bị đánh dấu.
+        /// </summary>
+        public static bool UnlockItem(string itemId)
         {
-            int n = 0;
-            foreach (var id in ReadSet(KeyItems)) if (!id.StartsWith("title_")) n++;
-            return n;
+            if (string.IsNullOrEmpty(itemId) || !AddToSet(KeyItems, itemId)) return false;
+            AddToSet(KeyUnseen, itemId);
+            return true;
+        }
+
+        /// <summary>Món vừa nhận mà người chơi chưa bấm xem ở màn Nhân vật / Kho đồ.</summary>
+        public static bool IsUnseen(string itemId) => !string.IsNullOrEmpty(itemId) && ReadSet(KeyUnseen).Contains(itemId);
+
+        public static void MarkSeen(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return;
+            var set = ReadSet(KeyUnseen);
+            if (!set.Remove(itemId)) return;
+            PlayerPrefs.SetString(KeyUnseen, string.Join(",", set));
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Đã sở hữu món không phải mặc định nào chưa (không tính danh hiệu "title_").</summary>
+        public static bool HasCollectibleItem()
+        {
+            foreach (var id in ReadSet(KeyItems)) if (!id.StartsWith("title_")) return true;
+            return false;
+        }
+
+        // ============================================================
+        //  NHIỆM VỤ (luật ở Coinpybara.Quests.QuestService) — vài trường chuỗi cố định
+        // ============================================================
+
+        private const string KeyQuestPrefix = Prefix + "quest.";
+        private static readonly string[] QuestFields = { "day", "daily", "total", "chests", "dailyCounted", "claimed", "migrated" };
+
+        public static string QuestGet(string field) => PlayerPrefs.GetString(KeyQuestPrefix + field, string.Empty);
+
+        public static void QuestSet(string field, string value)
+        {
+            PlayerPrefs.SetString(KeyQuestPrefix + field, value ?? string.Empty);
+            PlayerPrefs.Save();
+        }
+
+        // ============================================================
+        //  THÀNH TỰU (luật ở Coinpybara.Achievements.AchievementService) — vài trường chuỗi cố định
+        // ============================================================
+
+        private const string KeyAchPrefix = Prefix + "ach.";
+        private static readonly string[] AchFields = { "tiers", "recent", "coinsMax", "streak", "streakBest", "lastDay", "fullset" };
+
+        public static string AchGet(string field) => PlayerPrefs.GetString(KeyAchPrefix + field, string.Empty);
+
+        public static void AchSet(string field, string value)
+        {
+            PlayerPrefs.SetString(KeyAchPrefix + field, value ?? string.Empty);
+            PlayerPrefs.Save();
         }
 
         public static bool IsFeatureUnlocked(string feature) => ReadSet(KeyFeatures).Contains(feature);
@@ -116,10 +279,29 @@ namespace Coinpybara.Tutorial
         public static void ResetAll(int maxLevel = 20)
         {
             PlayerPrefs.DeleteKey(KeyQuyt);
+            PlayerPrefs.DeleteKey(KeyNgoc);
+            foreach (var slot in EquipSlots) PlayerPrefs.DeleteKey(KeyEquipPrefix + slot);
+            PlayerPrefs.DeleteKey(KeyDailyCount);
+            PlayerPrefs.DeleteKey(KeyDailyLast);
+            PlayerPrefs.DeleteKey(KeyOfferStart);
+            PlayerPrefs.DeleteKey(KeyGachaPity);
+            PlayerPrefs.DeleteKey(KeyGachaSpins);
+            PlayerPrefs.DeleteKey(KeyGachaHistory);
+            PlayerPrefs.DeleteKey(KeyTopUpDone);
             PlayerPrefs.DeleteKey(KeyCompleted);
             PlayerPrefs.DeleteKey(KeyItems);
+            PlayerPrefs.DeleteKey(KeyUnseen);
+            foreach (var f in QuestFields) PlayerPrefs.DeleteKey(KeyQuestPrefix + f);
+            foreach (var f in AchFields) PlayerPrefs.DeleteKey(KeyAchPrefix + f);
             PlayerPrefs.DeleteKey(KeyFeatures);
             for (int i = 1; i <= maxLevel; i++) PlayerPrefs.DeleteKey(KeyLossPrefix + i);
+            // Hộp thư + nhắc liên kết (HANDOFF Đăng nhập mục 3.6). Phiên đăng nhập và cài đặt máy KHÔNG xoá ở đây.
+            PlayerPrefs.DeleteKey(Prefix + "mail.items");
+            PlayerPrefs.DeleteKey(Prefix + "mail.giftSent");
+            PlayerPrefs.DeleteKey(Prefix + "link.remindLast");
+            PlayerPrefs.DeleteKey(Prefix + "link.remindedAfterTutorial");
+            PlayerPrefs.DeleteKey(Prefix + "link.pendingGift");
+            (Coinpybara.Account.GameServices.Mail as Coinpybara.Mail.LocalMailService)?.Reload();
 #if UNITY_EDITOR
             PlayerPrefs.DeleteKey(KeyEditorUnlockAll);
 #endif

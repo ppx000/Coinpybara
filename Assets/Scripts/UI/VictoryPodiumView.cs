@@ -74,6 +74,22 @@ namespace Coinpybara.UI
             ReleaseTexture();
         }
 
+        /// <summary>
+        /// Thay mô hình capy trên bục của ghế <paramref name="seat"/> (nhân vật đang dùng ở Cửa hàng).
+        /// Giữ cách đặt như Dựng màn thắng: gốc ở chân, quay 180° cho capy nhìn vào máy quay bục.
+        /// </summary>
+        public void ReplaceSeatModel(int seat, GameObject modelPrefab)
+        {
+            if (seat < 0 || seat >= capyBySeat.Length || capyBySeat[seat] == null || modelPrefab == null) return;
+            var holder = capyBySeat[seat].transform;
+            for (int i = holder.childCount - 1; i >= 0; i--) Destroy(holder.GetChild(i).gameObject);
+            var m = Instantiate(modelPrefab, holder);
+            m.transform.localPosition = Vector3.zero;
+            m.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            m.transform.localScale = Vector3.one;
+            foreach (var c in m.GetComponentsInChildren<Collider>(true)) Destroy(c);
+        }
+
         /// <summary>Người thắng đứng đầu; còn lại: nhiều bảo vật hơn, rồi nhiều xu hơn, rồi ghế nhỏ hơn.</summary>
         public static List<PlayerController> Rank(PlayerController winner, IEnumerable<PlayerController> players)
         {

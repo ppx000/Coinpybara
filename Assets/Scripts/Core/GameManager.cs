@@ -72,6 +72,13 @@ namespace Coinpybara.Core
             AuctionManager.Instance.OnAuctionCancelled += HandleAuctionCancelled;
             AuctionManager.Instance.OnNextBidderTurn += HandleNextBidderTurn;
 
+            // Bộ đếm nhiệm vụ (ghế 0, chế độ Thường) — đăng ký trước khi tạo người chơi.
+            Coinpybara.Quests.QuestGameTracker.Attach();
+            // Rung nhẹ cho ghế 0 (tung xúc xắc, thắng đấu giá, tới lượt) — HANDOFF Cài đặt mục 5.1.
+            Coinpybara.Settings.Haptics.AttachToMatch();
+            // Nhạc ván + âm rút thẻ, tới lượt, đọc số xúc xắc / đồng xu — HANDOFF Âm thanh đợt 1.
+            Coinpybara.Audio.MatchAudio.Attach();
+
             // Có màn hướng dẫn đang chờ (chọn từ danh sách, Thử lại, Màn tiếp) thì vào màn đó thay vì ván thường.
             if (TutorialManager.Instance != null && TutorialManager.Instance.TryBeginPendingLevel()) return;
 

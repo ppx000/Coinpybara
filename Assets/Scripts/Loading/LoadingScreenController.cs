@@ -2,6 +2,10 @@ using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using Coinpybara.Account;
+using Coinpybara.Login;
+using Coinpybara.Tutorial;
+using Coinpybara.UI;
 
 namespace Coinpybara.Loading
 {
@@ -9,7 +13,13 @@ namespace Coinpybara.Loading
     /// Điều phối màn Loading: chạy ngầm song song các <see cref="ILoadStep"/>, cho thanh chạy đều trong
     /// <see cref="fillSeconds"/> (không theo tiến độ thật, để capy chạy một nhịp không giật), đổi dòng trạng thái
     /// theo thời gian, đổi câu mẹo mỗi lần chạm màn hình, rồi chuyển thẳng sang scene kế tiếp (không lớp phủ).
-    /// Scene dựng bằng Coinpybara ▸ Dựng dữ liệu Hướng dẫn (LoadingBuilder).
+    ///
+    /// Xác thực (HANDOFF Đăng nhập mục 3.1): <see cref="AuthStep"/> hỏi phiên ngay từ đầu, thanh dừng ở
+    /// <see cref="authAt"/> cho tới khi có kết quả. Có phiên → nạp màn hình chính (bắt đầu nạp ngay khi biết có phiên).
+    /// Không có / hết hạn / chưa đặt tên → thanh chạy hết, ẩn thanh + chữ, logo trượt lên, hiện <see cref="LoginScreen"/>;
+    /// đăng nhập xong mới nạp scene đích (màn hình chính, hoặc Hướng dẫn màn 1 với tài khoản mới).
+    /// Mất mạng / bảo trì / cập nhật / bị khoá → hộp <see cref="NoticeDialog"/>.
+    /// Scene dựng bằng Coinpybara ▸ Dựng màn Loading + Đăng nhập (LoadingBuilder).
     /// </summary>
     public class LoadingScreenController : MonoBehaviour
     {
@@ -21,15 +31,24 @@ namespace Coinpybara.Loading
         [SerializeField] private FadingText tipText;
         [SerializeField] private TextMeshProUGUI versionText;
         [SerializeField] private LoadingTips texts;
+        [Tooltip("Logo màn Loading — trượt lên thành logo màn Đăng nhập.")]
+        [SerializeField] private RectTransform logo;
+        [Tooltip("Panel Đăng nhập (Canvas riêng trong scene này).")]
+        [SerializeField] private LoginScreen login;
 
         [Header("Chuyển cảnh")]
         [SerializeField] private string nextScene = "MainMenu";
+        [Tooltip("Tài khoản mới đặt tên xong → Hướng dẫn màn 1 trong scene ván đấu này.")]
+        [SerializeField] private string gameplayScene = "Gameplay";
         [Tooltip("Thanh chạy đều từ 0 đến 100% trong ngần này giây, không theo tiến độ load thật — " +
                  "capy chạy một nhịp, không giật. Dưới 1/maxSpeed của LoadingBarView (~1.7s) thì thanh không theo kịp.")]
         [SerializeField] private float fillSeconds = 2.5f;
         [Tooltip("Load thật chưa xong khi thanh tới mức này thì thanh dừng lại chờ (capy chạy chậm tại chỗ).")]
         [Range(0f, 1f)]
         [SerializeField] private float holdAt = 0.99f;
+        [Tooltip("Chưa có kết quả đăng nhập (hoặc mất mạng) thì thanh dừng ở mốc này.")]
+        [Range(0f, 1f)]
+        [SerializeField] private float authAt = 0.55f;
         [Tooltip("Giữ chữ \"Sẵn sàng!\" và 100% ngần này giây rồi mới chuyển scene.")]
         [SerializeField] private float readyHoldSeconds = 0.3f;
 
@@ -37,42 +56,158 @@ namespace Coinpybara.Loading
         [Tooltip("Cứ ngần này giây thì đổi dòng trạng thái dưới thanh.")]
         [SerializeField] private float statusIntervalSeconds = 1.2f;
         [SerializeField] private string readyLabel = "Sẵn sàng!";
+        [SerializeField] private string signingInLabel = "Đang đăng nhập…";
+        [SerializeField] private string offlineLabel = "Không kết nối được máy chủ";
+        [SerializeField] private string enteringLabel = "Đang vào game…";
 
         [Header("Giai đoạn load chạy ngầm — đang là step giả, thay bằng bản thật khi project có")]
         [Tooltip("Khởi tạo: config, save, SDK.")]
         [SerializeField] private float initSeconds = 0.6f;
         [Tooltip("Tải asset (Addressables / Resources).")]
         [SerializeField] private float assetSeconds = 1.2f;
-        [Tooltip("Kết nối server (giả), chạy song song với nạp scene kế tiếp.")]
-        [SerializeField] private float connectSeconds = 0.5f;
+
+        [Header("Cài đặt + âm thanh")]
+        [Tooltip("Assets/Audio/MainMixer.mixer (nhóm Music, SFX) — AudioService tạo ở bước áp dụng cài đặt.")]
+        [SerializeField] private UnityEngine.Audio.AudioMixer audioMixer;
+        [Tooltip("Assets/Data/SoundCatalog.asset — danh mục âm theo mã.")]
+        [SerializeField] private Coinpybara.Audio.SoundCatalog soundCatalog;
 
         private readonly List<ILoadStep> steps = new List<ILoadStep>();
         private int statusIndex = -1, tipIndex = -1;
         private float nextStatusTime;
-        private bool ready, leaving;
+        private bool statusLocked, leaving;
 
         private void Awake()
         {
             if (versionText != null) versionText.text = "v" + Application.version;
             if (texts == null) Debug.LogWarning("[Loading] Chưa gán LoadingTips — dòng trạng thái và mẹo sẽ để trống.");
+            if (login == null) Debug.LogError("[Loading] Chưa gán LoginScreen — chạy lại Coinpybara ▸ Dựng màn Loading + Đăng nhập.");
             NextStatus(true);
             NextTip(true);
         }
 
         private IEnumerator Start()
         {
-            var sceneStep = new SceneLoadStep(nextScene, connectSeconds);
+            var auth = new AuthStep();
+            steps.Add(new SettingsApplyStep(audioMixer, soundCatalog));   // âm lượng, chất lượng, khung hình trước khi vào màn hình chính
             steps.Add(new FakeTimedStep(initSeconds));
             steps.Add(new FakeTimedStep(assetSeconds));
-            steps.Add(sceneStep);
-            // Chạy song song: scene kế tiếp nạp ngay từ khung đầu, xong sớm trước khi thanh chạy hết,
-            // để đoạn cuối thanh không bị khựng vì nạp scene và không phải đứng chờ ở holdAt.
+            steps.Add(auth);
             foreach (var step in steps) StartCoroutine(step.Run());
 
-            // Thanh chạy đều theo LoadingClock (khung khựng không làm thanh nhảy cóc);
-            // load thật chỉ quyết định khi nào được tới 100%.
+            bool handled = false, needLogin = false, waitingBox = false, retried = false;
+            SceneLoadStep sceneStep = null;
+
             float elapsed = 0f;
             nextStatusTime = Time.unscaledTime + statusIntervalSeconds;
+            while (!(handled && AllDone() && bar.Shown >= 1f))
+            {
+                // Có phiên thì nạp màn hình chính ngay khi biết (song song với thanh), như trước khi có Đăng nhập.
+                if (sceneStep == null && auth.Done && auth.Result.Ok && !auth.Result.needsProfile)
+                {
+                    sceneStep = new SceneLoadStep(nextScene, 0f);
+                    steps.Add(sceneStep);
+                    StartCoroutine(sceneStep.Run());
+                }
+
+                if (!handled && bar.Shown >= authAt - 0.001f)
+                {
+                    if (GameServices.Account.HasSession && !statusLocked) LockStatus(signingInLabel);
+                    if (auth.Done && !waitingBox)
+                    {
+                        var r = auth.Result;
+                        var box = NoticeDialog.Instance;
+                        switch (r.status)
+                        {
+                            case AuthStatus.Ok:
+                                handled = true;
+                                needLogin = r.needsProfile;
+                                break;
+                            case AuthStatus.NoSession:
+                            case AuthStatus.EmailUnverified:   // tài khoản Email chưa bấm link → màn Xác minh
+                                handled = needLogin = true;
+                                break;
+                            case AuthStatus.SessionExpired:
+                                handled = needLogin = true;
+                                break;
+                            case AuthStatus.Offline:
+                                LockStatus(offlineLabel);
+                                waitingBox = true;
+                                if (box != null)
+                                {
+                                    box.ShowOffline(() => { waitingBox = false; retried = true; auth.Retry(); });
+                                    if (retried) box.Toast("Vẫn chưa có mạng");
+                                }
+                                break;
+                            case AuthStatus.Maintenance:
+                                waitingBox = true;
+                                if (box != null) box.ShowMaintenance(r.until, () => { waitingBox = false; auth.Retry(); });
+                                break;
+                            case AuthStatus.UpdateRequired:
+                                waitingBox = true;   // hộp không đóng — không đi tiếp
+                                if (box != null) box.ShowUpdate();
+                                break;
+                            case AuthStatus.Banned:
+                                waitingBox = true;
+                                if (box != null)
+                                    box.ShowBanned(GameServices.Account.PlayerId, r.until, LoginScreen.SupportEmail(),
+                                                   () => { waitingBox = false; handled = needLogin = true; });
+                                break;
+                            default:
+                                Debug.LogError($"[Loading] ResumeSession trả {r.status} — chưa xử lý, coi như cần đăng nhập.");
+                                handled = needLogin = true;
+                                break;
+                        }
+                    }
+                }
+
+                float timed = fillSeconds > 0f ? elapsed / fillSeconds : 1f;
+                float cap = !handled ? authAt : AllDone() ? 1f : holdAt;
+                bar.SetTarget(Mathf.Min(timed, cap));
+                yield return null;
+                if (!waitingBox) elapsed += LoadingClock.Delta;
+            }
+
+            if (needLogin)
+            {
+                statusLocked = true;
+                statusText.Set(readyLabel);
+                yield return new WaitForSecondsRealtime(readyHoldSeconds);
+                ShowLoading(false);
+                leaving = true;
+                login.Finished += dest => StartCoroutine(Enter(dest));
+                login.Open(logo, auth.Result);
+                yield break;
+            }
+
+            statusLocked = true;
+            statusText.Set("Chào mừng trở lại, " + GameServices.Account.DisplayName + "!");
+            yield return new WaitForSecondsRealtime(readyHoldSeconds);
+            Activate(sceneStep);
+        }
+
+        /// <summary>Sau màn Đăng nhập: hiện lại thanh với "Đang vào game…", nạp scene đích.</summary>
+        private IEnumerator Enter(LoginDestination dest)
+        {
+            string scene = nextScene;
+            if (dest == LoginDestination.Tutorial)
+            {
+                // Như MainMenuController.PlayTutorial: vào thẳng Hướng dẫn màn 1.
+                TutorialManager.PendingLevelIndex = 1;
+                TutorialManager.LaunchedFromMenu = true;
+                scene = gameplayScene;
+            }
+            bar.ResetTo(0f);
+            ShowLoading(true);
+            if (logo != null) logo.gameObject.SetActive(false);
+            statusText.Set(enteringLabel);
+
+            var sceneStep = new SceneLoadStep(scene, 0f);
+            steps.Clear();
+            steps.Add(sceneStep);
+            StartCoroutine(sceneStep.Run());
+
+            float elapsed = 0f;
             while (!(AllDone() && bar.Shown >= 1f))
             {
                 float timed = fillSeconds > 0f ? elapsed / fillSeconds : 1f;
@@ -80,21 +215,35 @@ namespace Coinpybara.Loading
                 yield return null;
                 elapsed += LoadingClock.Delta;
             }
-
-            ready = true;
-            statusText.Set(readyLabel);
             yield return new WaitForSecondsRealtime(readyHoldSeconds);
+            Activate(sceneStep);
+        }
 
+        private void Activate(SceneLoadStep sceneStep)
+        {
             leaving = true;
-            var op = sceneStep.Operation;
-            if (op == null) yield break;   // scene không có trong Build Settings — đã báo lỗi ở SceneLoadStep
-            // Chuyển thẳng, không lớp phủ: màn Loading đứng ở 100% cho tới khi MainMenu hiện ra.
+            var op = sceneStep != null ? sceneStep.Operation : null;
+            if (op == null) return;   // scene không có trong Build Settings — đã báo lỗi ở SceneLoadStep
+            // Chuyển thẳng, không lớp phủ: màn Loading đứng ở 100% cho tới khi scene kế hiện ra.
             op.allowSceneActivation = true;
+        }
+
+        private void ShowLoading(bool on)
+        {
+            bar.gameObject.SetActive(on);
+            statusText.gameObject.SetActive(on);
+            tipText.gameObject.SetActive(on);
+        }
+
+        private void LockStatus(string text)
+        {
+            statusLocked = true;
+            statusText.Swap(text);
         }
 
         private void Update()
         {
-            if (!ready && statusIntervalSeconds > 0f && Time.unscaledTime >= nextStatusTime && nextStatusTime > 0f)
+            if (!statusLocked && statusIntervalSeconds > 0f && Time.unscaledTime >= nextStatusTime && nextStatusTime > 0f)
             {
                 nextStatusTime += statusIntervalSeconds;
                 NextStatus(false);

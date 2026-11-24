@@ -224,6 +224,27 @@ namespace Coinpybara.EditorTools
             return img;
         }
 
+        /// <summary>
+        /// Gom <paramref name="count"/> con của <paramref name="parent"/> tính từ vị trí <paramref name="first"/>
+        /// (count &lt; 0 = tới hết) vào khung "SafeArea" co theo vùng an toàn (tránh tai thỏ). Khung đứng đúng chỗ
+        /// các con cũ nên thứ tự vẽ giữ nguyên. Nền / lớp phủ tối phải nằm NGOÀI khoảng gom để còn phủ kín màn hình.
+        /// Có Undo (CanvasBuilder dựng trong scene đang mở, Ctrl+Z được).
+        /// </summary>
+        internal static RectTransform WrapInSafeArea(RectTransform parent, int first = 0, int count = -1)
+        {
+            int end = count < 0 ? parent.childCount : Mathf.Min(parent.childCount, first + count);
+            var moving = new System.Collections.Generic.List<Transform>();
+            for (int i = first; i < end; i++) moving.Add(parent.GetChild(i));
+
+            var safe = Stretch(parent, "SafeArea");
+            Undo.RegisterCreatedObjectUndo(safe.gameObject, "Tạo SafeArea");
+            safe.SetSiblingIndex(first);
+            safe.gameObject.AddComponent<Coinpybara.UI.SafeAreaFitter>();
+            // Lúc dựng khung trùng khít cha → giữ nguyên toạ độ local của từng con.
+            foreach (var t in moving) Undo.SetTransformParent(t, safe, false, "Gom vào SafeArea");
+            return safe;
+        }
+
         internal static Image FullDim(RectTransform parent, Color color)
         {
             var img = Stretch(parent, "Dim").gameObject.AddComponent<Image>();

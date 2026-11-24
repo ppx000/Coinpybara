@@ -7,12 +7,14 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Coinpybara.Loading;
+using Coinpybara.UI;
 using static Coinpybara.EditorTools.UIKit;
 
 namespace Coinpybara.EditorTools
 {
     /// <summary>
-    /// Dựng scene màn Loading (Assets/Scenes/Loading.unity) — menu Coinpybara ▸ Dựng màn Loading.
+    /// Dựng scene màn Loading (Assets/Scenes/Loading.unity) — menu Coinpybara ▸ Dựng màn Loading + Đăng nhập.
+    /// Cùng scene: Canvas Đăng nhập (LoginBuilder, HANDOFF Đăng nhập) — cần prefab hộp báo (Dựng hộp báo) có trước.
     /// Scene kế tiếp là màn hình chính (tên đọc từ catalog Hướng dẫn, chưa có thì "MainMenu").
     ///
     /// Bố cục theo bản bàn giao Figma <c>Loading_Mockup</c> (Phụ lục 17 của walkthrough). Mọi toạ độ dưới đây
@@ -24,6 +26,7 @@ namespace Coinpybara.EditorTools
     ///
     /// Scene là đồ sinh ra: chạy lại là dựng mới hoàn toàn. Chữ mẹo/trạng thái nằm ở asset
     /// <see cref="TextsPath"/> và KHÔNG bị ghi đè khi chạy lại.
+    /// Cũng tạo Assets/Audio/MainMixer.mixer lần đầu (AudioMixerBuilder) — bước Loading dựng AudioService từ mixer đó.
     /// </summary>
     internal static class LoadingBuilder
     {
@@ -53,9 +56,21 @@ namespace Coinpybara.EditorTools
         private const float ShadeTop = 700f;
         private const float VersionRight = 30f, VersionBottom = 20f, VersionSize = 22f;
 
-        [MenuItem("Coinpybara/Dựng màn Loading", false, 22)]
+        [MenuItem("Coinpybara/Dựng màn Loading + Đăng nhập", false, 22)]
         private static void Build()
         {
+            // AudioService (tạo ở bước Loading) cần danh mục âm — HANDOFF Âm thanh đợt 1.
+            if (AssetDatabase.LoadAssetAtPath<Coinpybara.Audio.SoundCatalog>(SoundBuilder.CatalogPath) == null)
+            {
+                Debug.LogError($"[{Who}] Chưa có {SoundBuilder.CatalogPath} — chạy Coinpybara ▸ Âm thanh ▸ Dựng danh mục âm thanh trước.");
+                return;
+            }
+            // Hộp báo (mất mạng, bảo trì…) tạo từ Resources lúc chạy — HANDOFF Đăng nhập mục 4.4.
+            if (!NoticeDialogBuilder.Exists)
+            {
+                Debug.LogError($"[{Who}] Chưa có {NoticeDialogBuilder.PrefabPath} — chạy Coinpybara ▸ Dựng hộp báo trước.");
+                return;
+            }
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
             string next = SceneOrder.MenuSceneName;
@@ -88,6 +103,10 @@ namespace Coinpybara.EditorTools
             cam.backgroundColor = ColNavy;
             cam.cullingMask = 0;
             SceneManager.MoveGameObjectToScene(camGo, scene);
+
+            // Màn Đăng nhập + hộp báo có nút bấm, ô nhập → cần EventSystem.
+            var es = new GameObject("EventSystem", typeof(UnityEngine.EventSystems.EventSystem), typeof(UnityEngine.EventSystems.StandaloneInputModule));
+            SceneManager.MoveGameObjectToScene(es, scene);
 
             var root = MakeCanvasRoot("[Canvas_Loading]", 0);
             root.GetComponent<CanvasScaler>().matchWidthOrHeight = 1f;   // khớp theo chiều cao: màn 20:9 chỉ rộng thêm hai bên
@@ -130,12 +149,14 @@ namespace Coinpybara.EditorTools
 
             // ---- Logo ----
             var logoSprite = LoadSprite(ArtDir + LogoFile);
+            RectTransform logoRt = null;
             if (logoSprite != null)
             {
                 var logo = MakeRect(safe, "Logo", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                                     new Vector2(0f, -LogoTop), new Vector2(LogoWidth, LogoWidth * logoSprite.rect.height / logoSprite.rect.width))
                            .gameObject.AddComponent<Image>();
                 logo.sprite = logoSprite;
+                logoRt = logo.rectTransform;
                 logo.raycastTarget = false;
             }
 
@@ -206,6 +227,12 @@ namespace Coinpybara.EditorTools
             version.color = new Color(1f, 1f, 1f, 0.8f);
             version.text = "v" + PlayerSettings.bundleVersion;
 
+            // ---- Panel Đăng nhập (HANDOFF Đăng nhập): Canvas riêng trong scene này ----
+            LoginBuilder.CopyLogos();
+            LoginBuilder.EnsureConfig();
+            var login = LoginBuilder.Build(logoSprite);
+            SceneManager.MoveGameObjectToScene(login.gameObject, root.gameObject.scene);
+
             var controller = root.gameObject.AddComponent<LoadingScreenController>();
             Wire(controller, so =>
             {
@@ -215,6 +242,13 @@ namespace Coinpybara.EditorTools
                 so.FindProperty("versionText").objectReferenceValue = version;
                 so.FindProperty("texts").objectReferenceValue = texts;
                 so.FindProperty("nextScene").stringValue = nextScene;
+                so.FindProperty("gameplayScene").stringValue = SceneOrder.GameplaySceneName;
+                so.FindProperty("logo").objectReferenceValue = logoRt;
+                so.FindProperty("login").objectReferenceValue = login;
+                // AudioService (HANDOFF Cài đặt mục 5.1) tạo ở bước Loading, cần mixer này.
+                so.FindProperty("audioMixer").objectReferenceValue = AudioMixerBuilder.EnsureMainMixer();
+                so.FindProperty("soundCatalog").objectReferenceValue =
+                    AssetDatabase.LoadAssetAtPath<Coinpybara.Audio.SoundCatalog>(SoundBuilder.CatalogPath);
             });
         }
 

@@ -1,6 +1,7 @@
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using Coinpybara.Shop;
 
 namespace Coinpybara.EditorTools
 {
@@ -19,6 +20,10 @@ namespace Coinpybara.EditorTools
     ///
     /// Kèm theo: chụp mặt từng model ra Assets/Resources/Avatars/Avatar_&lt;id&gt;.png làm avatar ở
     /// bảng góc màn hình (hằng Avatar* bên dưới).
+    ///
+    /// NHÂN VẬT CỬA HÀNG (11/11/2026): dựng thêm prefab + avatar cho đủ 6 nhân vật bán ở Cửa hàng (bảng
+    /// <see cref="Characters"/>) và ghi Assets/Resources/CharacterModels.asset — lúc vào ván, nhân vật đang
+    /// dùng thay capy ghế 0 (Coinpybara.Shop.EquippedCharacter). Bot vẫn theo bảng Riders.
     /// </summary>
     public static class CapyModelBuilder
     {
@@ -36,6 +41,19 @@ namespace Coinpybara.EditorTools
             new RiderModel { fbx = "Assets/Model/Capybara_Chicken/Capybara_Chicken.fbx",     heightScale = 1f },
             new RiderModel { fbx = "Assets/Model/Capybara_Crocodile/Capybara_Crocodile.fbx", heightScale = 1f },
         };
+
+        /// <summary>Nhân vật Cửa hàng → model. ID khớp Coinpybara.Shop.ShopIds và danh mục ShopCatalog.</summary>
+        private static readonly (string id, RiderModel model)[] Characters =
+        {
+            (ShopIds.CapyCa,     new RiderModel { fbx = "Assets/Model/Capybara_Fish/Capybara_Fish.fbx",           heightScale = 1f }),
+            (ShopIds.CapyGa,     new RiderModel { fbx = "Assets/Model/Capybara_Chicken/Capybara_Chicken.fbx",     heightScale = 1f }),
+            (ShopIds.CapyCaSau,  new RiderModel { fbx = "Assets/Model/Capybara_Crocodile/Capybara_Crocodile.fbx", heightScale = 1f }),
+            (ShopIds.Vit,        new RiderModel { fbx = "Assets/Model/Duck/Duck.fbx",                             heightScale = 1f }),
+            (ShopIds.CapyVit,    new RiderModel { fbx = "Assets/Model/capy_and_duck_2/capy_and_duck_2.fbx",       heightScale = 1f }),
+            (ShopIds.Bumblebara, new RiderModel { fbx = "Assets/Model/Bumblebara/Bumblebara.fbx",                 heightScale = 1f }),
+        };
+
+        private const string LibraryPath = "Assets/Resources/" + CharacterModelLibrary.ResourcePath + ".asset";
 
         // Mây rộng ~1.76 × 1.5. Bản trước: 3 con cao ~1.5, cá sấu ~0.96 (bị bề ngang chặn).
         private const float RiderHeight = 1.1f;
@@ -90,7 +108,7 @@ namespace Coinpybara.EditorTools
             {
                 var prefab = GetOrCreateModelPrefab(Riders[id]);
                 if (prefab == null) continue;
-                RenderAvatar(prefab, id);
+                RenderAvatar(prefab, id.ToString());
 
                 var capy = root.transform.Find($"Capy_{id}");
                 if (capy == null) continue;
@@ -116,6 +134,42 @@ namespace Coinpybara.EditorTools
                 Undo.RegisterCreatedObjectUndo(g, "Gắn model Capy_" + id);
             }
             Debug.Log($"[CapyModel] Đã gắn model cho 4 capy, cao {RiderHeight}.");
+            BuildCharacterLibrary();
+        }
+
+        /// <summary>Prefab + avatar cho 6 nhân vật Cửa hàng, ghi vào Resources/CharacterModels.asset.</summary>
+        private static void BuildCharacterLibrary()
+        {
+            var entries = new System.Collections.Generic.List<CharacterModelLibrary.Entry>();
+            foreach (var (id, rm) in Characters)
+            {
+                var prefab = GetOrCreateModelPrefab(rm);
+                if (prefab == null)
+                {
+                    Debug.LogError($"[CapyModel] Nhân vật {id}: không dựng được model từ {rm.fbx}.");
+                    continue;
+                }
+                string avatarName = "char_" + id;
+                RenderAvatar(prefab, avatarName);
+                entries.Add(new CharacterModelLibrary.Entry
+                {
+                    characterId = id,
+                    model = prefab,
+                    avatar = AssetDatabase.LoadAssetAtPath<Sprite>($"{AvatarFolder}/Avatar_{avatarName}.png"),
+                });
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(LibraryPath));
+            var lib = AssetDatabase.LoadAssetAtPath<CharacterModelLibrary>(LibraryPath);
+            if (lib == null)
+            {
+                lib = ScriptableObject.CreateInstance<CharacterModelLibrary>();
+                AssetDatabase.CreateAsset(lib, LibraryPath);
+            }
+            lib.entries = entries.ToArray();
+            EditorUtility.SetDirty(lib);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[CapyModel] {LibraryPath}: {entries.Count}/{Characters.Length} nhân vật Cửa hàng.");
         }
 
         /// <summary>Gỡ khối capsule tạm khỏi prefab Player_Capy — model giờ nằm trên từng instance.</summary>
@@ -209,7 +263,7 @@ namespace Coinpybara.EditorTools
         /// Chụp hai lần trên nền đen và nền trắng rồi suy ra độ trong suốt từ chênh lệch — không
         /// phụ thuộc pipeline có giữ kênh alpha hay không, viền khử răng cưa vẫn mịn.
         /// </summary>
-        private static void RenderAvatar(GameObject modelPrefab, int id)
+        private static void RenderAvatar(GameObject modelPrefab, string id)
         {
             var pru = new PreviewRenderUtility();
             Texture2D onBlack = null, onWhite = null;

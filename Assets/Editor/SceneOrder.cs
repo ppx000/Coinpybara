@@ -6,7 +6,7 @@ using Coinpybara.Tutorial;
 namespace Coinpybara.EditorTools
 {
     /// <summary>
-    /// Xếp Build Settings theo thứ tự Loading (0) → màn hình chính → ván đấu, rồi tới các scene khác giữ nguyên.
+    /// Xếp Build Settings theo thứ tự Loading (0) → màn hình chính → ván đấu → Cửa hàng → Nhân vật → Kho đồ → Thành tựu, rồi tới các scene khác giữ nguyên.
     /// Không có menu riêng: builder nào dựng scene xong thì gọi <see cref="Apply"/>, scene chưa có thì bỏ qua.
     /// Tên scene màn hình chính và ván đấu đọc từ catalog Hướng dẫn (chưa có catalog thì dùng tên mặc định).
     /// </summary>
@@ -24,6 +24,10 @@ namespace Coinpybara.EditorTools
                 AssetDatabase.LoadAssetAtPath<SceneAsset>(LoadingBuilder.ScenePath) != null ? LoadingBuilder.ScenePath : null,
                 TutorialBuilder.FindScenePath(MenuSceneName),
                 TutorialBuilder.FindScenePath(GameplaySceneName),
+                AssetDatabase.LoadAssetAtPath<SceneAsset>(ShopBuilder.ScenePath) != null ? ShopBuilder.ScenePath : null,
+                AssetDatabase.LoadAssetAtPath<SceneAsset>(CharacterBuilder.ScenePath) != null ? CharacterBuilder.ScenePath : null,
+                AssetDatabase.LoadAssetAtPath<SceneAsset>(InventoryBuilder.ScenePath) != null ? InventoryBuilder.ScenePath : null,
+                AssetDatabase.LoadAssetAtPath<SceneAsset>(AchievementBuilder.ScenePath) != null ? AchievementBuilder.ScenePath : null,
             }.Where(p => p != null).ToList();
 
             var list = new List<EditorBuildSettingsScene>(ordered.Select(p => new EditorBuildSettingsScene(p, true)));

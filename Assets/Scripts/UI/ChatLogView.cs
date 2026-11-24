@@ -22,6 +22,9 @@ namespace Coinpybara.UI
     {
         public static ChatLogView Instance { get; private set; }
 
+        /// <summary>Có dòng mới — ChatLogDrawer đếm tin chưa đọc lúc nhật ký đang thu.</summary>
+        public event System.Action LineAdded;
+
         [Header("Panel")]
         [SerializeField] private GameObject panel;
 
@@ -87,6 +90,7 @@ namespace Coinpybara.UI
             logText.text = sb.ToString();
 
             if (wasAtBottom) scrollToBottomNextFrame = true;
+            LineAdded?.Invoke();
         }
 
         public void Clear()

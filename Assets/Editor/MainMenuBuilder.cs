@@ -85,6 +85,12 @@ namespace Coinpybara.EditorTools
                                "vì bảng chọn màn của màn hình chính trỏ tới catalog đó.");
                 return;
             }
+            if (SettingsPopupBuilder.LoadPrefab() == null)
+            {
+                Debug.LogError($"[{Who}] Chưa có {SettingsPopupBuilder.PrefabPath} — chạy Coinpybara ▸ Dựng pop-up Cài đặt trước " +
+                               "(nút Cài đặt góc trên-phải mở pop-up đó).");
+                return;
+            }
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
             string path = BuildMenuScene(catalog);
@@ -136,7 +142,7 @@ namespace Coinpybara.EditorTools
             var scene = rebuild.Scene;
 
             var cam = BuildCamera(scene);
-            BuildStage(scene);
+            var capyStage = BuildStage(scene);
             BuildBackground(scene, cam);
 
             var es = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
@@ -144,7 +150,7 @@ namespace Coinpybara.EditorTools
 
             var root = MakeCanvasRoot("[Canvas_MainMenu]", 0);
             SceneManager.MoveGameObjectToScene(root.gameObject, scene);
-            BuildMenuUI(root, catalog);
+            BuildMenuUI(root, catalog, capyStage);
 
             rebuild.End();
             AssetDatabase.Refresh();
@@ -190,13 +196,30 @@ namespace Coinpybara.EditorTools
         /// Capy ngồi trên mây — cùng cấu trúc Visual/Cloud/Rider với Player_Capy nên dùng lại được
         /// CapyCloudRider (đứng yên thì chỉ bồng bềnh, lắc nhẹ, mây phồng xẹp).
         /// </summary>
-        private static void BuildStage(Scene scene)
+        private static Coinpybara.Characters.CapyStage BuildStage(Scene scene)
         {
             var stage = new GameObject("[3D_MenuStage]");
             SceneManager.MoveGameObjectToScene(stage, scene);
+            var capyStage = BuildCapyRig(scene, stage.transform, StageYaw);
 
+            // Bệ tròn: mặt nâu tối, viền vàng lộ ra một vòng mảnh bên dưới. Ảnh nền đã vẽ sẵn bệ gỗ thì thôi.
+            if (File.Exists(MenuSpriteDir + "BG_MainMenu.png")) return capyStage;
+            Disc(stage.transform, "Platform", PlatformRadius, 0.1f, PlatformTop,
+                 GetOrCreateMaterial("MenuPlatform", new Color(0.165f, 0.125f, 0.08f)));
+            Disc(stage.transform, "PlatformRim", PlatformRadius + 0.1f, 0.06f, PlatformTop - 0.03f,
+                 GetOrCreateMaterial("MenuPlatformRim", ColGold));
+            return capyStage;
+        }
+
+        /// <summary>
+        /// Cụm "capy trên mây" (mây + Rider/Model Capy Cá + CapyCloudRider + kéo-xoay MenuCapySpin + CapyStage đổi
+        /// model lúc chạy), gốc ở (0,0,0) của <paramref name="parent"/>, quay <paramref name="yaw"/> độ.
+        /// Dùng chung cho màn hình chính và màn Nhân vật (CharacterBuilder).
+        /// </summary>
+        internal static Coinpybara.Characters.CapyStage BuildCapyRig(Scene scene, Transform parent, float yaw)
+        {
             var capy = new GameObject("MenuCapy").transform;
-            capy.SetParent(stage.transform, false);
+            capy.SetParent(parent, false);
             // Xoay cụm SAU khi đo khung bao (cuối hàm), để khung bao tính trong toạ độ chưa xoay.
             var visual = new GameObject("Visual").transform;
             visual.SetParent(capy, false);
@@ -244,17 +267,19 @@ namespace Coinpybara.EditorTools
             }
             if (!any) bounds = new Bounds(Vector3.up * 0.8f, new Vector3(1.8f, 1.8f, 1.6f));
             var box = capy.gameObject.AddComponent<BoxCollider>();
-            box.center = bounds.center;            // cụm đang ở gốc toạ độ, chưa xoay → world = local
+            box.center = bounds.center - parent.position;   // cụm chưa xoay, gốc trùng cha → đổi về toạ độ local
             box.size = bounds.size * 1.1f;
             capy.gameObject.AddComponent<MenuCapySpin>();
-            capy.localRotation = Quaternion.Euler(0f, StageYaw, 0f);
+            capy.localRotation = Quaternion.Euler(0f, yaw, 0f);
 
-            // Bệ tròn: mặt nâu tối, viền vàng lộ ra một vòng mảnh bên dưới. Ảnh nền đã vẽ sẵn bệ gỗ thì thôi.
-            if (File.Exists(MenuSpriteDir + "BG_MainMenu.png")) return;
-            Disc(stage.transform, "Platform", PlatformRadius, 0.1f, PlatformTop,
-                 GetOrCreateMaterial("MenuPlatform", new Color(0.165f, 0.125f, 0.08f)));
-            Disc(stage.transform, "PlatformRim", PlatformRadius + 0.1f, 0.06f, PlatformTop - 0.03f,
-                 GetOrCreateMaterial("MenuPlatformRim", ColGold));
+            // Lúc chạy đổi model theo nhân vật (đang dùng / đang xem) và dựng lại hộp bấm.
+            var capyStage = capy.gameObject.AddComponent<Coinpybara.Characters.CapyStage>();
+            var so = new SerializedObject(capyStage);
+            so.FindProperty("rider").objectReferenceValue = rider;
+            so.FindProperty("hitBox").objectReferenceValue = box;
+            so.FindProperty("builtId").stringValue = Coinpybara.Shop.ShopIds.CapyCa;   // HeroModelPath = Capy Cá
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return capyStage;
         }
 
         /// <summary>Đĩa tròn từ khối trụ có sẵn (cao 2, bán kính 0.5), mặt trên nằm ở <paramref name="top"/>.</summary>
@@ -322,12 +347,12 @@ namespace Coinpybara.EditorTools
         //  CANVAS 2D
         // ============================================================
 
-        // Toạ độ tính trong khung 1920×1080, (x, y) là góc trên-trái. Ô 9-slice (Frame_Panel, Button_Gray) đã cắt
+        // Toạ độ tính trong khung 1920×1080, (x, y) là góc trên-trái. Ô 9-slice (Frame_Panel) đã cắt
         // lề trong suốt nên ô = phần nhìn thấy. Nút chế độ chơi và pill (Figma MainMenu_Mockup 218:2079) thì
         // ô = đúng khung PNG export, kể cả phần dư do Layer Blur.
         private static readonly Vector2 Ref1080 = new Vector2(1920f, 1080f);
 
-        private static void BuildMenuUI(RectTransform root, TutorialCatalog catalog)
+        private static void BuildMenuUI(RectTransform root, TutorialCatalog catalog, Coinpybara.Characters.CapyStage capyStage)
         {
             var font = LoadFont(Who);
             var outline = GetOrCreateOutlineMaterial(font);
@@ -345,7 +370,7 @@ namespace Coinpybara.EditorTools
             avatar.raycastTarget = false;
 
             var namePill = Picture(main, "NamePill", TL, 196, 40, 340, 60, Ref1080, s.pillName);
-            Label(namePill.rectTransform, "NameText", "Người chơi", 26, 6, 288, 48, 30, TextAlignmentOptions.MidlineLeft, font, outline);
+            var nameText = Label(namePill.rectTransform, "NameText", "Người chơi", 26, 6, 288, 48, 30, TextAlignmentOptions.MidlineLeft, font, outline);
 
             // Chưa tốt nghiệp: thanh tiến độ. Có danh hiệu: huy hiệu thay vào đúng chỗ đó.
             var progress = Framed(main, "TutorialProgress", TL, 202, 116, 380, 36, Ref1080, s.track, 1f).rectTransform;
@@ -365,7 +390,9 @@ namespace Coinpybara.EditorTools
             // ---------- Chat thế giới (giữa trên) ----------
             var world = Picture(main, "WorldChatBar", TC, 680, 44, 560, 60, Ref1080, s.pillChat).rectTransform;
             Icon(world, "WorldChatIcon", "Icon_WorldChat", 8, 4, 52, null, font, outline);
-            var worldText = Label(world, "WorldChatText", "Thế giới: sắp ra mắt", 68, 11, 462, 38, 24,
+            // Cao 44 (không phải 38): Baloo 2 cao dòng 1,6 em = 38,4 ở cỡ 24 — khung thấp hơn một dòng thì
+            // chế độ Ellipsis cắt mất cả dòng, thanh trống trơn (chụp màn hình 17/11). y 8 + 44/2 = giữa thanh 60.
+            var worldText = Label(world, "WorldChatText", "Thế giới: sắp ra mắt", 68, 8, 462, 44, 24,
                                   TextAlignmentOptions.MidlineLeft, font, outline);
             worldText.enableWordWrapping = false;
             worldText.overflowMode = TextOverflowModes.Ellipsis;
@@ -382,11 +409,16 @@ namespace Coinpybara.EditorTools
             var mail = FramedButton(main, "MailButton", TR, 1694, 44, 58, 58, Ref1080, s.panel, 1.25f);
             Whole(mail.GetComponent<Image>());
             Icon((RectTransform)mail.transform, "Icon", "Icon_Mail", 6, 6, 46, "Thư", font, outline);
-            // Chấm đỏ báo thư mới — để sẵn, tắt đi vì chưa có hệ thống thư.
-            var mailDot = Framed((RectTransform)mail.transform, "NewMailDot", TR, 44, -4, 18, 18, new Vector2(58, 58), s.fill, 1.6f);
-            mailDot.color = ColHint;
-            mailDot.raycastTarget = false;
-            mailDot.gameObject.SetActive(false);
+            // Số đỏ Hộp thư (thư chưa đọc + quà chưa nhận) kiểu số đỏ nút Nhiệm vụ — HANDOFF Đăng nhập mục 9.2.
+            var mailBadge = Framed((RectTransform)mail.transform, "CountBadge", TR, 40, -10, 28, 28, new Vector2(58, 58), s.fill, 1f);
+            mailBadge.color = ColHint;
+            mailBadge.raycastTarget = false;
+            var mailBadgeText = Label(mailBadge.rectTransform, "Text", "0", 0, 0, 28, 28, 16, TextAlignmentOptions.Center, font, outline);
+            mailBadge.gameObject.SetActive(false);
+            // Chấm đỏ Ø22 trên nút Cài đặt khi là khách (HANDOFF Đăng nhập mục 7).
+            var settingsDot = GameplaySkin.Box((RectTransform)settings.transform, "ChamDo", 58 - 16, -6, 22, 22);
+            using (FigmaSkin.Output(ShopSkin.OutDir)) FigmaSkin.Place(settingsDot, LoginKit.RedDot(), "Bg");
+            settingsDot.gameObject.SetActive(false);
 
             BuildDeviceStatus(main, font, outline);
 
@@ -447,10 +479,26 @@ namespace Coinpybara.EditorTools
             var quests    = BarButton(bar, 1, "QuestButton", "Icon_Quest", "Nhiệm vụ", font, outline);
             var chars     = BarButton(bar, 2, "CharacterButton", "Icon_Character", "Nhân vật", font, outline);
             var inventory = BarButton(bar, 3, "InventoryButton", "Icon_Inventory", "Kho đồ", font, outline);
-            var invBadge = Framed((RectTransform)inventory.transform, "CountBadge", TL, 98, 4, 28, 28, new Vector2(150, 104), s.fill, 1f);
+            // Góc trên-phải ba lô: icon nhô khỏi ô 43px (y −43…72), thân ba lô bắt đầu ở y ≈ −35 (đo trên ảnh chụp 17/11).
+            var invBadge = Framed((RectTransform)inventory.transform, "CountBadge", TL, 103, -31, 28, 28, new Vector2(150, 104), s.fill, 1f);
             invBadge.color = ColHint;
             invBadge.raycastTarget = false;
             var invBadgeText = Label(invBadge.rectTransform, "Text", "0", 0, 0, 28, 28, 16, TextAlignmentOptions.Center, font, outline);
+            // Số đỏ nút Nhân vật (HANDOFF Kho đồ 7.3): cùng kiểu, cùng chỗ trong ô như số đỏ Kho đồ.
+            var charBadge = Framed((RectTransform)chars.transform, "CountBadge", TL, 103, -31, 28, 28, new Vector2(150, 104), s.fill, 1f);
+            charBadge.color = ColHint;
+            charBadge.raycastTarget = false;
+            var charBadgeText = Label(charBadge.rectTransform, "Text", "0", 0, 0, 28, 28, 16, TextAlignmentOptions.Center, font, outline);
+            // Số đỏ nút Nhiệm vụ (HANDOFF Nhiệm vụ mục 7): cùng kiểu, cùng chỗ trong ô.
+            var questBadge = Framed((RectTransform)quests.transform, "CountBadge", TL, 103, -31, 28, 28, new Vector2(150, 104), s.fill, 1f);
+            questBadge.color = ColHint;
+            questBadge.raycastTarget = false;
+            var questBadgeText = Label(questBadge.rectTransform, "Text", "0", 0, 0, 28, 28, 16, TextAlignmentOptions.Center, font, outline);
+            // Số đỏ nút Thành tựu (HANDOFF Thành tựu mục 8): cùng kiểu, cùng chỗ trong ô.
+            var achBadge = Framed((RectTransform)achieve.transform, "CountBadge", TL, 103, -31, 28, 28, new Vector2(150, 104), s.fill, 1f);
+            achBadge.color = ColHint;
+            achBadge.raycastTarget = false;
+            var achBadgeText = Label(achBadge.rectTransform, "Text", "0", 0, 0, 28, 28, 16, TextAlignmentOptions.Center, font, outline);
 
             // ---------- Hộp nhắn tin (trái dưới) ----------
             BuildChat(main, worldText, s, font, outline);
@@ -458,6 +506,9 @@ namespace Coinpybara.EditorTools
             var toast = Txt(root, "ToastText", new Vector2(0.5f, 0f), new Vector2(0, 90), new Vector2(1000, 54),
                             30, FontStyles.Bold, Color.white, TextAlignmentOptions.Center, font);
             if (outline != null) toast.fontSharedMaterial = outline;
+
+            // Khung chính + thông báo vào vùng an toàn (tránh tai thỏ). Nền nằm ở Canvas riêng nên vẫn phủ kín.
+            WrapInSafeArea(root);
 
             // ---------- Bảng chọn màn (giữ kiểu cũ) ----------
             var levels = Stretch(root, "LevelPanel");
@@ -483,12 +534,24 @@ namespace Coinpybara.EditorTools
             var card = BuildCardTemplate(grid, font);
 
             var back = Btn(levels, "BackButton", "QUAY LẠI", ColGray, Color.white, font, out var backLabel);
-            Skin(back.GetComponent<Image>(), s.gray, 1.5f);
+            // Nút xám kiểu Figma (gờ đáy 7px) — cùng bộ với nút Bỏ cuộc / BỎ QUA trong ván.
+            FigmaSkin.Apply(back.GetComponent<Image>(), GameplaySkin.ButtonSkin(GameplaySkin.Kind.Gray, 72f));
             if (outline != null) backLabel.fontSharedMaterial = outline;
+            backLabel.rectTransform.anchoredPosition = new Vector2(0f, 3.5f);   // giữa mặt nút, chừa gờ đáy
             var brt = (RectTransform)back.transform;
             brt.anchorMin = brt.anchorMax = brt.pivot = Vector2.zero;
             brt.anchoredPosition = new Vector2(60, 50);
             brt.sizeDelta = new Vector2(260, 72);
+            WrapInSafeArea(levels, 1);   // chừa lớp nền mờ (con đầu) phủ kín màn hình
+
+            // ---------- Pop-up Nhiệm vụ (con cuối của Canvas, đè lên mọi thứ) ----------
+            var questPopup = QuestPopupBuilder.Build(root);
+
+            // ---------- Hộp thư + pop-up Quà liên kết (HANDOFF_Coinpybara_DangNhap) ----------
+            var (mailPopup, giftPopup) = MailPopupBuilder.Build(root);
+
+            // ---------- Pop-up Cài đặt (prefab dùng chung, HANDOFF_Coinpybara_CaiDat) ----------
+            var settingsPopup = SettingsPopupBuilder.Instantiate(root, inGame: false);
 
             // ---------- Nối MainMenuController ----------
             var ctrl = root.gameObject.AddComponent<MainMenuController>();
@@ -499,6 +562,8 @@ namespace Coinpybara.EditorTools
             so.FindProperty("tutorialButton").objectReferenceValue = tutorial;
             so.FindProperty("rankingButton").objectReferenceValue = ranking;
             so.FindProperty("shopButton").objectReferenceValue = shop;
+            so.FindProperty("charactersButton").objectReferenceValue = chars;   // màn Nhân vật (HANDOFF_Coinpybara_Characters)
+            so.FindProperty("capyStage").objectReferenceValue = capyStage;
             so.FindProperty("quytText").objectReferenceValue = quyt;
             so.FindProperty("toastText").objectReferenceValue = toast;
             so.FindProperty("tutorialBadgeText").objectReferenceValue = tutorialBadge;
@@ -515,11 +580,34 @@ namespace Coinpybara.EditorTools
             so.FindProperty("nextLevelTitle").objectReferenceValue = nextTitle;
             so.FindProperty("nextLevelReward").objectReferenceValue = nextReward;
             so.FindProperty("nextLevelButton").objectReferenceValue = nextPlay;
+            so.FindProperty("inventoryButton").objectReferenceValue = inventory;   // màn Kho đồ (HANDOFF_Coinpybara_KhoDo)
+            so.FindProperty("shopCatalog").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Coinpybara.Shop.ShopCatalog>(ShopBuilder.CatalogPath);
             so.FindProperty("inventoryBadge").objectReferenceValue = invBadge.gameObject;
             so.FindProperty("inventoryBadgeText").objectReferenceValue = invBadgeText;
-            SetComingSoon(so.FindProperty("comingSoonButtons"),
-                          (settings, "Cài đặt"), (mail, "Hộp thư"), (achieve, "Thành tựu"),
-                          (quests, "Nhiệm vụ"), (chars, "Nhân vật"), (inventory, "Kho đồ"));
+            so.FindProperty("charactersBadge").objectReferenceValue = charBadge.gameObject;
+            so.FindProperty("charactersBadgeText").objectReferenceValue = charBadgeText;
+            so.FindProperty("questButton").objectReferenceValue = quests;   // pop-up Nhiệm vụ (HANDOFF_Coinpybara_NhiemVu)
+            so.FindProperty("questPopup").objectReferenceValue = questPopup;
+            so.FindProperty("questBadge").objectReferenceValue = questBadge.gameObject;
+            so.FindProperty("questBadgeText").objectReferenceValue = questBadgeText;
+            so.FindProperty("achievementButton").objectReferenceValue = achieve;   // màn Thành tựu (HANDOFF_Coinpybara_ThanhTuu)
+            var achCatalog = AssetDatabase.LoadAssetAtPath<Coinpybara.Achievements.AchievementCatalog>(AchievementBuilder.CatalogPath);
+            if (achCatalog == null)
+                Debug.LogError($"[{Who}] Chưa có {AchievementBuilder.CatalogPath} — chạy Coinpybara ▸ Dựng màn Thành tựu trước, " +
+                               "rồi chạy lại menu này (số đỏ của nút Thành tựu cần danh mục).");
+            so.FindProperty("achievementCatalog").objectReferenceValue = achCatalog;
+            so.FindProperty("achievementBadge").objectReferenceValue = achBadge.gameObject;
+            so.FindProperty("achievementBadgeText").objectReferenceValue = achBadgeText;
+            so.FindProperty("settingsButton").objectReferenceValue = settings;
+            so.FindProperty("settingsPopup").objectReferenceValue = settingsPopup;
+            so.FindProperty("playerNameText").objectReferenceValue = nameText;
+            SetComingSoon(so.FindProperty("comingSoonButtons"));
+            so.FindProperty("mailButton").objectReferenceValue = mail;
+            so.FindProperty("mailPopup").objectReferenceValue = mailPopup;
+            so.FindProperty("giftPopup").objectReferenceValue = giftPopup;
+            so.FindProperty("mailBadge").objectReferenceValue = mailBadge.gameObject;
+            so.FindProperty("mailBadgeText").objectReferenceValue = mailBadgeText;
+            so.FindProperty("settingsDot").objectReferenceValue = settingsDot.gameObject;
             so.FindProperty("levelPanel").objectReferenceValue = levels.gameObject;
             so.FindProperty("levelGrid").objectReferenceValue = grid;
             so.FindProperty("cardTemplate").objectReferenceValue = card;
@@ -539,6 +627,9 @@ namespace Coinpybara.EditorTools
             trt.sizeDelta = new Vector2(532f, trt.sizeDelta.y);
             tutorial.image.sprite = s.blueWide;
             invBadge.gameObject.SetActive(false);
+            charBadge.gameObject.SetActive(false);
+            questBadge.gameObject.SetActive(false);
+            achBadge.gameObject.SetActive(false);
             barFill.gameObject.SetActive(false);   // 0 màn đã xong
         }
 
@@ -687,14 +778,14 @@ namespace Coinpybara.EditorTools
 
         private struct MenuSkin
         {
-            public Sprite panel, gray;                            // ảnh Figma 9-slice, đã cắt lề trong suốt
+            public Sprite panel;                                  // ảnh Figma 9-slice, đã cắt lề trong suốt
             public Sprite orange, blue, blueWide, purple;         // nút export nguyên khung (Simple, không 9-slice)
             public Sprite pillName, pillChat, pillCurrency;       // pill export nguyên khung, độ mờ nằm sẵn trong PNG
             public Sprite bar, chat, track, fill;                 // vẽ bằng code
         }
 
         /// <summary>
-        /// Frame_Panel và Button_Gray: border và lề trong suốt (trái, dưới, phải, trên) đo trên ảnh gốc 21/10/2026.
+        /// Frame_Panel: border và lề trong suốt (trái, dưới, phải, trên) đo trên ảnh gốc 21/10/2026.
         /// Border = lề + phần góc phải giữ nguyên (bán kính bo góc, dải bóng sáng trên nút). KHÔNG dùng số trong
         /// Docs/figma-ui-assets.md mục 4: số đó mỏng hơn bán kính bo góc thật nên góc bị kéo méo.
         /// Nút chế độ chơi và các pill (08/11/2026): mỗi cái một PNG export đúng kích thước hiển thị, không kéo giãn.
@@ -705,7 +796,6 @@ namespace Coinpybara.EditorTools
             return new MenuSkin
             {
                 panel  = LoadCroppedFrame(BrightDir + "Frame_Panel.png",   new Vector4(63, 63, 63, 63), new Vector4(25, 25, 25, 25), Who),
-                gray   = LoadCroppedFrame(BrightDir + "Button_Gray.png",   new Vector4(49, 48, 49, 72), new Vector4(9, 8, 9, 9), Who),
                 orange   = LoadWholeSprite(BrightDir + "Button_Orange.png", Who),      // 532×251
                 blue     = LoadWholeSprite(BrightDir + "Button_Blue.png", Who),        // 257×191
                 blueWide = LoadWholeSprite(BrightDir + "Button_Blue_Wide.png", Who),   // 532×191
@@ -981,83 +1071,45 @@ namespace Coinpybara.EditorTools
         // ============================================================
 
         /// <summary>
-        /// Prefab InGameMenu: nút tròn bánh răng mờ kéo thả được (bám cạnh trái-giữa lúc đầu), popup CÀI ĐẶT
-        /// lớn giữa màn hình (× ở góc, RỜI TRẬN ở góc dưới phải), hộp hỏi "Về màn hình chính?".
-        /// Hình vẽ theo spec Figma bằng FigmaSkin / GameplaySkin, chung bộ với ván đấu.
+        /// Prefab InGameMenu: nút bánh răng 72×72 trên dải NHẬT KÝ + pop-up Cài đặt dùng chung lồng vào (prefab
+        /// SettingsPopup bản trong ván: không tab Tài khoản, có RỜI TRẬN và hộp hỏi "Về màn hình chính?").
+        /// Cần chạy Dựng pop-up Cài đặt trước (TutorialBuilder kiểm tra).
         /// </summary>
         internal static InGameMenu BuildInGameMenuPrefab(string folder)
         {
             // 600: trên cả lớp phủ hướng dẫn (500); màn kết quả có Canvas 650 nên phủ lên nút này.
             var root = MakeCanvasRoot("InGameMenu", 600);
 
-            // ---------- Nút bánh răng 76×76 (Figma "Nút cài đặt": viền xanh nhạt + ruột navy) ----------
-            var gear = GameplaySkin.Box(root, "SettingsButton", 0, 0, 76, 76);
-            gear.anchorMin = gear.anchorMax = new Vector2(0f, 0.5f);
-            gear.pivot = new Vector2(0.5f, 0.5f);
-            gear.anchoredPosition = new Vector2(26f + 38f, 0f);
+            // ---------- Nút cài đặt cố định (HANDOFF_Coinpybara_NhatKyThuGon, bản B, 23/11/2026) ----------
+            // Ô vuông 72×72 bo 22, cùng kiểu dải NHẬT KÝ, đứng ngay trên dải trong cột điều khiển bên phải.
+            // Neo phải-giữa vùng an toàn; ChatLogDrawer (Canvas ván đấu, cùng CanvasScaler) dời x theo nhật ký mở/thu.
+            // Vùng bấm 112×72: thêm 40 vô hình về phía sân (72 đơn vị chỉ ~4–5mm trên điện thoại).
+            // Đã bỏ kéo thả (DragToEdge) và quầng sáng khi kéo.
+            var gear = GameplaySkin.Box(root, "SettingsButton", 0, 0, 112, 72);
+            gear.anchorMin = gear.anchorMax = new Vector2(1f, 0.5f);
+            gear.pivot = new Vector2(1f, 0.5f);
+            gear.anchoredPosition = new Vector2(-394f, 138f);   // nhật ký mở: R − (26 + 356 + 12); tâm = C + 174 − 36
+            var hit = gear.gameObject.AddComponent<Image>();
+            hit.color = new Color(1f, 1f, 1f, 0f);
 
-            var glowSkin = FigmaSkin.Bake("GearDragGlow", 116, 116, FigmaSkin.Slice.None,
-                FigmaSkin.Circle(0, 0, 116, FigmaSkin.Solid("#8FD3FF", 0.4f), null, 0, FigmaSkin.Align.Inside,
-                                 FigmaSkin.Drop("#8FD3FF", 0.9f, 0, 0, 20, 2)));
-            var glow = GameplaySkin.Box(gear, "DragGlow", -20, -20, 116, 116);
-            FigmaSkin.Place(glow, glowSkin, "Bg");
-
-            var gearSkin = FigmaSkin.Bake("GearButton", 76, 76, FigmaSkin.Slice.None,
-                FigmaSkin.Circle(0, 0, 76, FigmaSkin.V("#B4E2FB", "#8BCBF1"), null, 0, FigmaSkin.Align.Inside,
-                                 FigmaSkin.Drop("#0A142E", 0.4f, 0, 3, 8)),
-                FigmaSkin.Circle(5, 5, 66, FigmaSkin.V("#2F5B8E", 0f, "#1E3F70", 0.5f, "#14203E", 1f), null, 0,
-                                 FigmaSkin.Align.Inside, FigmaSkin.Inner("#FFFFFF", 0.3f, 0, 3, 3)));
-            var gearBg = FigmaSkin.Place(gear, gearSkin, "Bg", raycast: true);
-            var icon = GameplaySkin.IconImage(gear, "Icon", 14, 14, 48, 48, GameplaySkin.Icon("Icon_Gear.png"));
-            icon.color = new Color(1f, 1f, 1f, 0.72f);   // "Biểu tượng bánh răng (mờ)"
+            var face = GameplaySkin.Box(gear, "Face", 40, 0, 72, 72);
+            var gearBg = FigmaSkin.Place(face, GameplaySkin.DrawerTile("SettingsTile", 72, 72, 22, 6), "Bg");
+            var icon = GameplaySkin.IconImage(face, "Icon", 17, 17, 38, 38, GameplaySkin.Icon("Icon_Gear.png"));
+            icon.color = Color.white;   // trắng đặc (trước: trắng mờ 72%)
 
             var btn = gear.gameObject.AddComponent<Button>();
             btn.targetGraphic = gearBg;
-            var drag = gear.gameObject.AddComponent<DragToEdge>();
-            var dso = new SerializedObject(drag);
-            dso.FindProperty("dragGlow").objectReferenceValue = glow.gameObject;
-            dso.ApplyModifiedPropertiesWithoutUndo();
+            WrapInSafeArea(root);
 
-            // ---------- Popup CÀI ĐẶT 1120×780 giữa màn hình ----------
-            var settings = Stretch(root, "Settings");
-            GameplaySkin.Dim(settings, "Dim", GameplaySkin.DimColor);
-            var sf = Frame1080(settings);
-            GameplaySkin.Framed(sf, "Box", 400, 150, 1120, 780, GameplaySkin.PopupBox("Popup780", 780));
-            GameplaySkin.FText(sf, "Title", 520, 164, 880, 96, 58f, true, GameplaySkin.Gold, TextAlignmentOptions.Center,
-                               GameplaySkin.NavyOutline, "CÀI ĐẶT");
-            GameplaySkin.Framed(sf, "Content", 440, 266, 1040, 516,
-                                GameplaySkin.FlatBox("SettingsContent", 24, "#14203E", 0.35f, "#8FD3FF", 0.55f, 2f));
-            var note = GameplaySkin.FText(sf, "ContentNote", 460, 266, 1000, 516, 34f, false, GameplaySkin.Pale,
-                                          TextAlignmentOptions.Center, null, "Các mục cài đặt sẽ bổ sung sau");
-            note.alpha = 0.75f;
-            var close = GameplaySkin.MakeButton(sf, "CloseButton", 1416, 172, 80, 84, GameplaySkin.Kind.Gray, "×", 54f, out _, 40f);
-            var leaveMatch = GameplaySkin.MakeButton(sf, "LeaveMatchButton", 1180, 810, 300, 88, GameplaySkin.Kind.Red, "RỜI TRẬN", 38f, out _);
-
-            // ---------- Hộp hỏi thoát 720×330 ----------
-            var confirm = Stretch(root, "Confirm");
-            GameplaySkin.Dim(confirm, "Dim", GameplaySkin.DimColor);
-            var cf = Frame1080(confirm);
-            GameplaySkin.Framed(cf, "ConfirmBox", 600, 375, 720, 330, GameplaySkin.PopupBox("Popup330", 330));
-            GameplaySkin.FText(cf, "ConfirmTitle", 630, 402, 660, 84, 52f, true, GameplaySkin.Gold, TextAlignmentOptions.Center,
-                               GameplaySkin.NavyOutline, "Về màn hình chính?");
-            GameplaySkin.FText(cf, "ConfirmBody", 630, 484, 660, 60, 34f, false, Color.white, TextAlignmentOptions.Center,
-                               null, "Ván đang chơi sẽ không được lưu.");
-            var stay = GameplaySkin.MakeButton(cf, "StayButton", 660, 590, 280, 78, GameplaySkin.Kind.Orange, "Ở LẠI", 34f, out _);
-            var leave = GameplaySkin.MakeButton(cf, "LeaveButton", 980, 590, 280, 78, GameplaySkin.Kind.Gray, "VỀ MENU", 34f, out _);
+            // ---------- Pop-up Cài đặt dùng chung, bản trong ván (HANDOFF_Coinpybara_CaiDat mục 8) ----------
+            // Thay popup CÀI ĐẶT trống + hộp hỏi thoát cũ: RỜI TRẬN và "Về màn hình chính?" nằm trong pop-up mới.
+            var settingsPopup = SettingsPopupBuilder.Instantiate(root, inGame: true);
 
             var menu = root.gameObject.AddComponent<InGameMenu>();
             var so = new SerializedObject(menu);
             so.FindProperty("menuButton").objectReferenceValue = btn;
-            so.FindProperty("settingsPanel").objectReferenceValue = settings.gameObject;
-            so.FindProperty("closeButton").objectReferenceValue = close;
-            so.FindProperty("leaveMatchButton").objectReferenceValue = leaveMatch;
-            so.FindProperty("confirmPanel").objectReferenceValue = confirm.gameObject;
-            so.FindProperty("stayButton").objectReferenceValue = stay;
-            so.FindProperty("leaveButton").objectReferenceValue = leave;
+            so.FindProperty("settingsPopup").objectReferenceValue = settingsPopup;
             so.ApplyModifiedPropertiesWithoutUndo();
-            glow.gameObject.SetActive(false);
-            settings.gameObject.SetActive(false);
-            confirm.gameObject.SetActive(false);
 
             var prefab = PrefabUtility.SaveAsPrefabAsset(root.gameObject, $"{folder}/InGameMenu.prefab");
             Object.DestroyImmediate(root.gameObject);

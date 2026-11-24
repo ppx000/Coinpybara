@@ -202,7 +202,7 @@ namespace Coinpybara.Tutorial
                     Place(holeBlocker.rectTransform, h.xMin, h.yMin, h.xMax, h.yMax);
                 }
 
-                PlaceBubble(c, AvoidAuctionBar(h));
+                PlaceBubble(SafeRect(c), AvoidAuctionBar(h));
             }
             else
             {
@@ -214,7 +214,7 @@ namespace Coinpybara.Tutorial
 
                 if (bubble != null)
                 {
-                    float y = waitingNext ? 0f : (c.yMax - bubble.rect.height * 0.5f - 40f);
+                    float y = waitingNext ? 0f : (SafeRect(c).yMax - bubble.rect.height * 0.5f - 40f);
                     bubble.anchoredPosition = new Vector2(shakeOffset, y);
                 }
             }
@@ -229,6 +229,17 @@ namespace Coinpybara.Tutorial
             var ui = TabletopUIManager.Instance;
             var bar = (ui != null && ui.AuctionPanel != null && ui.AuctionPanel.activeInHierarchy)
                 ? ui.AuctionPanel.transform as RectTransform : null;
+            h = Avoid(h, bar);
+
+            // Bảng mời tung cũng nằm dưới-giữa: bong bóng từng đè dòng "Lượt tung của …" (chụp màn hình 17/11).
+            var roll = DiceRollPrompt.Instance;
+            var rollPanel = (roll != null && roll.RollButton != null) ? roll.RollButton.transform.parent as RectTransform : null;
+            return (rollPanel != null && rollPanel.gameObject.activeInHierarchy) ? Avoid(h, rollPanel) : h;
+        }
+
+        /// <summary>Ô sáng chạm bảng <paramref name="bar"/> thì gộp cả bảng vào vùng bong bóng phải tránh.</summary>
+        private Rect Avoid(Rect h, RectTransform bar)
+        {
             if (bar == null) return h;
 
             var corners = new Vector3[4];
@@ -239,6 +250,19 @@ namespace Coinpybara.Tutorial
             if (!barRect.Overlaps(h)) return h;
             return Rect.MinMaxRect(Mathf.Min(h.xMin, barRect.xMin), Mathf.Min(h.yMin, barRect.yMin),
                                    Mathf.Max(h.xMax, barRect.xMax), Mathf.Max(h.yMax, barRect.yMax));
+        }
+
+        /// <summary>
+        /// Phần của Canvas nằm trong vùng an toàn (tránh tai thỏ, lề trái/phải đều nhau). Nền tối và ô sáng
+        /// vẫn phủ kín cả màn hình; chỉ bong bóng phải nằm trong vùng này.
+        /// </summary>
+        private Vector2? unlockHome;   // vị trí gốc của dòng "Mở khoá" trong ô thưởng
+
+        private Rect SafeRect(Rect c)
+        {
+            Rect s = mask.ScreenToCanvas(SafeAreaFitter.SymmetricSafeArea());
+            return Rect.MinMaxRect(Mathf.Max(c.xMin, s.xMin), Mathf.Max(c.yMin, s.yMin),
+                                   Mathf.Min(c.xMax, s.xMax), Mathf.Min(c.yMax, s.yMax));
         }
 
         private void PlaceBubble(Rect c, Rect h)
@@ -312,6 +336,8 @@ namespace Coinpybara.Tutorial
         {
             HideCoach();
             if (resultRoot == null) return;
+            // Lá bài đang phóng to thì thu lại — không thì còn lộ sau lớp tối của bảng kết quả (chụp màn hình 17/11).
+            if (CardZoomView.Instance != null && CardZoomView.Instance.IsOpen) CardZoomView.Instance.Hide();
 
             if (resultTitle != null)
             {
@@ -341,6 +367,11 @@ namespace Coinpybara.Tutorial
             {
                 resultUnlockText.gameObject.SetActive(won && !string.IsNullOrEmpty(rest));
                 resultUnlockText.text = won ? rest : string.Empty;
+                // Dòng "Mở khoá" nằm dưới dòng Quýt (y 78 trong ô 130). Không có Quýt (chơi lại màn đã xong)
+                // thì lên giữa ô (y 42) — không thì nửa trên ô trống trơn.
+                var urt = resultUnlockText.rectTransform;
+                if (unlockHome == null) unlockHome = urt.anchoredPosition;
+                urt.anchoredPosition = unlockHome.Value + (quyt == null ? new Vector2(0f, 36f) : Vector2.zero);
             }
             if (resultNote != null)
             {

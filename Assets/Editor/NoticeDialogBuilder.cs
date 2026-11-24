@@ -1,0 +1,126 @@
+using System.IO;
+using TMPro;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UI;
+using Coinpybara.UI;
+using static Coinpybara.EditorTools.FigmaSkin;
+using GS = Coinpybara.EditorTools.GameplaySkin;
+using SB = Coinpybara.EditorTools.ShopBuilder;
+using LK = Coinpybara.EditorTools.LoginKit;
+
+namespace Coinpybara.EditorTools
+{
+    /// <summary>
+    /// Prefab hộp báo dùng chung (HANDOFF Đăng nhập mục 4.4 + 6) — menu Coinpybara ▸ Dựng hộp báo.
+    /// Assets/Resources/UI/NoticeDialog.prefab: Canvas riêng (sort 900, co giãn như Canvas gốc), nền tối 55%,
+    /// panel kem rộng 760 lề 34 / 44 / 44 bo 40: vòng icon Ø92, tiêu đề 44, nội dung 24, hàng nút (76, rộng ≥ 260, cách 28).
+    /// Màn Đăng nhập, màn hình chính và ván đấu tự tạo một bản từ Resources khi cần. Chạy trước Dựng màn Loading + Đăng nhập.
+    /// </summary>
+    internal static class NoticeDialogBuilder
+    {
+        private const string Who = "NoticeDialogBuilder";
+        internal const string PrefabPath = "Assets/Resources/" + NoticeDialog.ResourcePath + ".prefab";
+        internal const string OutDir = "Assets/Sprites/UI/Login/Generated";
+
+        [MenuItem("Coinpybara/Dựng hộp báo", false, 27)]
+        private static void BuildMenu()
+        {
+            if (Build() != null)
+                Debug.Log($"<color=#FFB347>[{Who}] Xong.</color> Prefab {PrefabPath} (mất mạng, bảo trì, cập nhật, bị khoá, máy khác, " +
+                          "email trùng, tài khoản khách, nhắc liên kết).");
+        }
+
+        internal static bool Exists => AssetDatabase.LoadAssetAtPath<NoticeDialog>(PrefabPath) != null;
+
+        internal static NoticeDialog Build()
+        {
+            using (Output(OutDir))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(PrefabPath));
+                var go = new GameObject("NoticeDialog", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+                var canvas = go.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = NoticeDialog.SortOrder;
+                canvas.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.Normal | AdditionalCanvasShaderChannels.Tangent;
+                var sc = go.GetComponent<CanvasScaler>();
+                sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                sc.referenceResolution = new Vector2(1920, 1080);
+                sc.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+                sc.matchWidthOrHeight = 0.5f;
+                var d = go.AddComponent<NoticeDialog>();
+                BuildContent((RectTransform)go.transform, d);
+
+                var saved = PrefabUtility.SaveAsPrefabAsset(go, PrefabPath);
+                Object.DestroyImmediate(go);
+                AssetDatabase.SaveAssets();
+                return saved != null ? saved.GetComponent<NoticeDialog>() : null;
+            }
+        }
+
+        private static void BuildContent(RectTransform root, NoticeDialog d)
+        {
+            var host = SB.Stretch(root, "Hop");
+            d.root = host.gameObject;
+            GS.Dim(host, "PhuToi", Hex("#0A142E", 0.55f));
+
+            // Panel giữa màn, cao theo nội dung.
+            var panel = GS.Box(host, "Panel", 0, 0, 760, 400);
+            panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0.5f, 0.5f);
+            panel.anchoredPosition = Vector2.zero;
+            d.panel = panel;
+            var vl = panel.gameObject.AddComponent<VerticalLayoutGroup>();
+            vl.padding = new RectOffset(44, 44, 34, 44);
+            vl.spacing = 16;
+            vl.childAlignment = TextAnchor.UpperCenter;
+            vl.childControlWidth = vl.childControlHeight = true;
+            vl.childForceExpandWidth = true;
+            vl.childForceExpandHeight = false;
+            panel.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            LK.Background(panel, LK.Panel40(), raycast: true);
+
+            // Vòng icon Ø92, icon trắng 46.
+            var circleRow = LK.CenterRow(panel, "VongIcon", 92, 0);
+            var circle = SB.HBox(circleRow, "Vong", 92, 92);
+            d.iconCircle = circle.gameObject.AddComponent<Image>();
+            Apply(d.iconCircle, LK.IconCircle(92, 6));
+            d.iconCircle.raycastTarget = false;
+            string[] keys = { "wifiOff", "wrench", "download", "lock", "devices", "user", "cloud" };
+            for (int i = 0; i < keys.Length; i++) d.icons[i] = LK.Icon(keys[i], 2.4f);
+            d.iconGlyph = GS.IconImage(circle, "Hinh", 23, 23, 46, 46, d.icons[0]);
+
+            d.title = LK.Text(panel, "TieuDe", "MẤT KẾT NỐI", 44, true, Color.white, 58, TextAlignmentOptions.Center, true, GS.NavyOutline);
+            // Nội dung nhiều dòng: cao theo chữ (bỏ chiều cao cố định của LK.Text).
+            d.body = SB.HText(panel, "NoiDung", "Coinpybara cần mạng để chơi.", 24, false, LK.Ink, null);
+            d.body.alignment = TextAlignmentOptions.Top;
+            d.body.enableWordWrapping = true;
+            d.body.lineSpacing = -20f;   // Baloo 1,6 em → gần 1,4 của mockup
+
+            // Hàng nút: cách 28, thêm 8 phía trên (margin-top 8).
+            var row = LK.CenterRow(panel, "HangNut", 84, 28);
+            row.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(0, 0, 8, 0);
+            var skins = new[] { LK.Mid("Blue"), LK.Mid("Green"), LK.Mid("Gray"), LK.Mid("Red") };
+            for (int i = 0; i < 4; i++) d.buttonSprites[i] = skins[i].sprite;
+            for (int i = 0; i < 2; i++)
+            {
+                var hug = SB.Hug(row, "Nut" + (i + 1), 0, 0, 76, new Vector2(0.5f, 1f), skins[0], 26, 26, 0, 0, 0, fit: false);
+                hug.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
+                var le = hug.GetComponent<LayoutElement>();
+                le.minWidth = 260f;
+                d.buttonLabels[i] = SB.HText(hug, "Chu", "THỬ LẠI", 28, true, Color.white, GS.NavyOutline);
+                d.buttons[i] = SettingsPopupBuilder.HugButton(hug);
+                d.buttonBackgrounds[i] = hug.GetChild(0).GetComponent<Image>();
+            }
+
+            // Thông báo nhanh của hộp (Vẫn chưa có mạng) — pill navy viền vàng ở đầu màn hình.
+            var frame = SB.CenteredFrame(root, "ThongBao");
+            var pill = GS.Box(frame, "Pill", 570, 24, 780, 64);
+            Place(pill, Bake("LgToast", 76, 76, Slice.Full, RR(0, 0, 76, 76, 32, Solid("#14284A", 0.95f), Solid("#FFD54A"), 3)), "Bg");
+            d.toastText = GS.FText(pill, "Chu", 28, 0, 724, 64, 24, true, Color.white, TextAlignmentOptions.Center, null, "");
+            d.toastPill = pill.gameObject;
+            pill.gameObject.SetActive(false);
+
+            host.gameObject.SetActive(false);
+        }
+    }
+}

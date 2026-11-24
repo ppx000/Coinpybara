@@ -18,8 +18,25 @@ namespace Coinpybara.EditorTools
     /// </summary>
     internal static class FigmaSkin
     {
-        internal const string OutDir = "Assets/Sprites/UI/Gameplay/Generated";
+        internal const string DefaultOutDir = "Assets/Sprites/UI/Gameplay/Generated";
         internal const float Scale = 2f;
+
+        /// <summary>Thư mục ghi ảnh. Builder khác (Cửa hàng) đổi tạm bằng <c>using (FigmaSkin.Output(dir))</c>.</summary>
+        internal static string OutDir { get; private set; } = DefaultOutDir;
+
+        internal static System.IDisposable Output(string dir)
+        {
+            var restore = new RestoreDir(OutDir);
+            OutDir = dir;
+            return restore;
+        }
+
+        private sealed class RestoreDir : System.IDisposable
+        {
+            private readonly string prev;
+            public RestoreDir(string prev) { this.prev = prev; }
+            public void Dispose() => OutDir = prev;
+        }
 
         // ============================================================
         //  MÔ TẢ HÌNH
@@ -105,12 +122,39 @@ namespace Coinpybara.EditorTools
             public Align align = Align.Inside;
             public Fx[] fx = new Fx[0];
 
+            /// <summary>Hình ellipse nội tiếp rect (Figma Ellipse không tròn đều).</summary>
+            public bool ellipse;
+            /// <summary>Cắt lớp theo chữ nhật bo góc này (Figma: cha có Clip content / overflow-clip).</summary>
+            public bool hasClip;
+            public Rect clipRect;
+            public float clipRadius;
+            /// <summary>Gradient toả tròn từ tâm rect (bán kính = nửa rộng, nửa cao), vẽ đè lên phần tô.</summary>
+            public Grad radial;
+            /// <summary>Nét vẽ bo đầu (icon SVG stroke-linecap round): các đường gấp khúc, toạ độ px thiết kế.</summary>
+            public Vector2[][] lines;
+            public float lineW;
+            /// <summary>Phần tô chạy chéo 135° (CSS linear-gradient(135deg…)): góc trên-trái → góc dưới-phải.</summary>
+            public bool diagonal;
+            /// <summary>Phần tô chạy ngang trái → phải (CSS linear-gradient(90deg…)).</summary>
+            public bool horizontal;
+
             public override string ToString()
             {
                 var sb = new StringBuilder();
                 sb.Append(rect).Append(radius).Append(circle).Append(fill).Append('|').Append(stroke).Append(strokeW)
                   .Append(align);
                 foreach (var f in fx) sb.Append(f);
+                // Chỉ ghi phần mới khi có dùng, để băm của ảnh cũ không đổi (khỏi vẽ lại cả bộ ván đấu).
+                if (ellipse) sb.Append("|E");
+                if (hasClip) sb.Append("|C").Append(clipRect).Append(clipRadius);
+                if (radial != null) sb.Append("|R").Append(radial);
+                if (diagonal) sb.Append("|D");
+                if (horizontal) sb.Append("|H");
+                if (lines != null)
+                {
+                    sb.Append("|L").Append(lineW);
+                    foreach (var pl in lines) { sb.Append(';'); foreach (var p in pl) sb.Append(p); }
+                }
                 return sb.ToString();
             }
         }
@@ -123,6 +167,73 @@ namespace Coinpybara.EditorTools
                                      Align align = Align.Inside, params Fx[] fx)
             => new Layer { rect = new Rect(x, y, d, d), radius = d * 0.5f, circle = true, fill = fill, stroke = stroke,
                            strokeW = strokeW, align = align, fx = fx };
+
+        internal static Layer Ellipse(float x, float y, float w, float h, Grad fill, params Fx[] fx)
+            => new Layer { rect = new Rect(x, y, w, h), radius = Mathf.Min(w, h) * 0.5f, ellipse = true, fill = fill, fx = fx };
+
+        /// <summary>
+        /// Nét vẽ bo tròn hai đầu, dày <paramref name="width"/>, tô màu <paramref name="color"/> — chép từ path SVG
+        /// của icon Figma (M x y L x y …). Mỗi mảng là một đường gấp khúc.
+        /// </summary>
+        internal static Layer Lines(float width, Grad color, params Vector2[][] polylines)
+        {
+            float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
+            foreach (var pl in polylines)
+                foreach (var p in pl)
+                {
+                    x0 = Mathf.Min(x0, p.x); y0 = Mathf.Min(y0, p.y);
+                    x1 = Mathf.Max(x1, p.x); y1 = Mathf.Max(y1, p.y);
+                }
+            float h = width * 0.5f;
+            return new Layer
+            {
+                rect = Rect.MinMaxRect(x0 - h, y0 - h, x1 + h, y1 + h),
+                lines = polylines, lineW = width, fill = color,
+            };
+        }
+
+        /// <summary>Cắt lớp theo chữ nhật bo góc (toạ độ như rect của lớp).</summary>
+        internal static Layer Clip(this Layer l, float x, float y, float w, float h, float r)
+        {
+            l.hasClip = true;
+            l.clipRect = new Rect(x, y, w, h);
+            l.clipRadius = r;
+            return l;
+        }
+
+        /// <summary>Thêm gradient toả tròn từ tâm (Figma radial: tâm giữa hình, bán kính nửa rộng × nửa cao).</summary>
+        internal static Layer WithRadial(this Layer l, Grad radial)
+        {
+            l.radial = radial;
+            return l;
+        }
+
+        /// <summary>Phần tô chạy chéo 135° thay cho dọc (thẻ hồ sơ pop-up Cài đặt).</summary>
+        internal static Layer Diagonal(this Layer l)
+        {
+            l.diagonal = true;
+            return l;
+        }
+
+        /// <summary>Phần tô chạy ngang trái → phải thay cho dọc (thanh trượt pop-up Cài đặt).</summary>
+        internal static Layer Horizontal(this Layer l)
+        {
+            l.horizontal = true;
+            return l;
+        }
+
+        /// <summary>Gradient theo vị trí 0..1: G(0f, "#FFF", 0.5f, 1f, "#000", 0f) — (vị trí, màu, alpha) lặp lại.</summary>
+        internal static Grad G(params object[] posHexAlpha)
+        {
+            var pos = new List<float>();
+            var col = new List<Color>();
+            for (int i = 0; i + 2 < posHexAlpha.Length; i += 3)
+            {
+                pos.Add(System.Convert.ToSingle(posHexAlpha[i]));
+                col.Add(Hex((string)posHexAlpha[i + 1], System.Convert.ToSingle(posHexAlpha[i + 2])));
+            }
+            return new Grad(pos.ToArray(), col.ToArray());
+        }
 
         internal enum Slice { None, Horizontal, Full }
 
@@ -152,7 +263,11 @@ namespace Coinpybara.EditorTools
             int th = Mathf.CeilToInt((h + pad.y + pad.w) * Scale);
 
             float maxR = 0f;
-            foreach (var l in layers) maxR = Mathf.Max(maxR, l.radius + (l.align == Align.Outside ? l.strokeW : 0f));
+            foreach (var l in layers)
+            {
+                maxR = Mathf.Max(maxR, l.radius + (l.align == Align.Outside ? l.strokeW : 0f));
+                if (l.hasClip) maxR = Mathf.Max(maxR, l.clipRadius);
+            }
             Vector4 border = Vector4.zero;
             if (slice != Slice.None)
             {
@@ -166,7 +281,8 @@ namespace Coinpybara.EditorTools
                 }
             }
 
-            var key = new StringBuilder($"v3|{w}|{h}|{slice}|");
+            // v4 (24/11/2026): bóng dưới phần tô đặc không còn bị trừ ở mép → vẽ lại mọi ảnh khi chạy lại builder.
+            var key = new StringBuilder($"v4|{w}|{h}|{slice}|");
             foreach (var l in layers) key.Append(l).Append(';');
             string hash = Hash128.Compute(key.ToString()).ToString();
 
@@ -238,7 +354,8 @@ namespace Coinpybara.EditorTools
             return BakePixels(name, 8, h, $"vgrad|{g}|{h}", (x, y) => g.At(1f - (y + 0.5f) / h));
         }
 
-        private static Baked BakePixels(string name, int tw, int th, string key, System.Func<int, int, Color> f)
+        /// <summary>Ảnh tự vẽ từng điểm ảnh tw×th (y đếm từ dưới lên), không 9-slice. key đổi thì vẽ lại.</summary>
+        internal static Baked BakePixels(string name, int tw, int th, string key, System.Func<int, int, Color> f)
         {
             Directory.CreateDirectory(OutDir);
             string path = $"{OutDir}/{name}.png";
@@ -320,22 +437,49 @@ namespace Coinpybara.EditorTools
 
         private static Color Composite(Layer L, float x, float y, Color dst)
         {
+            if (!L.hasClip) return CompositeRaw(L, x, y, dst);
+            float clip = Cov(RRSdf(L.clipRect, L.clipRadius, x, y));
+            if (clip <= 0f) return dst;
+            var src = CompositeRaw(L, x, y, dst);
+            return clip >= 1f ? src : Color.Lerp(dst, src, clip);
+        }
+
+        private static Color CompositeRaw(Layer L, float x, float y, Color dst)
+        {
             float d = Sdf(L, x, y);
             float covShape = Cov(d);
-            float t = Mathf.Clamp01((y - L.rect.yMin) / Mathf.Max(0.001f, L.rect.height));
+            float t = L.diagonal
+                // 135°: đường gradient dài (w + h)/√2, toạ độ chiếu = (dx + dy)/(w + h).
+                ? Mathf.Clamp01((x - L.rect.xMin + y - L.rect.yMin) / Mathf.Max(0.001f, L.rect.width + L.rect.height))
+                : L.horizontal ? Mathf.Clamp01((x - L.rect.xMin) / Mathf.Max(0.001f, L.rect.width))
+                : Mathf.Clamp01((y - L.rect.yMin) / Mathf.Max(0.001f, L.rect.height));
 
             // Bóng đổ nằm dưới hình; như Figma, không lộ ra dưới phần tô.
+            // Phần tô ĐẶC: để bóng nằm trọn bên dưới (phần tô tự che). Trừ bóng theo (1 − độ phủ) ở đây làm mép khử
+            // răng cưa chỉ còn phủ ~75% → hở một đường sáng giữa mặt nút và "độ dày" (user báo khắp các màn, 24/11/2026).
+            // Phần tô trong suốt thì vẫn trừ, để bóng không lộ qua lớp tô.
+            bool solidFill = L.fill != null && L.fill.At(t).a >= 0.999f;
             foreach (var f in L.fx)
             {
                 if (f.inner) continue;
                 float ds = SourceSdf(L, x - f.offset.x, y - f.offset.y) - f.spread;
-                float a = f.color.a * Blur(ds, f.blur) * (L.fill != null ? 1f - covShape : 1f - StrokeCov(L, d));
+                float mask = solidFill ? 1f : L.fill != null ? 1f - covShape : 1f - StrokeCov(L, d);
+                float a = f.color.a * Blur(ds, f.blur) * mask;
                 dst = Over(new Color(f.color.r, f.color.g, f.color.b, a), dst);
             }
 
             if (L.fill != null)
             {
                 var c = L.fill.At(t);
+                c.a *= covShape;
+                dst = Over(c, dst);
+            }
+
+            if (L.radial != null)
+            {
+                float u = (x - L.rect.center.x) / Mathf.Max(0.001f, L.rect.width * 0.5f);
+                float v = (y - L.rect.center.y) / Mathf.Max(0.001f, L.rect.height * 0.5f);
+                var c = L.radial.At(Mathf.Sqrt(u * u + v * v));
                 c.a *= covShape;
                 dst = Over(c, dst);
             }
@@ -364,13 +508,46 @@ namespace Coinpybara.EditorTools
         /// <summary>Khoảng cách có dấu tới mép hình (âm = bên trong), px thiết kế.</summary>
         private static float Sdf(Layer L, float x, float y)
         {
+            if (L.lines != null) return LinesSdf(L, x, y);
             float cx = L.rect.center.x, cy = L.rect.center.y;
             if (L.circle) return new Vector2(x - cx, y - cy).magnitude - L.rect.width * 0.5f;
-            float hx = L.rect.width * 0.5f, hy = L.rect.height * 0.5f;
-            float r = Mathf.Min(L.radius, Mathf.Min(hx, hy));
+            if (L.ellipse) return EllipseSdf(L.rect, x, y);
+            return RRSdf(L.rect, L.radius, x, y);
+        }
+
+        private static float RRSdf(Rect rect, float radius, float x, float y)
+        {
+            float cx = rect.center.x, cy = rect.center.y;
+            float hx = rect.width * 0.5f, hy = rect.height * 0.5f;
+            float r = Mathf.Min(radius, Mathf.Min(hx, hy));
             float qx = Mathf.Abs(x - cx) - (hx - r), qy = Mathf.Abs(y - cy) - (hy - r);
             float outside = new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude;
             return outside + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+        }
+
+        /// <summary>Khoảng cách gần đúng tới mép ellipse: f / |∇f| với f = (x/rx)² + (y/ry)² − 1 — đúng sát mép, đủ cho khử răng cưa.</summary>
+        private static float EllipseSdf(Rect rect, float x, float y)
+        {
+            float rx = rect.width * 0.5f, ry = rect.height * 0.5f;
+            float px = x - rect.center.x, py = y - rect.center.y;
+            float f = px * px / (rx * rx) + py * py / (ry * ry) - 1f;
+            float gx = 2f * px / (rx * rx), gy = 2f * py / (ry * ry);
+            float g = Mathf.Sqrt(gx * gx + gy * gy);
+            return g < 1e-5f ? -Mathf.Min(rx, ry) : f / g;
+        }
+
+        private static float LinesSdf(Layer L, float x, float y)
+        {
+            var p = new Vector2(x, y);
+            float best = float.MaxValue;
+            foreach (var pl in L.lines)
+                for (int i = 0; i + 1 < pl.Length; i++)
+                {
+                    Vector2 a = pl[i], ab = pl[i + 1] - a;
+                    float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(1e-6f, ab.sqrMagnitude));
+                    best = Mathf.Min(best, (p - (a + ab * t)).magnitude);
+                }
+            return best - L.lineW * 0.5f;
         }
 
         /// <summary>Hình làm nguồn bóng: phần tô nếu có, không thì chính dải viền.</summary>

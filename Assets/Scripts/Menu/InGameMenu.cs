@@ -1,16 +1,18 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using Coinpybara.Settings;
 
 namespace Coinpybara.Menu
 {
     /// <summary>
-    /// Nút cài đặt trong ván — cả ván thường lẫn màn hướng dẫn (Figma Gameplay_SettingsButton_Drag,
-    /// Gameplay_Settings, Gameplay_MenuConfirm). Thay cho nút MENU cũ.
-    ///   • Nút tròn bánh răng mờ, kéo thả được, thả ra tự lùi về cạnh gần nhất (DragToEdge).
-    ///   • Bấm: mở popup CÀI ĐẶT lớn giữa màn hình (mục cài đặt bổ sung sau), có nút × và RỜI TRẬN.
-    ///   • RỜI TRẬN: qua hộp hỏi "Về màn hình chính?" (Ở LẠI / VỀ MENU) — user chốt 04/11/2026.
-    /// Trong lúc popup hay hộp hỏi mở, ván đấu đứng yên (timeScale = 0).
+    /// Nút cài đặt trong ván — cả ván thường lẫn màn hướng dẫn.
+    ///   • Nút vuông bo 72×72 bánh răng trắng, cố định ngay trên dải NHẬT KÝ bên phải (23/11/2026, thay nút tròn
+    ///     kéo thả). ChatLogDrawer đẩy vị trí nút theo cột điều khiển khi nhật ký mở / thu.
+    ///   • Bấm: mở pop-up Cài đặt dùng chung (prefab SettingsPopup lồng trong prefab này, bản trong ván: không có tab
+    ///     Tài khoản, chân cột trái là RỜI TRẬN). RỜI TRẬN → hộp hỏi "Về màn hình chính?" (Ở LẠI / VỀ MENU) của pop-up.
+    /// Mở pop-up hay hộp hỏi KHÔNG dừng ván (user chốt 24/11/2026): chơi trực tuyến thì một người mở Cài đặt
+    /// không được làm đứng ván của người khác. Đồng hồ lượt, đấu giá, AI vẫn chạy phía sau.
     ///
     /// Canvas riêng, sort order 600 — trên lớp phủ hướng dẫn (500) nên lúc nào cũng thoát được; còn các màn
     /// kết quả (thắng, hoàn thành, chơi lại) có Canvas sort cao hơn nên nút nằm DƯỚI lớp phủ, không bấm được.
@@ -19,20 +21,15 @@ namespace Coinpybara.Menu
     public class InGameMenu : MonoBehaviour
     {
         [SerializeField] private Button menuButton;
-
-        [Header("Popup CAI DAT")]
-        [SerializeField] private GameObject settingsPanel;
-        [SerializeField] private Button closeButton;
-        [SerializeField] private Button leaveMatchButton;
-
-        [Header("Hoi thoat")]
-        [SerializeField] private GameObject confirmPanel;
-        [SerializeField] private Button stayButton;
-        [SerializeField] private Button leaveButton;
+        [Tooltip("Pop-up Cai dat dung chung (ban trong van)")]
+        [SerializeField] private SettingsPopup settingsPopup;
 
         private Action onLeave;
-        private float savedTimeScale = 1f;
-        private bool paused;
+
+        public static InGameMenu Instance { get; private set; }
+
+        /// <summary>Ô của nút cài đặt (neo phải-giữa trong vùng an toàn) — ChatLogDrawer dời theo cột điều khiển.</summary>
+        public RectTransform ButtonRect => menuButton != null ? (RectTransform)menuButton.transform : null;
 
         public void Init(Action leave)
         {
@@ -41,64 +38,28 @@ namespace Coinpybara.Menu
 
         private void Awake()
         {
-            if (settingsPanel != null) settingsPanel.SetActive(false);
-            if (confirmPanel != null) confirmPanel.SetActive(false);
+            Instance = this;
+            if (settingsPopup != null)
+            {
+                settingsPopup.gameObject.SetActive(false);
+                settingsPopup.LeaveRequested += Leave;
+            }
             if (menuButton != null) menuButton.onClick.AddListener(OpenSettings);
-            if (closeButton != null) closeButton.onClick.AddListener(CloseAll);
-            if (leaveMatchButton != null) leaveMatchButton.onClick.AddListener(AskLeave);
-            if (stayButton != null) stayButton.onClick.AddListener(CloseAll);
-            if (leaveButton != null) leaveButton.onClick.AddListener(Leave);
         }
 
         private void OpenSettings()
         {
-            if (settingsPanel == null || settingsPanel.activeSelf) return;
-            Pause();
-            settingsPanel.SetActive(true);
-        }
-
-        private void AskLeave()
-        {
-            if (confirmPanel == null) { Leave(); return; }
-            if (settingsPanel != null) settingsPanel.SetActive(false);
-            Pause();
-            confirmPanel.SetActive(true);
-        }
-
-        /// <summary>× trên popup và Ở LẠI trên hộp hỏi: đóng hết, chơi tiếp.</summary>
-        private void CloseAll()
-        {
-            if (settingsPanel != null) settingsPanel.SetActive(false);
-            if (confirmPanel != null) confirmPanel.SetActive(false);
-            Resume();
-        }
-
-        private void Pause()
-        {
-            if (paused) return;
-            paused = true;
-            savedTimeScale = Time.timeScale;
-            Time.timeScale = 0f;
-        }
-
-        private void Resume()
-        {
-            if (!paused) return;
-            paused = false;
-            Time.timeScale = savedTimeScale;
+            if (settingsPopup != null) settingsPopup.Open();
         }
 
         private void Leave()
         {
-            paused = false;
-            Time.timeScale = 1f;   // scene mới không được thừa hưởng trạng thái đóng băng
             onLeave?.Invoke();
         }
 
         private void OnDestroy()
         {
-            // Bị huỷ giữa lúc đang mở (đổi scene) → trả lại nhịp thời gian.
-            if (paused) Time.timeScale = 1f;
+            if (Instance == this) Instance = null;
         }
     }
 }

@@ -45,6 +45,14 @@ namespace Coinpybara.Loading
         /// <summary>Đặt tiến độ thật (0..1). Giá trị nhỏ hơn lần trước bị bỏ qua.</summary>
         public void SetTarget(float value) => target = Mathf.Max(target, Mathf.Clamp01(value));
 
+        /// <summary>Đặt lại thanh về <paramref name="value"/> ngay (sau màn Đăng nhập: chạy lại từ 0 khi nạp scene đích).</summary>
+        public void ResetTo(float value)
+        {
+            target = shown = Mathf.Clamp01(value);
+            velocity = 0f;
+            Layout();
+        }
+
         private void Start() => Layout();
 
         private void Update()

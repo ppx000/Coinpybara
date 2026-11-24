@@ -49,6 +49,31 @@ namespace Coinpybara.UI
 
         private static Vector3 FaceNormal(int v) => DiceThrowPlanner.FaceNormal(v);
 
+        /// <summary>
+        /// Đọc số ngay lúc xúc xắc nằm yên — MỌI lần tung (tìm bảo vật, thẻ Cơ hội, Minigame) đều đi qua đây,
+        /// user chốt 24/11/2026: "bất cứ lần tung xúc xắc nào xong cũng phải có sound đọc kết quả".
+        /// </summary>
+        protected override void OnSettled(PlayerController player, int value) => Coinpybara.Audio.MatchAudio.ReadDice(player, value);
+
+        private Renderer modelRenderer;
+        private Material defaultMaterial;
+
+        /// <summary>
+        /// Ghế 0 (người chơi) tung → xúc xắc đang trang bị ở Kho đồ; ba ghế còn lại → Capy Cam (khuôn dựng sẵn).
+        /// Xúc xắc chưa có atlas 3D thì EquippedCosmetics trả null → cũng Capy Cam.
+        /// </summary>
+        protected override void BeforeThrow(PlayerController player)
+        {
+            if (modelRenderer == null)
+            {
+                modelRenderer = model != null ? model.GetComponentInChildren<Renderer>(true) : null;
+                if (modelRenderer == null) return;
+                defaultMaterial = modelRenderer.sharedMaterial;
+            }
+            Material skin = (player != null && player.playerId == 0) ? Coinpybara.Shop.EquippedCosmetics.DiceMaterial() : null;
+            modelRenderer.sharedMaterial = skin != null ? skin : defaultMaterial;
+        }
+
         // ============================================================
         //  SU KIEN
         // ============================================================

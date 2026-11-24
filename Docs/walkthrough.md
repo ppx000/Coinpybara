@@ -2016,3 +2016,835 @@ User chạy thử: bàn mất độ dày, không thấy ảnh nền. Đọc Edit
   - Bóng `ZoomCardGroup/Shadow` là khung dọc 540×900, nên thẻ ngang sẽ lòi bóng ra trên và dưới. Brief viết "lá được xoay 90°", nên bóng đi theo lá: `CardZoomView.FitShadow` nới ngang và thu dọc mỗi phía 180, thành khung 900×540 cùng tâm. Bóng không xoay, nên vẫn đổ xuống dưới như Figma.
   - Đã chụp lại bằng ảnh `MINI_01` trong project thử: thẻ ngang nằm giữa, bóng bao đúng khung.
 - **Chạy lại theo thứ tự:** Dựng sân đấu → Công cụ lẻ ▸ Đặt font chữ → Dựng Canvas UI → Bake cú ném xúc xắc + đồng xu.
+
+## Phụ lục 24: Cửa hàng, đợt 1 — 11/11/2026
+
+Gói bàn giao `Downloads/Nguyễn Bảo Phú` (`HANDOFF_Coinpybara_Shop.md`, 86 PNG) và Figma `sISSPCzqzj7EnsoukcGmJp`, trang "Coinpybara Shop UI". Số đo, màu và bóng đọc thẳng từ Figma.
+
+**Chia 3 đợt.** Đợt 1 gồm: header, 7 tab, Nổi bật, Nhân vật, Xúc xắc, Lưng thẻ, Xác nhận mua, Nhận được. Đợt 2 là gacha Rung Cây (Giới hạn, Kết quả, Thông tin, Lịch sử, Thiếu Ngọc). Đợt 3 là Nạp Ngọc.
+
+**User chốt (11/11):**
+
+1. Shop là scene riêng `Shop`, tải chồng lên màn hình chính (Additive). Khi shop mở, màn hình chính tắt hết, chỉ giữ Canvas đang chạy script. Đóng shop thì gỡ scene và dọn ảnh khỏi RAM.
+2. Nạp Ngọc chưa làm IAP. Bấm gói là cộng Ngọc thẳng để test (đợt 3).
+3. Chỉ nhân vật đổi trong ván, xúc xắc và lưng thẻ mới lưu trạng thái. Bot giữ nguyên nhân vật, trùng với người chơi cũng được.
+4. Cây rung dùng rig tách lớp. Ra Bumblebara thì rụng quả vàng. Rung 10 lần thì rụng nhiều quả nhưng không đủ 10 (5–6 quả, để thành hằng số).
+5. Tab Trang phục và Mặt thẻ vẫn hiện, bấm vào báo "sắp ra mắt".
+6. Mặc định đang dùng: Capy Cá và xúc xắc Capy Cam. Thưởng Hướng dẫn: `dice_wood` = Gỗ Sồi, `capy_new_1` = Capy Gà, `cardback_1` = Bộ lưng Bạc Hà.
+7. Dùng số mẫu của thiết kế, sửa được trong `Assets/Data/ShopCatalog.asset`. Quà 7 ngày đặt tạm 10/15/20/25/30/40/100 Quýt.
+8. Nút ở panel xem trước đổi theo trạng thái:
+   - Mua được: cam "MUA giá".
+   - Thiếu Quýt: xám "MUA giá", không bấm được.
+   - Đã có: xanh lá "TRANG BỊ".
+   - Đang dùng: xám "ĐANG DÙNG".
+   - Khoá: navy, ổ khoá kèm điều kiện.
+9. Quà mỗi ngày: nhận xong thì nút xám "ĐÃ NHẬN" và hiện quà ngày mai. Lỡ một ngày thì chuỗi về ngày 1.
+
+**Chạy:**
+
+1. Mở scene Gameplay, chạy **Công cụ lẻ ▸ Gắn mô hình capy** (hoặc Dựng sân đấu). Bước này dựng thêm prefab và avatar cho Vịt và Capy Vịt, rồi ghi `Assets/Resources/CharacterModels.asset`.
+2. Chạy **Dựng màn Cửa hàng** (menu mới, priority 24).
+3. Mở MainMenu rồi Play. Nút Cửa hàng chỉ hiện sau khi xong Hướng dẫn.
+
+**Ảnh:**
+
+- `Assets/Sprites/UI/Shop/`: 40 PNG chép từ gói. Không chép ảnh chụp màn hình mẫu, ảnh component mẫu, sprite sheet cây (vẽ quả vàng cũ), `Tia sáng.png` (vẽ lại bằng code), `Gacha_BucMatOng` và `Fruit_CamVang`.
+- Ảnh minh hoạ nhập dạng Sprite có mip, nén HQ, tối đa 512 (icon 256, nền 2048).
+- Hình UI vẽ bằng `ShopSkin` ra `Generated/`:
+  - Panel và thẻ vẽ cỡ nhỏ rồi 9-slice.
+  - Nền ảnh có gradient dọc chỉ cắt ngang.
+  - Quầng trong thẻ là một ảnh tròn dùng chung, kéo giãn.
+  - Tia sáng vẽ đủ vòng 1520 (18 nan, mỗi nan 8,4°, cách 20°) để xoay được.
+- `FigmaSkin` thêm: cắt lớp theo khung cha (`Clip`), gradient toả tròn (`WithRadial`), ellipse, nét icon bo đầu (`Lines`), đổi thư mục xuất (`Output`).
+
+**Code:**
+
+| File | Việc |
+|---|---|
+| `Scripts/Shop/ShopCatalog`, `ShopTypes` | Danh mục, 4 độ hiếm, 5 trạng thái, ID dùng chung (`ShopIds`) |
+| `ShopService` | Mua, trang bị, quà mỗi ngày, đếm ngược ưu đãi |
+| `PlayerProfile` | Thêm Ngọc, `TrySpendQuyt/Ngoc`, món đang dùng theo loại, ngày nhận quà, mốc ưu đãi. Xoá tiến trình cũng xoá các khoá mới |
+| `ShopController`, `ShopTabView`, `ShopCatalogPage`, `ShopFeaturedPage`, `ShopItemSlot`, `ShopPreview`, `ShopConfirmPopup`, `ShopReceivedPopup` | Màn Cửa hàng |
+| `ShopScene` | Mở / đóng Additive. Mở thẳng scene Shop thì nút ← chuyển hẳn về MainMenu |
+| `EquippedCharacter`, `CharacterModelLibrary` | Mỗi khi nạp scene có `[3D_Tabletop]`: thay `Capy_0/Visual/Rider/Model` và capy ghế 0 trên bục (`VictoryPodiumView.ReplaceSeatModel`). `PlayerPalette.GetAvatar(0)` trả mặt nhân vật đang dùng |
+| `Editor/ShopBuilder`, `ShopSkin` | Dựng scene, tạo danh mục lần đầu (chạy lại không ghi đè) |
+| `MainMenuController` | Nút Cửa hàng mở shop, đóng shop thì làm mới số Quýt |
+| `SceneOrder` | Thêm Shop vào Build Settings sau Gameplay |
+
+**Chỗ tự quyết khi thiết kế không có số:**
+
+- Capy Gà và Gỗ Sồi không có giá trong thiết kế, nên để khoá "Hướng dẫn". Người chơi xong Hướng dẫn sẽ có sẵn.
+- Màu nhãn và sân khấu cho THƯỜNG / SỬ THI / HUYỀN THOẠI lấy từ bộ màu sẵn có trong file: xanh bạc hà, tím Huyền Bí, vàng −20%.
+- −20% chỉ là nhãn. Giá ghi trong danh mục là giá bán thật.
+- Nhãn MỚI ẩn khi đã có món.
+- Mô tả của các món khác ngoài Capy Cá Sấu, Kẹo Dâu, Bạc Hà để trống, chờ điền.
+- Khung 1920×1080 đặt giữa Canvas co giãn kiểu Expand, nên màn 20:9 lộ thêm nền hai bên.
+- Đợt 1 mở vào tab Nổi bật (`startTab`), vì trang Giới hạn tới đợt 2 mới có.
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch bằng Roslyn và vẽ thử 52 hình `ShopSkin` trong project tạm (`skinunity/shop_sheet.png`).
+
+## Phụ lục 25: Cửa hàng, đợt 2 + 3 (Rung Cây, Nạp Ngọc) — 12/11/2026
+
+Làm gộp đợt 2 (gacha Rung Cây: tab Giới hạn, Kết quả, Thông tin, Lịch sử, Thiếu Ngọc) và đợt 3 (Nạp Ngọc). Số đo đọc từ Figma các node `312:109` (trang sự kiện), `312:237` / `312:380` (popup), `312:489` (Kết quả), `316:751` (Thiếu Ngọc), `316:608` (Nạp Ngọc), `309:118` (rig cây).
+
+**User chốt (12/11):**
+
+1. Nhóm "Nhân vật thường 13%" gồm Capy Cá, Capy Gà, Capy Cá Sấu, chia đều. Capy Cá ai cũng có nên lần nào ra cũng đổi thành 300 Quýt.
+2. Sự kiện 12 ngày tính từ ngày bắt đầu cố định trong `ShopCatalog.gachaStart`, mặc định `2026-11-12`. Giờ lấy ở một chỗ duy nhất là `ShopClock.Now` (giờ máy). Sau này có server thì chỉ cần thay chỗ đó. Quà mỗi ngày và đếm ngược ưu đãi cũng đã chuyển sang dùng `ShopClock`.
+3. Hết sự kiện thì tab Giới hạn báo "sắp ra mắt" như Trang phục / Mặt thẻ. Shop mở vào tab Giới hạn khi sự kiện đang chạy, ngoài thời gian đó thì vào Nổi bật.
+4. Nạp Ngọc chưa có IAP, bấm gói là cộng thẳng (`TopUpService.Purchase`, chỗ duy nhất phải thay khi làm thanh toán thật). Gói 100 được ×2 ở lần mua đầu, mua xong thì nhãn ẩn. Hai nút "Lịch sử nạp" / "Đặt giới hạn nạp" không dựng.
+5. Lịch sử quay giữ 100 lượt gần nhất (`gachaHistoryMax`). Số #N vẫn đếm tiếp.
+
+**Luật (đều sửa được trong `Assets/Data/ShopCatalog.asset`):**
+
+- 100 Ngọc / lượt, 900 Ngọc / 10 lượt. Tỉ lệ theo trọng số: Bumblebara 2, nhân vật thường 13, +300 Quýt 8, +100 Quýt 22, +50 Quýt 55.
+- Bảo hiểm: lượt thứ 50 tính từ lần ra Bumblebara gần nhất chắc chắn ra Bumblebara. Ra Bumblebara (kể cả ngẫu nhiên) thì bộ đếm về 0.
+- Nhân vật thường đã có thì đổi 300 Quýt. Đã có Bumblebara thì lượt đó đổi 1.000 Quýt.
+- Phần thưởng vào kho / ví ngay lúc quay. Header trừ Ngọc ngay, còn số Quýt chỉ cập nhật khi màn Kết quả hiện.
+- Chữ trong popup Thông tin (tỉ lệ, "Còn N lượt nữa…", 4 dòng luật) và nhãn "CÒN N NGÀY" đều ghép từ số trong danh mục.
+
+**Cây rung (`GachaTree`):** Than đứng yên. TanPivot xoay quanh điểm (320, 464) của tán, tương ứng (220, 270) trong Tree_Rig_Preview. Biên độ ±7°, lắc tắt dần trong 1,4 giây. 13 quả là con của tán, quả thứ 3 là quả vàng kim loại. Rung 1 lần rụng 1 quả, rung 10 lần rụng 5–6 quả (`tenFallMin/Max`). Có Bumblebara thì quả vàng nằm trong số quả rụng, không có thì chỉ rụng quả cam. Quả rơi theo trọng lực, nảy một lần trên bãi cỏ. Lá và lấp lánh bay ra từ tán. Bấm OK ở màn Kết quả thì quả mọc lại. Trong lúc rung có lớp `ChanCham` chặn mọi chạm.
+
+**Chạy:** chạy lại **Dựng màn Cửa hàng**. Lần trước chưa chạy nên `ShopCatalog.asset` sẽ được tạo mới kèm 6 gói Ngọc. Nếu asset đã có từ trước thì 6 gói không tự thêm vào, phải xoá asset rồi dựng lại. Để thử gacha: bấm "+" cạnh Ngọc, nạp một gói rồi rung.
+
+**Code mới:**
+
+| File | Việc |
+|---|---|
+| `Shop/ShopClock` | Giờ "bây giờ" của Cửa hàng |
+| `Shop/GachaService` (+ `TopUpService`) | Hạn sự kiện, quay, bảo hiểm, quy đổi, lịch sử (mã hoá trong PlayerPrefs); nạp Ngọc |
+| `ShopLimitedPage`, `GachaTree` | Tab Giới hạn, cây rung |
+| `GachaResultPopup`, `GachaResultCard` | Màn Kết quả: lưới 2×5, rung 1 lần thì 1 ô giữa lưới |
+| `GachaInfoPopup`, `GachaHistoryRow` | Popup Thông tin chi tiết / Lịch sử quay (bảng cuộn) |
+| `ShopNoGemsPopup` | Không đủ Ngọc → ĐÓNG / NẠP NGỌC |
+| `ShopTopUpPage`, `ShopTopUpPack` | Màn Nạp Ngọc. Ẩn thanh tab và ô Quýt, tiêu đề đổi thành "NẠP NGỌC", lớp phủ tím. Nút ← quay về tab trước |
+| `PlayerProfile` | Bộ đếm bảo hiểm, tổng lượt, lịch sử, gói đã mua. Xoá tiến trình cũng xoá các khoá này |
+| `ShopController`, `ShopFeaturedPage` | Nối tab Giới hạn, chế độ Nạp Ngọc, popup. Banner Nổi bật nối thêm " · CÒN N NGÀY" |
+| `Editor/ShopSkin`, `ShopBuilder` | 32 hình mới, dựng các khối trên |
+
+**Chỗ tự quyết khi thiết kế không có:**
+
+- Ra Bumblebara khi đã có: ô Kết quả vẫn kiểu vàng, nhãn "TRÙNG", dòng phụ "+1.000 Quýt". Lịch sử ghi "Quy đổi 1.000 Quýt" và tô vàng.
+- Viền vàng 7px gắn cố định vào ô thứ 4 (gói PHỔ BIẾN) như thiết kế, không chạy theo dữ liệu.
+- Dòng luật cuối ghi số ngày còn lại ("kết thúc sau N ngày"), không ghi tổng 12 ngày.
+- Tài liệu bàn giao nói tán "phóng lên ~1,11 lần" khi nghiêng. Thật ra đó là ô bao của hình vuông 400 xoay 7° (445,8 = 400·(cos7° + sin7°)), không phải phóng to, nên code chỉ xoay.
+- **Chưa làm:** bóng đổ mềm dưới từng quả trên tán (Figma `0 6 11 rgba(33,92,31,.38)`). uGUI không có bóng mờ theo hình ảnh, muốn có phải nướng thêm một ảnh bóng mờ của quả. Chờ user quyết.
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch bằng Roslyn, 32 hình mới vẽ thử ok trong project tạm (`skinunity/shop_sheet2.png`).
+
+---
+
+## Phụ lục 26: màn Nhân vật — 23/11/2026
+
+Làm theo `Docs/HANDOFF_Coinpybara_Characters.md` và mockup `Docs/character-screen-mockup.dc.html`. Nút **Nhân vật** ở thanh dưới màn hình chính giờ mở một màn riêng: xem cả 6 capy (có và chưa có), xoay mô hình 3D, trang bị, biết cách nhận con chưa có và bấm một nút là tới đúng chỗ lấy. Nhân vật chỉ để trang trí, không có chỉ số.
+
+**User chốt (23/11):**
+
+1. Bỏ hai ô thống kê "Ván đã chơi cùng" / "Lần về nhất". Không dựng, để khoảng trống, nút chính vẫn ghim đáy panel.
+2. Bumblebara khi sự kiện Rung Cây đã hết (và chưa có): vẫn hiện thẻ, nút xám **ĐÃ HẾT SỰ KIỆN** không bấm được, dòng Cách nhận "Rung Cây (sự kiện giới hạn) · đã kết thúc".
+3. Trang phục: chỉ dựng 3 ô trống "Sắp ra mắt", chưa có logic.
+
+**Thứ tự chạy menu:**
+
+1. **Dựng sân đấu** (hoặc Công cụ lẻ ▸ Gắn mô hình capy) — cần `Resources/CharacterModels.asset`
+2. **Dựng màn Cửa hàng** — cần `Assets/Data/ShopCatalog.asset`
+3. **Dựng màn Nhân vật** (menu mới)
+4. **Dựng màn hình chính** — nối nút Nhân vật, gắn `CapyStage` cho capy trên mây
+
+**Kiến trúc** (đi theo Cửa hàng):
+
+- Scene `Characters` tải chồng (Additive) lên MainMenu. Mở thì tắt các gốc của MainMenu như Cửa hàng; đóng thì gỡ scene, `Resources.UnloadUnusedAssets()`, làm mới màn chính. Mở thẳng scene trong Editor thì nút ← nạp hẳn MainMenu.
+- Dữ liệu: các món `Character` trong `ShopCatalog.asset` theo đúng thứ tự danh mục. Trạng thái qua `ShopService` / `PlayerProfile`. Không có danh mục mới.
+- Sân khấu giữa dùng lại rig "capy trên mây" của màn hình chính (`MainMenuBuilder.BuildCapyRig`), đặt trên bệ gỗ của ảnh nền `BG_SanhMo`. Quầng sáng theo độ hiếm nằm ở Canvas nền (sau capy 3D).
+- Nút chính 7 trạng thái (mục 7 của bàn giao) + trạng thái hết sự kiện. "Còn N màn" tìm màn có `reward.unlockItemId` = món đó trong catalog Hướng dẫn, không viết cứng số màn.
+- **ĐẾN HƯỚNG DẪN**: đóng màn Nhân vật rồi mở bảng chọn màn. **ĐẾN RUNG CÂY**: đóng rồi mở Cửa hàng thẳng vào tab Giới hạn (`ShopScene.Open(closed, tab)`; `ShopController` đọc `ShopScene.TakeRequestedTab()` thay cho `startTab`).
+- **Sửa lỗi ở màn hình chính:** capy trên mây không còn gắn cứng Capy Cá. `CapyStage.ShowEquipped()` thay `Rider/Model` theo nhân vật đang dùng lúc vào màn và sau khi đóng Cửa hàng / màn Nhân vật, rồi dựng lại hộp bấm kéo-xoay theo model mới.
+
+**Dữ liệu đã sửa:**
+
+- `ShopItem.unlockSource` (enum mới `UnlockSource`: Default / Shop / Tutorial / Ranked / Gacha) thay cho việc so chuỗi `lockLabel`. Đã điền cho 6 nhân vật thẳng trong `ShopCatalog.asset`; `ShopBuilder` tự suy khi tạo danh mục mới. Các món không phải nhân vật trong asset cũ để 0 (Default), chưa dùng tới.
+- Mô tả 6 nhân vật (bản tạm, mục 6 của bàn giao) ghi thẳng vào asset và vào các lệnh `Add(...)` của `ShopBuilder`. Cửa hàng hiện cùng nội dung.
+
+**Code mới:**
+
+| File | Việc |
+|---|---|
+| `Characters/CharacterScene` | Mở / đóng scene tải chồng, báo màn chính việc làm tiếp (`CharacterExit`) |
+| `Characters/CharacterScreen` | Tab lọc, lưới, mũi tên, panel thông tin, nút chính, popup mua, toast |
+| `Characters/CharacterCard` | Một thẻ lưới (nền theo độ hiếm, MỚI, ✓ ĐANG DÙNG, ổ khoá; không hiện giá) |
+| `Characters/CapyStage` | Đổi model trên mây + dựng lại hộp bấm (màn Nhân vật và màn hình chính) |
+| `Editor/CharacterBuilder` | Menu **Dựng màn Nhân vật**; hình vẽ bằng FigmaSkin vào thư mục ảnh của Cửa hàng |
+| `ShopScene`, `ShopController` | Mở Cửa hàng ở tab chỉ định |
+| `MainMenuController`, `MainMenuBuilder` | Nút Nhân vật (bỏ khỏi danh sách "sắp ra mắt"), `CapyStage`; tách `BuildCapyRig` dùng chung |
+| `SceneOrder` | Thêm `Characters` sau Shop |
+
+**Chỗ tự quyết khi thiết kế không có:**
+
+- Máy quay: `CamDistance 6.4`, `CamLookY 0.7` (hằng số đầu `CharacterBuilder`) ước cho capy + mây chiếm ~600×600 quanh (960, 480). Lệch thì chỉnh hai số này rồi dựng lại.
+- Thanh tiến độ Bộ sưu tập tô gradient dọc `#7EE0B5 → #4FC896` (mockup là gradient ngang; FigmaSkin chỉ có gradient dọc).
+- Panel kem dùng `ShopSkin.Panel(40)` sẵn có (viền 2px) thay vì viền 4px của mockup.
+- "Còn N màn" = số thứ tự màn thưởng trừ số màn đã xong, ít nhất là 1.
+- Khối **CÁCH NHẬN** có trong bàn giao nhưng mockup bỏ trống: dựng theo bàn giao (hộp `#EAF2FA`, chấm màu độ hiếm, chữ 22 navy).
+
+**Sửa sau lần chạy đầu (23/11):**
+
+- Khung UI trải hết vùng an toàn thay vì khung 1920 đặt giữa: cột trái + nút ← bám mép trái, cột phải + ô Quýt bám mép phải, mũi tên / bảng tên / gợi ý / thông báo bám giữa (`AnchorX`). Màn rộng không còn trống hai bên.
+- 3 ô Trang phục cỡ cố định 156×112 với mọi capy, xếp liền từ trái, khối thông tin dồn từ trên xuống như mockup.
+- Viền nét đứt chạy liền quanh cả góc bo (tính theo chiều dài dọc viền, chu vi chia đều thành số nét chẵn).
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch bằng Roslyn.
+
+---
+
+## Phụ lục 27: nhật ký ván đấu thu gọn + nút cài đặt cố định — 23/11/2026
+
+Làm theo `Docs/HANDOFF_Coinpybara_NhatKyThuGon.md` (bản B) và mockup `Docs/log-drawer-mockup.dc.html`. Nhật ký ván đấu thu lại được để lộ góc phải sân. Nút cài đặt thôi kéo thả, thành ô vuông đứng cố định ngay trên dải NHẬT KÝ. Nội dung nhật ký (`ChatLogView`) giữ nguyên.
+
+**Thứ tự chạy menu:**
+
+1. **Dựng Canvas UI** — dải NHẬT KÝ, chấm đếm, `CanvasGroup` + vuốt-đóng cho bảng, `ChatLogDrawer`
+2. **Dựng dữ liệu Hướng dẫn** — dựng lại prefab `InGameMenu` (nút cài đặt mới)
+
+**Bố cục** (neo phải-giữa vùng an toàn; R = mép phải vùng an toàn, C = tâm dọc):
+
+- Bảng nhật ký: mở ở R − 26 (như cũ). Thu: trượt +490 ra hẳn ngoài màn hình, alpha 0, không nhận chạm.
+- Cột điều khiển 72×348 (cài đặt 72×72, hở 12, dải 72×264), tâm trùng C: mép phải ở R − 394 khi bảng mở, R − 26 khi thu. Dải ở y −42, nút cài đặt ở y +138 so với C.
+- Vùng bấm mỗi nút rộng thêm 40 về phía sân (112×72 và 112×264).
+- Hai nút kiểu `GameplaySkin.DrawerTile`: gradient #2A4E7F → #1E3A5F 92%, viền trong 3px #8FD3FF, bóng đặc 28% (cài đặt bo 22 bóng 6, dải bo 26 bóng 8). Bánh răng trắng đặc 38.
+- Nút cài đặt vẫn nằm ở Canvas `InGameMenu` (sort 600, nổi trên lớp phủ Hướng dẫn); `ChatLogDrawer` đẩy `anchoredPosition` của nút song song với dải. Hai Canvas cùng `CanvasScaler` (1920×1080, match 0,5) và cùng khung vùng an toàn nên dùng chung số, không cần quy đổi.
+
+**Hành vi:**
+
+- Hoạt ảnh 0,28 s ease-out (alpha 0,2 s), chạy theo giờ thật nên vẫn chạy khi popup Cài đặt dừng thời gian. Bấm giữa chừng thì đảo chiều từ vị trí đang có. Mũi tên xoay 0° (›, mở) ↔ 180° (‹, thu).
+- Nhớ trạng thái giữa các ván: PlayerPrefs `coinpybara.logOpen` (chưa có = mở), vào ván đặt ngay không hoạt ảnh. **Không** xoá trong `PlayerProfile.ResetAll` — đây là tuỳ chọn giao diện, không phải tiến trình.
+- Chấm đếm: số dòng `ChatLogView.LineAdded` trong lúc thu, quá 9 ghi "9+", mở thì về 0.
+- Vuốt sang phải trên bảng (> 80 đơn vị hoặc hất > 900 đơn vị/giây) thì thu. Hướng quyết định ở đầu cú kéo: ngang thì tắt ScrollRect cho hết cú kéo đó, dọc thì để ScrollRect cuộn như cũ. Không có vuốt trái để mở.
+- Hướng dẫn màn 1, bước khoanh `ChatLog`: `TutorialTargetResolver` gọi `ChatLogDrawer.HoldOpen()` mỗi frame — mở ngay nếu đang thu và khoá nút thu trong suốt bước đó.
+
+**Code mới / sửa:**
+
+| File | Việc |
+|---|---|
+| `UI/ChatLogDrawer` | Mở/thu, hoạt ảnh, PlayerPrefs, đếm chưa đọc, vuốt đóng, đẩy vị trí nút cài đặt |
+| `UI/ChatLogSwipe` | Trên bảng nhật ký: chuyển cú kéo cho `ChatLogDrawer` (sự kiện kéo tới object có ScrollRect, không tới Canvas) |
+| `UI/ChatLogView` | Event `LineAdded` |
+| `Menu/InGameMenu` | `Instance`, `ButtonRect` |
+| `Tutorial/TutorialTargetResolver` | Mở nhật ký trước khi khoanh |
+| `Editor/CanvasBuilder` | `BuildLogDrawer` |
+| `Editor/MainMenuBuilder` | Nút cài đặt vuông 72×72 neo phải-giữa; bỏ `DragToEdge` và `DragGlow` |
+| `Editor/GameplaySkin` | `DrawerTile` |
+
+`Menu/DragToEdge.cs` không còn ai dùng; giữ file (không xoá) phòng khi cần nút kéo thả ở chỗ khác.
+
+**Chỗ tự quyết:**
+
+- Chữ dọc "NHẬT KÝ": xoay cả khối chữ 90° chiều kim đồng hồ (đúng `writing-mode: vertical-rl` của mockup), không xếp từng ký tự.
+- Đường cong ease-out dùng `1 − (1 − x)³`, gần `cubic-bezier(0.2, 0.8, 0.2, 1)`.
+- Ngưỡng hất nhanh 900 đơn vị/giây (bàn giao chỉ ghi "hất nhanh").
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch bằng Roslyn.
+
+---
+
+## Phụ lục 28: màn Kho đồ — 24/11/2026
+
+Làm theo `Docs/HANDOFF_Coinpybara_KhoDo.md` và mockup `Docs/inventory-screen-mockup.dc.html`. Nút **Kho đồ** ở thanh dưới màn hình chính giờ mở màn riêng: xem, mua, trang bị **Xúc xắc · Lưng thẻ · Mặt thẻ**, xem cả bộ thẻ. Món đã trang bị hiện trong ván (bỏ quyết định 11/11 "xúc xắc / lưng thẻ chỉ lưu trạng thái"). Chữ **MỚI** và số đỏ ở màn chính đổi nghĩa thành "vừa nhận mà chưa bấm xem", áp cho cả màn Nhân vật.
+
+**User chốt (24/11):** trang Lưng thẻ của Cửa hàng **không hiện** món mặc định (Bộ lưng Capycoin), như quyết định 11/11. Trang đó chỉ có 2 ô; thêm món thứ ba thì Tổ Ong bị đẩy ra ngoài. Kho đồ vẫn hiện đủ 3 bộ.
+
+**Thứ tự chạy menu:**
+
+1. **Dựng sân đấu** (nếu chưa có `Materials/Arena/Arena_DiceCapy.mat`)
+2. **Dựng màn Cửa hàng**: không ghi đè `ShopCatalog.asset` (asset đã được sửa tay, xem dưới)
+3. **Dựng màn Nhân vật**: dựng lại để có `CharacterCard` mới (chữ MỚI)
+4. **Dựng màn Kho đồ** (menu mới, priority 26). Dựng scene `Inventory` và tạo lại ba bảng tra trong `Resources`
+5. **Dựng màn hình chính**: nối nút Kho đồ, số đỏ nút Nhân vật, `shopCatalog`
+
+**Kiến trúc** (như màn Nhân vật):
+
+- Scene `Inventory` tải chồng (Additive) lên MainMenu qua `InventoryScene.Open/Close`. **ĐẾN HƯỚNG DẪN** đóng Kho đồ rồi mở bảng chọn màn.
+- Dữ liệu: các món `Dice`, `CardBack`, `CardFace` trong `ShopCatalog.asset`. Lưới xếp món đã có lên trước, trong mỗi nhóm giữ thứ tự danh mục. Ô tiến độ "Đã có x/y" tính theo tab đang mở.
+- Xem trước: xúc xắc và ảnh bộ thẻ vuông hiện một ảnh 520. Lưng thẻ hiện hai lá Thường + Huyền Bí. Bộ mặt thẻ có đủ ảnh từng lá mà ảnh ô lưới là dạng lá (không vuông) thì xoè 3 lá `ART_01` / `OPP_03` / `MYS_02`; bấm xấp lá thì mở Xem cả bộ. Phân biệt "vuông / dạng lá" theo tỉ lệ ảnh, nên sau này đổi ảnh Capy Nguyên Bản sang `CardSet_NguyenBan` vuông thì xem trước tự thành một ảnh.
+- **Xem cả bộ thẻ** (`CardGalleryView`): số mẫu và số lá đếm từ `CardDatabase.Kinds()`, tức các lệnh `AddCopies` (35 mẫu · 88 lá). Nhóm và nút lọc lấy theo `CardType`. Thẻ Minigame nằm ngang, ảnh xoay −90° quanh Z. Bộ chưa đủ ảnh thì ẩn XEM BỘ THẺ và xấp lá không bấm được. Mở được cả khi chưa sở hữu.
+
+**Trong ván** (`Shop/EquippedCosmetics`). Chỉ trên máy người chơi. Đang dùng món mặc định thì giữ thứ dựng sẵn trong scene. Thiếu tài nguyên thì rơi về món mặc định, ghi `Debug.LogWarning` một lần, không chặn ván.
+
+- Xúc xắc: chỉ khi **ghế 0** tung, `Dice3DView.BeforeThrow` thay material của khối bằng material trong `Resources/DiceSkins.asset`. Ba ghế còn lại giữ Capy Cam. Đồng xu không đổi.
+- Lưng thẻ: `DeckPileView`, `Card3DView`, `CardZoomView` thay lưng trong `Awake` bằng ảnh chính / `imageAlt` của bộ đang dùng. Cả bàn hiện lưng người chơi chọn.
+- Mặt thẻ: `CardDatabase.CreateCard` lấy ảnh lá từ `Resources/CardFaceSets.asset` theo bộ đang dùng. Lá nào bộ đó thiếu thì lấy ảnh bộ gốc `CardsRounded`.
+- Ván đọc danh mục qua `Resources/ShopCatalogLink.asset` (trỏ tới `Assets/Data/ShopCatalog.asset`).
+
+**MỚI và số đỏ:**
+
+- `PlayerProfile`: tập `coinpybara.unseenItems`. `UnlockItem` lần đầu thì thêm vào tập; có thêm `IsUnseen` / `MarkSeen`; `ResetAll` xoá tập. Món có từ trước bản này không bị đánh dấu.
+- Thẻ lưới Kho đồ và màn Nhân vật hiện MỚI khi `đã có && chưa xem`. Bấm chọn thẻ thì `MarkSeen`. Ở Kho đồ, chấm hồng trên tab cập nhật ngay.
+- Số đỏ màn chính: Kho đồ đếm món MỚI của Xúc xắc + Lưng thẻ + Mặt thẻ; Nhân vật (mới) đếm nhân vật MỚI. Bằng 0 thì ẩn. Làm mới khi đóng Cửa hàng / Nhân vật / Kho đồ và khi quay về từ ván. `PlayerProfile.CollectibleItemCount()` không còn ai dùng nên đã xoá.
+
+**Dữ liệu đã sửa** (thẳng trong `ShopCatalog.asset` và trong các lệnh `Add(...)` của `ShopBuilder`):
+
+- Hai món mặc định mới, đứng đầu loại của mình: `back_capycoin` "Bộ lưng Capycoin" (ảnh `CardsRounded/BACK_Normal` + `BACK_Mystery`) và `face_nguyen_ban` "Capy Nguyên Bản" (tạm dùng `CardsRounded/OPP_03`). Hằng `ShopIds.BackCapycoin`, `ShopIds.FaceNguyenBan`.
+- Phụ đề Capy Quýt "Mặt thẻ · 36 lá" sửa thành "Mặt thẻ · 35 mẫu".
+- Mô tả tạm cho 5 xúc xắc, Tổ Ong, Capy Quýt (mục 5.3 của bàn giao).
+- `unlockSource`: `dice_wood` = Tutorial, `dice_hoang_kim` = Ranked, các món có giá = Shop, hai món mặc định và Capy Cam = Default.
+
+**Code mới:**
+
+| File | Việc |
+|---|---|
+| `Inventory/InventoryScene` | Mở / đóng scene tải chồng (`InventoryExit`) |
+| `Inventory/InventoryScreen` | Tab loại, lưới, xem trước, panel thông tin, nút chính, popup mua, toast |
+| `Inventory/InventoryCard` | Một thẻ lưới (ảnh vuông 150 / dạng lá 92×144) |
+| `Inventory/CardGalleryView` | Lớp phủ Xem cả bộ thẻ + phóng to |
+| `Cards/CardFaceSet` | Bảng tra mặt thẻ theo bộ (`Resources/CardFaceSets.asset`) |
+| `UI/DiceSkinLibrary` | Bảng tra material xúc xắc (`Resources/DiceSkins.asset`) |
+| `Shop/ShopCatalogLink` | Trỏ tới ShopCatalog cho ván đấu (`Resources/ShopCatalogLink.asset`) |
+| `Shop/EquippedCosmetics` | Luật "món đang dùng trong ván" + rơi về mặc định |
+| `Editor/InventoryBuilder` | Menu **Dựng màn Kho đồ** + tạo ba bảng tra |
+
+**Code sửa:** `CardDatabase` (`Kinds()`, `TypeName()`, mặt thẻ theo bộ), `DeckPileView`, `Card3DView`, `CardZoomView`, `Dice3DView` + `TableThrowView.BeforeThrow`, `ShopCatalogPage` (ẩn lưng mặc định), `PlayerProfile`, `CharacterCard`, `CharacterScreen`, `MainMenuController`, `MainMenuBuilder`, `ShopTypes`, `ShopBuilder` (`RoundedCard`), `CharacterBuilder` (mở các hàm vẽ dùng chung; `CardBg` nhận chiều cao), `ThrowPieceSkin` (`DiceSkin`), `SceneOrder` (thêm `Inventory` sau `Characters`).
+
+**Chỗ tự quyết:**
+
+- Mua ngay ở màn Kho đồ hoặc màn Nhân vật thì **không** gắn MỚI cho món vừa mua, vì người chơi đang nhìn nó (giống mockup). Mua ở Cửa hàng, quay Rung Cây, thưởng Hướng dẫn thì vẫn gắn.
+- Icon tab: Xúc xắc và Mặt thẻ 58×58, Lưng thẻ 40×58 (dạng lá), giống mockup.
+- Số đỏ nút Nhân vật đặt cùng chỗ trong ô như số đỏ Kho đồ (góc trên-phải ô). Lệch so với icon capy thì báo để chỉnh.
+- Lá trong Xem cả bộ và xem trước không có bóng đổ (mockup có `drop-shadow`).
+- Mặt thẻ ở tab dạng lá không có mặt nạ bo góc, vì ảnh `CardsRounded` và `Back_*` đã bo sẵn.
+- Quy ước file ảnh cho sau này (builder tự nhận khi chạy lại **Dựng màn Kho đồ**):
+  - Xúc xắc: `Assets/Textures/Dice/<tên ảnh Cửa hàng>_Atlas.png` + `_Height.png`, ví dụ `Dice_BacHa_Atlas.png`, `Dice_BacHa_Height.png`. Cùng bố cục với `Dice_Atlas.png` (3 cột × 2 hàng ô 512, hàng trên 1 2 3). Builder tạo `Materials/Arena/Arena_<tên>.mat`.
+  - Mặt thẻ: `Assets/Sprites/CardFaces/<id bộ>/<cardId>.png`, ví dụ `CardFaces/face_capy_quyt/ART_01.png`, đã bo góc như `CardsRounded`, khung dọc 1620×2700 (Minigame cũng vẽ nằm ngang trong khung dọc như bộ gốc).
+- `cardback_1` (Bộ lưng Bạc Hà) là thưởng Hướng dẫn màn 5 nhưng có giá 600, nên theo bàn giao để `unlockSource = Shop`. Chưa có thì nút chính là **MUA 600**, không phải ĐẾN HƯỚNG DẪN.
+
+**Ảnh còn thiếu (cần đặt vẽ):**
+
+1. Atlas 3D cho 5 xúc xắc: Gỗ Sồi, Bạc Hà, Kẹo Dâu, Đêm Sao, Hoàng Kim. Mỗi con một `_Atlas.png` 1536×1024 + `_Height.png` cùng bố cục với Capy Cam. Chưa có thì trong ván cả 5 rơi về Capy Cam.
+2. ~~Lưng thẻ độ phân giải cao cho Bạc Hà và Tổ Ong.~~ Đã có 24/11 (xem "Sửa sau" bên dưới). Nếu muốn nét bằng lưng gốc thì vẽ lại ở 1620×2700.
+3. 35 ảnh lá bộ **Capy Quýt**. Chưa có thì nút XEM BỘ THẺ của Capy Quýt bị ẩn, và trang bị Capy Quýt thì trong ván vẫn hiện bộ gốc.
+4. Ảnh xoè `CardSet_NguyenBan` (vuông, cùng kiểu `CardSet_CapyQuyt`) cho ô lưới Capy Nguyên Bản. Hiện ô lưới tạm dùng lá `OPP_03`.
+
+**Sửa sau (24/11): lưng thẻ bị kéo giãn trong ván.** Ảnh `Back_*.png` cũ 400×600 (2:3) bị ép vào lá bài 3:5 nên đồng xu méo thành bầu dục.
+
+- User gửi 4 ảnh mới 720×1200 (3:5, góc bo trong suốt). Đã chép **đè** lên `Sprites/UI/Shop/Back_BacHa_Thuong|HuyenBi.png`, `Back_ToOng_Thuong|HuyenBi.png`. Giữ `.meta` nên GUID không đổi: danh mục, Cửa hàng, Kho đồ, ván đấu tự dùng ảnh mới.
+- `ShopBuilder`: 4 ảnh lưng nhập tối đa 2048 (giữ nguyên 1200 cao) thay vì 512. Đặt lại mỗi lần chạy **Dựng màn Cửa hàng**.
+- User chốt: khung lưng ở Cửa hàng đổi sang 3:5. `BackCard` giữ chiều cao + tâm theo Figma, bề ngang = cao × 3/5 (ô lưới 150×225 → 135×225, xem trước 180×270 → 162×270, ưu đãi 90×135 → 81×135).
+- Cần chạy lại: **Dựng màn Cửa hàng** (cỡ nhập + khung mới), không phải chạy lại các menu khác.
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch bằng Roslyn.
+
+---
+
+## Phụ lục 29: pop-up Nhiệm vụ + Ngọc bay — 24/11/2026
+
+Làm theo `Docs/HANDOFF_Coinpybara_NhiemVu.md` và mockup `Docs/quest-popup-mockup.dc.html`. Nút **Nhiệm vụ** ở thanh dưới màn hình chính mở pop-up hai tab:
+
+- **Hằng ngày:** làm mới lúc 0 giờ. Xong nhiệm vụ thì tự cộng điểm, đủ mốc điểm thì chạm hộp quà để mở.
+- **Hành trình:** làm một lần, bấm NHẬN để lấy thưởng.
+
+Thưởng toàn bằng **Ngọc**. Từ đợt này Ngọc nhận miễn phí được qua nhiệm vụ. Mỗi lần nhận đều có hiệu ứng Ngọc bay.
+
+**User chốt (24/11):** hộp quà đã đủ điểm mà chưa mở trước 0 giờ thì **mất luôn**. Không cộng bù, không có dòng báo "Đã cộng N Ngọc từ hôm qua".
+
+**Thứ tự chạy menu:** chỉ cần **Dựng màn hình chính**. Pop-up là lớp phủ trong scene MainMenu, không có scene hay menu riêng. Lần chạy đầu tạo `Assets/Data/QuestCatalog.asset` (chạy lại không ghi đè) và `Resources/QuestCatalogLink.asset`.
+
+**Kiến trúc:**
+
+- **Dữ liệu:** `QuestCatalog` gồm 6 nhiệm vụ Hằng ngày (tổng 120 điểm), 8 nhiệm vụ Hành trình (tổng 560 Ngọc) và 3 hộp quà 30/60/100 điểm → 20/30/50 Ngọc. Mỗi nhiệm vụ có icon (sprite đã nướng), màu, tên, `QuestStat`, mục tiêu, thưởng và đích của nút ĐI.
+- **Đếm:**
+  - Code ngoài chỉ gọi `QuestEvents.Report(stat, n)`.
+  - `QuestService` cộng vào hai bộ đếm: bộ hôm nay và bộ tích luỹ.
+  - Khi một nhiệm vụ Hằng ngày vừa đạt mục tiêu thì +1 cho "Hoàn thành 20 nhiệm vụ hằng ngày". Muốn biết đã đạt chưa phải có danh mục, nên ván đấu đọc danh mục qua `QuestCatalogLink`.
+- **Lưu:** 7 chuỗi PlayerPrefs `coinpybara.quest.*` (`day`, `daily`, `total`, `chests`, `dailyCounted`, `claimed`, `migrated`) qua `PlayerProfile.QuestGet/QuestSet`. `ResetAll` xoá hết.
+- **Làm mới ngày:** theo `ShopClock`. Lần đọc hoặc ghi đầu tiên sau 0 giờ đưa bộ đếm hôm nay, hộp đã mở và danh sách "đã tính" về rỗng.
+- **Các dòng tính cả tiến độ cũ:**
+  - "Hoàn thành 10 màn Hướng dẫn": đếm thẳng `PlayerProfile.IsLevelCompleted(1..10)`.
+  - "Trang bị nhân vật khác Capy Cá": nhìn nhân vật đang dùng. Đạt rồi thì giữ, đổi lại Capy Cá cũng không mất.
+  - "Mua món đầu tiên": lần đầu hệ thống nhiệm vụ chạy, nếu người chơi đã có món không phải mặc định thì coi như xong (`PlayerProfile.HasCollectibleItem`). Sau đó chỉ `ShopService.Buy` mới tính.
+- **Thưởng:** cộng `PlayerProfile.AddNgoc` ngay lúc bấm. Hiệu ứng chỉ để nhìn. Đóng pop-up giữa chừng thì hiệu ứng dừng, số Ngọc đã đúng từ trước.
+- **Màn chính:**
+  - Số đỏ nút Nhiệm vụ = số hộp đủ điểm chưa mở + số dòng Hành trình nhận được.
+  - Làm mới số này khi vào màn chính, khi đóng pop-up / Cửa hàng / Nhân vật / Kho đồ, và mỗi giây kiểm tra có qua 0 giờ không.
+  - Nút ĐI đóng pop-up rồi: vào ván Thường / mở bảng chọn màn / mở Cửa hàng / mở màn Nhân vật.
+
+**Các chỗ gọi `QuestEvents.Report`:**
+
+| Chỗ gọi | Sự kiện nghe | `QuestStat` |
+|---|---|---|
+| `Quests/QuestGameTracker.Attach` (gọi từ `GameManager.Start`) | `TurnManager.OnGameWon` | `NormalGamePlayed` (mọi ván kết thúc, kể cả thua) + `NormalGameWon` (người thắng là ghế 0) |
+| như trên | `AuctionManager.OnAuctionEnded` (người thắng là ghế 0) | `AuctionWon`; thêm `MysteryBought` nếu thẻ loại Mystery |
+| như trên | `DiceManager.OnDiceRollStarted` (ghế 0) | `RelicDiceRolled`, mỗi lần tung tìm bảo vật |
+| như trên | `PlayerController.OnRelicChanged(acquired)` của ghế 0, gắn lúc `TurnManager.OnPlayersSetup` | `RelicGained` (tung trúng, Máy gắp, Cướp kho bạc) |
+| như trên | `MinigameManager.OnMinigameStarted` khi ghế 0 không ở tù | `MinigamePlayed` |
+| `Shop/ShopService.Buy` | mua thành công (Cửa hàng, màn Nhân vật, Kho đồ) | `ShopPurchase` |
+
+Mọi sự kiện trong ván chỉ tính khi **không** có màn Hướng dẫn đang chạy (`!TutorialManager.IsActive`), tức chỉ chế độ Thường.
+
+**Code mới:**
+
+| File | Việc |
+|---|---|
+| `Quests/QuestTypes` | `QuestStat`, `QuestGo`, `QuestIds` |
+| `Quests/QuestCatalog`, `QuestCatalogLink` | Dữ liệu + đường dẫn cho ván đấu |
+| `Quests/QuestEvents`, `QuestService` | Báo, đếm, lưu, làm mới ngày, nhận thưởng |
+| `Quests/QuestGameTracker` | Nghe sự kiện trong ván |
+| `Quests/QuestPopup`, `QuestRow`, `QuestChest` | Giao diện |
+| `UI/GemFlyView` | Ngọc bay (pool, Canvas con sort 50, không chặn chạm) |
+| `Editor/QuestPopupBuilder` | Dựng pop-up, nướng icon, tạo danh mục |
+| `Editor/SvgPath` | Đọc path SVG (M L H V C A Z) thành nét cho `FigmaSkin.Lines`, dùng để nướng 11 icon của mockup |
+
+**Code sửa:** `GameManager` (gọi `QuestGameTracker.Attach`), `ShopService.Buy`, `PlayerProfile` (khoá nhiệm vụ, `HasCollectibleItem`), `MainMenuController` (nút, số đỏ, ĐI, kiểm tra 0 giờ), `MainMenuBuilder` (dựng pop-up, bỏ Nhiệm vụ khỏi "sắp ra mắt"), `GameplaySkin.WhiteOutline`, `InventoryBuilder.CloseButton76` (thành internal để dùng chung).
+
+**Chỗ tự quyết:**
+
+- Ván kết thúc giữa chừng vì người chơi bấm **Bỏ cuộc** thì không tính là "chơi 1 ván", vì không có `OnGameWon`.
+- ĐI ở "Mua món đầu tiên" khi Cửa hàng còn khoá (chưa xong Hướng dẫn) thì không mở lén, chỉ báo "Hoàn thành Hướng dẫn để mở Cửa hàng!".
+- Đồng hồ trong ô bên phải chỉ hiện ở tab Hằng ngày (theo bàn giao). Mockup hiện ở cả hai tab.
+- Pop-up luôn mở ở tab Hằng ngày. Thanh điểm chạy từ mức lần trước đóng pop-up tới mức hiện tại; mở lại ứng dụng thì chạy từ 0.
+- Ảnh hộp xám dùng bản `Icon_QuaTang` tô xám sẵn (xám hẳn và xám 40%), vì UI Unity không có bộ lọc grayscale.
+- Quầng sáng hộp quà là hai lớp `RadialGlow`: vàng #FFD54A 140 và trắng 80.
+- Thanh điểm và thanh tiến độ tô gradient dọc thay cho gradient ngang của mockup, giống các thanh khác.
+- Icon nướng ở khung 64 (ảnh 128×128), hiện cỡ 38.
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch bằng Roslyn. Riêng bộ đọc path SVG đã chạy thử ngoài Unity: 11 icon, đồng hồ và dấu tích ra đúng hình mockup.
+
+## Phụ lục 30: màn Thành tựu — 24/11/2026
+
+Làm theo `Docs/HANDOFF_Coinpybara_ThanhTuu.md` (bản ghi đè ngày 24/11, **không có danh hiệu**) và mockup `Docs/achievement-screen-mockup.dc.html`. Nút **Thành tựu** ở thanh dưới màn hình chính (trước đây báo "sắp ra mắt") mở scene `Achievements` chồng lên màn chính, như Nhân vật / Kho đồ:
+
+- **Tổng quan:** 3 thẻ khu vực Sưu Tầm · Dấu Chân · Vinh Quang (vòng tiến độ, huy chương gần đây, pill "N chờ nhận", pill khoá của Vinh Quang). Bấm thẻ để vào Chi tiết.
+- **Chi tiết:** thanh chọn khu bên trái, băng đầu khu (Vinh Quang có thang 6 khiên hạng, khu khác có NHẬN TẤT CẢ), lưới 9 thẻ thành tựu.
+- Thưởng toàn bằng **Ngọc**, cộng ngay lúc bấm. Mỗi lần nhận có hiệu ứng Ngọc bay về ô Ngọc ở header (dùng lại `GemFlyView` của Nhiệm vụ).
+
+**Thứ tự chạy menu:** Dựng màn Cửa hàng → Dựng màn Kho đồ → **Dựng màn Thành tựu** → **Dựng màn hình chính**.
+- Dựng màn Thành tựu cần `ShopCatalog` và `Resources/ShopCatalogLink.asset` (do Dựng màn Kho đồ tạo; thành tựu Sưu Tầm đếm đồ qua đó). Thiếu thì báo lỗi rồi dừng.
+- Lần chạy đầu tạo `Assets/Data/AchievementCatalog.asset` (chạy lại không ghi đè), đặt kiểu nhập cho 15 ảnh trong `Sprites/UI/Achievements`, nướng 14 icon mới `AchIcon_*` vào `Sprites/UI/Shop/Generated` (7 icon trùng dùng lại `QuestIcon_*`).
+- Dựng màn hình chính phải chạy **sau**, vì nút Thành tựu cần danh mục để tính số đỏ (thiếu thì báo lỗi).
+
+**Kiến trúc:**
+
+- **Dữ liệu:** `AchievementCatalog` gồm 3 khu (id, tên, dòng phụ, 4 màu, ảnh huy hiệu, chữ khoá) × 9 thành tựu (id, icon, tên, mô tả có `{t}`, `AchievementCounter`, mốc `targets[]`, Ngọc `rewards[]`, cờ bí mật, chữ khoá) + thang 6 hạng (tên, ảnh đầy đủ, ảnh viền) + icon dấu hỏi của thành tựu bí mật.
+- **Đếm:** `AchievementService.Progress` theo `AchievementCounter`:
+  - Sưu Tầm đọc thẳng đồ đang có (`ShopService.Owns` trên `ShopCatalogLink`, `PlayerProfile.HasItem`, `GachaSpins`), nên tính cả đồ cũ.
+  - Dấu Chân đọc bộ đếm tích luỹ của Nhiệm vụ qua hàm mới `QuestService.Total(QuestStat)`, không đếm lần hai. "Capy Tốt Nghiệp" đếm `IsLevelCompleted(1..10)`.
+  - Bộ đếm riêng: xu cao nhất (`coinsMax`), chuỗi ngày (`streak`, `streakBest`, `lastDay`), cờ đã đạt của "Diện Từ Đầu Tới Chân" (`fullset`).
+- **Lưu:** PlayerPrefs `coinpybara.ach.*` qua `PlayerProfile.AchGet/AchSet`: `tiers` (số bậc đã nhận từng thành tựu), `recent`, `coinsMax`, `streak`, `streakBest`, `lastDay`, `fullset`. `ResetAll` xoá hết.
+- **Chuỗi ngày:** `AchievementService.RecordVisit()` gọi ở `MainMenuController.Start` (mỗi lần vào màn chính), theo `ShopClock.Today`.
+- **"Diện Từ Đầu Tới Chân":** `AchievementService.CheckFullSet()` gọi trong `ShopService.Equip` (mỗi lần trang bị) và khi mở màn / tính số đỏ.
+- **Màn chính:** số đỏ nút Thành tựu = tổng số **bậc** chờ nhận (dòng khoá không tính), làm mới cùng lúc với số đỏ Nhiệm vụ (`Refresh`: vào màn chính, đóng pop-up / màn phụ).
+
+**Các chỗ gọi `QuestEvents.Report` mới:**
+
+| Chỗ gọi | Sự kiện nghe | `QuestStat` |
+|---|---|---|
+| `Quests/QuestGameTracker.Attach` | `PlayerController.OnCoinsChanged` của ghế 0 (gắn lúc `OnPlayersSetup`) | `CoinsHeldMax` với số xu hiện có. `QuestEvents.Report` chuyển thẳng sang `AchievementService.ReportCoinsHeld` (giữ số lớn nhất, không cộng dồn) |
+| như trên | `PlayerController.OnPlayerStatusChanged` của ghế 0: `IsInJail` bật → ghi cờ "từng vào tù trong ván này" | — |
+| như trên | `TurnManager.OnGameWon`, người thắng là ghế 0 và cờ tù bật | `JailWinner` (thành tựu bí mật "Ra Tù Làm Vua") |
+
+Vẫn chỉ tính chế độ Thường (`!TutorialManager.IsActive`). Hai giá trị mới thêm **cuối** enum `QuestStat`, vì `QuestCatalog.asset` lưu stat bằng số thứ tự.
+
+**Mốc đã sửa cho khớp `ShopCatalog`:** "Kho Đồ Đầy Ắp" (`c_items`) mốc cao nhất **20 → 17**. Danh mục thật có 17 món: 6 nhân vật + 6 xúc xắc + 3 lưng + 2 mặt thẻ, chưa có trang phục. Mốc thành 10 / 15 / 17. Các mốc khác khớp: 6 nhân vật, 6 xúc xắc, 3 lưng, 3 món Huyền Thoại. Builder tự so lúc tạo danh mục và ghi log khi sửa.
+
+**Code mới:**
+
+| File | Việc |
+|---|---|
+| `Achievements/AchievementTypes` | `AchievementCounter` (thành tựu đếm bằng gì) |
+| `Achievements/AchievementCatalog` | `AchievementDef`, `AchievementAreaDef`, `RankDef`, danh mục |
+| `Achievements/AchievementService` | Tiến độ, bậc đã nhận, nhận thưởng, màu huy chương, số đỏ, chuỗi ngày, xu cao nhất |
+| `Achievements/AchievementScene` | Mở / đóng scene chồng (`IsOpenAdditive`) |
+| `Achievements/AchievementScreen`, `AchievementCard`, `AreaCard`, `AreaTab` | Giao diện |
+| `UI/PulseScale` | Nhịp phóng 1 ↔ 1,06 / 1,2 giây (nút NHẬN, pill "N chờ nhận") |
+| `Editor/AchievementBuilder` | Menu **Coinpybara ▸ Dựng màn Thành tựu** (priority 27): dựng scene, nướng hình, tạo danh mục |
+
+**Code sửa:** `QuestTypes` (2 stat mới), `QuestEvents`, `QuestService.Total`, `QuestGameTracker`, `PlayerProfile` (khoá `ach.*`), `ShopService.Equip`, `MainMenuController` (nút, số đỏ, chuỗi ngày), `MainMenuBuilder` (số đỏ, bỏ Thành tựu khỏi "sắp ra mắt"), `SceneOrder` (thêm Achievements sau Inventory), `QuestPopupBuilder` (`IconPaths`, `QuestIcon`, `BuildGemFly` thành internal để dùng chung), `SvgPath` (thêm lệnh `S`/`s` — Bézier nối trơn — cho icon `coins`; lần chạy đầu báo lỗi "Lệnh s chưa hỗ trợ").
+
+**Chỗ tự quyết / chưa chốt (mục 8 bàn giao):**
+
+1. **Mức thưởng Ngọc** (10 / 20 / 40 cho thành tựu 3 bậc): cộng với Nhiệm vụ thì Ngọc miễn phí khá nhiều. Muốn chỉnh thì sửa `AchievementCatalog.asset`.
+2. **Tên 6 hạng** (Đồng → Bạc → Vàng → Bạch Kim → Kim Cương → Cao Thủ) là đề xuất, vì chưa có Xếp hạng. `AchievementService.HighestRank` cố định −1, nên cả 6 khiên ở dạng viền.
+3. **`c_items` tính cả đồ mặc định** (4 món mặc định → người mới có sẵn 4/10).
+4. **`j_rich` mốc 30 xu** là ước lượng, chưa đối chiếu với xu trong ván.
+
+**Chỗ agent tự quyết thêm:**
+
+- Pill "N chờ nhận" và số đỏ ở thanh chọn khu đếm **bậc** chờ nhận, cùng cách đếm với số đỏ ở màn chính. Mockup đếm số thành tựu. NHẬN TẤT CẢ vẫn hiện khi có từ **2 thành tựu** chờ nhận (theo bàn giao).
+- "Huy chương gần đây" lấy theo **thứ tự nhận gần nhất**, lưu trong `recent` (tối đa 9 id). Mockup lấy 3 thành tựu đầu danh sách.
+- Hiện chưa đạt được hết bậc của một số thành tựu vì có món chỉ nhận qua Xếp hạng (Capy Vịt, xúc xắc Hoàng Kim): bậc 3 của "Bạn Của Mọi Nhà", "Tay Xúc Xắc", "Kho Đồ Đầy Ắp" và bậc 2 của "Kho Báu Huyền Thoại".
+- NHẬN TẤT CẢ: thẻ nằm ngoài vùng cuộn thì chùm Ngọc bay từ tâm nút NHẬN TẤT CẢ. Kiểm tra bằng tâm nút NHẬN của thẻ có nằm trong viewport không.
+- Huy chương vẽ từng điểm ảnh, vì `FigmaSkin` không có radial lệch tâm (35%, 30%). Vòng nét đứt chia 30 đoạn. Bốn ảnh huy chương có cùng lề 22 để đổi sprite không phải căn lại.
+- Bóng của huy hiệu khu vực là ảnh bóng trắng tách từ alpha của ảnh gốc rồi nhuộm màu. Bóng mờ `0 18 18` làm bằng 3 lượt box blur. Bóng khiên "đã đạt" dùng chính ảnh khiên nhuộm navy 25%; khi có Xếp hạng mới thấy.
+- Vòng tiến độ là `Image` Filled Radial360 (bắt đầu 12 giờ, chiều kim đồng hồ), cộng 2 chấm tròn ở đầu và cuối để giả đầu tròn.
+- Băng đầu khu vẽ đúng cỡ 1382×172 (gradient chéo 135° không cắt 9 mảnh được). Thanh "Đã đạt" dùng gradient dọc thay cho gradient ngang của mockup, như các thanh khác.
+- Ô mô tả thẻ cao 60 thay vì 50, cách dòng −25 (≈ 1,35 em): Baloo 2 cao dòng 1,6 em, ô 50 thì TMP cắt mất dòng thứ hai.
+- Pill "N chờ nhận" phóng quanh góc trên-phải (khối co theo chữ neo mép phải), không phải quanh tâm.
+- Thông báo nhanh tự co chữ 18–26 nếu dài.
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch bằng Roslyn. Lần chạy đầu nên xem: toạ độ chữ giữa vòng tiến độ ("3" + "/9" và "đã đạt"), bóng huy hiệu, Ngọc bay khi NHẬN / NHẬN TẤT CẢ, số đỏ ở màn chính, và "Ra Tù Làm Vua" khi thắng một ván từng đi tù.
+
+## Phụ lục 31: mở Cài đặt trong ván không dừng ván nữa — 24/11/2026
+
+**User chốt (24/11):** mở pop-up CÀI ĐẶT hoặc hộp hỏi "Về màn hình chính?" trong ván thì ván **vẫn chạy tiếp**. Lý do: chơi trực tuyến thì một người mở Cài đặt không được làm dừng ván của người khác.
+
+- `Menu/InGameMenu`: bỏ `Pause` / `Resume` (trước đây đặt `Time.timeScale = 0`). Đồng hồ lượt, đấu giá, AI, hoạt ảnh vẫn chạy phía sau pop-up.
+- Không phải chạy lại menu nào, vì chỉ sửa code, prefab không đổi.
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch.
+
+## Phụ lục 32: pop-up Cài đặt — 24/11/2026
+
+Làm theo `Docs/HANDOFF_Coinpybara_CaiDat.md` và mockup `Docs/settings-popup-mockup.dc.html`. Một prefab pop-up dùng chung cho màn hình chính (nút Cài đặt góc trên-phải, trước đây báo "sắp ra mắt") và trong ván (thay khung CÀI ĐẶT trống của `InGameMenu`). Có 4 tab: Âm thanh · Đồ họa · Chung · Tài khoản. Các hộp phụ: Đổi tên, Hỗ trợ và góp ý, Ngôn ngữ, hộp hỏi (Rời trận, Đăng xuất, Xoá tài khoản). Cài đặt được lưu và áp dụng ngay lúc mở game.
+
+**Thứ tự menu cần chạy:**
+
+1. **Coinpybara ▸ Dựng pop-up Cài đặt** (menu mới, priority 28): nướng hình vào `Sprites/UI/Settings/Generated`, tạo `Assets/Prefabs/UI/SettingsPopup.prefab`.
+2. **Dựng màn Loading**: lần đầu tạo `Assets/Audio/MainMixer.mixer` và gắn vào `LoadingScreenController`.
+3. **Dựng dữ liệu Hướng dẫn**: dựng lại prefab `InGameMenu`, có lồng pop-up bản trong ván.
+4. **Dựng màn hình chính**: lồng pop-up vào màn hình chính, nối nút Cài đặt và tên người chơi.
+
+Menu 3 và 4 báo lỗi rồi dừng nếu chưa chạy menu 1. Sửa pop-up thì chạy lại menu 1. Hai nơi lồng prefab nên tự nhận bản mới, trừ khi đổi tên field (lúc đó chạy lại 3 và 4).
+
+**Bản trong ván** (`inGame = true`, Canvas sort 610 > InGameMenu 600): ẩn tab Tài khoản, ẩn hai dòng Hướng dẫn chơi và Hỗ trợ và góp ý. Chân cột trái là **RỜI TRẬN**, bấm vào hiện hộp hỏi "Về màn hình chính?" của pop-up (Ở LẠI xanh / VỀ MENU đỏ). Mở pop-up **không dừng ván** (Phụ lục 31). Bản ở màn hình chính có Canvas sort 60, cao hơn Ngọc bay 50 của pop-up Nhiệm vụ.
+
+**Lưu cài đặt:** PlayerPrefs `coinpybara.set.*` (mục 6 bàn giao) qua `SettingsService`. Đổi là lưu ngay. Riêng thanh trượt thì trong lúc kéo vẫn áp dụng âm lượng liên tục, nhưng chỉ ghi đĩa khi thả tay. `PlayerProfile.ResetAll` và Xoá tài khoản **không** xoá cài đặt, vì cài đặt thuộc về máy.
+
+**Áp dụng lúc mở game:** `Loading/SettingsApplyStep` là step đầu tiên của màn Loading. Step này tạo `AudioService` (DontDestroyOnLoad) rồi áp dụng chất lượng (`QualitySettings.SetQualityLevel` 0 Performant / 1 Balanced / 2 High Fidelity, đã đối chiếu `QualitySettings.asset`), khung hình (`vSyncCount = 0`, `targetFrameRate` 30/60) và âm lượng.
+
+**Chỗ gọi `Haptics.Light()`:** gắn bằng `Settings/Haptics.AttachToMatch()`, được gọi trong `GameManager.Start` ngay sau `QuestGameTracker.Attach()`. Cả 4 chỗ chỉ áp cho ghế 0 và chỉ rung khi Cài đặt ▸ Rung đang bật:
+
+| Sự kiện | Khi nào |
+|---|---|
+| `DiceManager.OnDiceRollStarted` | Tung xúc xắc tìm bảo vật (mỗi viên một lần rung) |
+| `DiceManager.OnUtilityDiceRolled` | Tung xúc xắc của thẻ Cơ hội / Minigame |
+| `AuctionManager.OnAuctionEnded` | Người thắng đấu giá là ghế 0 |
+| `TurnManager.OnTurnStarted` | Bắt đầu lượt của ghế 0 |
+
+Android: `VibrationEffect.createOneShot(20 ms)` (API 26+), máy cũ dùng `vibrate(20)`, lỗi thì `Handheld.Vibrate()`. iOS: `Handheld.Vibrate()`. Editor / PC: không rung.
+
+**Code mới:**
+
+| File | Việc |
+|---|---|
+| `Settings/SettingsService` | Đọc / ghi / áp dụng cài đặt, sự kiện `Changed`, danh sách ngôn ngữ `Languages`, chọn sẵn chất lượng theo RAM |
+| `Settings/SettingsPopup` | Pop-up: tab, chân cột trái, 4 trang, nối hộp phụ |
+| `Settings/SettingsRow`, `SettingsSlider`, `SettingsSwitch`, `SettingsSegment`, `SettingsToast` | Vòng icon (bật/tắt, xám), thanh trượt, công tắc, chọn một, thông báo nhanh |
+| `Settings/RenameDialog`, `FeedbackDialog`, `LanguageDialog` + `LanguageRow`, `ConfirmDialog` | Các hộp phụ |
+| `Settings/Haptics` | Rung + gắn vào ván |
+| `Audio/AudioService` | Khung âm thanh: mixer, 2 AudioSource (Music lặp, SFX), `PlayMusic` / `PlaySfx`, dB = `20·log10(v/100)` (0 hoặc tắt tiếng = −80) |
+| `Account/IAccountService` (+ `IFeedbackService`, `FeedbackType`, `GameServices`), `LocalAccountService` (+ `LocalFeedbackService`) | Tài khoản / góp ý qua interface, đang dùng bản giả. Có máy chủ thì thay trong `GameServices` |
+| `Loading/SettingsApplyStep` | Bước áp dụng cài đặt lúc mở game |
+| `Editor/SettingsPopupBuilder` | Menu Dựng pop-up Cài đặt + `Instantiate(parent, inGame)` cho hai nơi lồng |
+| `Editor/AudioMixerBuilder` | Tạo `MainMixer.mixer` (nhóm Music, SFX; tham số `MusicVol`, `SfxVol`) |
+
+**Code sửa:** `InGameMenu` (bỏ panel và hộp hỏi cũ, dùng `SettingsPopup.LeaveRequested`), `MainMenuController` (nút Cài đặt, XEM LẠI → `ShowLevels(true)`, tên người chơi đọc từ `GameServices.Account.DisplayName` và cập nhật khi đổi tên), `MainMenuBuilder` (lồng pop-up, bỏ Cài đặt khỏi "sắp ra mắt", prefab InGameMenu mới), `TutorialBuilder` (kiểm tra prefab trước khi dựng), `LoadingScreenController` + `LoadingBuilder` (mixer, step mới), `GameManager` (gắn rung), `FigmaSkin` (tô chéo 135° `.Diagonal()` cho thẻ hồ sơ, tô ngang `.Horizontal()` cho thanh trượt), `GameplaySkin` (`PurpleOutline` viền #3A1F7A cho tên trên thẻ hồ sơ).
+
+**Bản giả tài khoản (mục 7):** tên lưu ở `coinpybara.account.name`, mặc định "Người chơi". ID sinh ngẫu nhiên một lần dạng `1234-5678` (`coinpybara.account.id`). Dòng "Đăng nhập bằng" ghi "Chưa liên kết". `CheckName` luôn trả về không trùng. Đăng xuất chỉ báo "Đăng nhập sẽ có khi game lên mạng". Xoá tài khoản gọi `PlayerProfile.ResetAll`, xoá tên và ID, rồi về scene `Loading`. Góp ý ghi ra `Debug.Log` và nối vào `feedback.txt` trong `Application.persistentDataPath`.
+
+**Chỗ tự quyết / chưa chốt (mục 9 bàn giao):**
+
+1. Chọn sẵn chất lượng lần đầu theo RAM: dưới 3 GB → Thấp, dưới 6 GB → Vừa, còn lại → Cao. Editor và PC luôn Cao.
+2. Rung ở 3 thời điểm như bảng trên, khoảng 20 ms.
+3. Cài đặt không bị xoá khi xoá tài khoản.
+4. Bản giả tài khoản như đoạn trên.
+5. URL Điều khoản / Bảo mật để trống ở hằng `SettingsPopup.TermsUrl` / `PrivacyUrl`. Đang trống mà bấm thì log lỗi nhắc điền.
+6. Dòng English "Sắp có" chỉ để thấy chỗ cho ngôn ngữ sau. Thêm ngôn ngữ: thêm một dòng vào `SettingsService.Languages`.
+
+**Chỗ agent tự quyết thêm:**
+
+- Pop-up là prefab riêng với **menu riêng** (theo quy tắc mỗi menu một việc), không dựng trong `MainMenuBuilder` như pop-up Nhiệm vụ, vì hai nơi cùng lồng nó.
+- Unity không có API công khai để tạo AudioMixer, nên `AudioMixerBuilder` dùng lớp nội bộ `AudioMixerController` (đã kiểm tên hàm trên 2022.3.62f3). Nếu lỗi, log có hướng dẫn tạo tay.
+- `AudioService` chỉ có khi game mở từ màn Loading. Bấm Play thẳng từ MainMenu hay Gameplay thì không có, nhưng hiện cũng chưa có âm thanh nào. Cài đặt vẫn lưu, và đồ họa vẫn áp dụng khi đổi trong pop-up.
+- Rung trên iOS dùng `Handheld.Vibrate()`. Kiểu rung này mạnh hơn 20 ms vì Unity không có rung nhẹ sẵn.
+- Thanh trượt: phần đã kéo là ảnh 300 px kiểu Filled, nên dải vàng → cam trải theo cả ray chứ không theo đoạn đã kéo như mockup. Mép cắt nằm dưới núm.
+- Đổi tên: chữ được chuẩn hoá NFC trước khi xét, vì bàn phím có thể gõ dấu rời. Theo bàn giao, điều kiện "ô trống" xét trên tên đã bỏ khoảng trắng đầu/cuối. Gõ toàn khoảng trắng thì hiện dòng báo trung tính, còn mockup báo đỏ.
+- Ngôn ngữ đã có bản dịch mà chưa dùng thì dòng phụ để trống (bàn giao chưa nói).
+- Thẻ hồ sơ vẽ đúng cỡ 820×150, vì gradient chéo không cắt 9 mảnh được. Ảnh đại diện là ảnh ở góc trên-trái màn hình chính (`Icon_Character`, thiếu thì `Avatar_0`), cắt tròn bằng Mask.
+
+**Cần user quyết:**
+
+- Dòng phụ của hộp Đổi tên ghi "Tên hiện ở hồ sơ, màn hình chính **và trong ván**". Nhưng bảng người chơi trong ván vẫn dùng tên cố định của ghế 0 ("Capy Cam"). Mục 8 của bàn giao không nhắc tới nên chưa làm.
+- Mô tả mức Chất lượng nói tới bóng đổ, nhưng game đang tắt hết bóng (`ShadowToggle`). Vì vậy giữa các mức hiện chỉ khác phần còn lại của URP asset, như độ phân giải render và khử răng cưa.
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch bằng Roslyn. Lần chạy đầu nên xem:
+
+- menu Dựng màn Loading có tạo được mixer không (log `[AudioMixerBuilder]`);
+- vị trí chữ trong dòng (tên + mô tả 2 dòng, cao 112);
+- núm thanh trượt nằm giữa ray;
+- công tắc trượt núm;
+- ô nhập Đổi tên / Góp ý trên điện thoại (bàn phím);
+- nút RỜI TRẬN trong ván;
+- rung trên máy Android thật.
+
+## Phụ lục 33: âm thanh đợt 1 (15 âm) — 24/11/2026
+
+Làm theo `Docs/HANDOFF_Coinpybara_AmThanh_Dot1.md`: 3 bài nhạc (menu, ván, minigame), âm bấm nút / quay lại, rút thẻ, "Tới lượt bạn!", đọc số xúc xắc 1–6, đọc Sấp / Ngửa. Dùng lại `AudioService`, mixer và `SettingsService` của Phụ lục 32.
+
+**Thứ tự menu cần chạy:**
+
+1. **Coinpybara ▸ Âm thanh ▸ Dựng danh mục âm thanh** (menu mới). Menu này làm 4 việc:
+   - đặt import cho các file WAV;
+   - đặt DSP Buffer Size = Best latency (256);
+   - báo file nào còn lặng đầu quá 10 ms;
+   - tạo `Assets/Data/SoundCatalog.asset` lần đầu (chạy lại không ghi đè).
+2. **Coinpybara ▸ Âm thanh ▸ Cắt khoảng lặng**: chỉ cần khi bước 1 cảnh báo, hoặc khi thay file mới.
+3. **Dựng màn Loading**: gắn danh mục vào `LoadingScreenController`. Chưa có danh mục thì menu báo lỗi rồi dừng.
+
+Âm thanh chỉ có khi mở game từ màn **Loading**. Bấm Play thẳng từ MainMenu hay Gameplay thì im lặng, kèm một cảnh báo `[AudioService] Chưa có AudioService…`.
+
+**Import:**
+
+| Thư mục | Load Type | Nén | Khác |
+|---|---|---|---|
+| `Audio/Music` | Streaming | Vorbis 70 | |
+| `Audio/SFX`, `Audio/Voice` | Decompress On Load | ADPCM | Force To Mono, Preload Audio Data |
+
+Lúc Loading, `AudioService` gọi `LoadAudioData()` cho mọi SFX / giọng đọc.
+
+**Chỗ gọi từng âm:**
+
+| Âm | File, hàm | Sự kiện |
+|---|---|---|
+| `ui_tap` / `ui_back` | `Audio/UiClickSound` (tự gắn vào mọi Canvas gốc) | `Button.onClick` |
+| `card_draw` | `Audio/MatchAudio.Attach` | `DeckManager.OnCardDrawn`: cùng khung `Card3DView` bắt đầu cho thẻ bay khỏi chồng |
+| `turn_you` | như trên | `TurnManager.OnTurnStarted`, chỉ ghế 0 |
+| `vo_dice_1`…`6` | `UI/Dice3DView.OnSettled` → `MatchAudio.ReadDice` | Ngay khung xúc xắc 3D nằm phẳng (`TableThrowView`, cùng lúc `ThrowSync.Settled`). **Mọi lần tung** đều đọc: tìm bảo vật, thẻ Cơ hội, Minigame (user chốt 24/11). Ghế khác −6 dB |
+| `vo_coin_sap` / `vo_coin_ngua` | như trên | `CoinFlipManager.OnCoinFlipResult`, bắn sau `ThrowSync.WaitSettled`. `Heads` = Sấp, `Tails` = Ngửa. Ghế khác −6 dB |
+| `mus_game_base` | `MatchAudio.Attach` (gọi trong `GameManager.Start`) | Vào ván (Thường + Hướng dẫn): crossfade 1,5 s |
+| tắt nhạc ván | `MatchAudio` (`TurnManager.OnGameWon`) + `TutorialManager.ShowResultAfterDelay` | Màn thắng / bảng kết quả Hướng dẫn: fade out 0,6 s |
+| `mus_minigame` | `MatchAudio` | `MinigameManager.OnMinigameStarted`: nhớ vị trí nhạc ván, crossfade 0,5 s. `OnMinigameFinished`: crossfade 0,5 s về nhạc ván, phát tiếp từ chỗ cũ |
+| `mus_menu` | `MainMenuController.Start` | Vào màn hình chính: fade in 1 s. Mở Cửa hàng / Nhân vật / Kho đồ / Thành tựu (scene chồng) thì không chạy lại `Start` nên nhạc giữ nguyên |
+
+**Cách nhận diện nút "quay lại"** (`UiClickSound`): nút phát `ui_back` thay vì `ui_tap` nếu có component `BackSound`, hoặc tên GameObject bắt đầu bằng một trong các tên sau:
+
+- tên theo bàn giao: `CloseButton`, `BackButton`, `Cancel`, `Stay`;
+- tên tiếng Việt mà các builder đang đặt:
+  - `NutDong` (nút ×);
+  - `NutQuayLai` (mũi tên quay lại);
+  - `NutHuy` (HUỶ);
+  - `NutKhong` (nút trái của hộp hỏi: Ở LẠI / HUỶ).
+
+Mỗi nút chỉ đăng ký một âm nên không bao giờ phát cả hai. Nút sinh ra lúc chạy (thẻ trong danh sách) được bắt vì `UiClickSound` quét lại khi số Transform trong cây đổi. Canvas gốc sinh sau (prefab InGameMenu, lớp phủ Hướng dẫn) được `AudioService` gắn component khi nạp scene và quét lại mỗi giây.
+
+**Trộn và đúng thời điểm:**
+
+- Âm lượng, pitch, cooldown, số bản chồng lấy từ `SoundCatalog` (sửa được trong Inspector).
+  - Quá số bản chồng thì bản cũ nhất của âm đó bị thay.
+  - Trong khoảng cooldown thì không phát lại.
+- Giọng đọc (`turn_you`, `vo_*`) có một AudioSource riêng, vẫn ra nhóm SFX. Câu mới dừng câu đang đọc. Khi đang đọc, nhạc hạ 4 dB (vào 0,1 s, trả lại trong 0,5 s).
+- Nhạc dùng 2 nguồn luân phiên. Bài mới bắt đầu bằng `PlayScheduled`, crossfade equal-power (sin / cos) theo thời gian thật.
+- **Nối bài (bàn giao bản 18:04):** `mus_menu` ("Golden Orchard Afternoon") và `mus_game_base` ("Capybara at the Orchard") là bài hoàn chỉnh của user, stereo, khoảng 176 s, có đoạn kết nhỏ dần.
+  - Hai bài này **không loop**. Cột mới `SoundDef.endCrossfade` = 2 s.
+  - Khi bài còn 2 s, `AudioService.LoopSong` lên lịch nguồn thứ hai phát lại từ đầu bằng `PlayScheduled(dspTime + còn lại − 2)`. Việc lên lịch làm sớm 0,25 s. Sau đó crossfade 2 s, bắt đầu đúng mốc đồng hồ âm thanh đó.
+  - `mus_minigame` vẫn là đoạn lặp liền mạch (`endCrossfade` = 0 → `loop = true`).
+  - Danh mục tạo trước bản này chưa có cột mới: chạy lại **Âm thanh ▸ Dựng danh mục âm thanh**. Menu chỉ điền 2 s cho hai bài nếu ô còn 0, không ghi đè ô khác.
+  - Nhạc giữ stereo: chỉ SFX / Voice bị Force To Mono.
+- Giọng đọc có tham số trễ `PlayScheduled(dspTime + delay)`. Đợt 1 chưa có âm "ting" kết quả nên trễ = 0 (`MatchAudio.VoiceDelay`).
+
+**Code mới:** `Audio/SoundCatalog` (+ `SoundDef`, `SoundGroup`), `Audio/MatchAudio`, `Audio/UiClickSound`, `Audio/BackSound`, `Editor/SoundBuilder`.
+
+**Code sửa:**
+
+- `Audio/AudioService`: viết lại, gọi theo mã (`Play`, `PlayMusic`, `StopMusic`, `PushMusic` / `PopMusic`), bỏ `PlayMusic(clip)` / `PlaySfx(clip)` cũ;
+- `Loading/SettingsApplyStep`, `LoadingScreenController`, `LoadingBuilder`: thêm danh mục;
+- `GameManager`, `TutorialManager`, `MainMenuController`: gắn nhạc.
+
+**Chỗ agent tự quyết:**
+
+- `turn_you` đi nguồn giọng đọc như `vo_*`: cũng hạ nhạc, và câu sau dừng câu trước.
+- "Tung nhiều viên cùng lúc thì không đọc": hiện game tung từng viên một (`DiceManager.RollDiceForRelicRoutine` chờ bấm từng lượt), không có ném nhiều viên một lúc, nên **viên nào cũng đọc**.
+- **User chốt 24/11: bất cứ lần tung xúc xắc nào xong cũng phải đọc kết quả.** Xúc xắc thẻ Cơ hội / Minigame chỉ có sự kiện lúc bắt đầu tung (`OnUtilityDiceRolled`), nên việc đọc chuyển hẳn sang view ném 3D. Hook mới là `TableThrowView.OnSettled`, gọi ngay sau `ThrowSync.Settled`. Mọi kiểu tung đi chung một đường. Minigame nhiều người tung lần lượt thì đọc từng người; câu sau ngắt câu trước nếu chồng nhau.
+- `ui_tap` phát ở `onClick`, tức lúc **thả tay** (cách Button của Unity), không phải lúc vừa chạm. Muốn nghe lúc chạm thì phải đổi sang `IPointerDownHandler`. Chỗ này chờ user quyết nếu thấy trễ.
+- Quá `maxInstances` thì thay bản cũ nhất thay vì bỏ qua, để bấm liên tục vẫn nghe từng tiếng.
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch bằng Roslyn. Đã kiểm 15 file WAV đều là PCM 16 bit mono 44,1 kHz, bộ cắt khoảng lặng đọc được. Danh sách kiểm tra nằm ở mục 5 của bàn giao.
+
+## Phụ lục 34: hết đường hở giữa mặt nút và độ dày — 24/11/2026
+
+**Lỗi user báo:** nhiều nút ở các màn có một đường sáng mảnh giữa mặt nút và phần "độ dày" (bóng đặc bên dưới).
+
+**Nguyên nhân:** `FigmaSkin` vẽ bóng đổ rồi trừ đi theo (1 − độ phủ của hình). Ở mép khử răng cưa, hình phủ 50% và bóng cũng chỉ còn 50%, nên tổng chỉ phủ 75%. Vì vậy nền sau lộ ra thành một đường sáng. Bóng đặc cùng màu với viền (nút Cửa hàng, Nhiệm vụ, Kho đồ, Nhân vật, Thành tựu…) thì thấy rõ nhất.
+
+**Sửa tận gốc ở `FigmaSkin.CompositeRaw`:**
+
+- Phần tô **đặc** (alpha 1): bóng nằm trọn bên dưới, phần tô tự che.
+- Phần tô trong suốt hoặc hình chỉ có viền: vẫn trừ như cũ, để bóng không lộ qua lớp tô.
+- Khoá băm ảnh đổi `v3` → `v4`, nên mọi ảnh vẽ bằng `FigmaSkin` sẽ được **vẽ lại** khi chạy lại builder.
+- Ngoài mép ra thì hình giống hệt cũ.
+- Cách vá riêng trong pop-up Cài đặt (`SettingsPopupBuilder.Raised`: đế đặc dưới mặt) vẫn giữ, kết quả như nhau.
+
+**Chạy lại để vẽ lại ảnh** (theo thứ tự quen dùng):
+
+1. Dựng Canvas UI
+2. Dựng màn thắng
+3. Dựng màn Cửa hàng
+4. Dựng màn Nhân vật
+5. Dựng màn Kho đồ
+6. Dựng màn Thành tựu
+7. Dựng pop-up Cài đặt
+8. Dựng dữ liệu Hướng dẫn
+9. Dựng màn hình chính
+
+Menu nào chưa chạy lại thì màn đó vẫn dùng ảnh cũ, còn hở.
+
+**Sửa thêm sau ảnh chụp 24/11 (chạy lại Dựng Canvas UI + Âm thanh ▸ Dựng danh mục âm thanh):**
+
+- **Số đếm chưa đọc trên dải NHẬT KÝ lệch trái trong chấm đỏ.** Chấm là khối co theo chữ, neo góc trái, rộng tối thiểu 40, nên nội dung canh trái; số một chữ số (rộng < 40) bị dồn sang trái. `CanvasBuilder` đổi sang canh giữa.
+- **Nhạc phát từ màn Loading:** `SettingsApplyStep` gọi `PlayMusic("mus_menu", 1)` ngay sau khi tạo `AudioService`. Sang màn hình chính cùng bài nên phát tiếp, không ngắt.
+- **Nhạc trong ván bị lặng ở đầu:** đo `mus_game_base` thấy 0–4 s chỉ còn −50 dB, 4,25–6,25 s lặng hẳn, tiếng đầu tiên ở 6,608 s. Thêm cột `SoundDef.startOffset` = 6,6 s: phát mới và nối vòng đều bắt đầu từ đó. File của user không bị cắt. Quay lại sau minigame thì phát tiếp từ chỗ đã lưu như cũ.
+- **Nhạc minigame nhỏ:** độ to trung bình −21,8 dBFS, so với −14,2 dBFS của hai bài user, tức nhỏ hơn 7,6 dB. Âm lượng trong danh mục đổi từ −8 lên **−0,4 dB**.
+- Danh mục có sẵn: menu chỉ đổi ô còn giá trị mặc định cũ, không đụng ô user đã chỉnh.
+
+**Không sửa được bằng code:** các khung / nút là ảnh PNG xuất sẵn từ Figma (`Frames_Bright`, nút chế độ chơi màn hình chính, khung vàng `Frames`). Nếu vẫn thấy hở ở đó thì lỗi nằm trong file ảnh.
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch.
+
+## Phụ lục 35: Đăng nhập, tài khoản khách, liên kết, Hộp thư + Quà liên kết — 25/11/2026
+
+Làm theo `Docs/HANDOFF_Coinpybara_DangNhap.md` và 3 mockup: `login-flow-mockup.dc.html`, `mail-gift-mockup.dc.html`, `settings-popup-mockup.dc.html` (tab Tài khoản). Chưa có máy chủ và SDK thật. Mọi lệnh đi qua `IAccountService` / `IMailService`, bản giả là `LocalAccountService` / `LocalMailService`. Khi có máy chủ thì thay trong `GameServices`.
+
+### Thứ tự menu cần chạy
+
+1. **Coinpybara ▸ Dựng pop-up Cài đặt**: tab Tài khoản mới. Menu này chép luôn logo từ `Docs/login-logos/` vào `Assets/Sprites/UI/Login/`.
+2. **Coinpybara ▸ Dựng hộp báo** (menu mới): tạo prefab `Assets/Resources/UI/NoticeDialog.prefab`.
+3. **Coinpybara ▸ Dựng màn Loading + Đăng nhập** (đổi tên từ "Dựng màn Loading"):
+   - dựng thêm Canvas Đăng nhập và EventSystem trong scene Loading;
+   - tạo `Assets/Data/FakeAuthConfig.asset` lần đầu (chạy lại không ghi đè) và `Resources/FakeAuthConfigLink.asset`.
+   - Thiếu prefab hộp báo thì menu báo lỗi rồi dừng.
+4. **Coinpybara ▸ Dựng dữ liệu Hướng dẫn**: cập nhật bản Cài đặt trong ván.
+5. **Coinpybara ▸ Dựng màn hình chính**: thêm Hộp thư, pop-up Quà liên kết, số đỏ nút Thư, chấm đỏ nút Cài đặt. Nút Thư không còn báo "sắp ra mắt".
+
+### File mới
+
+| Thư mục | File |
+|---|---|
+| `Scripts/Account` | `AuthTypes` (enum, `AuthResult`, `LinkedLogin`, `AuthText`, `PasswordRules`) · `FakeAuthConfig` + `FakeAuthConfigLink` · `NameRules` · `LegalLinks` · `ServiceRunner` (giả độ trễ) · `SessionLostWatcher` |
+| `Scripts/Login` | `LoginScreen` · `LoginView` · `LoginHubView` · `EmailLoginView` · `RegisterView` · `VerifyView` (kèm `CodeErrors`) · `ForgotView` · `ProfileView` · `PasswordField` · `PasswordChecks` · `CodeInput` · `LoginWidgets` (`InputBox`, `ActionButton`, `ResendRow`, `MessageColors`) |
+| `Scripts/Loading` | `AuthStep` |
+| `Scripts/Mail` | `MailTypes` · `LocalMailService` · `MailPopup` · `MailRow` (kèm `MailText`) · `GiftPopup` |
+| `Scripts/UI` | `NoticeDialog` |
+| `Scripts/Menu` | `LinkReminder` |
+| `Scripts/Settings` | `LinkCard` · `LinkTile` · `LinkEmailDialog` |
+| `Editor` | `LoginKit` (widget dùng chung) · `LoginBuilder` · `NoticeDialogBuilder` · `MailPopupBuilder` · `AuthSimulationMenu` |
+
+**Sửa:**
+- `IAccountService`, `LocalAccountService` (viết lại).
+- `LoadingScreenController`, `LoadingBarView.ResetTo`.
+- `SettingsPopup`: bỏ `TermsUrl`/`PrivacyUrl` (chuyển sang `LegalLinks`), bỏ dòng "Đăng nhập bằng".
+- `ConfirmDialog`: thêm chế độ một nút `ShowSingle`.
+- `RenameDialog`: dùng `NameRules`.
+- `MainMenuController`, `ShopTopUpPage`, `ShopController.CloseShop`.
+- `PlayerProfile`: `HasAnyTopUp`; `ResetAll` xoá thêm khoá thư và khoá nhắc liên kết.
+
+### Thử từng tình huống
+
+Mở scene **Loading** rồi bấm Play. Chỉnh `Assets/Data/FakeAuthConfig.asset` trong Inspector:
+
+| Muốn thử | Làm thế nào |
+|---|---|
+| Màn Đăng nhập lần đầu | Menu **Coinpybara ▸ Giả lập ▸ Xoá phiên đăng nhập** |
+| Tự đăng nhập lại | Đăng nhập xong rồi Play lại: thanh hiện "Đang đăng nhập…" → "Chào mừng trở lại, {Tên}!" → màn hình chính |
+| Phiên hết hạn (dải vàng) | `sessionExpired` = bật, đang có phiên không phải khách (vé khách không hết hạn) |
+| Mất mạng | `offline` = bật. Thanh dừng ở 55%, hiện hộp MẤT KẾT NỐI. Tắt `offline` rồi bấm THỬ LẠI. Bật `offline` lúc đang ở màn Đăng nhập thì mọi nút gửi đều hiện hộp |
+| Bảo trì / Bắt buộc cập nhật / Bị khoá | `server` = Maintenance / UpdateRequired / Banned |
+| Google/Facebook/Apple | `providerOutcome`: NewAccount → Đặt tên (Google điền sẵn "Minh Anh"); ExistingAccount → vào thẳng; Cancel → báo nhanh; EmailUsedByOtherMethod → hộp EMAIL ĐÃ CÓ TÀI KHOẢN |
+| Nút Apple trên Android / Editor | `pretendIOS` = bật |
+| Đăng nhập Email | `capy@gmail.com` + `capy1234`: tài khoản "Capy Cam". `moi@gmail.com` + `capy1234`: chưa xác minh → màn Xác minh. Sai 5 lần thì khoá 5 phút |
+| Đăng ký email đã có | Đăng ký bằng `capy@gmail.com` hoặc `moi@gmail.com` |
+| Mã 6 số | `123456` đúng · `000000` hết hạn · mã khác sai, sai 5 lần thì khoá ô |
+| Tên trùng | Gõ `Capy` (không phân biệt hoa thường) |
+| Liên kết ở Cài đặt | `providerOutcome` = NewAccount → liên kết được (khách lần đầu thì hiện pop-up QUÀ LIÊN KẾT); TakenByOther → hộp "Không liên kết được" (tài khoản thường) hoặc "Đã có tài khoản khác" + CHUYỂN (khách) |
+| Thêm email bị trùng | Thêm email `minhanh@gmail.com` |
+| Đăng nhập ở máy khác | Đang Play ở màn hình chính hoặc trong ván: **Coinpybara ▸ Giả lập ▸ Đăng nhập ở máy khác** |
+| Nhắc liên kết | Là khách + đã xong Hướng dẫn (đã mở Cửa hàng). Lần đầu về màn hình chính thì hiện; sau đó mỗi lần mở game, cách lần trước từ 3 ngày. Muốn thấy lại: xoá khoá `coinpybara.link.*` hoặc chạy Xoá tiến trình người chơi |
+| Quà chào mừng | Tạo tài khoản bằng Google/Facebook/Apple/Email → xong Hướng dẫn màn 1 → về màn hình chính thì hiện pop-up quà → Hộp thư → NHẬN QUÀ |
+
+Bản giả chỉ có **một bộ dữ liệu chơi** trên máy (`PlayerProfile`). "Đăng nhập vào tài khoản đã có" và "CHUYỂN tài khoản" chỉ đổi phiên và tên, không đổi Quýt / Ngọc / vật phẩm.
+
+### Chỗ tự quyết
+
+**Theo đề xuất ở mục 12 của handoff:**
+1. Panel Đăng nhập nằm trong scene Loading. Đăng nhập xong thì hiện lại thanh với "Đang vào game…".
+2. Nút Back của Android làm như nút Quay lại. Ở màn chọn cách và màn Đặt tên thì bỏ qua.
+3. Hộp thư trống thì hiện "Chưa có thư nào.".
+4. Chưa có xoá thư. Thư có quà không hết hạn.
+5. Một bộ dữ liệu trên máy (đã nói ở trên).
+6. Ô mã trong hộp Thêm email dùng 6 ô như màn Xác minh.
+
+**Thêm trong lúc làm:**
+- **Nạp màn hình chính bắt đầu khi `ResumeSession` trả Ok**, không còn nạp ngầm ngay từ khung đầu. Lý do: lần nạp đó không huỷ được, mà phiên có thể hết hạn hoặc bị khoá. Bản giả trả lời sau 0,65 s, lúc thanh mới khoảng 25%, nên gần như không chậm hơn trước.
+- Có phiên nhưng chưa đặt tên (thoát game ở màn Đặt tên) → vào thẳng màn Đặt tên.
+- Thêm `AuthStatus.NoSession` (không có phiên) và `FakeAuthConfig.sessionExpired` (để thử dải vàng). Handoff không liệt kê hai mục này.
+- **Quà chào mừng gửi lúc bấm BẮT ĐẦU CHƠI** (`CreateProfile`), không gửi lúc vừa đăng nhập Google. Nhờ vậy bấm "Dùng tài khoản khác" thì không có thư thừa.
+- Bị đẩy ra hoặc bị khoá giữa chừng thì bản giả xoá phiên trên máy. Về Loading là rơi vào màn Đăng nhập.
+- Giờ bảo trì, ngày khoá, email hỗ trợ trong hộp là chuỗi `[GIỜ XONG]` / `[NGÀY]` / `[EMAIL HỖ TRỢ]` trong `FakeAuthConfig`, giống mockup. Bản thật do máy chủ trả về.
+- Font Baloo 2 không có ký tự ✓, nên mọi chỗ "✓ …" dùng icon dấu tích: ô liên kết, dòng gợi ý tên, "Đã nhận".
+- Viền ô quà đính kèm vẽ nét liền (mockup nét đứt).
+- Ô mật khẩu trong hộp Thêm email không có nút mắt, như mockup Cài đặt.
+- Logo màn Loading và logo màn Đăng nhập nằm ở hai Canvas khác nhau. Lúc chuyển, logo Loading ẩn đi, logo Đăng nhập bắt đầu đúng chỗ đó rồi trượt lên.
+- Chơi xong Hướng dẫn màn 1 lần đầu thì về màn hình chính ở **bảng chọn màn**, như mọi màn Hướng dẫn khác (`ReturnToLevelSelect`).
+
+**Cần user quyết (đang làm theo mặc định):**
+- **Nạp Ngọc khi là khách:** hiện hộp nhắc trước lần nạp đầu. ĐỂ SAU vẫn cho mua. LIÊN KẾT NGAY thì đóng Cửa hàng, mở Cài đặt ▸ Tài khoản.
+- **URL** Điều khoản, Bảo mật, trang Hỗ trợ, trang game trên Google Play / App Store: các hằng trong `Scripts/Account/LegalLinks.cs` vẫn trống.
+- **Số ngày hết hạn phiên** cho tài khoản đã liên kết: việc của máy chủ.
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch bằng Roslyn.
+
+## Phụ lục 36: đăng nhập thật bằng Firebase (đợt 1: khách + Email) — 25/11/2026
+
+User chọn Firebase Authentication (gói Spark miễn phí). Project Firebase là `coinpybara-a7d66`.
+- Đã bật: Email/Password, Anonymous, Google (Google mới bật để đặt tên công khai, chưa dùng).
+- Mẫu thư: tiếng Việt.
+- Cấu hình: `Assets/google-services.json`. Editor dùng `Assets/StreamingAssets/google-services-desktop.json`, SDK tự sinh.
+- SDK: Firebase Auth 14.2.0 (`Assets/Firebase`, `ExternalDependencyManager`).
+
+### Thay đổi
+
+- `GameServices.Account` = **`FirebaseAccountService`** (file mới). Bản giả `LocalAccountService` vẫn còn: đổi một dòng trong `IAccountService.cs` là chạy lại bằng dữ liệu thử của Phụ lục 35.
+- **Firebase xác minh email và đặt lại mật khẩu bằng LINK trong thư**, không phải mã 6 số. Vì vậy:
+  - `IAccountService` bỏ `VerifyEmail` / `ResendCode` / `ResetPassword` / `VerifyLinkEmail`, thêm `CheckEmailVerified` / `ResendVerification`.
+  - `DeleteAccount` thành lệnh bất đồng bộ (có callback).
+  - Thêm trạng thái `NotSupported`, `Failed`.
+  - **Màn Xác minh:** "Mở thư gửi tới … và bấm link xác minh, rồi quay lại đây", nút **TÔI ĐÃ XÁC MINH**, dòng "Gửi lại thư" chờ 60 giây, "Đổi email".
+  - **Quên mật khẩu còn 1 bước:** nhập email → **GỬI LINK** → về màn Đăng nhập Email kèm thông báo nhanh. Người chơi đặt mật khẩu mới trên trang web của Firebase.
+  - **Hộp Thêm email**, bước 2: "mở thư và bấm link" → XÁC MINH. Email được gắn vào tài khoản ngay ở bước 1, nhưng **quà liên kết chỉ gửi khi email đã xác minh**: bấm XÁC MINH thành công, hoặc lần mở game sau khi đã bấm link. Đóng hộp ở bước 2 chỉ báo "Xác minh email trong thư để hoàn tất liên kết và nhận quà" (sửa sau ảnh chụp 25/11: trước đây gửi quà ngay khi gắn email). Khách đã có tên mà chưa xác minh email vẫn vào game bình thường, không bị chặn ở màn Xác minh. **Email chưa xác minh không tính là đã liên kết**: ô Email vẫn "+ Thêm", vẫn là khách (nhãn + chấm đỏ). Thêm email lần nữa thì game gỡ email chưa xác minh ra (`UnlinkAsync("password")`) rồi gắn email mới — sửa được email gõ sai.
+  - Bỏ `CodeInput` (ô mã 6 số) và `LoginKit.Code`.
+- Mở game khi tài khoản Email chưa xác minh → vào thẳng màn Xác minh.
+- **Tự đăng nhập lại (sửa sau lần chạy 25/11):** chờ Firebase nạp xong người dùng đã lưu (sự kiện `StateChanged` đầu tiên, tối đa 3 s) rồi mới hỏi. Trước đó đọc `CurrentUser` quá sớm nên tưởng không có phiên. Hỏi lại tài khoản bị lỗi thì log `[Firebase] ResumeSession: …` và chỉ kết thúc phiên khi tài khoản đã bị xoá (`UserNotFound`) hoặc phiên bị thu hồi (tài khoản không phải khách). Lỗi khác giữ phiên. Bị khoá: hộp TÀI KHOẢN BỊ KHOÁ.
+- **Tài khoản mới (bấm BẮT ĐẦU CHƠI ở màn Đặt tên) xoá tiến độ chơi trên máy** (`PlayerProfile.ResetAll`: màn đã xong, Quýt, Ngọc, vật phẩm, thư). Cài đặt máy giữ nguyên. Lý do: dữ liệu chơi chưa tách theo tài khoản; trước đây tài khoản mới đọc phải tiến độ cũ và báo "đã nhận thưởng màn này" (ảnh chụp 25/11). Đăng nhập lại tài khoản ĐÃ CÓ thì không xoá, nhưng cũng chưa lấy được tiến độ của tài khoản đó (cần lưu đám mây).
+- Sai mật khẩu: Firebase không nói còn mấy lần, nên **game tự đếm trên máy**. Lần sai thứ 5 khoá 5 phút như thiết kế. Firebase tự chặn thêm khi bị dò quá nhiều (`TooManyRequests`).
+- Tài khoản bị vô hiệu hoá trong Firebase console → hộp TÀI KHOẢN BỊ KHOÁ. Không có ngày mở khoá nên câu bỏ phần "tới {ngày}".
+- Xoá tài khoản: Firebase chỉ cho xoá khi vừa đăng nhập gần đây. Nếu bị từ chối, game báo "Hãy đăng xuất rồi đăng nhập lại, sau đó xoá tài khoản".
+- ID hiển thị (1234-5678) suy ra cố định từ UID Firebase. Tên người chơi lưu ở `DisplayName` của Firebase.
+
+### Vẫn là bản giả (đợt sau)
+
+| Phần | Ghi chú |
+|---|---|
+| Google / Facebook / Apple | Báo "… sẽ có ở bản sau". Cần SHA-1, plugin Google Sign-In, app Facebook, tài khoản Apple Developer |
+| Kiểm tên trùng | Luôn "còn trống". Cần Firestore |
+| Hộp thư, quà 300 Ngọc | Thư vẫn lưu trên máy (`LocalMailService`) |
+| Đẩy máy cũ ra | Chỉ thử được bằng menu Giả lập |
+| Bảo trì / bắt buộc cập nhật | Vẫn đọc `FakeAuthConfig.server`. Sau này dùng Remote Config |
+| Mất mạng giả | `FakeAuthConfig.offline` vẫn ép mọi lệnh trả "mất mạng" |
+| **Dữ liệu chơi** (Quýt, Ngọc, vật phẩm) | **Vẫn chỉ trên máy.** Đổi máy chưa giữ được tiến độ |
+
+### Menu cần chạy lại
+
+1. Dựng pop-up Cài đặt
+2. Dựng màn Loading + Đăng nhập
+3. Dựng dữ liệu Hướng dẫn
+4. Dựng màn hình chính
+
+### Thử
+
+Mở scene Loading, bấm Play (cần có mạng).
+
+| Muốn thử | Làm thế nào |
+|---|---|
+| Khách | CHƠI NGAY → hộp Tài khoản khách → CHƠI NGAY → Đặt tên → Hướng dẫn màn 1. Firebase console ▸ Authentication ▸ **Users** có thêm một người dùng *anonymous* |
+| Đăng ký | Đăng ký bằng email thật → mở thư (tiếng Việt, có thể nằm trong Spam) → bấm link → về game bấm TÔI ĐÃ XÁC MINH → Đặt tên |
+| Quên mật khẩu | GỬI LINK → mở thư → đặt mật khẩu mới trên web → đăng nhập lại trong game |
+| Tự đăng nhập lại | Thoát Play rồi Play lại: vào thẳng màn hình chính. Muốn về màn Đăng nhập thì vào Cài đặt ▸ Đăng xuất |
+| Bị khoá | Firebase console ▸ Users ▸ ⋮ ▸ Disable account → Play lại |
+| Khách liên kết Email | Cài đặt ▸ Tài khoản ▸ ô Email → Thêm email → bấm link trong thư → XÁC MINH → pop-up QUÀ LIÊN KẾT |
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch (mã nguồn Firebase có assembly riêng nên không đưa vào lần kiểm tra).

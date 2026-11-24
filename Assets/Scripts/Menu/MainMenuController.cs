@@ -10,8 +10,11 @@ namespace Coinpybara.Menu
 {
     /// <summary>
     /// Màn hình chính: Chế độ Thường · Hướng dẫn, khung người chơi (tiến độ Hướng dẫn hoặc danh hiệu),
-    /// thẻ "Màn tiếp theo", và sau khi xong Hướng dẫn thì thêm Xếp hạng · Cửa hàng. Các nút chưa có
-    /// tính năng (Cài đặt, Hộp thư, Thành tựu, Nhiệm vụ, Nhân vật, Kho đồ) chỉ báo "sắp ra mắt".
+    /// thẻ "Màn tiếp theo", và sau khi xong Hướng dẫn thì thêm Xếp hạng · Cửa hàng. Nút Nhân vật và Kho đồ
+    /// mở màn riêng (tải chồng như Cửa hàng), có số đỏ đếm món MỚI. Nút Thành tựu mở màn Thành tựu (số đỏ = bậc chờ
+    /// nhận), nút Nhiệm vụ mở pop-up, nút Cài đặt mở pop-up Cài đặt (tên người chơi trái trên đọc từ IAccountService).
+    /// Nút Hộp thư mở pop-up Hộp thư (số đỏ = thư chưa đọc + quà chưa nhận); vào màn hình chính thì hiện pop-up quà hoặc
+    /// hộp nhắc khách liên kết (tối đa một hộp — HANDOFF Đăng nhập mục 7, 9). Capy trên mây giữa màn đổi theo nhân vật đang dùng (CapyStage).
     /// Nút Hướng dẫn mở bảng chọn 10 màn.
     ///
     /// Scene dựng bằng menu Coinpybara ▸ Dựng dữ liệu Hướng dẫn — đừng kéo thả tay.
@@ -33,6 +36,10 @@ namespace Coinpybara.Menu
         [SerializeField] private Button tutorialButton;
         [SerializeField] private Button rankingButton;
         [SerializeField] private Button shopButton;
+        [Tooltip("Nut Nhan vat o thanh duoi - mo man Nhan vat")]
+        [SerializeField] private Button charactersButton;
+        [Tooltip("Capy tren may giua man - doi theo nhan vat dang dung")]
+        [SerializeField] private Coinpybara.Characters.CapyStage capyStage;
         [SerializeField] private TextMeshProUGUI quytText;
         [SerializeField] private TextMeshProUGUI toastText;
 
@@ -63,9 +70,47 @@ namespace Coinpybara.Menu
         [SerializeField] private TextMeshProUGUI nextLevelReward;
         [SerializeField] private Button nextLevelButton;
 
-        [Header("Kho do")]
+        [Header("Kho do + Nhan vat")]
+        [Tooltip("Nut Kho do o thanh duoi - mo man Kho do")]
+        [SerializeField] private Button inventoryButton;
+        [Tooltip("Dem mon MOI (vua nhan, chua bam xem) cho hai so do")]
+        [SerializeField] private Coinpybara.Shop.ShopCatalog shopCatalog;
+        [Tooltip("So do nut Kho do: mon MOI thuoc Xuc xac + Lung the + Mat the")]
         [SerializeField] private GameObject inventoryBadge;
         [SerializeField] private TextMeshProUGUI inventoryBadgeText;
+        [Tooltip("So do nut Nhan vat: nhan vat MOI")]
+        [SerializeField] private GameObject charactersBadge;
+        [SerializeField] private TextMeshProUGUI charactersBadgeText;
+
+        [Header("Nhiem vu")]
+        [SerializeField] private Button questButton;
+        [SerializeField] private Coinpybara.Quests.QuestPopup questPopup;
+        [Tooltip("So do nut Nhiem vu: hop qua du diem chua mo + dong Hanh trinh nhan duoc")]
+        [SerializeField] private GameObject questBadge;
+        [SerializeField] private TextMeshProUGUI questBadgeText;
+
+        [Header("Thanh tuu")]
+        [SerializeField] private Button achievementButton;
+        [SerializeField] private Coinpybara.Achievements.AchievementCatalog achievementCatalog;
+        [Tooltip("So do nut Thanh tuu: tong so bac dang cho nhan")]
+        [SerializeField] private GameObject achievementBadge;
+        [SerializeField] private TextMeshProUGUI achievementBadgeText;
+
+        [Header("Cai dat + ten nguoi choi")]
+        [SerializeField] private Button settingsButton;
+        [SerializeField] private Coinpybara.Settings.SettingsPopup settingsPopup;
+        [Tooltip("Ten o khung nguoi choi trai tren - doc tu IAccountService.DisplayName")]
+        [SerializeField] private TextMeshProUGUI playerNameText;
+
+        [Header("Hop thu + lien ket (HANDOFF Dang nhap)")]
+        [SerializeField] private Button mailButton;
+        [SerializeField] private Coinpybara.Mail.MailPopup mailPopup;
+        [SerializeField] private Coinpybara.Mail.GiftPopup giftPopup;
+        [Tooltip("So do nut Hop thu: thu chua doc + thu co qua chua nhan")]
+        [SerializeField] private GameObject mailBadge;
+        [SerializeField] private TextMeshProUGUI mailBadgeText;
+        [Tooltip("Cham do nut Cai dat khi la khach")]
+        [SerializeField] private GameObject settingsDot;
 
         [Header("Nut chua co tinh nang")]
         [SerializeField] private ComingSoonButton[] comingSoonButtons;
@@ -97,7 +142,42 @@ namespace Coinpybara.Menu
             if (tutorialButton != null) tutorialButton.onClick.AddListener(() => ShowLevels(true));
             if (backButton != null) backButton.onClick.AddListener(() => ShowLevels(false));
             if (rankingButton != null) rankingButton.onClick.AddListener(() => Toast("Xếp hạng — sắp ra mắt!"));
-            if (shopButton != null) shopButton.onClick.AddListener(() => Toast("Cửa hàng — sắp ra mắt!"));
+            if (shopButton != null) shopButton.onClick.AddListener(() => OpenShop(null));
+            if (charactersButton != null) charactersButton.onClick.AddListener(OpenCharacters);
+            if (inventoryButton != null) inventoryButton.onClick.AddListener(OpenInventory);
+            if (achievementButton != null) achievementButton.onClick.AddListener(OpenAchievements);
+            Coinpybara.Achievements.AchievementService.RecordVisit();   // chuỗi ngày "Chăm Ghé Hồ"
+            if (questButton != null && questPopup != null) questButton.onClick.AddListener(questPopup.Open);
+            if (questPopup != null)
+            {
+                questPopup.Closed += Refresh;
+                questPopup.GoRequested += QuestGo;
+            }
+            questDay = Coinpybara.Quests.QuestService.Today;
+            // Nhạc menu fade in 1 s (từ ván về thì crossfade). Màn chồng (Cửa hàng, Nhân vật…) không đụng tới nhạc.
+            Coinpybara.Audio.AudioService.PlayMusic("mus_menu", 1f);
+            if (settingsButton != null && settingsPopup != null) settingsButton.onClick.AddListener(settingsPopup.Open);
+            if (settingsPopup != null)
+            {
+                settingsPopup.TutorialLevelsRequested += () => ShowLevels(true);
+                settingsPopup.Closed += Refresh;
+                settingsPopup.LinksChanged += Refresh;
+                settingsPopup.LinkGiftReady += ShowPendingGift;
+            }
+            if (mailButton != null && mailPopup != null) mailButton.onClick.AddListener(() => mailPopup.Open());
+            if (mailPopup != null) mailPopup.Closed += Refresh;
+            if (giftPopup != null)
+            {
+                giftPopup.Later += () => Toast("Quà vẫn nằm trong Hộp thư");
+                giftPopup.OpenMail += id =>
+                {
+                    if (settingsPopup != null) settingsPopup.Close();
+                    if (mailPopup != null) mailPopup.Open(id);
+                };
+            }
+            Coinpybara.Account.GameServices.Account.NameChanged += ShowPlayerName;
+            ShowPlayerName();
+            if (capyStage != null) capyStage.ShowEquipped();
             if (nextLevelButton != null) nextLevelButton.onClick.AddListener(() => { if (nextLevel != null) PlayTutorial(nextLevel); });
 
             if (comingSoonButtons != null)
@@ -117,6 +197,34 @@ namespace Coinpybara.Menu
 
             Refresh();
             ShowLevels(backFromTutorial);
+            ShowArrivalPopup();
+        }
+
+        // ============================================================
+        //  QUÀ + NHẮC LIÊN KẾT (HANDOFF Đăng nhập mục 7, 9.1) — mỗi lần vào tối đa một hộp
+        // ============================================================
+
+        private void ShowArrivalPopup()
+        {
+            if (Coinpybara.Account.GameServices.Mail.PendingGiftPopup != null) { ShowPendingGift(); return; }
+            if (!LinkReminder.ShouldRemindOnMenu()) return;
+            var box = Coinpybara.UI.NoticeDialog.Instance;
+            if (box == null) return;
+            LinkReminder.MarkShown();
+            box.ShowLinkReminder(() => Toast("Sẽ nhắc lại sau vài ngày"), OpenLinkSettings);
+        }
+
+        private void ShowPendingGift()
+        {
+            var m = Coinpybara.Account.GameServices.Mail.PendingGiftPopup;
+            if (m == null || giftPopup == null) return;
+            giftPopup.Show(m);
+            Refresh();
+        }
+
+        private void OpenLinkSettings()
+        {
+            if (settingsPopup != null) settingsPopup.OpenAccount();
         }
 
         private void Refresh()
@@ -141,11 +249,43 @@ namespace Coinpybara.Menu
 
             RefreshProgress(shopOpen);
 
-            int items = PlayerProfile.CollectibleItemCount();
-            if (inventoryBadge != null) inventoryBadge.SetActive(items > 0);
-            if (inventoryBadgeText != null) inventoryBadgeText.text = items.ToString();
+            // Số đỏ = số món MỚI (vừa nhận, chưa bấm xem ở màn Kho đồ / Nhân vật); 0 thì ẩn.
+            SetBadge(inventoryBadge, inventoryBadgeText,
+                     UnseenCount(Coinpybara.Shop.ShopCategory.Dice) + UnseenCount(Coinpybara.Shop.ShopCategory.CardBack)
+                     + UnseenCount(Coinpybara.Shop.ShopCategory.CardFace));
+            SetBadge(charactersBadge, charactersBadgeText, UnseenCount(Coinpybara.Shop.ShopCategory.Character));
+            SetBadge(questBadge, questBadgeText,
+                     questPopup != null ? Coinpybara.Quests.QuestService.BadgeCount(questPopup.Catalog) : 0);
+            SetBadge(achievementBadge, achievementBadgeText, Coinpybara.Achievements.AchievementService.BadgeCount(achievementCatalog));
+            SetBadge(mailBadge, mailBadgeText, Coinpybara.Account.GameServices.Mail.BadgeCount);
+            if (settingsDot != null) settingsDot.SetActive(Coinpybara.Account.GameServices.Account.IsGuest);
 
             BuildCards();
+        }
+
+        private void ShowPlayerName()
+        {
+            if (playerNameText != null) playerNameText.text = Coinpybara.Account.GameServices.Account.DisplayName;
+        }
+
+        private void OnDestroy()
+        {
+            Coinpybara.Account.GameServices.Account.NameChanged -= ShowPlayerName;
+        }
+
+        private int UnseenCount(Coinpybara.Shop.ShopCategory category)
+        {
+            if (shopCatalog == null) return 0;
+            int n = 0;
+            foreach (var item in shopCatalog.InCategory(category))
+                if (Coinpybara.Shop.ShopService.Owns(item) && PlayerProfile.IsUnseen(item.id)) n++;
+            return n;
+        }
+
+        private static void SetBadge(GameObject badge, TextMeshProUGUI text, int count)
+        {
+            if (badge != null) badge.SetActive(count > 0);
+            if (text != null) text.text = count.ToString();
         }
 
         /// <summary>Tiến độ Hướng dẫn: thanh tiến độ, số trên nút Hướng dẫn, danh hiệu và thẻ màn kế.</summary>
@@ -230,6 +370,150 @@ namespace Coinpybara.Menu
             if (!PlayerProfile.IsLevelUnlocked(level.levelIndex)) return;
             TutorialManager.PendingLevelIndex = level.levelIndex;
             SceneManager.LoadScene(GameplayScene());
+        }
+
+        // ============================================================
+        //  CỬA HÀNG — scene Shop tải chồng lên; màn hình chính tắt hẳn phía dưới cho GPU khỏi vẽ thừa.
+        // ============================================================
+
+        private readonly List<GameObject> hiddenForShop = new List<GameObject>();
+
+        private void OpenShop(Coinpybara.Shop.ShopTab? tab)
+        {
+            if (Coinpybara.Shop.ShopScene.IsOpenAdditive) return;
+            HideForOverlay();
+            Coinpybara.Shop.ShopScene.Open(OnShopClosed, tab);
+        }
+
+        private void OnShopClosed()
+        {
+            RestoreAfterOverlay();
+            // LIÊN KẾT NGAY của hộp nhắc trước lần nạp Ngọc đầu → Cài đặt ▸ Tài khoản.
+            if (LinkReminder.SettingsRequested)
+            {
+                LinkReminder.SettingsRequested = false;
+                OpenLinkSettings();
+            }
+        }
+
+        // ---------- Màn Nhân vật — tải chồng như Cửa hàng ----------
+
+        private void OpenCharacters()
+        {
+            if (Coinpybara.Characters.CharacterScene.IsOpenAdditive) return;
+            HideForOverlay();
+            Coinpybara.Characters.CharacterScene.Open(OnCharactersClosed);
+        }
+
+        private void OnCharactersClosed(Coinpybara.Characters.CharacterExit exit)
+        {
+            RestoreAfterOverlay();
+            switch (exit)
+            {
+                case Coinpybara.Characters.CharacterExit.TutorialLevels:
+                    ShowLevels(true);
+                    break;
+                case Coinpybara.Characters.CharacterExit.ShopLimited:
+                    OpenShop(Coinpybara.Shop.ShopTab.Limited);
+                    break;
+            }
+        }
+
+        // ---------- Nhiệm vụ ----------
+
+        private string questDay;
+        private float questDayTimer;
+
+        private void Update()
+        {
+            // Qua 0 giờ khi đang ở màn chính: nhiệm vụ Hằng ngày làm mới → số đỏ đổi.
+            questDayTimer -= Time.unscaledDeltaTime;
+            if (questDayTimer > 0f) return;
+            questDayTimer = 1f;
+            string today = Coinpybara.Quests.QuestService.Today;
+            if (today == questDay) return;
+            questDay = today;
+            Refresh();
+        }
+
+        /// <summary>Nút ĐI của pop-up Nhiệm vụ (pop-up đã tự đóng).</summary>
+        private void QuestGo(Coinpybara.Quests.QuestGo go)
+        {
+            switch (go)
+            {
+                case Coinpybara.Quests.QuestGo.NormalGame:
+                    PlayNormal();
+                    break;
+                case Coinpybara.Quests.QuestGo.TutorialLevels:
+                    ShowLevels(true);
+                    break;
+                case Coinpybara.Quests.QuestGo.Shop:
+                    // Cửa hàng còn khoá (chưa xong Hướng dẫn) thì không mở lén qua nhiệm vụ.
+                    if (PlayerProfile.IsFeatureUnlocked(PlayerProfile.FeatureShop)) OpenShop(null);
+                    else Toast("Hoàn thành Hướng dẫn để mở Cửa hàng!");
+                    break;
+                case Coinpybara.Quests.QuestGo.Characters:
+                    OpenCharacters();
+                    break;
+            }
+        }
+
+        // ---------- Màn Kho đồ — tải chồng như màn Nhân vật ----------
+
+        private void OpenInventory()
+        {
+            if (Coinpybara.Inventory.InventoryScene.IsOpenAdditive) return;
+            HideForOverlay();
+            Coinpybara.Inventory.InventoryScene.Open(OnInventoryClosed);
+        }
+
+        private void OnInventoryClosed(Coinpybara.Inventory.InventoryExit exit)
+        {
+            RestoreAfterOverlay();
+            if (exit == Coinpybara.Inventory.InventoryExit.TutorialLevels) ShowLevels(true);
+        }
+
+        // ---------- Màn Thành tựu — tải chồng như màn Kho đồ ----------
+
+        private void OpenAchievements()
+        {
+            if (Coinpybara.Achievements.AchievementScene.IsOpenAdditive) return;
+            HideForOverlay();
+            Coinpybara.Achievements.AchievementScene.Open(RestoreAfterOverlay);
+        }
+
+        /// <summary>
+        /// Tắt mọi gốc của scene này (máy quay, sân khấu 3D, nền, EventSystem) trừ Canvas đang giữ script này —
+        /// Canvas chỉ tắt phần vẽ + nhận chạm để script vẫn chạy và nhận lại lời gọi khi đóng màn chồng lên.
+        /// </summary>
+        private void HideForOverlay()
+        {
+            hiddenForShop.Clear();
+            foreach (var go in gameObject.scene.GetRootGameObjects())
+            {
+                if (go == gameObject || !go.activeSelf) continue;
+                go.SetActive(false);
+                hiddenForShop.Add(go);
+            }
+            SetOwnCanvas(false);
+        }
+
+        private void RestoreAfterOverlay()
+        {
+            foreach (var go in hiddenForShop) if (go != null) go.SetActive(true);
+            hiddenForShop.Clear();
+            SetOwnCanvas(true);
+            Refresh();
+            // Vừa đổi nhân vật ở Cửa hàng / màn Nhân vật → capy trên mây đổi theo.
+            if (capyStage != null) capyStage.ShowEquipped();
+        }
+
+        private void SetOwnCanvas(bool on)
+        {
+            var canvas = GetComponent<Canvas>();
+            if (canvas != null) canvas.enabled = on;
+            var raycaster = GetComponent<GraphicRaycaster>();
+            if (raycaster != null) raycaster.enabled = on;
         }
 
         private string GameplayScene()

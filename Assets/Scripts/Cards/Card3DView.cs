@@ -153,6 +153,13 @@ namespace Coinpybara.Cards
             if (Instance == null) Instance = this;
             else Destroy(gameObject);
 
+            // Bộ lưng người chơi đang trang bị (màn Kho đồ) — cả bàn dùng chung, chỉ trên máy người chơi.
+            if (Coinpybara.Shop.EquippedCosmetics.TryCardBacks(out var normal, out var mystery))
+            {
+                backNormalSprite = normal;
+                backMysterySprite = mystery;
+            }
+
             if (cardRoot != null)
             {
                 cardRoot.SetActive(false);

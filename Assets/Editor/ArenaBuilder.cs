@@ -1009,12 +1009,14 @@ namespace Coinpybara.EditorTools
                 deck.localPosition = DeckPos;
                 deck.localScale = new Vector3(DeckW, DeckH, DeckD);
                 Paint(deck.gameObject, m.deckEdge);
+                // Thân bo góc khớp góc ảnh lưng (CardRounding, 16% bề ngang); BoxCollider giữ nguyên.
+                SetSlab(deck.gameObject, "Assets/Meshes/Deck_Slab.asset", DeckW, DeckD);
             }
 
             if (LoadTexture("BACK_Normal") == null || LoadTexture("BACK_Mystery") == null)
             {
-                Debug.LogError("[ArenaBuilder] Thiếu BACK_Normal.png hoặc BACK_Mystery.png trong " +
-                               "Assets/Resources/Cards — mặt lưng sẽ trắng trơn.");
+                Debug.LogError("[ArenaBuilder] Thiếu BACK_Normal.png hoặc BACK_Mystery.png trong " + CardRounding.RoundedDir +
+                               " — chạy Coinpybara ▸ Công cụ lẻ ▸ Bo góc ảnh thẻ trước, không thì mặt lưng trắng trơn.");
             }
 
             // Plane (không phải Quad) vì pháp tuyến của Plane chắc chắn hướng LÊN ở rotation 0,
@@ -1070,6 +1072,7 @@ namespace Coinpybara.EditorTools
                 card.localScale = new Vector3(CardW, CardT, CardD);
                 // Chỉ còn nhìn thấy cạnh bên của khối này, nên sơn màu mép giấy.
                 Paint(card.gameObject, m.deckEdge);
+                SetSlab(card.gameObject, "Assets/Meshes/Card_Slab.asset", CardW, CardD);
             }
 
             var front = cardRoot.Find("FrontFace") as RectTransform;
@@ -1134,6 +1137,15 @@ namespace Coinpybara.EditorTools
             if (view.deckPosition == null && deck != null) view.deckPosition = deck;
             if (view.centerPosition == null && center != null) view.centerPosition = center;
             EditorUtility.SetDirty(view);
+        }
+
+        /// <summary>Thay mesh Cube bằng khối bo 4 góc (kích thước world sizeX × sizeZ, object vẫn kéo giãn như cũ).</summary>
+        private static void SetSlab(GameObject g, string meshPath, float sizeX, float sizeZ)
+        {
+            var mf = g.GetComponent<MeshFilter>();
+            if (mf == null) { Debug.LogError($"[ArenaBuilder] {g.name} không có MeshFilter — chưa bo góc được."); return; }
+            Undo.RecordObject(mf, "Bo góc " + g.name);
+            mf.sharedMesh = CardRounding.SlabMesh(meshPath, sizeX, sizeZ, CardRounding.RadiusOfWidth * sizeX);
         }
 
         private const float CardW = 1.92f;
@@ -1232,13 +1244,13 @@ namespace Coinpybara.EditorTools
 
         private static Sprite LoadSprite(string fileName)
         {
-            return AssetDatabase.LoadAssetAtPath<Sprite>($"Assets/Resources/Cards/{fileName}.png");
+            return AssetDatabase.LoadAssetAtPath<Sprite>($"{CardRounding.RoundedDir}/{fileName}.png");   // bản bo góc
         }
 
         /// <summary>Cùng file ảnh, nhưng lấy dạng Texture để nhét vào material 3D.</summary>
         private static Texture2D LoadTexture(string fileName)
         {
-            return AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Resources/Cards/{fileName}.png");
+            return AssetDatabase.LoadAssetAtPath<Texture2D>($"{CardRounding.RoundedDir}/{fileName}.png");   // bản bo góc
         }
 
         // ============================================================
@@ -1467,6 +1479,14 @@ namespace Coinpybara.EditorTools
             for (int i = 0; i < 4; i++)
                 m.player[i] = Mat($"Arena_Player{i}", Seats[i].color);
             m.shadow = ShadowMat();
+
+            // Ảnh lưng bo góc có 4 góc trong suốt → cắt bỏ, lộ thân chồng bài bo góc bên dưới.
+            if (m.deckTop.HasProperty("_AlphaClip")) m.deckTop.SetFloat("_AlphaClip", 1f);
+            if (m.deckTop.HasProperty("_Cutoff")) m.deckTop.SetFloat("_Cutoff", 0.5f);
+            m.deckTop.EnableKeyword("_ALPHATEST_ON");
+            m.deckTop.SetOverrideTag("RenderType", "TransparentCutout");
+            m.deckTop.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+            EditorUtility.SetDirty(m.deckTop);
             return m;
         }
 

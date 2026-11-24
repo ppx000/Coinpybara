@@ -36,6 +36,13 @@
 *.pdb.meta
 *.mdb.meta
 
+# Android Resolver – sinh lại bằng Assets ▸ External Dependency Manager ▸ Android Resolver ▸ Resolve
+/[Aa]ssets/GeneratedLocalRepo/
+/[Aa]ssets/GeneratedLocalRepo.meta
+
+# Script kiểm tra biên dịch (tạm)
+check_compile.ps1
+
 # Crash / build phụ
 sysinfo.txt
 crashlytics-build.properties

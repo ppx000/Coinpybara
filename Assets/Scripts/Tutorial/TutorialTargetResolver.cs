@@ -69,6 +69,9 @@ namespace Coinpybara.Tutorial
                 case TutorialTarget.Announcements:
                     return (ui != null && ui.AnnouncementRoot != null) ? ui.AnnouncementRoot.gameObject : null;
                 case TutorialTarget.ChatLog:
+                    // Nhật ký đang thu thì mở ngay (không hoạt ảnh) trước khi lấy khung, và khoá nút thu
+                    // trong lúc bước này còn khoanh (TutorialOverlay hỏi mỗi frame).
+                    if (ChatLogDrawer.Instance != null) ChatLogDrawer.Instance.HoldOpen();
                     return (ChatLogView.Instance != null) ? ChatLogView.Instance.Panel : null;
                 case TutorialTarget.BidTimer:
                     // Đồng hồ đặt giá giờ là vạch thời gian quanh bảng góc của bạn (Figma Timed).

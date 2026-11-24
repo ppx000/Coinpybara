@@ -37,6 +37,8 @@ namespace Coinpybara.Player
         public static Sprite GetAvatar(int playerId)
         {
             int i = ((playerId % avatars.Length) + avatars.Length) % avatars.Length;
+            // Người chơi (ghế 0) dùng mặt của nhân vật đang trang bị ở Cửa hàng, nếu không phải mặc định.
+            if (i == 0 && Coinpybara.Shop.EquippedCharacter.Avatar is Sprite equipped) return equipped;
             if (avatars[i] == null) avatars[i] = Resources.Load<Sprite>($"Avatars/Avatar_{i}");
             return avatars[i];
         }

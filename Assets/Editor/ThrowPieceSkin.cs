@@ -88,9 +88,21 @@ namespace Coinpybara.EditorTools
             return mesh;
         }
 
-        private static Material DiceMaterial()
+        private static Material DiceMaterial() => DiceMaterial("Arena_DiceCapy", DiceAtlas, DiceHeight);
+
+        internal const string DiceTextureDir = "Assets/Textures/Dice";
+        internal const string DefaultDiceMaterialPath = MatFolder + "/Arena_DiceCapy.mat";
+
+        /// <summary>
+        /// Material cho xúc xắc khác Capy Cam (màn Kho đồ, DiceSkinLibrary): atlas + height cùng bố cục với
+        /// Dice_Atlas.png (3 cột × 2 hàng ô 512, hàng trên 1 2 3), lưu ở Materials/Arena/<paramref name="matName"/>.mat.
+        /// </summary>
+        internal static Material DiceSkin(string matName, string atlasPath, string heightPath)
+            => DiceMaterial(matName, atlasPath, heightPath);
+
+        private static Material DiceMaterial(string matName, string atlasPath, string heightPath)
         {
-            var atlas = Tex(DiceAtlas, ti =>
+            var atlas = Tex(atlasPath, ti =>
             {
                 ti.textureType = TextureImporterType.Default;
                 ti.sRGBTexture = true;
@@ -99,7 +111,7 @@ namespace Coinpybara.EditorTools
                 ti.maxTextureSize = 2048;
             });
             // Nền xám sáng, chấm tối → chấm lõm vào.
-            var bump = Tex(DiceHeight, ti =>
+            var bump = Tex(heightPath, ti =>
             {
                 ti.textureType = TextureImporterType.NormalMap;
                 ti.convertToNormalmap = true;
@@ -108,7 +120,9 @@ namespace Coinpybara.EditorTools
                 ti.wrapMode = TextureWrapMode.Clamp;
             });
 
-            var mat = Lit("Arena_DiceCapy", atlas, 0f, 0.55f);   // nhựa vinyl bóng nhẹ
+            var mat = Lit(matName, atlas, 0f, 0.55f);   // nhựa vinyl bóng nhẹ
+            // Phản chiếu môi trường là skybox trời xanh → lòng chấm lõm (normal map) ám xanh lam (user báo 17/11).
+            NoEnvironmentReflections(mat);
             if (bump != null && mat.HasProperty("_BumpMap"))
             {
                 mat.SetTexture("_BumpMap", bump);
@@ -132,13 +146,17 @@ namespace Coinpybara.EditorTools
                 ti.sRGBTexture = true;
                 ti.wrapMode = TextureWrapMode.Repeat;
             });
-            var mat = Lit("Arena_CoinEdge", edge, 0.8f, 0.6f);
+            // 17/11: bỏ kim loại (0,8 → 0) — kim loại chỉ sáng nhờ phản chiếu môi trường, mà môi trường là trời xanh /
+            // chưa bake → viền tối, ám xanh. Vân vàng đã vẽ sẵn trong ảnh.
+            var mat = Lit("Arena_CoinEdge", edge, 0f, 0.45f);
+            NoEnvironmentReflections(mat);
             EditorUtility.SetDirty(mat);
             return mat;
         }
 
         /// <summary>
-        /// Mặt đồng xu: NGỬA = capy, SẤP = quả quýt. Ảnh đã vẽ sẵn sáng tối nên metallic thấp, không thì mặt bị tối.
+        /// Mặt đồng xu: NGỬA = capy, SẤP = quả quýt. Ảnh đã vẽ sẵn sáng tối → Unlit, hiện đúng màu vàng như ảnh
+        /// (17/11: bản Lit metallic 0,2 ra vàng nâu xỉn — user báo tối; tài liệu kèm ảnh cũng gợi ý Unlit).
         /// </summary>
         public static Material CoinFace(bool ngua)
         {
@@ -150,7 +168,7 @@ namespace Coinpybara.EditorTools
                 ti.wrapMode = TextureWrapMode.Clamp;
                 ti.maxTextureSize = 512;
             });
-            var mat = Lit(ngua ? "Arena_CoinNgua" : "Arena_CoinSap", tex, 0.2f, 0.5f);
+            var mat = Unlit(ngua ? "Arena_CoinNgua" : "Arena_CoinSap", tex);
 
             // Cắt nền trong suốt quanh hình tròn.
             if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 1f);
@@ -200,6 +218,34 @@ namespace Coinpybara.EditorTools
             if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
             if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", smoothness);
             return mat;
+        }
+
+        /// <summary>Material không ăn ánh sáng (URP/Unlit): hiện đúng màu ảnh. Material cũ (Lit) được đổi shader.</summary>
+        private static Material Unlit(string name, Texture baseMap)
+        {
+            Directory.CreateDirectory(MatFolder);
+            string path = $"{MatFolder}/{name}.mat";
+            var sh = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Texture");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(sh) { name = name };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else if (mat.shader != sh) mat.shader = sh;
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", baseMap);
+            if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", baseMap);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
+            return mat;
+        }
+
+        /// <summary>Tắt phản chiếu môi trường (URP Lit ▸ Environment Reflections).</summary>
+        private static void NoEnvironmentReflections(Material mat)
+        {
+            if (!mat.HasProperty("_EnvironmentReflections")) return;
+            mat.SetFloat("_EnvironmentReflections", 0f);
+            mat.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
         }
     }
 }

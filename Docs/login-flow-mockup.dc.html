@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Coinpybara — Luồng Đăng nhập</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2A6FA8}a:hover{color:#1E3A5F}
+.bgl{background-image:url(/_blob/4cba0ea7bd33dce8f91ce1bf2434eb00);background-size:cover;background-position:center}
+.ol{color:#FFFFFF;-webkit-text-stroke:7px #1E3A5F;paint-order:stroke fill}
+.ols{color:#FFFFFF;-webkit-text-stroke:5px #1E3A5F;paint-order:stroke fill}
+button{font-family:inherit;cursor:pointer;padding:0}
+button:disabled{cursor:default}
+input::placeholder{color:#9FB0C3}
+@keyframes pop{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.pop{animation:pop .28s ease-out}
+.kb .kbh{display:none !important}
+section.kb{padding-top:22px !important;padding-bottom:26px !important}
+</style>
+</helmet>
+<div style="width: 2145px; height: 1165px; position: relative; overflow: hidden; font-family: 'Baloo 2', system-ui, sans-serif; color: #1E3A5F; background: #E9EEF4">
+
+  <!-- ===================== MÀN HÌNH GAME 2145×965 ===================== -->
+  <div class="bgl" style="position: absolute; left: 0; top: 0; width: 2145px; height: 965px; overflow: hidden">
+    <sc-if value="{{showScrim}}" hint-placeholder-val="{{false}}">
+      <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(10,20,46,0.30)"></div>
+    </sc-if>
+
+    <img src="/_blob/082453101ff2e5a2b6f72c0df06e82a8" alt="Coinpybara" style="{{logoStyle}}">
+
+    <!-- ---------- MÀN LOADING ---------- -->
+    <sc-if value="{{isLoading}}" hint-placeholder-val="{{true}}">
+      <div style="position: absolute; left: 536px; top: 776px; width: 1073px; height: 38px; box-sizing: border-box; border-radius: 19px; background: rgba(20,40,70,0.55); border: 3px solid #8CCBF5">
+        <span style="{{fillStyle}}"></span>
+      </div>
+      <img src="/_blob/b3dc91dacc7545afb931f285b9a96289" alt="" aria-hidden="true" style="{{capyStyle}}">
+      <span class="ols" style="position: absolute; left: 546px; top: 822px; font-size: 28px; font-weight: 800">{{loadStatus}}</span>
+      <span class="ols" style="position: absolute; right: 546px; top: 822px; font-size: 28px; font-weight: 800">{{loadPct}}</span>
+      <span class="ols" style="position: absolute; left: 0; right: 0; top: 896px; text-align: center; font-size: 25px; font-weight: 700; -webkit-text-stroke-width: 4px">Mẹo: Hoàn thành Hướng dẫn để nhận Quýt và mở thêm chế độ mới!</span>
+    </sc-if>
+
+    <!-- ---------- CỘT PHẢI: PANEL ĐĂNG NHẬP ---------- -->
+    <sc-if value="{{showRight}}" hint-placeholder-val="{{false}}">
+      <div style="{{rightStyle}}">
+
+        <sc-if value="{{showPanel}}" hint-placeholder-val="{{false}}">
+        <section class="{{kbClass}}" aria-label="Đăng nhập" style="position: relative; box-sizing: border-box; padding: 30px 52px 36px; border-radius: 44px; background: linear-gradient(180deg, #FFFFFF 0%, #FFF9EF 50%, #F5EFE8 100%); border: 4px solid rgba(169,188,208,0.8); filter: drop-shadow(0 10px 0 rgba(10,20,46,0.35))">
+
+          <sc-if value="{{showBack}}" hint-placeholder-val="{{false}}">
+            <button class="kbh" aria-label="Quay lại" onClick="{{back}}" style="position: absolute; left: 26px; top: 26px; width: 72px; height: 72px; border-radius: 36px; border: 4px solid #2A6FA8; background: linear-gradient(180deg, #9ED8FF, #5BBAF7 50%, #3A9BE0); filter: drop-shadow(0 6px 0 #2A6FA8); display: flex; align-items: center; justify-content: center; z-index: 1">
+              <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>
+            </button>
+          </sc-if>
+
+          <!-- ===== 1. ĐĂNG NHẬP (chọn cách) ===== -->
+          <sc-if value="{{isHub}}" hint-placeholder-val="{{true}}">
+            <div class="pop" style="display: flex; flex-direction: column; gap: 13px">
+              <h2 class="ol kbh" style="margin: 0; text-align: center; font-size: 52px; font-weight: 800; line-height: 1.15">ĐĂNG NHẬP</h2>
+              
+              <sc-if value="{{hasBanner}}" hint-placeholder-val="{{false}}">
+                <p role="status" style="margin: 0; padding: 12px 20px; border-radius: 20px; background: #FFF4D6; border: 2px solid #F0B429; font-size: 21px; font-weight: 800; color: #7A4A00; text-align: center">{{banner}}</p>
+              </sc-if>
+              <sc-if value="{{isIos}}" hint-placeholder-val="{{false}}">
+                <button onClick="{{apple}}" style="position: relative; flex: none; height: 72px; border-radius: 24px; border: 3px solid #000000; background: linear-gradient(180deg, #3A3A3C, #111111); filter: drop-shadow(0 6px 0 #000000); color: #FFFFFF; font-size: 28px; font-weight: 800">
+                  <img src="/_blob/8c3e0294de152911c4466505d626c3df" alt="" aria-hidden="true" style="position: absolute; left: 26px; top: 15px; width: 30px; height: 36px; object-fit: contain">
+                  {{appleLabel}}
+                </button>
+              </sc-if>
+              <button onClick="{{google}}" style="position: relative; flex: none; height: 72px; border-radius: 24px; border: 3px solid #C9D3DE; background: linear-gradient(180deg, #FFFFFF, #F1F4F8); filter: drop-shadow(0 6px 0 #AEBBCA); color: #1E3A5F; font-size: 28px; font-weight: 800">
+                <img src="/_blob/75e170d796d2c505640b44c2ac8335b8" alt="" aria-hidden="true" style="position: absolute; left: 22px; top: 14px; width: 38px; height: 38px; object-fit: contain">
+                {{googleLabel}}
+              </button>
+              <button onClick="{{facebook}}" style="position: relative; flex: none; height: 72px; border-radius: 24px; border: 3px solid #0F5BC4; background: linear-gradient(180deg, #3D8EF7, #1877F2); filter: drop-shadow(0 6px 0 #0F5BC4); color: #FFFFFF; font-size: 28px; font-weight: 800">
+                <span aria-hidden="true" style="position: absolute; left: 18px; top: 11px; width: 44px; height: 44px; border-radius: 22px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><img src="/_blob/ff701a9e507ce923d1c4a808bd42e317" alt="" style="width: 40px; height: 40px"></span>
+                {{facebookLabel}}
+              </button>
+              <div style="display: flex; align-items: center; gap: 16px; font-size: 20px; font-weight: 800; color: #5A7391">
+                <span style="flex: 1; height: 2px; background: #DCE5EF"></span>hoặc<span style="flex: 1; height: 2px; background: #DCE5EF"></span>
+              </div>
+              <button onClick="{{goEmail}}" style="flex: none; height: 84px; border-radius: 28px; border: 4px solid #2A6FA8; background: linear-gradient(180deg, #9ED8FF 0%, #5BBAF7 50%, #3A9BE0 100%); filter: drop-shadow(0 7px 0 #2A6FA8); display: flex; align-items: center; justify-content: center; gap: 12px">
+                
+                <span class="ols" style="font-size: 30px; font-weight: 800">ĐĂNG NHẬP BẰNG EMAIL</span>
+              </button>
+              <p style="margin: 2px 0 0; text-align: center; font-size: 22px; font-weight: 700; color: #3B5675">Chưa có tài khoản? <button onClick="{{goRegister}}" style="border: none; background: none; font-size: 22px; font-weight: 800; color: #2A6FA8; text-decoration: underline">Đăng ký bằng email</button></p>
+              <button onClick="{{guest}}" style="flex: none; height: 68px; margin-top: 2px; border-radius: 24px; border: 4px solid #8FA4BC; background: linear-gradient(180deg, #F4F7FA 0%, #DCE4EC 50%, #C9D3DE 100%); filter: drop-shadow(0 6px 0 #8FA4BC); display: flex; align-items: center; justify-content: center; gap: 10px"><span class="ols" style="font-size: 26px; font-weight: 800">CHƠI NGAY</span>
+              </button>
+            </div>
+          </sc-if>
+
+          <!-- ===== 2. ĐĂNG NHẬP EMAIL ===== -->
+          <sc-if value="{{isEmail}}" hint-placeholder-val="{{false}}">
+            <div class="pop" style="display: flex; flex-direction: column; gap: 14px">
+              <h2 class="ol kbh" style="margin: 0 0 6px; padding: 0 80px; text-align: center; font-size: 50px; font-weight: 800; line-height: 1.25">ĐĂNG NHẬP</h2>
+              <label for="lgEmail" style="font-size: 22px; font-weight: 800; color: #3B5675; margin-bottom: -6px">Email</label>
+              <input id="lgEmail" onFocus="{{kbOpen}}" type="email" autoComplete="email" placeholder="ten@gmail.com" value="{{email}}" onInput="{{typeEmail}}" onChange="{{typeEmail}}" style="{{emailStyle}}">
+              <span style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: -6px">
+                <label for="lgPw" style="font-size: 22px; font-weight: 800; color: #3B5675">Mật khẩu</label>
+                <button onClick="{{goForgot}}" style="border: none; background: none; font-size: 21px; font-weight: 800; color: #2A6FA8; text-decoration: underline">Quên mật khẩu?</button>
+              </span>
+              <span style="position: relative; display: block">
+                <input id="lgPw" onFocus="{{kbOpen}}" type="{{pwType}}" autoComplete="current-password" value="{{pw}}" onInput="{{typePw}}" onChange="{{typePw}}" style="{{pwStyle}}">
+                <button aria-label="{{eyeAria}}" onClick="{{toggleEye}}" style="position: absolute; right: 10px; top: 10px; width: 52px; height: 52px; border: none; border-radius: 16px; background: #EAF2FA; display: flex; align-items: center; justify-content: center">
+                  <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3B5675" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="{{eyeIcon}}"></path></svg>
+                </button>
+              </span>
+              <p role="alert" style="{{loginMsgStyle}}">{{loginMsg}}</p>
+              <button onClick="{{login}}" style="{{loginBtnStyle}}"><span class="ols" style="font-size: 32px; font-weight: 800">{{loginLabel}}</span></button>
+              <p class="kbh" style="margin: 4px 0 0; text-align: center; font-size: 22px; font-weight: 700; color: #3B5675">Chưa có tài khoản? <button onClick="{{goRegister}}" style="border: none; background: none; font-size: 22px; font-weight: 800; color: #2A6FA8; text-decoration: underline">Đăng ký</button></p>
+            </div>
+          </sc-if>
+
+          <!-- ===== 3. ĐĂNG KÝ ===== -->
+          <sc-if value="{{isRegister}}" hint-placeholder-val="{{false}}">
+            <div class="pop" style="display: flex; flex-direction: column; gap: 14px">
+              <h2 class="ol kbh" style="margin: 0 0 6px; padding: 0 80px; text-align: center; font-size: 50px; font-weight: 800; line-height: 1.25">ĐĂNG KÝ</h2>
+              <label for="rgEmail" style="font-size: 22px; font-weight: 800; color: #3B5675; margin-bottom: -6px">Email</label>
+              <input id="rgEmail" onFocus="{{kbOpen}}" type="email" autoComplete="email" placeholder="ten@gmail.com" value="{{rEmail}}" onInput="{{typeREmail}}" onChange="{{typeREmail}}" style="{{rEmailStyle}}">
+              <label for="rgPw" style="font-size: 22px; font-weight: 800; color: #3B5675; margin-bottom: -6px">Mật khẩu</label>
+              <span style="position: relative; display: block">
+                <input id="rgPw" onFocus="{{kbOpen}}" type="{{pwType}}" autoComplete="new-password" value="{{rPw}}" onInput="{{typeRPw}}" onChange="{{typeRPw}}" style="{{rPwStyle}}">
+                <button aria-label="{{eyeAria}}" onClick="{{toggleEye}}" style="position: absolute; right: 10px; top: 10px; width: 52px; height: 52px; border: none; border-radius: 16px; background: #EAF2FA; display: flex; align-items: center; justify-content: center">
+                  <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3B5675" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="{{eyeIcon}}"></path></svg>
+                </button>
+              </span>
+              <span style="display: flex; gap: 28px; justify-content: center">
+                <sc-for list="{{rChecks}}" as="c" hint-placeholder-count="2">
+                  <span style="{{c.style}}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{{c.ink}}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="{{c.icon}}"></path></svg>{{c.label}}</span>
+                </sc-for>
+              </span>
+              <p role="alert" style="{{rMsgStyle}}">{{rErr}} <sc-if value="{{rUsed}}" hint-placeholder-val="{{false}}"><button onClick="{{loginWithREmail}}" style="border: none; background: none; font-size: 21px; font-weight: 800; color: #2A6FA8; text-decoration: underline">Đăng nhập bằng email này</button></sc-if></p>
+              <button onClick="{{register}}" style="{{registerBtnStyle}}"><span class="ols" style="font-size: 32px; font-weight: 800">{{registerLabel}}</span></button>
+              <p class="kbh" style="margin: 4px 0 0; text-align: center; font-size: 22px; font-weight: 700; color: #3B5675">Đã có tài khoản? <button onClick="{{goEmail}}" style="border: none; background: none; font-size: 22px; font-weight: 800; color: #2A6FA8; text-decoration: underline">Đăng nhập</button></p>
+            </div>
+          </sc-if>
+
+          <!-- ===== 4. XÁC MINH EMAIL / 5b. NHẬP MÃ ĐẶT LẠI (dùng chung ô mã) ===== -->
+          <sc-if value="{{isVerify}}" hint-placeholder-val="{{false}}">
+            <div class="pop" style="display: flex; flex-direction: column; align-items: center; gap: 16px">
+              <h2 class="ol kbh" style="margin: 0; padding: 0 80px; text-align: center; font-size: 50px; font-weight: 800; line-height: 1.25">XÁC MINH EMAIL</h2>
+              <span class="kbh" aria-hidden="true" style="width: 92px; height: 92px; border-radius: 46px; background: #5BBAF7; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.14); display: flex; align-items: center; justify-content: center">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v12H3zM3 7l9 6 9-6"></path></svg>
+              </span>
+              <p class="kbh" style="margin: 0; text-align: center; font-size: 23px; font-weight: 700; line-height: 1.4; color: #3B5675">Nhập mã 6 số vừa gửi tới <b style="color: #1E3A5F">{{vMasked}}</b><br>Mã dùng được trong 10 phút.</p>
+              <span style="position: relative; display: flex; gap: 14px">
+                <sc-for list="{{boxes}}" as="b" hint-placeholder-count="6"><span style="{{b.style}}">{{b.ch}}</span></sc-for>
+                <input onFocus="{{kbOpen}}" aria-label="Mã xác minh 6 số" inputMode="numeric" autoComplete="one-time-code" maxLength="6" value="{{codeVal}}" onInput="{{typeCode}}" onChange="{{typeCode}}" disabled="{{codeLocked}}" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: text">
+              </span>
+              <p role="alert" style="{{codeMsgStyle}}">{{codeMsg}}</p>
+              <button onClick="{{verify}}" style="{{verifyBtnStyle}}"><span class="ols" style="font-size: 32px; font-weight: 800">{{verifyLabel}}</span></button>
+              <p class="kbh" style="margin: 2px 0 0; text-align: center; font-size: 21px; font-weight: 700; color: #3B5675">{{resendText}} <sc-if value="{{canResend}}" hint-placeholder-val="{{false}}"><button onClick="{{resend}}" style="border: none; background: none; font-size: 21px; font-weight: 800; color: #2A6FA8; text-decoration: underline">Gửi lại mã</button></sc-if></p>
+              <p class="kbh" style="margin: -8px 0 0; text-align: center; font-size: 20px; font-weight: 700; color: #5A7391">Không thấy thư? Xem cả mục Thư rác (Spam). · <button onClick="{{changeEmail}}" style="border: none; background: none; font-size: 20px; font-weight: 800; color: #2A6FA8; text-decoration: underline">Đổi email</button></p>
+            </div>
+          </sc-if>
+
+          <!-- ===== 5a. QUÊN MẬT KHẨU: nhập email ===== -->
+          <sc-if value="{{isForgot1}}" hint-placeholder-val="{{false}}">
+            <div class="pop" style="display: flex; flex-direction: column; gap: 14px">
+              <h2 class="ol kbh" style="margin: 0 0 6px; padding: 0 80px; text-align: center; font-size: 50px; font-weight: 800; line-height: 1.25">QUÊN MẬT KHẨU</h2>
+              <p class="kbh" style="margin: 0 0 4px; text-align: center; font-size: 22px; font-weight: 700; line-height: 1.4; color: #3B5675">Nhập email bạn dùng để đăng ký. Coinpybara sẽ gửi mã 6 số để bạn đặt mật khẩu mới.</p>
+              <label for="fpEmail" style="font-size: 22px; font-weight: 800; color: #3B5675; margin-bottom: -6px">Email</label>
+              <input id="fpEmail" onFocus="{{kbOpen}}" type="email" autoComplete="email" placeholder="ten@gmail.com" value="{{fpEmail}}" onInput="{{typeFpEmail}}" onChange="{{typeFpEmail}}" style="{{fpEmailStyle}}">
+              <p role="alert" style="{{fpMsgStyle}}">{{fpErr}}</p>
+              <button onClick="{{fpSend}}" style="{{fpSendStyle}}"><span class="ols" style="font-size: 32px; font-weight: 800">{{fpSendLabel}}</span></button>
+            </div>
+          </sc-if>
+
+          <!-- ===== 5b. QUÊN MẬT KHẨU: mã + mật khẩu mới ===== -->
+          <sc-if value="{{isForgot2}}" hint-placeholder-val="{{false}}">
+            <div class="pop" style="display: flex; flex-direction: column; align-items: stretch; gap: 14px">
+              <h2 class="ol kbh" style="margin: 0; padding: 0 80px; text-align: center; font-size: 50px; font-weight: 800; line-height: 1.25">ĐẶT MẬT KHẨU MỚI</h2>
+              <p class="kbh" style="margin: 0; text-align: center; font-size: 21px; font-weight: 700; line-height: 1.4; color: #3B5675">Nếu <b style="color: #1E3A5F">{{fpMasked}}</b> có tài khoản Coinpybara, mã 6 số đã được gửi tới đó.</p>
+              <span style="position: relative; display: flex; gap: 14px; align-self: center">
+                <sc-for list="{{boxes}}" as="b" hint-placeholder-count="6"><span style="{{b.style}}">{{b.ch}}</span></sc-for>
+                <input onFocus="{{kbOpen}}" aria-label="Mã đặt lại 6 số" inputMode="numeric" autoComplete="one-time-code" maxLength="6" value="{{codeVal}}" onInput="{{typeCode}}" onChange="{{typeCode}}" disabled="{{codeLocked}}" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: text">
+              </span>
+              <p class="kbh" style="margin: -4px 0 0; text-align: center; font-size: 20px; font-weight: 700; color: #5A7391">{{resendText}} <sc-if value="{{canResend}}" hint-placeholder-val="{{false}}"><button onClick="{{resend}}" style="border: none; background: none; font-size: 20px; font-weight: 800; color: #2A6FA8; text-decoration: underline">Gửi lại mã</button></sc-if></p>
+              <label for="fpPw" style="font-size: 22px; font-weight: 800; color: #3B5675; margin-bottom: -6px">Mật khẩu mới</label>
+              <span style="position: relative; display: block">
+                <input id="fpPw" onFocus="{{kbOpen}}" type="{{pwType}}" autoComplete="new-password" value="{{fpPw}}" onInput="{{typeFpPw}}" onChange="{{typeFpPw}}" style="{{fpPwStyle}}">
+                <button aria-label="{{eyeAria}}" onClick="{{toggleEye}}" style="position: absolute; right: 10px; top: 10px; width: 52px; height: 52px; border: none; border-radius: 16px; background: #EAF2FA; display: flex; align-items: center; justify-content: center">
+                  <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3B5675" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="{{eyeIcon}}"></path></svg>
+                </button>
+              </span>
+              <span style="display: flex; gap: 28px; justify-content: center">
+                <sc-for list="{{fpChecks}}" as="c" hint-placeholder-count="2">
+                  <span style="{{c.style}}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{{c.ink}}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="{{c.icon}}"></path></svg>{{c.label}}</span>
+                </sc-for>
+              </span>
+              <p role="alert" style="{{codeMsgStyle}}">{{codeMsg}}</p>
+              <button onClick="{{fpSave}}" style="{{fpSaveStyle}}"><span class="ols" style="font-size: 32px; font-weight: 800">{{fpSaveLabel}}</span></button>
+            </div>
+          </sc-if>
+
+          <!-- ===== 6. LẦN ĐẦU: ĐẶT TÊN + ĐỒNG Ý ĐIỀU KHOẢN ===== -->
+          <sc-if value="{{isName}}" hint-placeholder-val="{{false}}">
+            <div class="pop" style="display: flex; flex-direction: column; gap: 16px">
+              <h2 class="ol kbh" style="margin: 0; text-align: center; font-size: 52px; font-weight: 800; line-height: 1.15">CHÀO MỪNG!</h2>
+              <span class="kbh" style="align-self: center; height: 44px; padding: 0 20px; border-radius: 22px; background: #FFFFFF; border: 2px solid #C9D8E8; display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 800; color: #3B5675">
+                <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2F9C6C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+                {{providerText}}
+              </span>
+              <div class="kbh" style="display: flex; align-items: center; gap: 22px">
+                <img src="/_blob/56f2486394f74c4c88a55fbdf6fb44da" alt="Ảnh đại diện capy" style="flex: none; width: 112px; height: 112px; box-sizing: border-box; border-radius: 56px; border: 5px solid #FFFFFF; background: #FFE3C2; filter: drop-shadow(0 5px 0 rgba(30,58,95,0.2))">
+                <span style="display: flex; flex-direction: column; gap: 2px">
+                  <label for="nmInput" style="font-size: 28px; font-weight: 800; color: #1E3A5F">Đặt tên cho bạn</label>
+                  <span style="font-size: 20px; font-weight: 700; line-height: 1.35; color: #5A7391">Tên hiện ở hồ sơ, màn hình chính và trong ván. Đổi lại được trong Cài đặt.</span>
+                </span>
+              </div>
+              <div style="display: flex; gap: 14px">
+                <span style="position: relative; display: block; flex: 1">
+                  <input id="nmInput" onFocus="{{kbOpen}}" type="text" maxLength="12" placeholder="Tên của bạn" value="{{nm}}" onInput="{{typeName}}" onChange="{{typeName}}" aria-invalid="{{nameErr}}" style="{{nmStyle}}">
+                  <span style="position: absolute; right: 22px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 22px; font-weight: 800; color: #8FA4BC">{{nmCount}}</span>
+                </span>
+                <button aria-label="Gợi ý tên ngẫu nhiên" onClick="{{dice}}" style="flex: none; width: 76px; height: 76px; border-radius: 24px; border: 4px solid #2A6FA8; background: linear-gradient(180deg, #9ED8FF, #5BBAF7 50%, #3A9BE0); filter: drop-shadow(0 6px 0 #2A6FA8); display: flex; align-items: center; justify-content: center">
+                  <svg aria-hidden="true" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"></path></svg>
+                </button>
+              </div>
+              <p role="status" style="{{nmHintStyle}}">{{nmHint}}</p>
+              <span class="kbh" style="display: flex; align-items: center; gap: 14px; justify-content: center">
+                <button role="checkbox" aria-checked="{{agree}}" aria-label="Đồng ý Điều khoản dịch vụ và Chính sách bảo mật" onClick="{{toggleAgree}}" style="{{agreeBox}}">
+                  <sc-if value="{{agree}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if>
+                </button>
+                <span style="font-size: 21px; font-weight: 700; color: #3B5675">Tôi đồng ý với <button onClick="{{openTerms}}" style="border: none; background: none; font-size: 21px; font-weight: 800; color: #2A6FA8; text-decoration: underline">Điều khoản dịch vụ</button> và <button onClick="{{openPrivacy}}" style="border: none; background: none; font-size: 21px; font-weight: 800; color: #2A6FA8; text-decoration: underline">Chính sách bảo mật</button></span>
+              </span>
+              <button onClick="{{start}}" style="{{startStyle}}"><span class="ols" style="font-size: 32px; font-weight: 800">{{startLabel}}</span></button>
+              <p class="kbh" style="margin: 0; text-align: center"><button onClick="{{switchAccount}}" style="border: none; background: none; font-size: 21px; font-weight: 800; color: #2A6FA8; text-decoration: underline">Dùng tài khoản khác</button></p>
+            </div>
+          </sc-if>
+        </section>
+        </sc-if>
+
+        <sc-if value="{{isHubX}}" hint-placeholder-val="{{false}}">
+          <button onClick="{{help}}" style="align-self: center; border: none; background: none; font-size: 22px; font-weight: 800; color: #FFFFFF; text-decoration: underline; text-shadow: 0 2px 0 #1E3A5F, 0 0 6px rgba(10,20,46,0.6)">Gặp sự cố khi đăng nhập?</button>
+        </sc-if>
+
+        <!-- ===== Kết thúc luồng (chỉ để xem mockup) ===== -->
+        <sc-if value="{{isEnd}}" hint-placeholder-val="{{false}}">
+          <section class="pop" aria-label="Kết thúc luồng" style="box-sizing: border-box; padding: 34px 52px 44px; border-radius: 44px; background: linear-gradient(180deg, #FFFFFF 0%, #FFF9EF 50%, #F5EFE8 100%); border: 4px dashed #8FA4BC; filter: drop-shadow(0 10px 0 rgba(10,20,46,0.35)); display: flex; flex-direction: column; align-items: center; gap: 16px">
+            <span style="font-size: 18px; font-weight: 800; letter-spacing: 1px; color: #5A7391">MOCKUP · CHUYỂN SCENE</span>
+            <img src="/_blob/56f2486394f74c4c88a55fbdf6fb44da" alt="" style="width: 120px; height: 120px; box-sizing: border-box; border-radius: 60px; border: 5px solid #FFFFFF; background: #FFE3C2; filter: drop-shadow(0 5px 0 rgba(30,58,95,0.2))">
+            <h2 class="ol kbh" style="margin: 0; text-align: center; font-size: 48px; font-weight: 800; line-height: 1.2">{{endTitle}}</h2>
+            <span style="font-size: 30px; font-weight: 800; color: #1E3A5F">{{playerName}}</span>
+            <p style="margin: 0; text-align: center; font-size: 22px; font-weight: 700; line-height: 1.4; color: #3B5675">{{endSub}}</p>
+            <div style="display: flex; gap: 28px; margin-top: 8px">
+              <button onClick="{{reopen}}" style="min-width: 260px; height: 76px; padding: 0 26px; box-sizing: border-box; border-radius: 26px; border: 4px solid #2A6FA8; background: linear-gradient(180deg, #9ED8FF 0%, #5BBAF7 50%, #3A9BE0 100%); filter: drop-shadow(0 7px 0 #2A6FA8); display: flex; align-items: center; justify-content: center"><span class="ols" style="font-size: 28px; font-weight: 800">MỞ GAME LẠI</span></button>
+              <button onClick="{{restart}}" style="min-width: 260px; height: 76px; padding: 0 26px; box-sizing: border-box; border-radius: 26px; border: 4px solid #8FA4BC; background: linear-gradient(180deg, #F4F7FA 0%, #DCE4EC 50%, #C9D3DE 100%); filter: drop-shadow(0 7px 0 #8FA4BC); display: flex; align-items: center; justify-content: center"><span class="ols" style="font-size: 28px; font-weight: 800">LÀM LẠI TỪ ĐẦU</span></button>
+            </div>
+          </section>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{kbOn}}" hint-placeholder-val="{{false}}">
+      <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 455px; box-sizing: border-box; padding: 18px 40px 24px; background: #CDD5DE; border-top: 3px dashed #8FA4BC; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: center; justify-content: space-between">
+          <span style="font-size: 20px; font-weight: 800; color: #3B5675">Bàn phím ảo (giả lập) · chiếm gần nửa màn hình khi cầm ngang</span>
+          <button onClick="{{kbClose}}" style="height: 52px; padding: 0 26px; border-radius: 14px; border: none; background: #378ADD; font-size: 20px; font-weight: 800; color: #FFFFFF">Xong</button>
+        </div>
+        <div aria-hidden="true" style="flex: 1; border-radius: 14px; background-color: #DDE3EA; background-image: repeating-linear-gradient(90deg, transparent 0 8px, #F5F7FA 8px 178px, transparent 178px 186px), repeating-linear-gradient(0deg, #DDE3EA 0 10px, transparent 10px 86px)"></div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{offlineStrip}}" hint-placeholder-val="{{false}}">
+      <span role="status" style="position: absolute; left: 24px; top: 24px; height: 52px; padding: 0 24px; border-radius: 26px; background: rgba(20,40,74,0.92); border: 3px solid #F25C5C; display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 800; color: #FFFFFF">
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FF9C9C" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{wifiOffIcon}}"></path></svg>
+        Không có mạng. Kiểm tra Wi-Fi hoặc dữ liệu di động.
+      </span>
+    </sc-if>
+
+    <sc-if value="{{isHub}}" hint-placeholder-val="{{false}}">
+      <button onClick="{{help}}" style="position: absolute; left: 26px; bottom: 12px; border: none; background: none; font-size: 21px; font-weight: 800; color: #FFFFFF; text-decoration: underline; text-shadow: 0 2px 0 #1E3A5F, 0 0 6px rgba(10,20,46,0.6)">Gặp sự cố khi đăng nhập?</button>
+    </sc-if>
+
+    <span style="position: absolute; right: 26px; bottom: 14px; font-size: 19px; font-weight: 700; color: #FFFFFF; text-shadow: 0 2px 0 #1E3A5F">v0.1.0</span>
+
+    <!-- ===== Giả lập cửa sổ đăng nhập của Google / Facebook / Apple ===== -->
+    <sc-if value="{{hasSheet}}" hint-placeholder-val="{{false}}">
+      <div role="dialog" aria-label="{{sheetTitle}}" style="position: absolute; inset: 0; background: rgba(10,20,46,0.55); display: flex; align-items: center; justify-content: center">
+        <div class="pop" style="width: 680px; box-sizing: border-box; padding: 26px 30px 30px; border-radius: 24px; background: #F3F5F8; border: 3px dashed #8FA4BC; display: flex; flex-direction: column; gap: 12px; font-family: system-ui, sans-serif">
+          <span style="font-size: 15px; font-weight: 700; letter-spacing: 0.5px; color: #5A7391">GIẢ LẬP · cửa sổ này do hệ điều hành / SDK vẽ, game không tự vẽ</span>
+          <span style="font-size: 26px; font-weight: 700; color: #1E3A5F">{{sheetTitle}}</span>
+          <sc-for list="{{sheetOpts}}" as="o" hint-placeholder-count="2">
+            <button onClick="{{o.pick}}" style="min-height: 76px; padding: 10px 20px; box-sizing: border-box; border-radius: 14px; border: 2px solid #DCE5EF; background: #FFFFFF; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; font-family: system-ui, sans-serif; text-align: left">
+              <span style="font-size: 21px; font-weight: 700; color: #1E3A5F">{{o.title}}</span>
+              <span style="font-size: 16px; font-weight: 500; color: #5A7391">{{o.sub}}</span>
+            </button>
+          </sc-for>
+          <button onClick="{{sheetCancel}}" style="align-self: flex-end; height: 52px; padding: 0 22px; border-radius: 12px; border: none; background: transparent; font-family: system-ui, sans-serif; font-size: 19px; font-weight: 700; color: #2A6FA8">Huỷ</button>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ===== Pop-up QUÀ LIÊN KẾT (300 Ngọc gửi vào Hộp thư) ===== -->
+    <sc-if value="{{hasGift}}" hint-placeholder-val="{{false}}">
+      <div role="dialog" aria-label="Quà liên kết tài khoản" style="position: absolute; inset: 0; background: rgba(10,20,46,0.55); display: flex; align-items: center; justify-content: center">
+        <div class="pop" style="width: 800px; box-sizing: border-box; padding: 34px 48px 44px; border-radius: 40px; background: linear-gradient(180deg, #FFFFFF 0%, #FFF9EF 50%, #F5EFE8 100%); border: 4px solid rgba(169,188,208,0.8); filter: drop-shadow(0 10px 0 rgba(10,20,46,0.35)); display: flex; flex-direction: column; align-items: center; gap: 14px">
+          <h3 class="ol" style="margin: 0; font-size: 50px; font-weight: 800; line-height: 1.2; text-align: center">QUÀ LIÊN KẾT</h3>
+          <div style="position: relative; width: 300px; height: 256px; display: flex; justify-content: center">
+            <span aria-hidden="true" style="position: absolute; left: 20px; top: -10px; width: 260px; height: 260px; border-radius: 130px; background: radial-gradient(circle, #FFF1B8 0%, rgba(255,241,184,0) 70%)"></span>
+            <img src="/_blob/54f8094c8c3d51d02e3ae2d248ede698" alt="Túi Ngọc" style="position: relative; width: 220px; height: 220px">
+            <span style="position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); height: 58px; padding: 0 22px 0 10px; border-radius: 29px; border: 3px solid #C25E00; background: linear-gradient(180deg, #FFE36A, #FFB12E 50%, #F08A12); filter: drop-shadow(0 4px 0 #C25E00); display: flex; align-items: center; gap: 6px">
+              <img src="/_blob/7de0faebd7484ad597e3c07d37e4baa5" alt="" style="width: 42px; height: 42px">
+              <span class="ols" style="font-size: 32px; font-weight: 800; -webkit-text-stroke-color: #A34E00">300 Ngọc</span>
+            </span>
+          </div>
+          <p style="margin: 6px 0 0; text-align: center; font-size: 24px; font-weight: 700; line-height: 1.4; color: #3B5675">{{giftBody}}</p>
+          <div style="display: flex; gap: 28px; margin-top: 8px">
+            <button onClick="{{giftLater}}" style="min-width: 260px; height: 76px; padding: 0 26px; box-sizing: border-box; border-radius: 26px; display: flex; align-items: center; justify-content: center; border: 4px solid #8FA4BC; background: linear-gradient(180deg, #F4F7FA 0%, #DCE4EC 50%, #C9D3DE 100%); filter: drop-shadow(0 7px 0 #8FA4BC)"><span class="ols" style="font-size: 28px; font-weight: 800">ĐỂ SAU</span></button>
+            <button onClick="{{giftOpen}}" style="min-width: 260px; height: 76px; padding: 0 26px; box-sizing: border-box; border-radius: 26px; display: flex; align-items: center; justify-content: center; border: 4px solid #2F9C6C; background: linear-gradient(180deg, #C4F5DF 0%, #7EE0B5 50%, #4FC896 100%); filter: drop-shadow(0 7px 0 #2F9C6C)"><span class="ols" style="font-size: 28px; font-weight: 800">MỞ HỘP THƯ</span></button>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ===== Hộp báo lỗi / sự cố ===== -->
+    <sc-if value="{{hasPopup}}" hint-placeholder-val="{{false}}">
+      <div role="alertdialog" aria-label="{{pop.titleText}}" style="position: absolute; inset: 0; background: rgba(10,20,46,0.55); display: flex; align-items: center; justify-content: center">
+        <div class="pop" style="width: 760px; box-sizing: border-box; padding: 34px 44px 44px; border-radius: 40px; background: linear-gradient(180deg, #FFFFFF 0%, #FFF9EF 50%, #F5EFE8 100%); border: 4px solid rgba(169,188,208,0.8); filter: drop-shadow(0 10px 0 rgba(10,20,46,0.35)); display: flex; flex-direction: column; align-items: center; gap: 16px">
+          <span aria-hidden="true" style="{{pop.iconStyle}}"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="{{pop.icon}}"></path></svg></span>
+          <h3 class="ol" style="margin: 0; text-align: center; font-size: 44px; font-weight: 800; line-height: 1.2">{{pop.titleText}}</h3>
+          <p style="margin: 0; text-align: center; font-size: 24px; font-weight: 700; line-height: 1.4; color: #3B5675">{{pop.body}}</p>
+          <div style="display: flex; gap: 28px; margin-top: 8px">
+            <sc-for list="{{pop.buttons}}" as="b" hint-placeholder-count="1">
+              <button onClick="{{b.press}}" style="{{b.style}}"><span class="ols" style="font-size: 28px; font-weight: 800">{{b.label}}</span></button>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{hasToast}}" hint-placeholder-val="{{false}}">
+      <div role="status" style="position: absolute; left: 50%; top: 24px; transform: translateX(-50%); width: 780px; min-height: 64px; box-sizing: border-box; padding: 12px 28px; border-radius: 32px; background: rgba(20,40,74,0.95); border: 3px solid #FFD54A; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 24px; font-weight: 700; color: #FFFFFF">{{toast}}</div>
+    </sc-if>
+  </div>
+
+  <!-- ===================== THANH GIẢ LẬP (chỉ có trong mockup) ===================== -->
+  <div style="position: absolute; left: 0; top: 965px; width: 2145px; height: 200px; box-sizing: border-box; padding: 18px 28px; border-top: 4px dashed #8FA4BC; display: flex; gap: 36px">
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+      <div role="group" aria-label="Chuyển màn" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+        <span style="width: 112px; font-size: 19px; font-weight: 800; color: #5A7391">Màn</span>
+        <sc-for list="{{ctlScreens}}" as="c" hint-placeholder-count="7"><button onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button></sc-for>
+      </div>
+      <div style="display: flex; align-items: center; gap: 22px; flex-wrap: wrap">
+        <span style="width: 112px; margin-right: -14px; font-size: 19px; font-weight: 800; color: #5A7391">Giả lập</span>
+        <sc-for list="{{ctlSegs}}" as="g" hint-placeholder-count="3">
+          <span role="radiogroup" aria-label="{{g.label}}" style="height: 48px; padding: 3px; box-sizing: border-box; border-radius: 24px; background: #D3E0EE; display: flex; align-items: center; gap: 3px">
+            <span style="padding: 0 6px 0 12px; font-size: 15px; font-weight: 800; color: #3B5675">{{g.label}}</span>
+            <sc-for list="{{g.opts}}" as="o" hint-placeholder-count="2"><button role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button></sc-for>
+          </span>
+        </sc-for>
+      </div>
+      <div role="group" aria-label="Sự cố" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+        <span style="width: 112px; font-size: 19px; font-weight: 800; color: #5A7391">Sự cố</span>
+        <sc-for list="{{ctlIncidents}}" as="c" hint-placeholder-count="6"><button onClick="{{c.pick}}" style="height: 44px; padding: 0 18px; border-radius: 22px; border: 2px solid #E0A458; background: #FFF6EA; font-size: 18px; font-weight: 800; color: #7A4A00">{{c.label}}</button></sc-for>
+      </div>
+    </div>
+    <div style="flex: none; width: 760px; box-sizing: border-box; padding: 10px 22px; border-radius: 20px; background: #FFFFFF; border: 2px solid #C9D8E8; display: flex; flex-direction: column; gap: 2px; font-size: 17px; font-weight: 700; line-height: 1.4; color: #3B5675">
+      <span style="font-size: 16px; font-weight: 800; letter-spacing: 0.5px; color: #5A7391">DỮ LIỆU THỬ</span>
+      <span><b style="color: #1E3A5F">capy@gmail.com</b> · capy1234 → đã có tài khoản</span>
+      <span><b style="color: #1E3A5F">moi@gmail.com</b> · capy1234 → chưa xác minh email</span>
+      <span>Sai mật khẩu 5 lần → khoá 5 phút · Đăng ký capy@gmail.com → email đã dùng</span>
+      <span>Mã <b style="color: #1E3A5F">123456</b> đúng · <b style="color: #1E3A5F">000000</b> hết hạn · tên <b style="color: #1E3A5F">Capy</b> → đã có người dùng</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2145,"height":1165}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = this.fresh({ platform: 'android', offline: false, session: 'none' });
+  }
+
+  fresh(keep) {
+    return Object.assign({
+      screen: 'loading', loadP: 0, loadHold: 0, popup: null, sheet: null, toast: '', busy: '', banner: '',
+      email: '', pw: '', pwShow: false, loginErr: '', loginBad: '', fails: 0, lockLeft: 0,
+      rEmail: '', rPw: '', rErr: '', rBad: '', rUsed: false,
+      vEmail: '', code: '', codeErr: '', codeTries: 0, resendLeft: 0, verifyFrom: 'register',
+      fpStep: 1, fpEmail: '', fpCode: '', fpPw: '', fpErr: '', fpBad: '', fpTries: 0,
+      nm: '', nmChecked: '', agree: false, provider: 'Email', playerName: 'Capy Cam', kb: false
+    }, keep);
+  }
+
+  icons() {
+    return {
+      check: 'M5 12.5l4.5 4.5L19 7.5', dot: 'M8 12h8',
+      eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6a3 3 0 1 0 0 6',
+      eyeOff: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6a3 3 0 1 0 0 6M3 3l18 18',
+      wifiOff: 'M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0M12 19h.01M3 3l18 18',
+      wrench: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z',
+      download: 'M12 3v12M7 10l5 5 5-5M4 20h16',
+      lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4M12 15v2',
+      devices: 'M3 5h12v9H3zM6 18h6M9 14v4M17 8h4v12h-4z',
+      user: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M8 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0',
+      cloud: 'M7 19h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 10a4.5 4.5 0 0 0 1 9zM12 16v-5M9.5 13.5L12 11l2.5 2.5'
+    };
+  }
+
+  componentDidMount() { this._iv = setInterval(() => this.tick(0.1), 100); }
+  componentWillUnmount() { clearInterval(this._iv); clearTimeout(this._t); clearTimeout(this._b); clearTimeout(this._n); }
+
+  say(msg) {
+    this.setState({ toast: msg });
+    clearTimeout(this._t);
+    this._t = setTimeout(() => this.setState({ toast: '' }), 2200);
+  }
+
+  // Thanh Loading chạy đều 2,5s. Tới bước kết nối máy chủ (55%) mà mất mạng thì đứng lại và hiện hộp Mất kết nối.
+  tick(dt) {
+    const s = this.state, o = {};
+    if (s.resendLeft > 0) o.resendLeft = Math.max(0, s.resendLeft - dt);
+    if (s.lockLeft > 0) o.lockLeft = Math.max(0, s.lockLeft - dt);
+    if (s.screen === 'loading' && !s.popup) {
+      const p = s.loadP, next = Math.min(1, p + dt / 2.5);
+      if (s.offline && next >= 0.55 && p < 0.6) { o.loadP = Math.max(p, 0.55); o.popup = 'offline'; this._retry = null; }
+      else if (p < 1) o.loadP = next;
+      else {
+        o.loadHold = s.loadHold + dt;
+        if (o.loadHold >= 0.7) {
+          if (s.session === 'valid' || s.session === 'guest') { o.screen = 'endMain'; o.playerName = 'Capy Cam'; o.provider = s.session === 'guest' ? 'Guest' : 'Google'; if (s.session === 'guest') o.popup = 'remind'; }
+          else { o.screen = 'hub'; o.banner = s.session === 'expired' ? 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại nhé.' : ''; }
+        }
+      }
+    }
+    if (Object.keys(o).length) this.setState(o);
+  }
+
+  // Mọi lệnh gửi máy chủ đi qua đây: mất mạng thì hiện hộp Mất kết nối (THỬ LẠI chạy lại đúng lệnh), có mạng thì chờ giả 0,65s.
+  run(key, fn) {
+    if (this.state.busy) return;
+    if (this.state.offline) { this._retry = () => this.run(key, fn); this.setState({ popup: 'offline' }); return; }
+    this.setState({ busy: key });
+    clearTimeout(this._b);
+    this._b = setTimeout(() => { this.setState({ busy: '' }); fn(); }, 650);
+  }
+
+  checkLater(v) {
+    clearTimeout(this._n);
+    this._n = setTimeout(() => this.setState({ nmChecked: v.trim() }), 450);
+  }
+
+  verifyState(email, from) {
+    return { screen: 'verify', vEmail: email, code: '', codeErr: '', codeTries: 0, resendLeft: 60, verifyFrom: from };
+  }
+
+  toName(provider, nm) {
+    this.setState({ sheet: null, screen: 'name', provider, nm, nmChecked: '', agree: false });
+    this.checkLater(nm);
+  }
+
+  toMain(name, provider) {
+    this.setState({ sheet: null, screen: 'endMain', playerName: name, provider, fails: 0, loginErr: '', loginBad: '' });
+    this.say('Chào mừng trở lại, ' + name + '!');
+  }
+
+  renderVals() {
+    const s = this.state, I = this.icons(), set = (o) => this.setState(o), sc = s.screen;
+    const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    const mask = (e) => { const p = (e || '').split('@'); return p[1] ? p[0].slice(0, 2) + '•••@' + p[1] : (e || ''); };
+    const mmss = (t) => { const x = Math.ceil(t); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
+
+    const P = {
+      blue: ['#9ED8FF', '#5BBAF7', '#3A9BE0', '#2A6FA8'],
+      green: ['#C4F5DF', '#7EE0B5', '#4FC896', '#2F9C6C'],
+      gray: ['#F4F7FA', '#DCE4EC', '#C9D3DE', '#8FA4BC']
+    };
+    const grad = (k) => { const p = P[k]; return 'border: 4px solid ' + p[3] + '; background: linear-gradient(180deg, ' + p[0] + ' 0%, ' + p[1] + ' 50%, ' + p[2] + ' 100%)'; };
+    const big = (k, dim) => 'flex: none; width: 100%; height: 84px; margin-top: 4px; border-radius: 28px; display: flex; align-items: center; justify-content: center; ' + grad(k) + '; filter: drop-shadow(0 7px 0 ' + P[k][3] + ')' + (dim ? ' grayscale(1); opacity: 0.5' : '');
+    const mid = (k) => 'min-width: 260px; height: 76px; padding: 0 26px; box-sizing: border-box; border-radius: 26px; display: flex; align-items: center; justify-content: center; ' + grad(k) + '; filter: drop-shadow(0 7px 0 ' + P[k][3] + ')';
+    const field = (bad, padR) => 'width: 100%; height: 72px; box-sizing: border-box; padding: 0 ' + (padR || 24) + 'px 0 24px; border-radius: 22px; background: #FFFFFF; font-family: inherit; font-size: 27px; font-weight: 700; color: #1E3A5F; outline: none; border: 3px solid ' + (bad ? '#E5485F' : '#A9BCD0');
+    const msg = (kind) => 'min-height: 30px; margin: 0; text-align: center; font-size: 21px; font-weight: 800; line-height: 1.35; color: ' + (kind === 'err' ? '#D93B3B' : kind === 'ok' ? '#2F9C6C' : '#5A7391');
+    const pwRules = (p) => { const a = p.length >= 8, b = /\p{L}/u.test(p) && /\d/.test(p); return { a, b, ok: a && b }; };
+    const checks = (p) => { const r = pwRules(p); return [[r.a, '8 ký tự trở lên'], [r.b, 'Có cả chữ và số']].map(([ok, label]) => ({ label, icon: ok ? I.check : I.dot, ink: ok ? '#2F9C6C' : '#8FA4BC', style: 'display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 800; color: ' + (ok ? '#2F9C6C' : '#5A7391') })); };
+    const busyLabel = (k, idle, doing) => s.busy === k ? doing : idle;
+
+    const isEnd = sc === 'endMain' || sc === 'endTut';
+    const showPanel = ['hub', 'email', 'register', 'verify', 'forgot', 'name'].indexOf(sc) >= 0;
+    const inForgot2 = sc === 'forgot' && s.fpStep === 2;
+    const kbOn = s.kb && showPanel && sc !== 'hub';
+
+    // ---- Loading
+    const fillW = Math.round(1061 * s.loadP);
+    let loadStatus = 'Đang lau bóng bảo vật…';
+    if (s.loadP >= 0.3) loadStatus = 'Đang kết nối máy chủ…';
+    if (s.loadP >= 0.55) loadStatus = s.offline ? 'Không kết nối được máy chủ' : s.session !== 'none' ? 'Đang đăng nhập…' : 'Đang chuẩn bị bàn chơi…';
+    if (s.loadP >= 1) loadStatus = s.session === 'valid' ? 'Chào mừng trở lại, Capy Cam!' : 'Sẵn sàng!';
+
+    // ---- Đăng nhập email
+    const locked = s.lockLeft > 0;
+    const loginMsg = locked ? 'Sai quá 5 lần. Thử lại sau ' + mmss(s.lockLeft) : s.loginErr;
+    const loginDim = locked || !s.email.trim() || !s.pw;
+    const login = () => {
+      const e = s.email.trim().toLowerCase();
+      if (locked) { this.say('Đợi hết giờ khoá rồi thử lại nhé'); return; }
+      if (!e || !s.pw) { set({ loginErr: 'Nhập email và mật khẩu', loginBad: !e ? 'email' : 'pw' }); return; }
+      if (!EMAIL.test(e)) { set({ loginErr: 'Email chưa đúng dạng, ví dụ: ten@gmail.com', loginBad: 'email' }); return; }
+      this.run('login', () => {
+        const st = this.state;
+        if (e === 'capy@gmail.com' && st.pw === 'capy1234') this.toMain('Capy Cam', 'Email');
+        else if (e === 'moi@gmail.com' && st.pw === 'capy1234') { this.setState(Object.assign(this.verifyState(e, 'email'), { loginErr: '', fails: 0 })); this.say('Email chưa xác minh. Đã gửi mã mới tới ' + mask(e)); }
+        else {
+          const f = st.fails + 1;
+          if (f >= 5) this.setState({ fails: 0, lockLeft: 300, loginErr: '', loginBad: 'both', pw: '' });
+          else this.setState({ fails: f, loginBad: 'both', loginErr: 'Email hoặc mật khẩu chưa đúng' + (f >= 3 ? ' · còn ' + (5 - f) + ' lần thử' : '') });
+        }
+      });
+    };
+
+    // ---- Đăng ký
+    const rR = pwRules(s.rPw);
+    const register = () => {
+      const e = s.rEmail.trim().toLowerCase();
+      if (!EMAIL.test(e)) { set({ rErr: 'Email chưa đúng dạng, ví dụ: ten@gmail.com', rBad: 'email', rUsed: false }); return; }
+      if (!rR.ok) { set({ rErr: 'Mật khẩu cần 8 ký tự trở lên, có cả chữ và số', rBad: 'pw', rUsed: false }); return; }
+      this.run('register', () => {
+        if (e === 'capy@gmail.com' || e === 'moi@gmail.com') this.setState({ rErr: 'Email này đã có tài khoản.', rBad: 'email', rUsed: true });
+        else { this.setState(Object.assign(this.verifyState(e, 'register'), { rErr: '', rBad: '', rUsed: false })); this.say('Đã gửi mã 6 số tới ' + mask(e)); }
+      });
+    };
+
+    // ---- Ô mã 6 số (dùng chung cho Xác minh email và Đặt mật khẩu mới)
+    const codeVal = sc === 'verify' ? s.code : s.fpCode;
+    const tries = sc === 'verify' ? s.codeTries : s.fpTries;
+    const codeErrText = sc === 'verify' ? s.codeErr : s.fpErr;
+    const codeBad = sc === 'verify' ? !!s.codeErr : s.fpBad === 'code';
+    const codeLocked = tries >= 5;
+    const boxes = [0, 1, 2, 3, 4, 5].map((i) => {
+      const cur = i === codeVal.length && !codeLocked;
+      return { ch: codeVal[i] || '', style: 'width: 78px; height: 92px; box-sizing: border-box; border-radius: 20px; background: ' + (codeLocked ? '#EEF2F6' : '#FFFFFF') + '; display: flex; align-items: center; justify-content: center; font-size: 46px; font-weight: 800; color: #1E3A5F; border: 3px solid ' + (codeBad ? '#E5485F' : cur ? '#5BBAF7' : '#A9BCD0') + (cur && !codeBad ? '; box-shadow: 0 0 0 5px rgba(91,186,247,0.25)' : '') };
+    });
+    const codeEmail = sc === 'verify' ? s.vEmail : s.fpEmail;
+    const wrongCode = (c, triesKey, errKey, codeKey) => {
+      if (c === '000000') return { [errKey]: 'Mã đã hết hạn. Bấm Gửi lại mã để nhận mã mới', [codeKey]: '' };
+      const t = this.state[triesKey] + 1;
+      return { [triesKey]: t, [codeKey]: '', [errKey]: t >= 5 ? 'Sai quá 5 lần. Bấm Gửi lại mã để nhận mã mới' : 'Mã chưa đúng · còn ' + (5 - t) + ' lần thử' };
+    };
+    const verify = () => {
+      if (codeLocked) { this.say('Bấm Gửi lại mã để nhận mã mới'); return; }
+      if (s.code.length < 6) { set({ codeErr: 'Nhập đủ 6 số' }); return; }
+      this.run('verify', () => {
+        const c = this.state.code;
+        if (c === '123456') { this.toName('Email', ''); this.say('Đã xác minh email'); }
+        else this.setState(wrongCode(c, 'codeTries', 'codeErr', 'code'));
+      });
+    };
+
+    // ---- Quên mật khẩu
+    const fpR = pwRules(s.fpPw);
+    const fpSend = () => {
+      if (!EMAIL.test(s.fpEmail.trim())) { set({ fpErr: 'Email chưa đúng dạng, ví dụ: ten@gmail.com', fpBad: 'email' }); return; }
+      this.run('fp1', () => this.setState({ fpStep: 2, fpCode: '', fpPw: '', fpErr: '', fpBad: '', fpTries: 0, resendLeft: 60 }));
+    };
+    const fpSave = () => {
+      if (codeLocked) { this.say('Bấm Gửi lại mã để nhận mã mới'); return; }
+      if (s.fpCode.length < 6) { set({ fpErr: 'Nhập đủ 6 số của mã', fpBad: 'code' }); return; }
+      if (!fpR.ok) { set({ fpErr: 'Mật khẩu cần 8 ký tự trở lên, có cả chữ và số', fpBad: 'pw' }); return; }
+      this.run('fp2', () => {
+        const c = this.state.fpCode;
+        if (c === '123456') { this.setState({ screen: 'email', email: this.state.fpEmail.trim(), pw: '', loginErr: '', loginBad: '', fails: 0, lockLeft: 0, fpStep: 1 }); this.say('Đã đổi mật khẩu. Đăng nhập bằng mật khẩu mới nhé'); }
+        else this.setState(Object.assign(wrongCode(c, 'fpTries', 'fpErr', 'fpCode'), { fpBad: 'code' }));
+      });
+    };
+
+    // ---- Đặt tên (quy tắc giống hộp Đổi tên của Cài đặt)
+    const n = s.nm.trim(), len = s.nm.length;
+    let nmHint = 'Từ 3 đến 12 ký tự: chữ, số và khoảng trắng', nameOk = false, nameErr = false, checking = false;
+    if (n.length < 3) { if (len) { nameErr = true; nmHint = 'Tên cần ít nhất 3 ký tự'; } }
+    else if (!/^[\p{L}\p{N} ]+$/u.test(n)) { nameErr = true; nmHint = 'Chỉ dùng chữ, số và khoảng trắng'; }
+    else if (/\s{2,}/.test(n)) { nameErr = true; nmHint = 'Không dùng hai khoảng trắng liền nhau'; }
+    else if (s.nmChecked !== n) { checking = true; nmHint = 'Đang kiểm tra tên…'; }
+    else if (n.toLowerCase() === 'capy') { nameErr = true; nmHint = 'Tên này đã có người dùng'; }
+    else { nameOk = true; nmHint = '✓ Dùng được tên này'; }
+    const SUGGEST = ['Capy Quýt', 'Bánh Bao', 'Xu Vàng 7', 'Capy Lười', 'Đậu Hũ', 'Mít Tơ Capy', 'Capy Búa Gỗ', 'Quýt Nhỏ 22'];
+    const PROV = { Email: 'Đã tạo tài khoản bằng Email · ' + mask(s.vEmail || 'ban@gmail.com'), Google: 'Đã đăng nhập bằng Google · ' + mask('minhanh@gmail.com'), Facebook: 'Đã đăng nhập bằng Facebook', Apple: 'Đã đăng nhập bằng Apple · email ẩn', Guest: 'Tài khoản khách · chỉ lưu trên máy này' };
+    const start = () => {
+      if (!nameOk) { this.say(nameErr ? nmHint : checking ? 'Đợi kiểm tra tên xong nhé' : 'Đặt tên từ 3 đến 12 ký tự trước đã'); return; }
+      if (!s.agree) { this.say('Hãy đồng ý Điều khoản và Chính sách bảo mật để bắt đầu'); return; }
+      this.run('start', () => this.setState({ screen: 'endTut', playerName: n }));
+    };
+
+    // ---- Cửa sổ đăng nhập của nhà cung cấp (giả lập)
+    const SH = {
+      google: ['Google', 'Chọn tài khoản Google', [['minhanh@gmail.com', 'Tài khoản mới: lần đầu vào Coinpybara', () => this.toName('Google', 'Minh Anh')], ['capycam@gmail.com', 'Đã có tài khoản Coinpybara', () => this.toMain('Capy Cam', 'Google')]]],
+      facebook: ['Facebook', 'Tiếp tục với Facebook', [['Ngọc Anh', 'Tài khoản mới: lần đầu vào Coinpybara', () => this.toName('Facebook', '')], ['Minh Anh · minhanh@gmail.com', 'Email trùng với một tài khoản Email đã có', () => set({ sheet: null, popup: 'collision' })]]],
+      apple: ['Apple', 'Đăng nhập bằng Apple', [['Apple ID · ẩn email', 'Tài khoản mới: lần đầu vào Coinpybara', () => this.toName('Apple', '')]]]
+    };
+    const sh = s.sheet ? SH[s.sheet] : null;
+
+    // ---- Hộp lỗi / sự cố
+    const ic = (c) => 'width: 92px; height: 92px; border-radius: 46px; background: ' + c + '; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.14); display: flex; align-items: center; justify-content: center';
+    const close = () => set({ popup: null });
+    const retry = () => {
+      if (s.offline) { this.say('Vẫn chưa có mạng'); return; }
+      const r = this._retry; this._retry = null;
+      set({ popup: null });
+      if (r) setTimeout(r, 0);
+    };
+    const POPS = {
+      guestInfo: [I.user, '#FFB12E', 'TÀI KHOẢN KHÁCH', 'Dữ liệu chỉ lưu trên máy này: xoá game hoặc đổi máy là mất hết. Bạn liên kết Google, Facebook hoặc Email lúc nào cũng được trong Cài đặt.', [['QUAY LẠI', 'gray', close], ['CHƠI NGAY', 'green', () => { set({ popup: null }); this.run('guest', () => this.toName('Guest', '')); }]]],
+      remind: [I.cloud, '#5BBAF7', 'GIỮ TIẾN ĐỘ CỦA BẠN', 'Bạn đang chơi bằng tài khoản khách. Xoá game hoặc đổi máy là mất Quýt, Ngọc và vật phẩm. Liên kết ngay để giữ lại và nhận 300 Ngọc qua Hộp thư.', [['ĐỂ SAU', 'gray', () => { set({ popup: null }); this.say('Sẽ nhắc lại sau vài ngày'); }], ['LIÊN KẾT NGAY', 'green', () => { set({ popup: null }); this.say('→ Mở Cài đặt ▸ Tài khoản'); }]]],
+      offline: [I.wifiOff, '#8FA4BC', 'MẤT KẾT NỐI', 'Coinpybara cần mạng để chơi. Kiểm tra Wi-Fi hoặc dữ liệu di động rồi thử lại.', [['THỬ LẠI', 'blue', retry]]],
+      maint: [I.wrench, '#FFB12E', 'MÁY CHỦ ĐANG BẢO TRÌ', 'Dự kiến xong lúc [GIỜ XONG]. Bạn quay lại sau nhé!', [['THỬ LẠI', 'blue', close]]],
+      update: [I.download, '#4FC896', 'CÓ BẢN MỚI', 'Cập nhật Coinpybara lên bản mới nhất để tiếp tục chơi trực tuyến.', [['CẬP NHẬT', 'green', () => this.say('Mở ' + (s.platform === 'ios' ? 'App Store' : 'Google Play') + ' (giả lập)')]]],
+      banned: [I.lock, '#F25C5C', 'TÀI KHOẢN BỊ KHOÁ', 'Tài khoản ID 1024-8873 bị khoá tới [NGÀY]. Cần hỗ trợ, gửi email tới [EMAIL HỖ TRỢ] kèm ID này.', [['ĐÃ HIỂU', 'gray', () => set({ popup: null, screen: 'hub' })]]],
+      kicked: [I.devices, '#5BBAF7', 'ĐĂNG NHẬP Ở MÁY KHÁC', 'Tài khoản của bạn vừa vào game trên một máy khác. Mỗi lúc chỉ chơi được trên một máy.', [['ĐĂNG NHẬP LẠI', 'blue', () => set({ popup: null, screen: 'hub', banner: '' })]]],
+      collision: [I.user, '#B58CFF', 'EMAIL ĐÃ CÓ TÀI KHOẢN', 'minhanh@gmail.com đã có tài khoản Coinpybara tạo bằng Email. Đăng nhập bằng Email, rồi vào Cài đặt ▸ Tài khoản để liên kết Facebook.', [['HUỶ', 'gray', close], ['DÙNG EMAIL', 'blue', () => set({ popup: null, screen: 'email', email: 'minhanh@gmail.com', pw: '', loginErr: '', loginBad: '' })]]]
+    };
+    const pp = s.popup ? POPS[s.popup] : null;
+
+    // ---- Thanh giả lập
+    const base = { popup: null, sheet: null, busy: '', banner: '', loginErr: '', loginBad: '', rErr: '', rBad: '', rUsed: false, fpErr: '', fpBad: '' };
+    const goScreen = (id) => {
+      clearTimeout(this._b);
+      if (id === 'loading') set(Object.assign(base, { screen: 'loading', loadP: 0, loadHold: 0 }));
+      else if (id === 'verify') set(Object.assign(base, this.verifyState('ban@gmail.com', 'register')));
+      else if (id === 'forgot') set(Object.assign(base, { screen: 'forgot', fpStep: 1, fpEmail: s.email }));
+      else if (id === 'name') { set(Object.assign(base, { screen: 'name', provider: 'Email', vEmail: 'ban@gmail.com', nm: '', nmChecked: '', agree: false })); }
+      else set(Object.assign(base, { screen: id }));
+    };
+    const chip = (on) => 'height: 44px; padding: 0 18px; border-radius: 22px; font-size: 18px; font-weight: 800; white-space: nowrap; ' + (on ? 'border: 3px solid #2A6FA8; background: #5BBAF7; color: #FFFFFF' : 'border: 2px solid #A9BCD0; background: #FFFFFF; color: #1E3A5F');
+    const segOpt = (on) => 'height: 42px; padding: 0 12px; border-radius: 21px; border: none; font-size: 16px; font-weight: 800; white-space: nowrap; ' + (on ? 'background: #1E3A5F; color: #FFFFFF' : 'background: transparent; color: #3B5675');
+    const SCREENS = [['loading', 'Mở game'], ['hub', 'Đăng nhập'], ['email', 'Email'], ['register', 'Đăng ký'], ['verify', 'Xác minh email'], ['forgot', 'Quên mật khẩu'], ['name', 'Đặt tên (lần đầu)']];
+    const SEGS = [
+      ['Mạng', 'offline', [[false, 'Có'], [true, 'Mất']]],
+      ['Máy', 'platform', [['android', 'Android'], ['ios', 'iOS']]],
+      ['Phiên lưu', 'session', [['none', 'Không có'], ['valid', 'Còn hạn'], ['expired', 'Hết hạn'], ['guest', 'Khách']]],
+      ['Bàn phím', 'kb', [[false, 'Ẩn'], [true, 'Mở']]]
+    ];
+    const INC = [
+      ['maint', 'Bảo trì'], ['update', 'Bản mới'], ['banned', 'Bị khoá'], ['kicked', 'Máy khác'],
+      ['logout', 'Sau Đăng xuất'], ['deleted', 'Sau Xoá TK'], ['remind', 'Nhắc liên kết'], ['gift', 'Quà liên kết']
+    ];
+    const incident = (id) => {
+      if (id === 'logout' || id === 'deleted') {
+        set(Object.assign({}, base, { screen: 'hub', email: '', pw: '' }));
+        this.say(id === 'logout' ? 'Đã đăng xuất' : 'Đã xoá tài khoản. Hẹn gặp lại!');
+      } else set({ popup: id, sheet: null });
+    };
+
+    return {
+      showScrim: sc !== 'loading',
+      logoStyle: 'position: absolute; transition: left 0.5s ease, top 0.5s ease, width 0.5s ease; ' + (sc === 'loading' ? 'left: 752px; top: 36px; width: 640px' : 'left: 862px; top: 14px; width: 420px') + '; transition: left 0.5s ease, top 0.5s ease, width 0.5s ease, opacity 0.2s; opacity: ' + (kbOn ? 0 : 1),
+      kbOn, kbClass: kbOn ? 'kb' : '',
+      kbOpen: () => { if (!this.state.kb) set({ kb: true }); },
+      kbClose: () => set({ kb: false }),
+      rightStyle: 'position: absolute; left: 652px; width: 840px; display: flex; flex-direction: column; gap: 16px; ' + (kbOn ? 'top: 12px; height: 496px; justify-content: flex-start' : 'top: 196px; height: 756px; justify-content: center'),
+      isLoading: sc === 'loading',
+      fillStyle: 'position: absolute; left: 3px; top: 3px; height: 26px; border-radius: 13px; width: ' + fillW + 'px; background: linear-gradient(180deg, #B8F5DC, #5FD6A6); opacity: ' + (fillW > 5 ? 1 : 0),
+      capyStyle: 'position: absolute; top: 676px; width: 108px; height: 108px; left: ' + (530 + fillW - 54) + 'px',
+      loadStatus, loadPct: Math.floor(s.loadP * 100) + '%',
+
+      showRight: showPanel || isEnd, showPanel, isEnd,
+      offlineStrip: s.offline && showPanel, wifiOffIcon: I.wifiOff,
+      showBack: ['email', 'register', 'verify', 'forgot'].indexOf(sc) >= 0,
+      back: () => {
+        if (sc === 'verify') set({ screen: s.verifyFrom === 'email' ? 'email' : 'register' });
+        else if (sc === 'forgot') set(s.fpStep === 2 ? { fpStep: 1, fpErr: '', fpBad: '' } : { screen: 'email' });
+        else set({ screen: 'hub', loginErr: '', loginBad: '', rErr: '', rBad: '', rUsed: false });
+      },
+
+      // hub
+      isHub: sc === 'hub', isIos: s.platform === 'ios', hasBanner: !!s.banner, banner: s.banner,
+      appleLabel: busyLabel('apple', 'Tiếp tục với Apple', 'Đang mở Apple…'),
+      googleLabel: busyLabel('google', 'Tiếp tục với Google', 'Đang mở Google…'),
+      facebookLabel: busyLabel('facebook', 'Tiếp tục với Facebook', 'Đang mở Facebook…'),
+      apple: () => this.run('apple', () => this.setState({ sheet: 'apple' })),
+      google: () => this.run('google', () => this.setState({ sheet: 'google' })),
+      facebook: () => this.run('facebook', () => this.setState({ sheet: 'facebook' })),
+      goEmail: () => set({ screen: 'email', banner: '', rErr: '', rBad: '', rUsed: false }),
+      goRegister: () => set({ screen: 'register', banner: '', loginErr: '', loginBad: '', rErr: '', rBad: '', rUsed: false }),
+      help: () => this.say('Mở trang Hỗ trợ: [EMAIL / TRANG HỖ TRỢ]'),
+      isHubX: false,
+      guest: () => set({ popup: 'guestInfo' }),
+      guestLabel: busyLabel('guest', 'CHƠI NGAY', 'ĐANG VÀO…'),
+
+      // email
+      isEmail: sc === 'email', email: s.email, pw: s.pw,
+      typeEmail: (e) => set({ email: e.target.value, loginErr: '', loginBad: '' }),
+      typePw: (e) => set({ pw: e.target.value, loginErr: '', loginBad: '' }),
+      emailStyle: field(s.loginBad === 'email' || s.loginBad === 'both'),
+      pwStyle: field(s.loginBad === 'pw' || s.loginBad === 'both', 80),
+      pwType: s.pwShow ? 'text' : 'password', eyeIcon: s.pwShow ? I.eyeOff : I.eye, eyeAria: s.pwShow ? 'Ẩn mật khẩu' : 'Hiện mật khẩu',
+      toggleEye: () => set({ pwShow: !s.pwShow }),
+      goForgot: () => set({ screen: 'forgot', fpStep: 1, fpEmail: s.email, fpErr: '', fpBad: '' }),
+      loginMsg, loginMsgStyle: msg('err'),
+      loginBtnStyle: big('green', loginDim), login,
+      loginLabel: locked ? 'THỬ LẠI SAU ' + mmss(s.lockLeft) : busyLabel('login', 'ĐĂNG NHẬP', 'ĐANG ĐĂNG NHẬP…'),
+
+      // đăng ký
+      isRegister: sc === 'register', rEmail: s.rEmail, rPw: s.rPw, rErr: s.rErr, rUsed: s.rUsed,
+      typeREmail: (e) => set({ rEmail: e.target.value, rErr: '', rBad: '', rUsed: false }),
+      typeRPw: (e) => set({ rPw: e.target.value, rErr: '', rBad: '' }),
+      rEmailStyle: field(s.rBad === 'email'), rPwStyle: field(s.rBad === 'pw', 80),
+      rChecks: checks(s.rPw), rMsgStyle: msg('err'),
+      registerBtnStyle: big('green', !s.rEmail.trim() || !rR.ok), register,
+      registerLabel: busyLabel('register', 'TẠO TÀI KHOẢN', 'ĐANG TẠO…'),
+      loginWithREmail: () => set({ screen: 'email', email: s.rEmail.trim(), pw: '', rErr: '', rBad: '', rUsed: false }),
+
+      // mã 6 số
+      isVerify: sc === 'verify', vMasked: mask(s.vEmail),
+      boxes, codeVal, codeLocked,
+      typeCode: (e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 6); if (sc === 'verify') set({ code: v, codeErr: '' }); else set({ fpCode: v, fpErr: '', fpBad: '' }); },
+      codeMsg: codeErrText, codeMsgStyle: msg('err'),
+      verifyBtnStyle: big('green', s.code.length < 6 || codeLocked), verify,
+      verifyLabel: busyLabel('verify', 'XÁC MINH', 'ĐANG KIỂM TRA…'),
+      resendText: s.resendLeft > 0 ? 'Chưa nhận được mã? Gửi lại sau ' + mmss(s.resendLeft) : 'Chưa nhận được mã?',
+      canResend: s.resendLeft <= 0,
+      resend: () => this.run('resend', () => {
+        if (this.state.screen === 'verify') this.setState({ code: '', codeErr: '', codeTries: 0, resendLeft: 60 });
+        else this.setState({ fpCode: '', fpErr: '', fpBad: '', fpTries: 0, resendLeft: 60 });
+        this.say('Đã gửi mã mới tới ' + mask(codeEmail));
+      }),
+      changeEmail: () => set({ screen: 'register', rEmail: s.vEmail, rErr: '', rBad: '', rUsed: false }),
+
+      // quên mật khẩu
+      isForgot1: sc === 'forgot' && s.fpStep === 1, isForgot2: inForgot2,
+      fpEmail: s.fpEmail, fpPw: s.fpPw, fpErr: s.fpErr, fpMasked: mask(s.fpEmail.trim()),
+      typeFpEmail: (e) => set({ fpEmail: e.target.value, fpErr: '', fpBad: '' }),
+      typeFpPw: (e) => set({ fpPw: e.target.value, fpErr: '', fpBad: '' }),
+      fpEmailStyle: field(s.fpBad === 'email'), fpPwStyle: field(s.fpBad === 'pw', 80), fpMsgStyle: msg('err'),
+      fpSendStyle: big('blue', !s.fpEmail.trim()), fpSend, fpSendLabel: busyLabel('fp1', 'GỬI MÃ', 'ĐANG GỬI…'),
+      fpChecks: checks(s.fpPw),
+      fpSaveStyle: big('green', s.fpCode.length < 6 || !fpR.ok || codeLocked), fpSave,
+      fpSaveLabel: busyLabel('fp2', 'ĐỔI MẬT KHẨU', 'ĐANG ĐỔI…'),
+
+      // đặt tên
+      isName: sc === 'name', providerText: PROV[s.provider] || '',
+      nm: s.nm, nmCount: len + '/12', nmHint, nameErr,
+      typeName: (e) => { const v = e.target.value.slice(0, 12); set({ nm: v }); this.checkLater(v); },
+      dice: () => { const list = SUGGEST.filter((x) => x !== s.nm); const v = list[Math.floor(Math.random() * list.length)]; set({ nm: v }); this.checkLater(v); },
+      nmStyle: 'width: 100%; height: 76px; box-sizing: border-box; padding: 0 92px 0 24px; border-radius: 24px; background: #FFFFFF; font-family: inherit; font-size: 32px; font-weight: 800; color: #1E3A5F; outline: none; border: 3px solid ' + (nameErr ? '#E5485F' : '#A9BCD0'),
+      nmHintStyle: msg(nameErr ? 'err' : nameOk ? 'ok' : 'info'),
+      agree: s.agree, toggleAgree: () => set({ agree: !s.agree }),
+      agreeBox: 'flex: none; width: 44px; height: 44px; box-sizing: border-box; border-radius: 12px; display: flex; align-items: center; justify-content: center; ' + (s.agree ? 'background: #4FC896; border: 3px solid #2F9C6C' : 'background: #FFFFFF; border: 3px solid #A9BCD0'),
+      openTerms: () => this.say('Mở trang Điều khoản dịch vụ (chưa có URL)'),
+      openPrivacy: () => this.say('Mở trang Chính sách bảo mật (chưa có URL)'),
+      startStyle: big('green', !nameOk || !s.agree), start,
+      startLabel: busyLabel('start', 'BẮT ĐẦU CHƠI', 'ĐANG TẠO NHÂN VẬT…'),
+      switchAccount: () => { set(Object.assign({}, base, { screen: 'hub' })); this.say('Đã thoát. Chọn cách đăng nhập khác nhé'); },
+
+      // kết thúc
+      endTitle: sc === 'endMain' ? 'VÀO MÀN HÌNH CHÍNH' : 'VÀO HƯỚNG DẪN · MÀN 1',
+      playerName: s.playerName,
+      endSub: s.provider === 'Guest'
+        ? (sc === 'endMain' ? 'Tài khoản khách → mở scene MainMenu. Máy nhận ra khách nhờ vé lưu trên máy: mất vé là mất tài khoản, nên thỉnh thoảng nhắc liên kết.' : 'Tài khoản khách mới → vào thẳng Hướng dẫn màn 1. Xong Hướng dẫn mới bắt đầu nhắc liên kết.')
+        : sc === 'endMain'
+        ? 'Tài khoản đã có → mở scene MainMenu. Phiên được lưu: lần sau mở game sẽ tự đăng nhập và đi thẳng vào đây.'
+        : 'Tài khoản mới → vào thẳng Hướng dẫn màn 1. 300 Ngọc quà liên kết đã nằm trong Hộp thư; lần đầu vào màn hình chính sẽ hiện pop-up báo quà.',
+      reopen: () => set(Object.assign({}, base, { session: 'valid', screen: 'loading', loadP: 0, loadHold: 0 })),
+      restart: () => { clearTimeout(this._b); this.setState(this.fresh({ platform: s.platform, offline: false, session: 'none' })); },
+
+      // cửa sổ nhà cung cấp
+      hasSheet: !!sh, sheetTitle: sh ? 'Giả lập · ' + sh[1] : '',
+      sheetOpts: sh ? sh[2].map(([title, sub, pick]) => ({ title, sub, pick })) : [],
+      sheetCancel: () => { const name = sh ? sh[0] : ''; set({ sheet: null }); this.say('Đã huỷ đăng nhập bằng ' + name); },
+
+      // hộp lỗi
+      hasPopup: !!pp && s.popup !== 'gift',
+      pop: pp ? { icon: pp[0], iconStyle: ic(pp[1]), titleText: pp[2], body: pp[3], buttons: pp[4].map(([label, k, press]) => ({ label, press, style: mid(k) })) } : { icon: '', iconStyle: '', titleText: '', body: '', buttons: [] },
+
+      hasGift: s.popup === 'gift',
+      giftBody: 'Cảm ơn bạn đã tạo tài khoản bằng ' + (['Google', 'Facebook', 'Apple', 'Email'].indexOf(s.provider) >= 0 ? s.provider : 'Google') + '. Nhóm gửi bạn 300 Ngọc, quà đang chờ trong Hộp thư.',
+      giftLater: () => { set({ popup: null }); this.say('Quà vẫn nằm trong Hộp thư'); },
+      giftOpen: () => { set({ popup: null }); this.say('→ Mở Hộp thư, chọn sẵn thư Quà liên kết'); },
+      hasToast: !!s.toast, toast: s.toast,
+
+      // thanh giả lập
+      ctlScreens: SCREENS.map(([id, label]) => ({ label, style: chip(sc === id), pick: () => goScreen(id) })),
+      ctlSegs: SEGS.map(([label, key, opts]) => ({ label, opts: opts.map(([v, l]) => ({ label: l, on: s[key] === v, style: segOpt(s[key] === v), pick: () => set({ [key]: v }) })) })),
+      ctlIncidents: INC.map(([id, label]) => ({ label, pick: () => incident(id) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

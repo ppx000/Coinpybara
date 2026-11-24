@@ -1,0 +1,59 @@
+using System;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Coinpybara.Shop
+{
+    /// <summary>
+    /// Màn "NHẬN ĐƯỢC!" sau khi mua: tia sáng xoay chậm sau vật phẩm, quầng sáng, pháo giấy, nhãn
+    /// "ĐỘ HIẾM · LOẠI", tên. TRANG BỊ NGAY → đặt thành Đang dùng; ĐỂ SAU → giữ Đã có. Cả hai quay về tab trước.
+    /// </summary>
+    public class ShopReceivedPopup : MonoBehaviour
+    {
+        public GameObject root;
+        public RectTransform rays;
+        [Tooltip("Do/giay, am = quay theo chieu kim dong ho")]
+        public float raysSpeed = -12f;
+        public Image picture;
+        public Image tagImage;
+        public Sprite[] tagByRarity = new Sprite[4];
+        public TextMeshProUGUI tagText;
+        public TextMeshProUGUI nameText;
+        public Button laterButton;
+        public Button equipButton;
+
+        private Action onEquip, onLater;
+
+        private void Awake()
+        {
+            if (laterButton != null) laterButton.onClick.AddListener(() => Close(onLater));
+            if (equipButton != null) equipButton.onClick.AddListener(() => Close(onEquip));
+        }
+
+        private void Update()
+        {
+            if (rays != null && root != null && root.activeInHierarchy)
+                rays.Rotate(0f, 0f, raysSpeed * Time.unscaledDeltaTime);
+        }
+
+        public void Show(ShopItem item, Action equip, Action later)
+        {
+            onEquip = equip;
+            onLater = later;
+            int r = (int)item.rarity;
+            if (tagImage != null && r < tagByRarity.Length && tagByRarity[r] != null) tagImage.sprite = tagByRarity[r];
+            if (tagText != null) tagText.text = $"{ShopText.Rarity(item.rarity)} · {ShopText.Category(item.category).ToUpperInvariant()}";
+            if (picture != null) picture.sprite = item.image;
+            if (nameText != null) nameText.text = item.displayName;
+            if (root != null) root.SetActive(true);
+        }
+
+        private void Close(Action then)
+        {
+            onEquip = onLater = null;
+            if (root != null) root.SetActive(false);
+            then?.Invoke();
+        }
+    }
+}

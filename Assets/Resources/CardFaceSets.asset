@@ -1,0 +1,89 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd550460919521240be657a1bb22cece, type: 3}
+  m_Name: CardFaceSets
+  m_EditorClassIdentifier: 
+  sets:
+  - itemId: face_nguyen_ban
+    cards:
+    - cardId: ART_01
+      face: {fileID: 21300000, guid: 8f3c68b6d8ba77f4c9db34c4609ab65b, type: 3}
+    - cardId: ART_02
+      face: {fileID: 21300000, guid: 918fee0c216ba10428b21bd4b2d7f4a1, type: 3}
+    - cardId: ART_03
+      face: {fileID: 21300000, guid: 061be8d1cf93069418a2f3617c08c14b, type: 3}
+    - cardId: ART_04
+      face: {fileID: 21300000, guid: ce36c2160a190cb4c9731b22c944c77a, type: 3}
+    - cardId: ART_05
+      face: {fileID: 21300000, guid: dac83fca962bcbe4d9eac67b6f0dee2e, type: 3}
+    - cardId: OPP_01
+      face: {fileID: 21300000, guid: 19c5cc7eceeb8df40b40862543c30ba7, type: 3}
+    - cardId: OPP_02
+      face: {fileID: 21300000, guid: 4024c6f5f2d40f24d8e971bb49b34160, type: 3}
+    - cardId: OPP_03
+      face: {fileID: 21300000, guid: 9c0c77108d3334d4b95c3582f6f2bd69, type: 3}
+    - cardId: OPP_04
+      face: {fileID: 21300000, guid: 2fa1c215cdd762942b6fe65debc8f0b3, type: 3}
+    - cardId: OPP_05
+      face: {fileID: 21300000, guid: 54a1a662b0e421449b2c1d4991920c47, type: 3}
+    - cardId: OPP_06
+      face: {fileID: 21300000, guid: 67c2cf46f9d6ffd40a05da89055be7eb, type: 3}
+    - cardId: OPP_07
+      face: {fileID: 21300000, guid: f8856121ebe71a84abc8e7cc11a0ac6d, type: 3}
+    - cardId: OPP_08
+      face: {fileID: 21300000, guid: 58a5393e4c726084ebde12c650ea82a7, type: 3}
+    - cardId: OPP_09
+      face: {fileID: 21300000, guid: cf6a63736cfc0eb4ca9605db7040e518, type: 3}
+    - cardId: OPP_10
+      face: {fileID: 21300000, guid: b7f82d9e06cbb6c4380e2dcc19b2b00f, type: 3}
+    - cardId: OPP_11
+      face: {fileID: 21300000, guid: 89166ca2a934ee543b844ba07b0699a3, type: 3}
+    - cardId: OPP_12
+      face: {fileID: 21300000, guid: 0795ca536bb7b084d9998cfec18a0dc4, type: 3}
+    - cardId: MYS_01
+      face: {fileID: 21300000, guid: 85ec14d0df3e27240966f65a8d77b294, type: 3}
+    - cardId: MYS_02
+      face: {fileID: 21300000, guid: 1948a3fb82de85145bdc00376240bb2d, type: 3}
+    - cardId: MYS_03
+      face: {fileID: 21300000, guid: 47a87f6f5e13d9b4c86e85c05c06566c, type: 3}
+    - cardId: MYS_04
+      face: {fileID: 21300000, guid: 1220b67516cafca45802dbd5fb1e6d67, type: 3}
+    - cardId: MYS_05
+      face: {fileID: 21300000, guid: 7333406b8858e234e8e05fc0c039824f, type: 3}
+    - cardId: MYS_06
+      face: {fileID: 21300000, guid: 8ef0437116d01a54aaed8171ad83d436, type: 3}
+    - cardId: MYS_07
+      face: {fileID: 21300000, guid: 42dd2a66f95251d4e99ef0d47b46a169, type: 3}
+    - cardId: MYS_08
+      face: {fileID: 21300000, guid: b69164c79fe110549be8f66dae70ebf2, type: 3}
+    - cardId: MYS_09
+      face: {fileID: 21300000, guid: 799aa38363091844aaeca725615fa77b, type: 3}
+    - cardId: MYS_10
+      face: {fileID: 21300000, guid: 4f9f3b8e0517d974286d3c7f20935ea7, type: 3}
+    - cardId: MYS_11
+      face: {fileID: 21300000, guid: a3473bd75627b454fb88efd72e65f164, type: 3}
+    - cardId: MINI_01
+      face: {fileID: 21300000, guid: c307199bb7a8f864d9cb22a528b9bad7, type: 3}
+    - cardId: MINI_02
+      face: {fileID: 21300000, guid: a903ea854cbba7f4cb79af33f7feed8a, type: 3}
+    - cardId: MINI_03
+      face: {fileID: 21300000, guid: 96fcea961f0e1af45b1d9f5a3a4d3b7e, type: 3}
+    - cardId: MINI_04
+      face: {fileID: 21300000, guid: 4543202d03063d342a084d2c455877ec, type: 3}
+    - cardId: MINI_05
+      face: {fileID: 21300000, guid: aec692e099745194fad66d997d5e641b, type: 3}
+    - cardId: MINI_06
+      face: {fileID: 21300000, guid: e3f87ded6a44e97499c79fe74229af4e, type: 3}
+    - cardId: MINI_07
+      face: {fileID: 21300000, guid: b9bff93b4112a1741ac6fb868ea7ea76, type: 3}
+  - itemId: face_capy_quyt
+    cards: []

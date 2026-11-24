@@ -70,6 +70,12 @@ namespace Coinpybara.UI
         /// <summary>Loại khối — để ThrowSync báo đúng bên chờ (xúc xắc / đồng xu).</summary>
         protected abstract ThrowSync.Kind Kind { get; }
 
+        /// <summary>Ngay trước mỗi lần ném (khối đã có trong <see cref="model"/>): đổi vẻ ngoài theo người tung.</summary>
+        protected virtual void BeforeThrow(PlayerController player) { }
+
+        /// <summary>Khối vừa nằm phẳng, mặt trên là <paramref name="value"/> (cùng khung báo ThrowSync.Settled).</summary>
+        protected virtual void OnSettled(PlayerController player, int value) { }
+
         // ---------- Trạng thái ----------
 
         private struct Throw
@@ -132,6 +138,7 @@ namespace Coinpybara.UI
             try
             {
                 if (!EnsureVisual()) yield break;
+                BeforeThrow(th.player);
                 MeasureField();
                 PrepareSettings(Physics);   // bộ số phải mang cỡ thật của khối (mặt ngửa, độ cao lúc nằm)
                 EnsureLibrary();
@@ -154,6 +161,7 @@ namespace Coinpybara.UI
                 // Nằm phẳng rồi: báo cho bên tung lộ kết quả ngay.
                 ThrowSync.Settled(Kind);
                 signaled = true;
+                OnSettled(th.player, th.value);
 
                 // Nằm yên cho người chơi đọc; có cục khác đang chờ thì thu về sớm hơn.
                 float settledAt = Time.time;

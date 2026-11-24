@@ -1,0 +1,313 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 454f13e4ddb989742a61de9bd24fcff3, type: 3}
+  m_Name: AchievementCatalog
+  m_EditorClassIdentifier: 
+  areas:
+  - id: collect
+    name: "S\u01B0u T\u1EA7m"
+    subtitle: "Gom \u0111\u1EE7 nh\xE2n v\u1EADt, x\xFAc x\u1EAFc v\xE0 b\u1ED9 th\u1EBB"
+    light: {r: 0.76862746, g: 0.9607843, b: 0.8745098, a: 1}
+    main: {r: 0.30980393, g: 0.78431374, b: 0.5882353, a: 1}
+    dark: {r: 0.18431373, g: 0.6117647, b: 0.42352942, a: 1}
+    ink: {r: 0.11764706, g: 0.41960785, b: 0.2901961, a: 1}
+    emblem: {fileID: 21300000, guid: b8d20d8f71fdc8544a93a3d12c82a73b, type: 3}
+    lockLabel: 
+    achievements:
+    - id: c_chars
+      icon: {fileID: 21300000, guid: e6e8a04aa5d26234aaa61572f61b788d, type: 3}
+      name: "B\u1EA1n C\u1EE7a M\u1ECDi Nh\xE0"
+      description: "S\u1EDF h\u1EEFu {t} nh\xE2n v\u1EADt"
+      counter: 1
+      targets: 030000000500000006000000
+      rewards: 0a0000001400000028000000
+      secret: 0
+      lockLabel: 
+    - id: c_dice
+      icon: {fileID: 21300000, guid: a5771704b8d06654c872b7382081b2c7, type: 3}
+      name: "Tay X\xFAc X\u1EAFc"
+      description: "S\u1EDF h\u1EEFu {t} m\u1EABu x\xFAc x\u1EAFc"
+      counter: 2
+      targets: 030000000500000006000000
+      rewards: 0a0000001400000028000000
+      secret: 0
+      lockLabel: 
+    - id: c_backs
+      icon: {fileID: 21300000, guid: ac41285122853784e922c26737db786c, type: 3}
+      name: "M\u1EB7t Sau C\u0169ng \u0110\u1EB9p"
+      description: "S\u1EDF h\u1EEFu {t} b\u1ED9 l\u01B0ng th\u1EBB"
+      counter: 3
+      targets: 0200000003000000
+      rewards: 0a0000001e000000
+      secret: 0
+      lockLabel: 
+    - id: c_faces
+      icon: {fileID: 21300000, guid: 70a801b8c3943014dbc809f7e0b5a2c9, type: 3}
+      name: "B\u1ED9 B\xE0i C\u1EE7a Ri\xEAng T\xF4i"
+      description: "S\u1EDF h\u1EEFu m\u1ED9t b\u1ED9 m\u1EB7t th\u1EBB ngo\xE0i
+        b\u1ED9 g\u1ED1c"
+      counter: 4
+      targets: 01000000
+      rewards: 1e000000
+      secret: 0
+      lockLabel: 
+    - id: c_items
+      icon: {fileID: 21300000, guid: 5dd680e4b5c964e479d5ddb2c5b04067, type: 3}
+      name: "Kho \u0110\u1ED3 \u0110\u1EA7y \u1EAEp"
+      description: "S\u1EDF h\u1EEFu t\u1ED5ng c\u1ED9ng {t} v\u1EADt ph\u1EA9m"
+      counter: 5
+      targets: 0a0000000f00000011000000
+      rewards: 0a0000001400000028000000
+      secret: 0
+      lockLabel: 
+    - id: c_fullset
+      icon: {fileID: 21300000, guid: 0947140e188f0b341851074b9bbc561f, type: 3}
+      name: "Di\u1EC7n T\u1EEB \u0110\u1EA7u T\u1EDBi Ch\xE2n"
+      description: "C\xF9ng l\xFAc d\xF9ng nh\xE2n v\u1EADt, x\xFAc x\u1EAFc, l\u01B0ng
+        v\xE0 m\u1EB7t th\u1EBB kh\xF4ng m\u1EB7c \u0111\u1ECBnh"
+      counter: 6
+      targets: 01000000
+      rewards: 1e000000
+      secret: 0
+      lockLabel: 
+    - id: c_bee
+      icon: {fileID: 21300000, guid: 34a4418ef193cb1428e1b7f6005bd33f, type: 3}
+      name: "Ong V\xE0ng Gh\xE9 Th\u0103m"
+      description: "S\u1EDF h\u1EEFu Bumblebara"
+      counter: 7
+      targets: 01000000
+      rewards: 32000000
+      secret: 0
+      lockLabel: 
+    - id: c_legend
+      icon: {fileID: 21300000, guid: 5f1a1b580edd67247803a6604691a706, type: 3}
+      name: "Kho B\xE1u Huy\u1EC1n Tho\u1EA1i"
+      description: "S\u1EDF h\u1EEFu {t} v\u1EADt ph\u1EA9m Huy\u1EC1n Tho\u1EA1i"
+      counter: 8
+      targets: 0100000003000000
+      rewards: 1400000032000000
+      secret: 0
+      lockLabel: 
+    - id: c_tree
+      icon: {fileID: 21300000, guid: 8f8240809794cd043bc4139a4d6e3af6, type: 3}
+      name: "Ng\u01B0\u1EDDi Rung C\xE2y"
+      description: "Rung C\xE2y {t} l\u1EA7n"
+      counter: 9
+      targets: 0a0000003200000064000000
+      rewards: 0a0000001400000028000000
+      secret: 0
+      lockLabel: 
+  - id: journey
+    name: "D\u1EA5u Ch\xE2n"
+    subtitle: "Nh\u1EEFng ch\u1EB7ng \u0111\u01B0\u1EDDng b\u1EA1n \u0111\xE3 \u0111i
+      qua"
+    light: {r: 1, g: 0.8901961, b: 0.41568628, a: 1}
+    main: {r: 1, g: 0.62352943, b: 0.18039216, a: 1}
+    dark: {r: 0.7607843, g: 0.36862746, b: 0, a: 1}
+    ink: {r: 0.6392157, g: 0.30588236, b: 0, a: 1}
+    emblem: {fileID: 21300000, guid: 06a7a45be2b45404682f313331e608f5, type: 3}
+    lockLabel: 
+    achievements:
+    - id: j_grad
+      icon: {fileID: 21300000, guid: 70a801b8c3943014dbc809f7e0b5a2c9, type: 3}
+      name: "Capy T\u1ED1t Nghi\u1EC7p"
+      description: "Ho\xE0n th\xE0nh 10 m\xE0n H\u01B0\u1EDBng d\u1EABn"
+      counter: 10
+      targets: 0a000000
+      rewards: 1e000000
+      secret: 0
+      lockLabel: 
+    - id: j_games
+      icon: {fileID: 21300000, guid: 96d8266dacc420e42b148ea116a4c7d4, type: 3}
+      name: "Capy Ch\u0103m Ch\u1EC9"
+      description: "Ch\u01A1i {t} v\xE1n"
+      counter: 11
+      targets: 0a00000032000000c8000000
+      rewards: 0a0000001400000028000000
+      secret: 0
+      lockLabel: 
+    - id: j_bids
+      icon: {fileID: 21300000, guid: e66f458358004e847b3370639b1b7ca5, type: 3}
+      name: "Vua \u0110\u1EA5u Gi\xE1"
+      description: "Th\u1EAFng {t} l\u01B0\u1EE3t \u0111\u1EA5u gi\xE1"
+      counter: 12
+      targets: 1400000064000000f4010000
+      rewards: 0a0000001400000028000000
+      secret: 0
+      lockLabel: 
+    - id: j_relics
+      icon: {fileID: 21300000, guid: dbd43223c46013241aeef2c9c133ea29, type: 3}
+      name: "Th\u1EE3 S\u0103n B\u1EA3o V\u1EADt"
+      description: "Nh\u1EADn {t} b\u1EA3o v\u1EADt"
+      counter: 13
+      targets: 32000000c8000000e8030000
+      rewards: 0a0000001400000028000000
+      secret: 0
+      lockLabel: 
+    - id: j_wins
+      icon: {fileID: 21300000, guid: 6d0b26d74c0d7024399832dbde6ea2fb, type: 3}
+      name: "Capy May M\u1EAFn"
+      description: "V\u1EC1 nh\u1EA5t {t} v\xE1n"
+      counter: 14
+      targets: 050000001900000064000000
+      rewards: 0a0000001400000028000000
+      secret: 0
+      lockLabel: 
+    - id: j_rich
+      icon: {fileID: 21300000, guid: 8c226b48dc969dd4a84910bc5d1d6043, type: 3}
+      name: "T\xFAi Xu C\u0103ng Ph\u1ED3ng"
+      description: "Gi\u1EEF {t} xu c\xF9ng l\xFAc trong m\u1ED9t v\xE1n"
+      counter: 15
+      targets: 1e000000
+      rewards: 1e000000
+      secret: 0
+      lockLabel: 
+    - id: j_streak
+      icon: {fileID: 21300000, guid: 1b545f0ff42ab0640b1c2b074f91d879, type: 3}
+      name: "Ng\xE0y N\xE0o C\u0169ng Gh\xE9"
+      description: "V\xE0o game {t} ng\xE0y li\xEAn ti\u1EBFp"
+      counter: 16
+      targets: 070000001e000000
+      rewards: 1400000032000000
+      secret: 0
+      lockLabel: 
+    - id: j_friends
+      icon: {fileID: 21300000, guid: b0d88c5b87c2b5240983e6c8c3f2ddfd, type: 3}
+      name: "B\u1EA1n B\xE8 Kh\u1EAFp N\u01A1i"
+      description: "K\u1EBFt b\u1EA1n v\u1EDBi {t} ng\u01B0\u1EDDi"
+      counter: 0
+      targets: 01000000050000000a000000
+      rewards: 0a0000001400000028000000
+      secret: 0
+      lockLabel: "C\u1EA7n ch\u01A1i tr\u1EF1c tuy\u1EBFn"
+    - id: j_secret
+      icon: {fileID: 21300000, guid: ba50a47926fe77a429dafe65555c1b41, type: 3}
+      name: "Ra T\xF9 L\xE0m Vua"
+      description: "V\u1EC1 nh\u1EA5t m\u1ED9t v\xE1n m\xE0 b\u1EA1n t\u1EEBng ph\u1EA3i
+        \u0111i t\xF9"
+      counter: 17
+      targets: 01000000
+      rewards: 32000000
+      secret: 1
+      lockLabel: 
+  - id: glory
+    name: Vinh Quang
+    subtitle: "D\u1EA5u \u1EA5n c\u1EE7a b\u1EA1n tr\xEAn b\u1EA3ng X\u1EBFp h\u1EA1ng"
+    light: {r: 0.8392157, g: 0.7529412, b: 1, a: 1}
+    main: {r: 0.54901963, g: 0.35686275, b: 0.91764706, a: 1}
+    dark: {r: 0.41960785, g: 0.26666668, b: 0.7607843, a: 1}
+    ink: {r: 0.2901961, g: 0.16470589, b: 0.6039216, a: 1}
+    emblem: {fileID: 21300000, guid: bf487ac22044d354b88d58b50cf77e7e, type: 3}
+    lockLabel: "M\u1EDF c\xF9ng ch\u1EBF \u0111\u1ED9 X\u1EBFp h\u1EA1ng"
+    achievements:
+    - id: r_first
+      icon: {fileID: 21300000, guid: 243237c0abd789544b7be75666daf52e, type: 3}
+      name: "Ra Tr\u1EADn"
+      description: "Ch\u01A1i v\xE1n X\u1EBFp h\u1EA1ng \u0111\u1EA7u ti\xEAn"
+      counter: 0
+      targets: 01000000
+      rewards: 14000000
+      secret: 0
+      lockLabel: "M\u1EDF c\xF9ng X\u1EBFp h\u1EA1ng"
+    - id: r_silver
+      icon: {fileID: 21300000, guid: d62b229735a660e4b91f3dbbc9a54284, type: 3}
+      name: "L\xEAn B\u1EA1c"
+      description: "L\u1EA7n \u0111\u1EA7u \u0111\u1EA1t h\u1EA1ng B\u1EA1c"
+      counter: 0
+      targets: 01000000
+      rewards: 14000000
+      secret: 0
+      lockLabel: "M\u1EDF c\xF9ng X\u1EBFp h\u1EA1ng"
+    - id: r_gold
+      icon: {fileID: 21300000, guid: d62b229735a660e4b91f3dbbc9a54284, type: 3}
+      name: "\xC1nh V\xE0ng"
+      description: "L\u1EA7n \u0111\u1EA7u \u0111\u1EA1t h\u1EA1ng V\xE0ng"
+      counter: 0
+      targets: 01000000
+      rewards: 1e000000
+      secret: 0
+      lockLabel: "M\u1EDF c\xF9ng X\u1EBFp h\u1EA1ng"
+    - id: r_plat
+      icon: {fileID: 21300000, guid: d62b229735a660e4b91f3dbbc9a54284, type: 3}
+      name: "B\u1EA1ch Kim L\u1EA5p L\xE1nh"
+      description: "L\u1EA7n \u0111\u1EA7u \u0111\u1EA1t h\u1EA1ng B\u1EA1ch Kim"
+      counter: 0
+      targets: 01000000
+      rewards: 28000000
+      secret: 0
+      lockLabel: "M\u1EDF c\xF9ng X\u1EBFp h\u1EA1ng"
+    - id: r_dia
+      icon: {fileID: 21300000, guid: dbd43223c46013241aeef2c9c133ea29, type: 3}
+      name: "Kim C\u01B0\u01A1ng B\u1EA5t Ho\u1EA1i"
+      description: "L\u1EA7n \u0111\u1EA7u \u0111\u1EA1t h\u1EA1ng Kim C\u01B0\u01A1ng"
+      counter: 0
+      targets: 01000000
+      rewards: 32000000
+      secret: 0
+      lockLabel: "M\u1EDF c\xF9ng X\u1EBFp h\u1EA1ng"
+    - id: r_master
+      icon: {fileID: 21300000, guid: 5f1a1b580edd67247803a6604691a706, type: 3}
+      name: "\u0110\u1EC9nh Cao Capy"
+      description: "L\u1EA7n \u0111\u1EA7u \u0111\u1EA1t h\u1EA1ng Cao Th\u1EE7"
+      counter: 0
+      targets: 01000000
+      rewards: 64000000
+      secret: 0
+      lockLabel: "M\u1EDF c\xF9ng X\u1EBFp h\u1EA1ng"
+    - id: r_keep
+      icon: {fileID: 21300000, guid: 69f333aa6985a4e48bc8dc09dd07e535, type: 3}
+      name: "Gi\u1EEF V\u1EEFng Phong \u0110\u1ED9"
+      description: "K\u1EBFt th\xFAc {t} m\xF9a li\xEAn ti\u1EBFp \u1EDF h\u1EA1ng
+        V\xE0ng tr\u1EDF l\xEAn"
+      counter: 0
+      targets: 03000000
+      rewards: 32000000
+      secret: 0
+      lockLabel: "M\u1EDF c\xF9ng X\u1EBFp h\u1EA1ng"
+    - id: r_seasons
+      icon: {fileID: 21300000, guid: 038e24a9d66eae0478b29d59ba4fd0a1, type: 3}
+      name: "B\u1EC1n B\u1EC9 Nh\u01B0 Capy"
+      description: "Tham gia {t} m\xF9a X\u1EBFp h\u1EA1ng"
+      counter: 0
+      targets: 030000000a000000
+      rewards: 1400000032000000
+      secret: 0
+      lockLabel: "M\u1EDF c\xF9ng X\u1EBFp h\u1EA1ng"
+    - id: r_top
+      icon: {fileID: 21300000, guid: 6d0b26d74c0d7024399832dbde6ea2fb, type: 3}
+      name: "B\u1EA5t B\u1EA1i Ba V\xE1n"
+      description: "V\u1EC1 nh\u1EA5t {t} v\xE1n X\u1EBFp h\u1EA1ng li\xEAn ti\u1EBFp"
+      counter: 0
+      targets: 03000000
+      rewards: 32000000
+      secret: 0
+      lockLabel: "M\u1EDF c\xF9ng X\u1EBFp h\u1EA1ng"
+  ranks:
+  - name: "\u0110\u1ED3ng"
+    full: {fileID: 21300000, guid: 6272c870a1e59b249b35577fa83b92e4, type: 3}
+    ghost: {fileID: 21300000, guid: 890025ce0bda4d04a862c8d0cc1afce9, type: 3}
+  - name: "B\u1EA1c"
+    full: {fileID: 21300000, guid: f408bb699b5ddb14f8630b7cd7d55ebf, type: 3}
+    ghost: {fileID: 21300000, guid: 04055e1e96e64bc43b6c1db34747c1ee, type: 3}
+  - name: "V\xE0ng"
+    full: {fileID: 21300000, guid: 73b1b21986cae8147994edb636794b39, type: 3}
+    ghost: {fileID: 21300000, guid: 48be537c1a6f9624abb8be63056e0709, type: 3}
+  - name: "B\u1EA1ch Kim"
+    full: {fileID: 21300000, guid: 9d3b28888acf0a345847f55f4476aed3, type: 3}
+    ghost: {fileID: 21300000, guid: 9bf2d08750baad545b43e95468b37a80, type: 3}
+  - name: "Kim C\u01B0\u01A1ng"
+    full: {fileID: 21300000, guid: bb83378569da4fc4498a02cfed056d95, type: 3}
+    ghost: {fileID: 21300000, guid: 23daf9e2f1c4fa24db22b2f0e59c3d8a, type: 3}
+  - name: "Cao Th\u1EE7"
+    full: {fileID: 21300000, guid: 0909347487688d5499cdccfdb43e8bbe, type: 3}
+    ghost: {fileID: 21300000, guid: 5fba4dbaae1ec3c4487de62f770496f5, type: 3}
+  secretIcon: {fileID: 21300000, guid: ba50a47926fe77a429dafe65555c1b41, type: 3}

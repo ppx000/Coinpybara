@@ -533,6 +533,7 @@ namespace Coinpybara.Tutorial
             Debug.Log($"<color=#FFB347>[Tutorial] MAN {level.levelIndex}: {(won ? "THANG" : "THUA")}</color>");
             if (overlay != null) overlay.HideCoach();
             yield return new WaitForSeconds(resultDelay);
+            Coinpybara.Audio.AudioService.StopMusic(Coinpybara.Audio.MatchAudio.GameMusicFadeOut);   // bảng kết quả màn
             if (overlay == null) yield break;
 
             string subtitle = $"Màn {level.levelIndex} · {level.title}";

@@ -14,4 +14,16 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Gameplay.unity
     guid: 99c9720ab356a0642a771bea13969a05
+  - enabled: 1
+    path: Assets/Scenes/Shop.unity
+    guid: 9612f67890bad94469546fd395b615d5
+  - enabled: 1
+    path: Assets/Scenes/Characters.unity
+    guid: d79915081a19e9442bd0acddf56476e4
+  - enabled: 1
+    path: Assets/Scenes/Inventory.unity
+    guid: 0452daecae55c5a498f2a8166f5fe7b0
+  - enabled: 1
+    path: Assets/Scenes/Achievements.unity
+    guid: 999b595fcfbee494aab693847201ca67
   m_configObjects: {}

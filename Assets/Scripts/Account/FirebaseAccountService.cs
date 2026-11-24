@@ -1,0 +1,525 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Firebase;
+using Firebase.Extensions;
+using UnityEngine;
+using Coinpybara.Mail;
+using Coinpybara.Tutorial;
+using FB = Firebase.Auth;
+
+namespace Coinpybara.Account
+{
+    /// <summary>
+    /// Tài khoản thật qua Firebase Authentication (đợt 1: khách ẩn danh + Email/mật khẩu). Project Firebase
+    /// coinpybara-a7d66, cấu hình ở Assets/google-services.json (Editor dùng StreamingAssets/google-services-desktop.json).
+    ///
+    /// Firebase xác minh email và đặt lại mật khẩu bằng LINK trong thư (không phải mã 6 số): đăng ký xong gửi thư,
+    /// người chơi bấm link rồi về game bấm TÔI ĐÃ XÁC MINH (<see cref="CheckEmailVerified"/>).
+    ///
+    /// Vẫn là bản giả (cần máy chủ / cơ sở dữ liệu, để đợt sau): kiểm tên trùng (luôn "còn trống"), Hộp thư + quà
+    /// (<see cref="LocalMailService"/> trên máy), đẩy máy cũ ra, bảo trì / bắt buộc cập nhật (đọc <see cref="FakeAuthConfig"/>.server),
+    /// dữ liệu chơi (PlayerProfile vẫn trên máy). Google / Facebook / Apple: trả NotSupported (đợt 2).
+    /// </summary>
+    public class FirebaseAccountService : IAccountService
+    {
+        private const string KName = "coinpybara.account.name";
+        /// <summary>Khách đã gắn email nhưng chưa xác minh — xác minh xong mới gửi quà liên kết.</summary>
+        public const string KPendingLinkGift = "coinpybara.link.pendingGift";
+        private const int MaxTries = 5;
+        private const int LockSeconds = 300;
+
+        private readonly LocalMailService mail;
+        private Task<bool> init;
+        private FB.FirebaseAuth auth;
+        private int loginFails;
+
+        public FirebaseAccountService(LocalMailService mail) => this.mail = mail;
+
+        public event Action NameChanged;
+        public event Action LinksChanged;
+        public event Action<AuthStatus> SessionLost;
+
+        // ============================================================
+        //  THUỘC TÍNH (đọc từ người dùng Firebase đang đăng nhập; trước khi khởi tạo xong thì như chưa có phiên)
+        // ============================================================
+
+        private FB.FirebaseUser User => auth?.CurrentUser;
+
+        public bool HasSession => User != null;
+        /// <summary>Khách = chưa có cách đăng nhập nào đã xác minh (email gắn mà chưa bấm link vẫn tính là khách).</summary>
+        public bool IsGuest => User != null && Links.Count == 0;
+        public bool NeedsProfile => User != null && string.IsNullOrEmpty(User.DisplayName);
+        public bool IsLinked => User != null && Links.Count > 0;
+
+        public string DisplayName
+        {
+            get
+            {
+                var u = User;
+                if (u != null && !string.IsNullOrEmpty(u.DisplayName)) return u.DisplayName;
+                return PlayerPrefs.GetString(KName, LocalAccountService.DefaultName);
+            }
+        }
+
+        /// <summary>ID hiển thị 1234-5678, suy ra cố định từ UID Firebase.</summary>
+        public string PlayerId
+        {
+            get
+            {
+                var u = User;
+                if (u == null) return "0000-0000";
+                uint h = 2166136261;
+                foreach (char c in u.UserId) h = (h ^ c) * 16777619;
+                uint n = h % 100000000u;
+                return (n / 10000).ToString("0000") + "-" + (n % 10000).ToString("0000");
+            }
+        }
+
+        public IReadOnlyList<LinkedLogin> Links
+        {
+            get
+            {
+                var list = new List<LinkedLogin>();
+                var u = User;
+                if (u == null || u.IsAnonymous) return list;
+                foreach (var info in u.ProviderData)
+                {
+                    switch (info.ProviderId)
+                    {
+                        case "password":
+                            // Email chưa xác minh (có thể gõ sai) không tính là đã liên kết.
+                            if (u.IsEmailVerified) list.Add(new LinkedLogin { provider = AuthProvider.Email, label = AuthText.Mask(info.Email) });
+                            break;
+                        case "google.com": list.Add(new LinkedLogin { provider = AuthProvider.Google, label = AuthText.Mask(info.Email) }); break;
+                        case "facebook.com": list.Add(new LinkedLogin { provider = AuthProvider.Facebook, label = info.DisplayName }); break;
+                        case "apple.com": list.Add(new LinkedLogin { provider = AuthProvider.Apple, label = "email ẩn" }); break;
+                    }
+                }
+                return list;
+            }
+        }
+
+        /// <summary>
+        /// Tài khoản Email vừa đăng ký, chưa bấm link xác minh (chỉ có "password", chưa đặt tên). Khách đã chơi rồi gắn email
+        /// (đã có tên) thì không chặn ở màn Xác minh — quà liên kết chờ tới khi xác minh.
+        /// </summary>
+        private static bool Unverified(FB.FirebaseUser u)
+        {
+            if (u == null || u.IsAnonymous || u.IsEmailVerified || !string.IsNullOrEmpty(u.DisplayName)) return false;
+            foreach (var info in u.ProviderData) if (info.ProviderId != "password") return false;
+            return true;
+        }
+
+        /// <summary>Có cách đăng nhập Email/mật khẩu nhưng email chưa xác minh.</summary>
+        private static bool HasUnverifiedEmail(FB.FirebaseUser u)
+        {
+            if (u == null || u.IsEmailVerified) return false;
+            foreach (var info in u.ProviderData) if (info.ProviderId == "password") return true;
+            return false;
+        }
+
+        private static FakeAuthConfig Cfg => FakeAuthConfigLink.Config;
+
+        // ============================================================
+        //  TÊN
+        // ============================================================
+
+        /// <summary>Chưa có cơ sở dữ liệu tên → luôn "còn trống" (đợt sau dùng Firestore).</summary>
+        public void CheckName(string name, Action<bool> done) => done?.Invoke(false);
+
+        public void Rename(string name)
+        {
+            PlayerPrefs.SetString(KName, name);
+            PlayerPrefs.Save();
+            var u = User;
+            if (u != null)
+                u.UpdateUserProfileAsync(new FB.UserProfile { DisplayName = name }).ContinueWithOnMainThread(t =>
+                {
+                    if (t.IsFaulted) Debug.LogError($"[Firebase] Đổi tên lỗi: {t.Exception?.GetBaseException().Message}");
+                });
+            NameChanged?.Invoke();
+        }
+
+        // ============================================================
+        //  PHIÊN
+        // ============================================================
+
+        public void ResumeSession(Action<AuthResult> done)
+        {
+            Run(done, true, () =>
+            {
+                var u = User;
+                if (u == null) return Task.FromResult(AuthResult.Of(AuthStatus.NoSession));
+                // Hỏi lại máy chủ: tài khoản còn không, có bị vô hiệu hoá không, đã xác minh email chưa.
+                return u.ReloadAsync().ContinueWithOnMainThread(t =>
+                {
+                    if (t.IsFaulted)
+                    {
+                        var fe = t.Exception?.GetBaseException() as FirebaseException;
+                        var code = fe != null ? (FB.AuthError)fe.ErrorCode : FB.AuthError.None;
+                        Debug.LogWarning($"[Firebase] ResumeSession: hỏi lại tài khoản lỗi {code} — {t.Exception?.GetBaseException().Message}");
+                        var r = Map(t.Exception);
+                        if (r.status == AuthStatus.Offline || r.status == AuthStatus.Banned) { if (r.status == AuthStatus.Banned) auth.SignOut(); return r; }
+                        // Chỉ kết thúc phiên khi chắc chắn tài khoản không còn dùng được: đã bị xoá, hoặc phiên bị thu hồi
+                        // (đổi mật khẩu) với tài khoản không phải khách. Vé khách không bao giờ tự hết hạn (mục 7).
+                        bool gone = code == FB.AuthError.UserNotFound
+                                    || (!u.IsAnonymous && (code == FB.AuthError.UserTokenExpired || code == FB.AuthError.InvalidUserToken));
+                        if (gone)
+                        {
+                            auth.SignOut();
+                            return AuthResult.Of(AuthStatus.SessionExpired);
+                        }
+                        // Lỗi khác: giữ phiên đã lưu, vào game như bình thường.
+                        var cached = User;
+                        if (cached == null) return AuthResult.Of(AuthStatus.NoSession);
+                        return new AuthResult { status = AuthStatus.Ok, needsProfile = string.IsNullOrEmpty(cached.DisplayName) };
+                    }
+                    var user = User;
+                    if (user == null) return AuthResult.Of(AuthStatus.NoSession);
+                    if (Unverified(user)) return new AuthResult { status = AuthStatus.EmailUnverified, email = user.Email };
+                    CacheName(user);
+                    GrantPendingLinkGift(user);
+                    return new AuthResult { status = AuthStatus.Ok, needsProfile = string.IsNullOrEmpty(user.DisplayName) };
+                });
+            });
+        }
+
+        public void SignIn(AuthProvider p, Action<AuthResult> done)
+        {
+            if (p != AuthProvider.Guest)
+            {
+                // Google / Facebook / Apple: đợt 2 (cần plugin đăng nhập + SHA-1 + app Facebook).
+                done?.Invoke(AuthResult.Of(AuthStatus.NotSupported));
+                return;
+            }
+            Run(done, true, () => auth.SignInAnonymouslyAsync().ContinueWithOnMainThread(t =>
+            {
+                if (t.IsFaulted) return Map(t.Exception);
+                LinksChanged?.Invoke();
+                return new AuthResult { status = AuthStatus.Ok, needsProfile = true };
+            }));
+        }
+
+        public void SignInEmail(string email, string password, Action<AuthResult> done)
+        {
+            Run(done, true, () => auth.SignInWithEmailAndPasswordAsync(email.Trim(), password).ContinueWithOnMainThread(t =>
+            {
+                if (t.IsFaulted)
+                {
+                    var r = Map(t.Exception);
+                    // Firebase bật chống dò email (Editor): sai email hoặc sai mật khẩu đều trả
+                    // AuthError.Failure + "An internal error has occurred" thay vì WrongPassword.
+                    if (r.status == AuthStatus.Failed)
+                    {
+                        var fe = t.Exception?.GetBaseException() as FirebaseException;
+                        if (fe != null && (FB.AuthError)fe.ErrorCode == FB.AuthError.Failure)
+                            r = AuthResult.Of(AuthStatus.WrongCredentials);
+                    }
+                    if (r.status != AuthStatus.WrongCredentials) return r;
+                    // Firebase không nói còn mấy lần — đếm trên máy để hiện "còn N lần thử" và khoá 5 phút như thiết kế.
+                    loginFails++;
+                    if (loginFails >= MaxTries)
+                    {
+                        loginFails = 0;
+                        return new AuthResult { status = AuthStatus.TooManyAttempts, lockSeconds = LockSeconds };
+                    }
+                    r.triesLeft = MaxTries - loginFails;
+                    return r;
+                }
+                loginFails = 0;
+                var user = t.Result.User;
+                if (Unverified(user))
+                {
+                    user.SendEmailVerificationAsync();   // gửi lại thư, người chơi sang màn Xác minh
+                    return new AuthResult { status = AuthStatus.EmailUnverified, email = user.Email };
+                }
+                CacheName(user);
+                LinksChanged?.Invoke();
+                return new AuthResult { status = AuthStatus.Ok, needsProfile = string.IsNullOrEmpty(user.DisplayName) };
+            }));
+        }
+
+        public void RegisterEmail(string email, string password, Action<AuthResult> done)
+        {
+            Run(done, false, () => auth.CreateUserWithEmailAndPasswordAsync(email.Trim(), password).ContinueWithOnMainThread(t =>
+            {
+                if (t.IsFaulted) return Map(t.Exception);
+                t.Result.User.SendEmailVerificationAsync();
+                return AuthResult.Of(AuthStatus.Ok);
+            }));
+        }
+
+        public void CheckEmailVerified(Action<AuthResult> done)
+        {
+            Run(done, false, () =>
+            {
+                var u = User;
+                if (u == null) return Task.FromResult(AuthResult.Of(AuthStatus.SessionExpired));
+                return u.ReloadAsync().ContinueWithOnMainThread(t =>
+                {
+                    if (t.IsFaulted) return Map(t.Exception);
+                    var user = User;
+                    if (user == null || !user.IsEmailVerified) return new AuthResult { status = AuthStatus.EmailUnverified, email = user?.Email };
+                    GrantPendingLinkGift(user);
+                    LinksChanged?.Invoke();
+                    return new AuthResult { status = AuthStatus.Ok, needsProfile = string.IsNullOrEmpty(user.DisplayName) };
+                });
+            });
+        }
+
+        public void ResendVerification(Action<AuthResult> done)
+        {
+            Run(done, false, () =>
+            {
+                var u = User;
+                if (u == null) return Task.FromResult(AuthResult.Of(AuthStatus.SessionExpired));
+                return u.SendEmailVerificationAsync().ContinueWithOnMainThread(t => t.IsFaulted ? Map(t.Exception) : AuthResult.Of(AuthStatus.Ok));
+            });
+        }
+
+        public void RequestPasswordReset(string email, Action<AuthResult> done)
+        {
+            Run(done, false, () => auth.SendPasswordResetEmailAsync(email.Trim()).ContinueWithOnMainThread(t =>
+            {
+                if (!t.IsFaulted) return AuthResult.Of(AuthStatus.Ok);
+                var r = Map(t.Exception);
+                // Không lộ email có tài khoản hay không (mục 5.5): "không có người dùng" vẫn báo Ok.
+                return r.status == AuthStatus.WrongCredentials ? AuthResult.Of(AuthStatus.Ok) : r;
+            }));
+        }
+
+        public void CreateProfile(string name, Action<AuthResult> done)
+        {
+            Run(done, false, () =>
+            {
+                var u = User;
+                if (u == null) return Task.FromResult(AuthResult.Of(AuthStatus.SessionExpired));
+                return u.UpdateUserProfileAsync(new FB.UserProfile { DisplayName = name.Trim() }).ContinueWithOnMainThread(t =>
+                {
+                    if (t.IsFaulted) return Map(t.Exception);
+                    // Tài khoản mới bắt đầu từ đầu: dữ liệu chơi trên máy (của lần chơi / tài khoản trước) xoá đi.
+                    // Chưa có lưu đám mây nên chưa tách được theo tài khoản (đợt sau: Firestore).
+                    PlayerProfile.ResetAll();
+                    PlayerPrefs.SetString(KName, name.Trim());
+                    PlayerPrefs.Save();
+                    NameChanged?.Invoke();
+                    // Tạo tài khoản bằng cách thật ngay từ đầu cũng được quà (Hộp thư giả trên máy). Khách thì chưa.
+                    if (!u.IsAnonymous) mail.AddGift(MailKinds.WelcomeGift, AuthProvider.Email);
+                    return AuthResult.Of(AuthStatus.Ok);
+                });
+            });
+        }
+
+        public void Link(AuthProvider p, Action<AuthResult> done) => done?.Invoke(AuthResult.Of(AuthStatus.NotSupported));
+
+        public void LinkEmail(string email, string password, Action<AuthResult> done)
+        {
+            Run(done, false, () =>
+            {
+                var u = User;
+                if (u == null) return Task.FromResult(AuthResult.Of(AuthStatus.SessionExpired));
+                bool wasGuest = IsGuest;
+                // Đã gắn một email mà chưa xác minh (vd. gõ sai, không nhận được thư) → gỡ ra trước, rồi gắn email mới.
+                Task prep = HasUnverifiedEmail(u) ? (Task)u.UnlinkAsync("password") : Task.CompletedTask;
+                return prep.ContinueWithOnMainThread(p =>
+                {
+                    if (p.IsFaulted) return Task.FromResult(Map(p.Exception));
+                    var user = User;
+                    if (user == null) return Task.FromResult(AuthResult.Of(AuthStatus.SessionExpired));
+                    var cred = FB.EmailAuthProvider.GetCredential(email.Trim(), password);
+                    return user.LinkWithCredentialAsync(cred).ContinueWithOnMainThread(t =>
+                    {
+                        if (t.IsFaulted) return Task.FromResult(Map(t.Exception));
+                        var linked = t.Result.User;
+                        linked.SendEmailVerificationAsync();
+                        // Khách liên kết LẦN ĐẦU → quà, nhưng chỉ gửi khi email đã xác minh (GrantPendingLinkGift).
+                        if (wasGuest) { PlayerPrefs.SetInt(KPendingLinkGift, 1); PlayerPrefs.Save(); }
+                        LinksChanged?.Invoke();
+                        // Đặt mật khẩu = máy chủ thu hồi vé cũ. Bắt làm mới vé ngay để vé MỚI được lưu xuống máy; không thì
+                        // lần mở game sau đọc vé cũ → UserTokenExpired → "Phiên đăng nhập đã hết hạn" (log 25/11).
+                        return linked.TokenAsync(true).ContinueWithOnMainThread(k =>
+                        {
+                            if (k.IsFaulted) Debug.LogWarning($"[Firebase] Làm mới vé sau khi gắn email lỗi: {k.Exception?.GetBaseException().Message}");
+                            return AuthResult.Of(AuthStatus.Ok);
+                        });
+                    }).Unwrap();
+                }).Unwrap();
+            });
+        }
+
+        public void SwitchToTakenAccount(Action<AuthResult> done) => done?.Invoke(AuthResult.Of(AuthStatus.NotSupported));
+
+        public void Logout()
+        {
+            auth?.SignOut();
+            loginFails = 0;
+        }
+
+        public void DeleteAccount(Action<AuthResult> done)
+        {
+            Run(done, false, () =>
+            {
+                var u = User;
+                Task task = u != null ? u.DeleteAsync() : Task.CompletedTask;
+                return task.ContinueWithOnMainThread(t =>
+                {
+                    if (t.IsFaulted) return Map(t.Exception);
+                    PlayerProfile.ResetAll();
+                    PlayerPrefs.DeleteKey(KName);
+                    PlayerPrefs.Save();
+                    mail.ClearAll();
+                    auth.SignOut();
+                    NameChanged?.Invoke();
+                    return AuthResult.Of(AuthStatus.Ok);
+                });
+            });
+        }
+
+        /// <summary>Menu Editor Coinpybara ▸ Giả lập ▸ Đăng nhập ở máy khác (Firebase chưa giới hạn một máy — đợt sau).</summary>
+        public void SimulateSessionLost(AuthStatus why)
+        {
+            auth?.SignOut();
+            SessionLost?.Invoke(why);
+        }
+
+        // ============================================================
+        //  NỘI BỘ
+        // ============================================================
+
+        /// <summary>
+        /// Khởi tạo Firebase (một lần), áp dụng giả lập mất mạng / máy chủ của FakeAuthConfig, chạy lệnh, trả kết quả trên luồng chính.
+        /// <paramref name="serverGate"/>: lệnh đăng nhập — xét bảo trì / cập nhật / khoá giả lập.
+        /// </summary>
+        private void Run(Action<AuthResult> done, bool serverGate, Func<Task<AuthResult>> work)
+        {
+            if (!Application.isPlaying) { Debug.LogError("[Firebase] Chỉ gọi được khi đang chạy game."); return; }
+            if (init == null) init = Init();
+            init.ContinueWithOnMainThread(ready =>
+            {
+                if (!ready.Result) { done?.Invoke(AuthResult.Of(AuthStatus.Failed)); return; }
+                if (Cfg != null && Cfg.offline) { done?.Invoke(AuthResult.Of(AuthStatus.Offline)); return; }
+                if (serverGate)
+                {
+                    var gate = ServerGate();
+                    if (!gate.Ok) { done?.Invoke(gate); return; }
+                }
+                Task<AuthResult> job;
+                try { job = work(); }
+                catch (Exception e) { Debug.LogException(e); done?.Invoke(AuthResult.Of(AuthStatus.Failed)); return; }
+                job.ContinueWithOnMainThread(t =>
+                {
+                    if (t.IsFaulted) { Debug.LogException(t.Exception); done?.Invoke(AuthResult.Of(AuthStatus.Failed)); return; }
+                    done?.Invoke(t.Result);
+                });
+            });
+        }
+
+        private Task<bool> Init()
+        {
+            return FirebaseApp.CheckAndFixDependenciesAsync().ContinueWithOnMainThread(t =>
+            {
+                if (t.IsFaulted || t.Result != DependencyStatus.Available)
+                {
+                    Debug.LogError($"[Firebase] Không khởi tạo được: {(t.IsFaulted ? t.Exception?.GetBaseException().Message : t.Result.ToString())}");
+                    return false;
+                }
+                auth = FB.FirebaseAuth.DefaultInstance;
+                return true;
+            }).ContinueWithOnMainThread(ok => ok.Result ? WaitForStoredUser() : Task.FromResult(false)).Unwrap();
+        }
+
+        /// <summary>
+        /// Firebase nạp người dùng đã lưu trên máy BẤT ĐỒNG BỘ (rõ nhất trong Editor): ngay sau khi lấy DefaultInstance,
+        /// CurrentUser có thể còn null dù phiên vẫn còn. Chờ lần báo StateChanged đầu tiên rồi mới đọc. Không có báo nào
+        /// trong <see cref="StoredUserWaitSeconds"/> giây thì đọc luôn (log cảnh báo) để màn Loading không treo.
+        /// </summary>
+        private Task<bool> WaitForStoredUser()
+        {
+            if (auth.CurrentUser != null) return Task.FromResult(true);
+            var tcs = new TaskCompletionSource<bool>();
+            EventHandler handler = null;
+            handler = (s, e) =>
+            {
+                auth.StateChanged -= handler;
+                tcs.TrySetResult(true);
+            };
+            auth.StateChanged += handler;
+            ServiceRunner.After(StoredUserWaitSeconds, () =>
+            {
+                if (tcs.Task.IsCompleted) return;
+                auth.StateChanged -= handler;
+                Debug.LogWarning($"[Firebase] Sau {StoredUserWaitSeconds}s chưa có báo trạng thái đăng nhập — coi như chưa có phiên.");
+                tcs.TrySetResult(true);
+            });
+            return tcs.Task;
+        }
+
+        private const float StoredUserWaitSeconds = 3f;
+
+        /// <summary>Bảo trì / bắt buộc cập nhật / bị khoá giả lập (đợt sau: Firebase Remote Config).</summary>
+        private static AuthResult ServerGate()
+        {
+            if (Cfg == null) return AuthResult.Of(AuthStatus.Ok);
+            switch (Cfg.server)
+            {
+                case FakeAuthConfig.ServerState.Maintenance: return new AuthResult { status = AuthStatus.Maintenance, until = Cfg.maintenanceUntil };
+                case FakeAuthConfig.ServerState.UpdateRequired: return AuthResult.Of(AuthStatus.UpdateRequired);
+                case FakeAuthConfig.ServerState.Banned: return new AuthResult { status = AuthStatus.Banned, until = Cfg.bannedUntil };
+                default: return AuthResult.Of(AuthStatus.Ok);
+            }
+        }
+
+        /// <summary>Quà liên kết (khách gắn Email): gửi khi email đã xác minh, một lần (cờ giftSent của Hộp thư chặn lần hai).</summary>
+        private void GrantPendingLinkGift(FB.FirebaseUser u)
+        {
+            if (u == null || !u.IsEmailVerified || PlayerPrefs.GetInt(KPendingLinkGift, 0) != 1) return;
+            PlayerPrefs.DeleteKey(KPendingLinkGift);
+            PlayerPrefs.Save();
+            mail.AddGift(MailKinds.LinkGift, AuthProvider.Email);
+        }
+
+        private static void CacheName(FB.FirebaseUser u)
+        {
+            if (u == null || string.IsNullOrEmpty(u.DisplayName)) return;
+            PlayerPrefs.SetString(KName, u.DisplayName);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Lỗi Firebase → trạng thái của game (bảng mục 3.3).</summary>
+        private static AuthResult Map(AggregateException ex)
+        {
+            var fe = ex?.GetBaseException() as FirebaseException;
+            if (fe == null)
+            {
+                Debug.LogError($"[Firebase] Lỗi không rõ: {ex?.GetBaseException().Message}");
+                return AuthResult.Of(AuthStatus.Failed);
+            }
+            switch ((FB.AuthError)fe.ErrorCode)
+            {
+                case FB.AuthError.NetworkRequestFailed:
+                    return AuthResult.Of(AuthStatus.Offline);
+                case FB.AuthError.WrongPassword:
+                case FB.AuthError.UserNotFound:
+                case FB.AuthError.InvalidCredential:
+                case FB.AuthError.InvalidEmail:
+                    return AuthResult.Of(AuthStatus.WrongCredentials);
+                case FB.AuthError.TooManyRequests:
+                    return new AuthResult { status = AuthStatus.TooManyAttempts, lockSeconds = LockSeconds };
+                case FB.AuthError.EmailAlreadyInUse:
+                case FB.AuthError.CredentialAlreadyInUse:
+                case FB.AuthError.ProviderAlreadyLinked:
+                    return AuthResult.Of(AuthStatus.EmailTaken);
+                case FB.AuthError.UserDisabled:
+                    return AuthResult.Of(AuthStatus.Banned);
+                case FB.AuthError.RequiresRecentLogin:
+                case FB.AuthError.UserTokenExpired:
+                case FB.AuthError.InvalidUserToken:
+                    return AuthResult.Of(AuthStatus.SessionExpired);
+                default:
+                    Debug.LogError($"[Firebase] Lỗi {(FB.AuthError)fe.ErrorCode}: {fe.Message}");
+                    return AuthResult.Of(AuthStatus.Failed);
+            }
+        }
+    }
+}

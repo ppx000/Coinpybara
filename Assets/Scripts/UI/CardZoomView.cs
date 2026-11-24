@@ -113,6 +113,9 @@ namespace Coinpybara.UI
             if (Instance == null) Instance = this;
             else { Destroy(this); return; }
 
+            // Lưng Huyền Bí của bộ lưng người chơi đang trang bị (màn Kho đồ).
+            if (Coinpybara.Shop.EquippedCosmetics.TryCardBacks(out _, out var mystery)) backMysterySprite = mystery;
+
             if (panel != null) panel.SetActive(false);
         }
 

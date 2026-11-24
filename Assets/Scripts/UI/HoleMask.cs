@@ -29,8 +29,11 @@ namespace Coinpybara.UI
         [Tooltip("Ban kinh bo goc cua o sang")]
         [SerializeField] private float radius = 24f;
 
-        [Tooltip("Khung nam ngoai o bay nhieu")]
-        [SerializeField] private float frameOutset = 6f;
+        [Tooltip("Net khung nam ngoai o bay nhieu (= do day net thi mep trong cua net trung mep o sang)")]
+        [SerializeField] private float frameOutset = 5f;
+
+        [Tooltip("Le quang sang nuong san quanh anh khung: trai, duoi, phai, tren (Baked.pad)")]
+        [SerializeField] private Vector4 framePad;
 
         [Tooltip("Khung nhap nhay")]
         [SerializeField] private bool pulseFrame = true;
@@ -60,8 +63,9 @@ namespace Coinpybara.UI
             if (frame != null)
             {
                 frame.gameObject.SetActive(true);
-                Place(frame.rectTransform, hole.xMin - frameOutset, hole.yMin - frameOutset,
-                      hole.xMax + frameOutset, hole.yMax + frameOutset);
+                // Ảnh khung có lề quầng sáng bao quanh nét — nới thêm lề đó, không thì nét lọt vào trong ô.
+                Place(frame.rectTransform, hole.xMin - frameOutset - framePad.x, hole.yMin - frameOutset - framePad.y,
+                      hole.xMax + frameOutset + framePad.z, hole.yMax + frameOutset + framePad.w);
                 if (pulseFrame)
                 {
                     var col = frame.color;

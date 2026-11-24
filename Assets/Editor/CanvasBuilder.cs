@@ -38,7 +38,7 @@ namespace Coinpybara.EditorTools
             if (!EditorUtility.DisplayDialog("Dựng Canvas UI Coinpybara",
                 "Sẽ dựng lại toàn bộ [Canvas_TabletopUI] theo Figma: 4 bảng góc (6 trạng thái), bảng tin, nhật ký, " +
                 "thanh đấu giá, bảng mời tung, kết quả đồng xu, phóng to thẻ, Chợ đen, chọn đối thủ, chọn bảo vật " +
-                "trên khay, màn thắng — và kéo thả sẵn mọi tham chiếu.\n\n" +
+                "trên khay, màn thắng — và kéo thả sẵn mọi tham chiếu. Phần bám mép nằm trong vùng an toàn (tránh tai thỏ).\n\n" +
                 "Canvas cũ nếu còn sẽ bị XOÁ.\n\nCtrl+Z một lần là hoàn tác hết.",
                 "Dựng", "Huỷ")) return;
 
@@ -60,6 +60,9 @@ namespace Coinpybara.EditorTools
             var auction = BuildAuctionBar(canvas);
             BuildRollPrompt(canvas, auction.panel);
             BuildCoinResult(canvas);
+            // Mọi thứ bám mép (bảng góc, bảng tin, nhật ký, thanh đấu giá...) vào vùng an toàn — tránh tai thỏ.
+            // Các bảng dựng sau phủ kín màn hình (lớp tối) với nội dung ở giữa → để ngoài.
+            UIKit.WrapInSafeArea(canvas);
             BuildCardZoomPanel(canvas);
             BuildOfferPrompt(canvas, auction.panel);
             BuildTargetPanel(canvas);
@@ -299,7 +302,79 @@ namespace Coinpybara.EditorTools
             so.FindProperty("logText").objectReferenceValue = logText;
             so.FindProperty("bodyColor").colorValue = Color.white;
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            BuildLogDrawer(canvas, p, scroll);
             return view;
+        }
+
+        /// <summary>
+        /// Nhật ký thu gọn (HANDOFF_Coinpybara_NhatKyThuGon, bản B): CanvasGroup + vuốt-đóng cho bảng, dải NHẬT KÝ
+        /// 72×264 (vùng bấm 112: thêm 40 về phía sân) với mũi tên, vạch, chữ dọc, chấm đếm chưa đọc; ChatLogDrawer
+        /// trên Canvas điều khiển cả bảng, dải và nút cài đặt (prefab InGameMenu).
+        /// Cột điều khiển cao 348 = cài đặt 72 + hở 12 + dải 264, tâm trùng tâm dọc → dải ở y −42, cài đặt ở y +138.
+        /// </summary>
+        private static void BuildLogDrawer(RectTransform canvas, RectTransform panel, ScrollRect scroll)
+        {
+            var group = Undo.AddComponent<CanvasGroup>(panel.gameObject);
+
+            var strip = Anchored(canvas, "ChatLogStrip", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                                 new Vector2(-26f - 356f - 12f, -42f), new Vector2(112f, 264f));
+            var hit = Undo.AddComponent<Image>(strip.gameObject);
+            hit.color = new Color(1f, 1f, 1f, 0f);
+            var face = Box(strip, "Face", 40, 0, 72, 264);
+            var faceBg = Place(face, DrawerTile("LogStripTile", 72, 264, 26, 8), "Bg");
+            var btn = Undo.AddComponent<Button>(strip.gameObject);
+            btn.targetGraphic = faceBg;
+
+            // 1. Ô mũi tên cao 92: chevron trắng nét 3,4 khung 30×40 (path M5 4 L12 12 L5 20 trên khung 16×24).
+            const float k = 40f / 24f, ox = (30f - 16f * k) * 0.5f;
+            var chev = IconImage(face, "MuiTen", (72f - 30f) * 0.5f, (92f - 40f) * 0.5f, 30, 40,
+                Bake("LogChevron", 30, 40, Slice.None, Lines(3.4f * k, Solid("#FFFFFF"),
+                    new[] { new Vector2(ox + 5 * k, 4 * k), new Vector2(ox + 12 * k, 12 * k), new Vector2(ox + 5 * k, 20 * k) })).sprite);
+            var crt = chev.rectTransform;
+            crt.pivot = new Vector2(0.5f, 0.5f);   // xoay quanh tâm
+            crt.anchoredPosition += new Vector2(15f, -20f);
+
+            // 2. Vạch 44×2 #8FD3FF 55%.
+            Flat(face, "Vach", 14, 92, 44, 2, Hex("#8FD3FF", 0.55f));
+
+            // 3. Chữ dọc "NHẬT KÝ" (writing-mode vertical-rl = cả dòng xoay 90° chiều kim đồng hồ), cách vạch 16.
+            var label = FText(face, "Chu", 0, 0, 130, 30, 22f, true, Color.white, TextAlignmentOptions.MidlineLeft, null, "NHẬT KÝ");
+            label.enableWordWrapping = false;
+            label.characterSpacing = 3f / 22f * 100f;   // giãn chữ 3px
+            var lrt = label.rectTransform;
+            lrt.pivot = new Vector2(0f, 0.5f);
+            lrt.anchoredPosition = new Vector2(36f, -(92f + 2f + 16f));   // đầu dòng ở tâm ngang dải, ngay dưới vạch
+            lrt.localRotation = Quaternion.Euler(0f, 0f, -90f);
+
+            // Chấm đếm chưa đọc: viên thuốc cao 40, rộng ≥ 40, lệch (−20, +8) so với góc trên-trái dải.
+            var badge = ShopBuilder.Hug(face, "ChuaDoc", -20, 8, 40, Vector2.up,
+                Bake("LogUnreadBadge", 52, 40, Slice.Horizontal,
+                     RR(0, 0, 52, 40, 20, V("#FF8FA3", "#E5485F"), Solid("#FFFFFF"), 3, Align.Inside, Drop("#0A142E", 0.3f, 0, 3, 0))),
+                8, 8, 0, 0, 0);
+            Undo.AddComponent<LayoutElement>(badge.gameObject).minWidth = 40;
+            // Hug neo trái → nội dung canh trái; số 1 chữ số (rộng < 40) bị dồn sang trái chấm (ảnh chụp 24/11). Canh giữa.
+            badge.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
+            var badgeText = ShopBuilder.HText(badge, "So", "1", 21, true, Color.white, null);
+            badgeText.alignment = TextAlignmentOptions.Center;
+            badge.gameObject.SetActive(false);
+
+            var drawer = Undo.AddComponent<ChatLogDrawer>(canvas.gameObject);
+            var so = new SerializedObject(drawer);
+            so.FindProperty("panel").objectReferenceValue = panel;
+            so.FindProperty("panelGroup").objectReferenceValue = group;
+            so.FindProperty("scroll").objectReferenceValue = scroll;
+            so.FindProperty("strip").objectReferenceValue = strip;
+            so.FindProperty("stripButton").objectReferenceValue = btn;
+            so.FindProperty("chevron").objectReferenceValue = crt;
+            so.FindProperty("badge").objectReferenceValue = badge.gameObject;
+            so.FindProperty("badgeText").objectReferenceValue = badgeText;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var swipe = Undo.AddComponent<ChatLogSwipe>(panel.gameObject);
+            var sso = new SerializedObject(swipe);
+            sso.FindProperty("drawer").objectReferenceValue = drawer;
+            sso.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>Rãnh 6px #FFF@0.14, thanh #8FD3FF@0.85 (Figma "Rãnh cuộn" / "Thanh cuộn").</summary>
@@ -470,9 +545,10 @@ namespace Coinpybara.EditorTools
             var brt = (RectTransform)btn.transform;
             brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 1f);
             brt.anchoredPosition = new Vector2(0f, -58f);
+            // Chữ giãn theo nút (MakeButton neo 0→1) → đặt bằng lề: chừa icon bên trái (8 + 70), gờ đáy 7.
             var lrt = label.rectTransform;
-            lrt.anchoredPosition = new Vector2(80f, 0f);
-            lrt.sizeDelta = new Vector2(280f, 73f);
+            lrt.offsetMin = new Vector2(78f, 7f);
+            lrt.offsetMax = new Vector2(-2f, 0f);
             var icon = IconImage(brt, "Icon", 8, 0, 70, 70, Icon("Icon_Dice.png"));
 
             p.gameObject.SetActive(false);
@@ -589,7 +665,7 @@ namespace Coinpybara.EditorTools
             so.FindProperty("dismissButton").objectReferenceValue = dismiss;
             so.FindProperty("cardFaceImage").objectReferenceValue = face;
             so.FindProperty("backMysterySprite").objectReferenceValue =
-                AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Resources/Cards/BACK_Mystery.png");
+                AssetDatabase.LoadAssetAtPath<Sprite>($"{CardRounding.RoundedDir}/BACK_Mystery.png");   // bản bo góc
             so.FindProperty("portraitSize").vector2Value = new Vector2(540, 900);
             so.FindProperty("cardShadow").objectReferenceValue = zoomShadow.rectTransform;
             so.FindProperty("popTarget").objectReferenceValue = group;
@@ -802,6 +878,9 @@ namespace Coinpybara.EditorTools
             FillList(so.FindProperty("corners"), corners);
             so.FindProperty("frame").objectReferenceValue = frame;
             so.FindProperty("radius").floatValue = radius;
+            // Nét khung dày 5 (cả hai chỗ gọi): mép trong nét trùng mép ô sáng.
+            so.FindProperty("frameOutset").floatValue = 5f;
+            if (frameSkin != null) so.FindProperty("framePad").vector4Value = frameSkin.pad;
             so.ApplyModifiedPropertiesWithoutUndo();
             return mask;
         }
@@ -829,8 +908,6 @@ namespace Coinpybara.EditorTools
             Apply(lightImg, BakeRadial("RadialGlow"));
             lightImg.color = Hex("#FFD173", 0.42f);
             lightImg.raycastTarget = false;
-            var confetti = IconImage(f, "Confetti", 60, -360, 1800, 1800, Icon("FX_Confetti.png", 1024));
-            confetti.color = new Color(1f, 1f, 1f, 0.22f);
 
             // Ảnh cảnh bục 3D (camera bục vẽ vào RenderTexture), phủ kín màn hình.
             var podiumRt = Box(p, "Podium3D", 0, 0, W, H);

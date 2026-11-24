@@ -48,6 +48,12 @@ namespace Coinpybara.EditorTools
         {
             // Sắp mở và lưu scene khác → hỏi lưu phần đang sửa dở trước, bấm Huỷ là dừng.
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            // Prefab nút cài đặt trong ván lồng pop-up Cài đặt dùng chung (HANDOFF Cài đặt mục 8).
+            if (SettingsPopupBuilder.LoadPrefab() == null)
+            {
+                Debug.LogError($"[TutorialBuilder] Chưa có {SettingsPopupBuilder.PrefabPath} — chạy Coinpybara ▸ Dựng pop-up Cài đặt trước.");
+                return;
+            }
 
             EnsureFolder(Root);
             EnsureFolder(LevelFolder);
@@ -535,10 +541,12 @@ namespace Coinpybara.EditorTools
             var pf = Frame1080(popup);
             var pBox = GameplaySkin.Framed(pf, "PopupBox", 500, 280, 920, 520, GameplaySkin.PopupBox("Popup520", 520));
             GameplaySkin.IconImage(pBox, "Mascot", 800, -130, 200, 200, GameplaySkin.Icon("Mascot.png", 512));
-            var pTitle = GameplaySkin.FText(pBox, "PopupTitle", 30, 26, 860, 76, 48f, true, GameplaySkin.Gold,
+            // Chừa góc phải cho mascot (x 800…1000, y −130…70), canh giữa hộp nên lề trái cũng 120:
+            // tên màn dài (màn 3) từng chạy tới mép, mascot đè chữ cuối (chụp màn hình 17/11).
+            var pTitle = GameplaySkin.FText(pBox, "PopupTitle", 120, 26, 680, 76, 48f, true, GameplaySkin.Gold,
                                             TextAlignmentOptions.Center, navy);
             pTitle.enableAutoSizing = true;
-            pTitle.fontSizeMin = 28;
+            pTitle.fontSizeMin = 24;
             pTitle.fontSizeMax = 48;
             var pBody = GameplaySkin.FText(pBox, "PopupBody", 40, 101, 840, 290, 34f, false, Color.white,
                                            TextAlignmentOptions.Center, null);
@@ -553,8 +561,6 @@ namespace Coinpybara.EditorTools
             GameplaySkin.Dim(result, "Dim", GameplaySkin.DimColor);
             var rf = Frame1080(result);
             var winDeco = GameplaySkin.Box(rf, "WinDeco", 0, 0, 1920, 1080);
-            var confetti = GameplaySkin.IconImage(winDeco, "Confetti", 260, -260, 1400, 1400, GameplaySkin.Icon("FX_Confetti.png", 1024));
-            confetti.color = new Color(1f, 1f, 1f, 0.9f);
             GameplaySkin.IconImage(winDeco, "Medal", 865, 92, 190, 190, GameplaySkin.Icon("Medal.png", 512));   // Figma: dưới hộp, chỉ lộ phần trên
             var loseDeco = GameplaySkin.Box(rf, "LoseDeco", 0, 0, 1920, 1080);
             GameplaySkin.IconImage(loseDeco, "Mascot", 860, 100, 200, 200, GameplaySkin.Icon("Mascot.png", 512));

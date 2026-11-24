@@ -1,0 +1,335 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca723dbd27bba3e428d36ed64fb83c0b, type: 3}
+  m_Name: ShopCatalog
+  m_EditorClassIdentifier: 
+  items:
+  - id: char_capy_ca
+    displayName: "Capy C\xE1"
+    category: 0
+    rarity: 0
+    price: 0
+    image: {fileID: 21300000, guid: e99310d6c1e95014d9b140d123954dd3, type: 3}
+    imageAlt: {fileID: 0}
+    subtitle:
+    description: "Lúc nào cũng ôm khư khư chú cá xanh, ai hỏi mượn cũng lắc đầu."
+    lockLabel:
+    isNew: 0
+    discountLabel:
+    ownedByDefault: 1
+    unlockSource: 0
+  - id: capy_new_1
+    displayName: "Capy G\xE0"
+    category: 0
+    rarity: 1
+    price: 0
+    image: {fileID: 21300000, guid: 5721f69fa85ad9646b886dbaacf019a6, type: 3}
+    imageAlt: {fileID: 0}
+    subtitle: 
+    description: "\u0110\u1ED9i m\u0169 g\u00E0 con cho \u1EA5m \u0111\u1EA7u, m\u00E1 \u1EEDng h\u1ED3ng m\u1ED7i l\u1EA7n th\u1EAFng \u0111\u1EA5u gi\u00E1."
+    lockLabel: "H\u01B0\u1EDBng d\u1EABn"
+    isNew: 0
+    discountLabel:
+    ownedByDefault: 0
+    unlockSource: 2
+  - id: char_capy_ca_sau
+    displayName: "Capy C\xE1 S\u1EA5u"
+    category: 0
+    rarity: 1
+    price: 1000
+    image: {fileID: 21300000, guid: 555aff491fa177048b2c364c47331c64, type: 3}
+    imageAlt: {fileID: 0}
+    subtitle: 
+    description: "Ng\u1ED3i v\u1EEFng tr\xEAn l\u01B0ng b\u1EA1n c\xE1 s\u1EA5u,
+      ch\u1EB3ng ai b\u1EAFt n\u1EA1t \u0111\u01B0\u1EE3c."
+    lockLabel: 
+    isNew: 1
+    discountLabel:
+    ownedByDefault: 0
+    unlockSource: 1
+  - id: char_vit
+    displayName: "V\u1ECBt"
+    category: 0
+    rarity: 2
+    price: 1500
+    image: {fileID: 21300000, guid: b8d8ca6bab7289e44921dbe0f7f26854, type: 3}
+    imageAlt: {fileID: 0}
+    subtitle: 
+    description: "Bạn vịt mỏ to nhất hồ, há mỏ một cái là nuốt trọn cả đồng xu."
+    lockLabel:
+    isNew: 0
+    discountLabel:
+    ownedByDefault: 0
+    unlockSource: 1
+  - id: char_capy_vit
+    displayName: "Capy V\u1ECBt"
+    category: 0
+    rarity: 2
+    price: 0
+    image: {fileID: 21300000, guid: 7958bc9c873cdf34ab226e8988342461, type: 3}
+    imageAlt: {fileID: 0}
+    subtitle: 
+    description: "Capy lim dim \u00F4m ch\u1EB7t b\u1EA1n v\u1ECBt nh\u1ECF, hai \u0111\u1EE9a ch\u01B0a r\u1EDDi nhau n\u1EEDa b\u01B0\u1EDBc."
+    lockLabel: "H\u1EA1ng V\xE0ng"
+    isNew: 0
+    discountLabel:
+    ownedByDefault: 0
+    unlockSource: 3
+  - id: char_bumblebara
+    displayName: Bumblebara
+    category: 0
+    rarity: 3
+    price: 0
+    image: {fileID: 21300000, guid: 22ac6423c97078b4a999121a63d91c1c, type: 3}
+    imageAlt: {fileID: 0}
+    subtitle: 
+    description: "Ong b\u00E9o b\u00E9o c\u1EF1c d\u1EC5 th\u01B0\u01A1ng. \u00C1o len s\u1ECDc ong v\u00E0ng n\u00E2u, \u0111\u00F4i c\u00E1nh xanh nh\u1ECF x\u00EDu. V\u1ED7 c\u00E1nh bay vo ve khi \u0111i tr\u00EAn b\u00E0n."
+    lockLabel: "Gi\u1EDBi h\u1EA1n"
+    isNew: 0
+    discountLabel:
+    ownedByDefault: 0
+    unlockSource: 4
+  - id: dice_capy_cam
+    displayName: Capy Cam
+    category: 1
+    rarity: 0
+    price: 0
+    image: {fileID: 21300000, guid: e70a5a8cb1a78fb4b98e29ef0ea202b0, type: 3}
+    imageAlt: {fileID: 0}
+    subtitle:
+    description: "Cam bóng như quả quýt, mặt 1 là gương mặt capy đang cười."
+    lockLabel:
+    isNew: 0
+    discountLabel:
+    ownedByDefault: 1
+    unlockSource: 0
+  - id: dice_wood
+    displayName: "G\u1ED7 S\u1ED3i"
+    category: 1
+    rarity: 0
+    price: 0
+    image: {fileID: 21300000, guid: e763aa23034545f4b852e3f0e7a7ed3d, type: 3}
+    imageAlt: {fileID: 0}
+    subtitle:
+    description: "G\u1ED7 s\u1ED3i \u0111\u00E1nh b\u00F3ng, ch\u1EA5m n\u00E2u kh\u1EAFc ch\u00ECm, c\u1EA7m l\u00EAn nghe \u1EA5m tay."
+    lockLabel: "H\u01B0\u1EDBng d\u1EABn"
+    isNew: 0
+    discountLabel:
+    ownedByDefault: 0
+    unlockSource: 2
+  - id: dice_bac_ha
+    displayName: "B\u1EA1c H\xE0"
+    category: 1
+    rarity: 0
+    price: 400
+    image: {fileID: 21300000, guid: 8b5c6cdf759d129479d50f338fa20d03, type: 3}
+    imageAlt: {fileID: 0}
+    subtitle:
+    description: "Xanh bạc hà mát mắt, chấm xanh đậm nổi bật trên bàn cỏ."
+    lockLabel:
+    isNew: 0
+    discountLabel:
+    ownedByDefault: 0
+    unlockSource: 1
+  - id: dice_keo_dau
+    displayName: "K\u1EB9o D\xE2u"
+    category: 1
+    rarity: 1
+    price: 700
+    image: {fileID: 21300000, guid: 5d61bc71b95d8fb498bb2d850d1832a1, type: 3}
+    imageAlt: {fileID: 0}
+    subtitle: 
+    description: "H\u1ED3ng b\xF3ng nh\u01B0 vi\xEAn k\u1EB9o d\xE2u, ch\u1EA5m tr\u1EAFng
+      d\u1EC5 \u0111\u1ECDc t\u1EEB xa."
+    lockLabel:
+    isNew: 1
+    discountLabel:
+    ownedByDefault: 0
+    unlockSource: 1
+  - id: dice_dem_sao
+    displayName: "\u0110\xEAm Sao"
+    category: 1
+    rarity: 2
+    price: 1200
+    image: {fileID: 21300000, guid: abccc41f93aca204184e0e26278d5b66, type: 3}
+    imageAlt: {fileID: 0}
+    subtitle:
+    description: "B\u1ea7u tr\u1eddi \u0111\u00eam xo\u00e1y \u0111\u1ea7y sao, ch\u1ea5m v\u00e0ng s\u00e1ng nh\u01b0 tr\u0103ng tr\u00f2n."
+    lockLabel:
+    isNew: 0
+    discountLabel: "\u221220%"
+    ownedByDefault: 0
+    unlockSource: 1
+  - id: dice_hoang_kim
+    displayName: "Ho\xE0ng Kim"
+    category: 1
+    rarity: 3
+    price: 0
+    image: {fileID: 21300000, guid: afc3acd862051194582db7dcdf05b88d, type: 3}
+    imageAlt: {fileID: 0}
+    subtitle:
+    description: "V\u00E0ng r\u00F2ng l\u1EA5p l\u00E1nh, ch\u1EA5m \u0111\u00E1 t\u00EDm. Ph\u1EA7n th\u01B0\u1EDFng c\u1EE7a ng\u01B0\u1EDDi l\u00EAn Kim C\u01B0\u01A1ng."
+    lockLabel: "H\u1EA1ng Kim C\u01B0\u01A1ng"
+    isNew: 0
+    discountLabel:
+    ownedByDefault: 0
+    unlockSource: 3
+  - id: back_capycoin
+    displayName: "B\u1ED9 l\u01B0ng Capycoin"
+    category: 2
+    rarity: 0
+    price: 0
+    image: {fileID: 21300000, guid: e0aaea9481c545548b6b6ad545623670, type: 3}
+    imageAlt: {fileID: 21300000, guid: 4a87b5e1aa9c3b84c833cbb058e8c704, type: 3}
+    subtitle: "L\u01B0ng th\u1EBB \xB7 2 m\u1EB7t"
+    description: "L\u01B0ng g\u1ED1c c\u1EE7a Coinpybara: \u0111\u1ED3ng Capycoin tr\u00EAn n\u1EC1n t\u1ED1i. L\u01B0ng Huy\u1EC1n B\u00ED thay \u0111\u1ED3ng xu b\u1EB1ng d\u1EA5u h\u1ECFi."
+    lockLabel:
+    isNew: 0
+    discountLabel:
+    ownedByDefault: 1
+    unlockSource: 0
+  - id: cardback_1
+    displayName: "B\u1ED9 l\u01B0ng B\u1EA1c H\xE0"
+    category: 2
+    rarity: 1
+    price: 600
+    image: {fileID: 21300000, guid: fdc11e4da1d0ea74abc432e39e58c614, type: 3}
+    imageAlt: {fileID: 21300000, guid: 96e80fe68719ed941a046bac080c3544, type: 3}
+    subtitle: "L\u01B0ng th\u1EBB \xB7 2 m\u1EB7t"
+    description: "L\xE1 b\u1EA1c h\xE0 m\xE1t l\u1EA1nh, \u0111\u1ED3ng xu capy \u1EDF
+      gi\u1EEFa. L\u01B0ng Huy\u1EC1n B\xED \u0111\u1ED5i \u0111\u1ED3ng xu th\xE0nh
+      d\u1EA5u h\u1ECFi t\xEDm."
+    lockLabel:
+    isNew: 0
+    discountLabel:
+    ownedByDefault: 0
+    unlockSource: 1
+  - id: back_to_ong
+    displayName: "B\u1ED9 l\u01B0ng T\u1ED5 Ong"
+    category: 2
+    rarity: 2
+    price: 900
+    image: {fileID: 21300000, guid: 6dea61d33342b024285514a1ae95016b, type: 3}
+    imageAlt: {fileID: 21300000, guid: f852d659d49cd704bad263f793cc7ad1, type: 3}
+    subtitle: "L\u01B0ng th\u1EBB \xB7 2 m\u1EB7t"
+    description: "M\u1EADt ong ch\u1EA3y tr\u00E0n m\u00E9p th\u1EBB, \u0111\u1ED3ng xu capy n\u1EB1m gi\u1EEFa t\u1ED5. L\u01B0ng Huy\u1EC1n B\u00ED l\u00E0 d\u1EA5u h\u1ECFi n\u00E2u m\u1EADt."
+    lockLabel:
+    isNew: 0
+    discountLabel:
+    ownedByDefault: 0
+    unlockSource: 1
+  - id: face_nguyen_ban
+    displayName: "Capy Nguy\u00EAn B\u1EA3n"
+    category: 3
+    rarity: 0
+    price: 0
+    image: {fileID: 21300000, guid: 9c0c77108d3334d4b95c3582f6f2bd69, type: 3}
+    imageAlt: {fileID: 0}
+    subtitle: "M\u1EB7t th\u1EBB \u00B7 35 m\u1EABu"
+    description: "B\u1ED9 th\u1EBB g\u1ED1c c\u1EE7a Coinpybara, chuy\u1EC3n t\u1EEB b\u1EA3n board game gi\u1EA5y."
+    lockLabel:
+    isNew: 0
+    discountLabel:
+    ownedByDefault: 1
+    unlockSource: 0
+  - id: face_capy_quyt
+    displayName: "Capy Qu\xFDt"
+    category: 3
+    rarity: 3
+    price: 3000
+    image: {fileID: 21300000, guid: e2a41af2ff326204c830092f72e015d1, type: 3}
+    imageAlt: {fileID: 0}
+    subtitle: "M\u1EB7t th\u1EBB \u00B7 35 m\u1EABu"
+    description: "C\u1EA3 b\u1ED9 v\u1EBD l\u1EA1i ki\u1EC3u b\u00E0i t\u00E2y, capy n\u00E0o c\u0169ng \u0111\u1ED9i qu\u1EA3 qu\u00FDt tr\u00EAn \u0111\u1EA7u."
+    lockLabel:
+    isNew: 0
+    discountLabel:
+    ownedByDefault: 0
+    unlockSource: 1
+  dailyQuyt: 0a0000000f00000014000000190000001e0000002800000064000000
+  offerIds:
+  - char_capy_ca_sau
+  - cardback_1
+  - dice_keo_dau
+  - face_capy_quyt
+  offerPeriodDays: 14
+  bannerItemId: char_bumblebara
+  bannerTag: "S\u1EF0 KI\u1EC6N GI\u1EDAI H\u1EA0N"
+  bannerLines:
+  - "Ong b\xE9o b\xE9o c\u1EF1c d\u1EC5 th\u01B0\u01A1ng"
+  - "\xC1o len s\u1ECDc ong v\xE0ng n\xE2u, \u0111\xF4i c\xE1nh xanh nh\u1ECF x\xEDu"
+  - "V\u1ED7 c\xE1nh bay vo ve khi \u0111i tr\xEAn b\xE0n"
+  gachaStart: 2026-11-24
+  gachaDays: 12
+  gachaCostOne: 100
+  gachaCostTen: 900
+  gachaLimitedId: char_bumblebara
+  gachaLimitedWeight: 2
+  gachaCommonIds:
+  - char_capy_ca
+  - capy_new_1
+  - char_capy_ca_sau
+  gachaCommonWeight: 13
+  gachaQuyt:
+  - amount: 300
+    weight: 8
+    label: "NHI\u1EC0U"
+    iconSize: 130
+  - amount: 100
+    weight: 22
+    label: "QU\xDDT"
+    iconSize: 110
+  - amount: 50
+    weight: 55
+    label: "QU\xDDT"
+    iconSize: 92
+  gachaPity: 50
+  gachaDuplicateQuyt: 300
+  gachaLimitedOwnedQuyt: 1000
+  gachaHistoryMax: 100
+  topUpPacks:
+  - ngoc: 100
+    priceLabel: "10.000\u0111"
+    tag: "L\u1EA6N \u0110\u1EA6U \xD72"
+    tagStyle: 1
+    firstTimeDouble: 1
+    image: {fileID: 21300000, guid: 6d9b306a5f7a11041b3ce7da859753b9, type: 3}
+  - ngoc: 300
+    priceLabel: "27.000\u0111"
+    tag: 
+    tagStyle: 0
+    firstTimeDouble: 0
+    image: {fileID: 21300000, guid: b1e736b7bb993db459fb1f1f833a9d6b, type: 3}
+  - ngoc: 600
+    priceLabel: "49.000\u0111"
+    tag: 
+    tagStyle: 0
+    firstTimeDouble: 0
+    image: {fileID: 21300000, guid: ea68b7ac4c45d2b4a88f62ff98edb698, type: 3}
+  - ngoc: 1200
+    priceLabel: "89.000\u0111"
+    tag: "PH\u1ED4 BI\u1EBEN"
+    tagStyle: 2
+    firstTimeDouble: 0
+    image: {fileID: 21300000, guid: f01e671e1e0650645b7f6d8ec494d366, type: 3}
+  - ngoc: 3000
+    priceLabel: "199.000\u0111"
+    tag: 
+    tagStyle: 0
+    firstTimeDouble: 0
+    image: {fileID: 21300000, guid: 518b5a2cf0991ee4eb2c140b1aeb5c3a, type: 3}
+  - ngoc: 6500
+    priceLabel: "399.000\u0111"
+    tag: "L\u1EE2I NH\u1EA4T"
+    tagStyle: 3
+    firstTimeDouble: 0
+    image: {fileID: 21300000, guid: 21529b6928b2c904a98f874ef3ee78a2, type: 3}

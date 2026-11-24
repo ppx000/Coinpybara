@@ -6,9 +6,65 @@ namespace Coinpybara.Cards
 {
     public static class CardDatabase
     {
+        /// <summary>Một mẫu thẻ trong bộ: id, loại, số bản (AddCopies). Dùng cho màn Kho đồ (Xem cả bộ thẻ).</summary>
+        public struct CardKind
+        {
+            public string cardId;
+            public CardType type;
+            public int copies;
+        }
+
+        /// <summary>Tên nhóm theo loại thẻ (Kho đồ, Xem cả bộ thẻ).</summary>
+        public static string TypeName(CardType t)
+        {
+            switch (t)
+            {
+                case CardType.Artifact:    return "Bảo vật";
+                case CardType.Opportunity: return "Cơ hội";
+                case CardType.Mystery:     return "Huyền Bí";
+                default:                   return "Minigame";
+            }
+        }
+
+        private static bool skipFaces;
+
+        /// <summary>
+        /// Các mẫu thẻ theo đúng thứ tự trong bộ, kèm số bản — đếm thẳng từ các lệnh AddCopies bên dưới,
+        /// không viết cứng (35 mẫu, 88 lá ở bộ hiện tại).
+        /// </summary>
+        public static List<CardKind> Kinds()
+        {
+            var deck = new List<CardData>();
+            skipFaces = true;
+            try { Fill(deck); }
+            finally { skipFaces = false; }
+
+            var kinds = new List<CardKind>();
+            CardData last = null;
+            foreach (var c in deck)
+            {
+                if (c == last) { var k = kinds[kinds.Count - 1]; k.copies++; kinds[kinds.Count - 1] = k; continue; }
+                last = c;
+                kinds.Add(new CardKind { cardId = c.cardId, type = c.cardType, copies = 1 });
+            }
+            var distinct = new HashSet<CardData>(deck);
+            foreach (var c in distinct)
+            {
+                if (Application.isPlaying) Object.Destroy(c);
+                else Object.DestroyImmediate(c);
+            }
+            return kinds;
+        }
+
         public static List<CardData> CreateStandard88Deck()
         {
             var deck = new List<CardData>();
+            Fill(deck);
+            return deck;
+        }
+
+        private static void Fill(List<CardData> deck)
+        {
 
             // ==========================================
             // 1. THẺ BẢO VẬT (28 Thẻ)
@@ -126,8 +182,6 @@ namespace Coinpybara.Cards
 
             AddCopies(deck, CreateCard("MINI_07", "Ranh giới định mệnh", "Tất cả cùng đổ xúc xắc: Điểm <= 3 (Nhận bấy nhiêu lượt đổ xúc xắc), Điểm > 3 (Đi tù vào vòng sau).", 
                 CardType.Minigame, 0, action: CardActionType.ExecuteMinigame, target: EffectTargetType.AllPlayers, minigame: MinigameType.RanhGioiDinhMenh), 2);
-
-            return deck;
         }
 
         private static CardData CreateCard(string id, string name, string desc, CardType type, int basePrice, 
@@ -137,10 +191,18 @@ namespace Coinpybara.Cards
         {
             var card = ScriptableObject.CreateInstance<CardData>();
             card.cardId = id;
-            // Ảnh mặt thẻ nạp theo đúng cardId: Assets/Resources/Cards/<id>.png
+            if (skipFaces) { card.cardType = type; return card; }   // Kinds(): chỉ cần id + loại
+
+            // Mặt thẻ của bộ người chơi đang trang bị (màn Kho đồ). Bộ gốc / bộ thiếu lá này → null → ảnh bộ gốc.
+            card.cardFace = Coinpybara.Shop.EquippedCosmetics.CardFace(id);
+            // Ảnh bộ gốc nạp theo đúng cardId, bản bo góc: Assets/Resources/CardsRounded/<id>.png
+            // (menu Coinpybara ▸ Công cụ lẻ ▸ Bo góc ảnh thẻ tạo từ Resources/Cards).
             // Thẻ nào chưa có ảnh thì cardFace = null và Card3DView
             // tự quay về vẽ bằng TextMeshPro, không crash.
-            card.cardFace = Resources.Load<Sprite>("Cards/" + id);
+            if (card.cardFace == null) card.cardFace = Resources.Load<Sprite>("CardsRounded/" + id);
+            if (card.cardFace == null && Resources.Load<Sprite>("Cards/" + id) != null)
+                Debug.LogError($"[CardDatabase] {id} có ảnh trong Resources/Cards nhưng chưa có bản bo góc — " +
+                               "chạy Coinpybara ▸ Công cụ lẻ ▸ Bo góc ảnh thẻ.");
             card.cardName = name;
             card.description = desc;
             card.cardType = type;

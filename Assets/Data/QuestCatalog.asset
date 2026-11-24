@@ -1,0 +1,136 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1166ef9482e2c4940a40da6bdd0b6603, type: 3}
+  m_Name: QuestCatalog
+  m_EditorClassIdentifier: 
+  daily:
+  - id: d_play
+    title: "Ch\u01A1i 2 v\xE1n ch\u1EBF \u0111\u1ED9 Th\u01B0\u1EDDng"
+    icon: {fileID: 21300000, guid: 96d8266dacc420e42b148ea116a4c7d4, type: 3}
+    iconColor: {r: 0.35686275, g: 0.7294118, b: 0.96862745, a: 1}
+    stat: 0
+    target: 2
+    reward: 25
+    go: 1
+  - id: d_bid
+    title: "Th\u1EAFng 3 l\u01B0\u1EE3t \u0111\u1EA5u gi\xE1"
+    icon: {fileID: 21300000, guid: e66f458358004e847b3370639b1b7ca5, type: 3}
+    iconColor: {r: 1, g: 0.69411767, b: 0.18039216, a: 1}
+    stat: 2
+    target: 3
+    reward: 20
+    go: 1
+  - id: d_dice
+    title: "Tung x\xFAc x\u1EAFc t\xECm b\u1EA3o v\u1EADt 6 l\u1EA7n"
+    icon: {fileID: 21300000, guid: a5771704b8d06654c872b7382081b2c7, type: 3}
+    iconColor: {r: 1, g: 0.56078434, b: 0.6392157, a: 1}
+    stat: 4
+    target: 6
+    reward: 20
+    go: 1
+  - id: d_relic
+    title: "Nh\u1EADn 3 b\u1EA3o v\u1EADt"
+    icon: {fileID: 21300000, guid: dbd43223c46013241aeef2c9c133ea29, type: 3}
+    iconColor: {r: 0.30980393, g: 0.78431374, b: 0.5882353, a: 1}
+    stat: 5
+    target: 3
+    reward: 20
+    go: 1
+  - id: d_mys
+    title: "Mua 1 Th\u1EBB Huy\u1EC1n B\xED"
+    icon: {fileID: 21300000, guid: acc4df0c184d7b24fb099168d2506209, type: 3}
+    iconColor: {r: 0.70980394, g: 0.54901963, b: 1, a: 1}
+    stat: 3
+    target: 1
+    reward: 20
+    go: 1
+  - id: d_mini
+    title: "Ch\u01A1i 1 l\u01B0\u1EE3t Minigame"
+    icon: {fileID: 21300000, guid: 91dd72728f40f274b9e0c5b12a7031e9, type: 3}
+    iconColor: {r: 0.9490196, g: 0.7254902, b: 0.18039216, a: 1}
+    stat: 6
+    target: 1
+    reward: 15
+    go: 1
+  journey:
+  - id: j_tut
+    title: "Ho\xE0n th\xE0nh 10 m\xE0n H\u01B0\u1EDBng d\u1EABn"
+    icon: {fileID: 21300000, guid: 70a801b8c3943014dbc809f7e0b5a2c9, type: 3}
+    iconColor: {r: 0.35686275, g: 0.7294118, b: 0.96862745, a: 1}
+    stat: 8
+    target: 10
+    reward: 100
+    go: 2
+  - id: j_shop
+    title: "Mua m\xF3n \u0111\u1EA7u ti\xEAn \u1EDF C\u1EEDa h\xE0ng"
+    icon: {fileID: 21300000, guid: 0991a46e3cc70db48b5924fa323a3e30, type: 3}
+    iconColor: {r: 1, g: 0.69411767, b: 0.18039216, a: 1}
+    stat: 7
+    target: 1
+    reward: 30
+    go: 3
+  - id: j_play10
+    title: "Ch\u01A1i 10 v\xE1n ch\u1EBF \u0111\u1ED9 Th\u01B0\u1EDDng"
+    icon: {fileID: 21300000, guid: 96d8266dacc420e42b148ea116a4c7d4, type: 3}
+    iconColor: {r: 0.35686275, g: 0.7294118, b: 0.96862745, a: 1}
+    stat: 0
+    target: 10
+    reward: 50
+    go: 1
+  - id: j_win
+    title: "V\u1EC1 nh\u1EA5t 1 v\xE1n ch\u1EBF \u0111\u1ED9 Th\u01B0\u1EDDng"
+    icon: {fileID: 21300000, guid: 6d0b26d74c0d7024399832dbde6ea2fb, type: 3}
+    iconColor: {r: 0.9490196, g: 0.7254902, b: 0.18039216, a: 1}
+    stat: 1
+    target: 1
+    reward: 50
+    go: 1
+  - id: j_equip
+    title: "Trang b\u1ECB m\u1ED9t nh\xE2n v\u1EADt kh\xE1c Capy C\xE1"
+    icon: {fileID: 21300000, guid: e6e8a04aa5d26234aaa61572f61b788d, type: 3}
+    iconColor: {r: 0.70980394, g: 0.54901963, b: 1, a: 1}
+    stat: 9
+    target: 1
+    reward: 30
+    go: 4
+  - id: j_bid30
+    title: "Th\u1EAFng t\u1ED5ng c\u1ED9ng 30 l\u01B0\u1EE3t \u0111\u1EA5u gi\xE1"
+    icon: {fileID: 21300000, guid: e66f458358004e847b3370639b1b7ca5, type: 3}
+    iconColor: {r: 1, g: 0.69411767, b: 0.18039216, a: 1}
+    stat: 2
+    target: 30
+    reward: 50
+    go: 1
+  - id: j_relic50
+    title: "Nh\u1EADn t\u1ED5ng c\u1ED9ng 50 b\u1EA3o v\u1EADt"
+    icon: {fileID: 21300000, guid: dbd43223c46013241aeef2c9c133ea29, type: 3}
+    iconColor: {r: 0.30980393, g: 0.78431374, b: 0.5882353, a: 1}
+    stat: 5
+    target: 50
+    reward: 100
+    go: 1
+  - id: j_daily20
+    title: "Ho\xE0n th\xE0nh 20 nhi\u1EC7m v\u1EE5 h\u1EB1ng ng\xE0y"
+    icon: {fileID: 21300000, guid: d00b8361905b9cc418b525cc224e73f5, type: 3}
+    iconColor: {r: 1, g: 0.56078434, b: 0.6392157, a: 1}
+    stat: 10
+    target: 20
+    reward: 150
+    go: 0
+  dailyPointsMax: 100
+  chests:
+  - points: 30
+    ngoc: 20
+  - points: 60
+    ngoc: 30
+  - points: 100
+    ngoc: 50
