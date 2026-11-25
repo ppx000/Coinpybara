@@ -44,7 +44,8 @@ namespace Coinpybara.Audio
             {
                 TurnManager.Instance.OnTurnStarted += p =>
                 {
-                    if (p != null && p.playerId == HumanSeat) AudioService.Play("turn_you");
+                    if (p != null && p.playerId == HumanSeat && !Tutorial.TutorialManager.SuppressTurnAudio)
+                        AudioService.Play("turn_you");
                 };
                 TurnManager.Instance.OnGameWon += winner => AudioService.StopMusic(GameMusicFadeOut);   // màn thắng
             }

@@ -29,6 +29,7 @@ namespace Coinpybara.Tutorial
         private const string KeyGachaSpins   = Prefix + "gacha.spins";
         private const string KeyGachaHistory = Prefix + "gacha.history";
         private const string KeyTopUpDone    = Prefix + "topup.done";
+        private const string KeyNewAccountTutorial = Prefix + "tutorial.newAccount";
 
         public const string FeatureRanking = "XepHang";
         public const string FeatureShop    = "CuaHang";
@@ -178,6 +179,33 @@ namespace Coinpybara.Tutorial
         /// <summary>Đánh dấu đã xong. true = LẦN ĐẦU hoàn thành → được phát thưởng.</summary>
         public static bool MarkLevelCompleted(int levelIndex) => AddToSet(KeyCompleted, levelIndex.ToString());
 
+        /// <summary>Tài khoản mới phải thắng hết ngần này màn Hướng dẫn đầu mới được vào màn hình chính (user chốt 25/11/2026).</summary>
+        public const int OnboardingLevels = 3;
+
+        /// <summary>
+        /// Tài khoản vừa tạo (đặt tên xong, vào Hướng dẫn màn 1): ghi mã người chơi. Từ đó tới khi thắng màn
+        /// <see cref="OnboardingLevels"/>, tài khoản này không vào được màn hình chính — chỉ cho đúng tài khoản này.
+        /// </summary>
+        public static void MarkNewAccountTutorial(string playerId)
+        {
+            PlayerPrefs.SetString(KeyNewAccountTutorial, playerId ?? string.Empty);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Tài khoản vừa tạo và chưa thắng hết <see cref="OnboardingLevels"/> màn đầu.</summary>
+        public static bool InOnboarding(string playerId) =>
+            !string.IsNullOrEmpty(playerId)
+            && PlayerPrefs.GetString(KeyNewAccountTutorial, string.Empty) == playerId
+            && !IsLevelCompleted(OnboardingLevels);
+
+        /// <summary>Màn đầu tiên trong 1..<see cref="OnboardingLevels"/> chưa thắng; thắng hết thì -1.</summary>
+        public static int NextOnboardingLevel()
+        {
+            for (int i = 1; i <= OnboardingLevels; i++)
+                if (!IsLevelCompleted(i)) return i;
+            return -1;
+        }
+
         public static int GetLosses(int levelIndex) => PlayerPrefs.GetInt(KeyLossPrefix + levelIndex, 0);
 
         /// <summary>Cộng một lần thua, trả về tổng số lần thua của màn đó.</summary>
@@ -289,6 +317,7 @@ namespace Coinpybara.Tutorial
             PlayerPrefs.DeleteKey(KeyGachaHistory);
             PlayerPrefs.DeleteKey(KeyTopUpDone);
             PlayerPrefs.DeleteKey(KeyCompleted);
+            PlayerPrefs.DeleteKey(KeyNewAccountTutorial);
             PlayerPrefs.DeleteKey(KeyItems);
             PlayerPrefs.DeleteKey(KeyUnseen);
             foreach (var f in QuestFields) PlayerPrefs.DeleteKey(KeyQuestPrefix + f);

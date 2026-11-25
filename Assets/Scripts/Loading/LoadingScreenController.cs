@@ -97,15 +97,24 @@ namespace Coinpybara.Loading
 
             bool handled = false, needLogin = false, waitingBox = false, retried = false;
             SceneLoadStep sceneStep = null;
+            bool goTutorial = false;
 
             float elapsed = 0f;
             nextStatusTime = Time.unscaledTime + statusIntervalSeconds;
             while (!(handled && AllDone() && bar.Shown >= 1f))
             {
-                // Có phiên thì nạp màn hình chính ngay khi biết (song song với thanh), như trước khi có Đăng nhập.
+                // Có phiên thì nạp cảnh đích ngay khi biết (song song với thanh).
+                // Tài khoản vừa tạo mà chưa thắng hết các màn Hướng dẫn bắt buộc (thoát giữa chừng)
+                // → vào thẳng màn đầu tiên chưa thắng.
                 if (sceneStep == null && auth.Done && auth.Result.Ok && !auth.Result.needsProfile)
                 {
-                    sceneStep = new SceneLoadStep(nextScene, 0f);
+                    goTutorial = PlayerProfile.InOnboarding(GameServices.Account.PlayerId);
+                    if (goTutorial)
+                    {
+                        TutorialManager.PendingLevelIndex = PlayerProfile.NextOnboardingLevel();
+                        TutorialManager.LaunchedFromMenu = true;
+                    }
+                    sceneStep = new SceneLoadStep(goTutorial ? gameplayScene : nextScene, 0f);
                     steps.Add(sceneStep);
                     StartCoroutine(sceneStep.Run());
                 }
@@ -193,7 +202,15 @@ namespace Coinpybara.Loading
             if (dest == LoginDestination.Tutorial)
             {
                 // Như MainMenuController.PlayTutorial: vào thẳng Hướng dẫn màn 1.
+                PlayerProfile.MarkNewAccountTutorial(GameServices.Account.PlayerId);
                 TutorialManager.PendingLevelIndex = 1;
+                TutorialManager.LaunchedFromMenu = true;
+                scene = gameplayScene;
+            }
+            else if (PlayerProfile.InOnboarding(GameServices.Account.PlayerId))
+            {
+                // Đăng nhập lại (phiên hết hạn…) đúng tài khoản mới chưa xong các màn bắt buộc → về màn chưa thắng.
+                TutorialManager.PendingLevelIndex = PlayerProfile.NextOnboardingLevel();
                 TutorialManager.LaunchedFromMenu = true;
                 scene = gameplayScene;
             }

@@ -45,6 +45,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: 
   - text: "\u0110\xE2y l\xE0 <b>s\xE2n \u0111\u1EA5u</b>. M\u1ED7i l\u01B0\u1EE3t,
       m\u1ED9t l\xE1 b\xE0i \u0111\u01B0\u1EE3c r\xFAt ra \u0111\u1EB7t gi\u1EEFa
       s\xE2n \u0111\u1EC3 c\u1EA3 b\xE0n \u0111\u1EA5u gi\xE1."
@@ -55,6 +56,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: 
   - text: "\u0110\xE2y l\xE0 capybara c\u1EE7a b\u1EA1n \u2014 <b>{me}</b>. Ch\u1EA1m
       v\xE0o m\u1EB7t s\xE2n l\xE0 n\xF3 ch\u1EA1y t\u1EDBi \u0111\xF3."
     highlightTarget: 2
@@ -64,6 +66,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: 
   - text: "<b>Khay 6 \xF4</b> c\u1EE7a b\u1EA1n. M\u1ED7i \xF4 l\xE0 m\u1ED9t b\u1EA3o
       v\u1EADt, \u0111\xE1nh s\u1ED1 t\u1EEB 1 \u0111\u1EBFn 6. L\u1EA5p \u0111\u1EA7y
       c\u1EA3 6 \xF4 l\xE0 th\u1EAFng!"
@@ -74,6 +77,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: 
   - text: "C\xF2n \u0111\xE2y l\xE0 \u0111\u1ED1i th\u1EE7 c\u1EE7a b\u1EA1n \u2014
       <b>{bot}</b>."
     highlightTarget: 6
@@ -83,6 +87,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: 
   - text: "<b>Ch\u1ED3ng b\xE0i r\xFAt</b>. \u0110\u1EA7u m\u1ED7i l\u01B0\u1EE3t,
       ng\u01B0\u1EDDi t\u1EDBi l\u01B0\u1EE3t r\xFAt l\xE1 tr\xEAn c\xF9ng."
     highlightTarget: 4
@@ -92,6 +97,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: 
   - text: "<b>B\u1EA3ng ng\u01B0\u1EDDi ch\u01A1i</b>: t\xEAn v\xE0 s\u1ED1 xu c\u1EE7a
       b\u1EA1n. B\u1EA3ng c\u1EE7a {bot} n\u1EB1m \u1EDF g\xF3c tr\xEAn."
     highlightTarget: 8
@@ -101,6 +107,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: 
   - text: "<b>B\u1EA3ng tin</b> b\xE1o ngay chuy\u1EC7n v\u1EEBa x\u1EA3y ra: ai
       \u0111\u1EB7t gi\xE1, ai nh\u1EADn b\u1EA3o v\u1EADt\u2026"
     highlightTarget: 11
@@ -110,6 +117,8 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: "Ch\xE0o m\u1EEBng \u0111\u1EBFn v\u1EDBi Coinpybara! \u0110\xE2y
+      l\xE0 B\u1EA3ng tin \u0111\u1EA5u gi\xE1 nha!"
   - text: "<b>Nh\u1EADt k\xFD v\xE1n \u0111\u1EA5u</b> ghi l\u1EA1i m\u1ECDi s\u1EF1
       ki\u1EC7n. L\u1EE1 b\u1ECF s\xF3t g\xEC th\xEC cu\u1ED9n l\xEAn xem l\u1EA1i."
     highlightTarget: 12
@@ -119,6 +128,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: 
   - text: "\u0110\u1EA7u m\u1ED7i v\xF2ng, ng\xE2n h\xE0ng ph\xE1t cho m\u1ED7i ng\u01B0\u1EDDi
       <b>2 xu</b>. B\u1EA1n v\u1EEBa nh\u1EADn 2 xu \u0111\u1EA7u ti\xEAn!"
     highlightTarget: 9
@@ -128,6 +138,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: 
   - text: "B\u1EA1n \u0111i tr\u01B0\u1EDBc. B\u1EA5m <b>Ti\u1EBFp</b> \u0111\u1EC3
       r\xFAt l\xE1 b\xE0i \u0111\u1EA7u ti\xEAn."
     highlightTarget: 4
@@ -137,6 +148,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: 
   - text: "T\u1EDBi l\u01B0\u1EE3t b\u1EA1n tr\u1EA3 gi\xE1 th\xEC <b>\u0111\u1ED3ng
       h\u1ED3</b> n\xE0y \u0111\u1EBFm ng\u01B0\u1EE3c 18 gi\xE2y. H\u1EBFt gi\u1EDD
       m\xE0 ch\u01B0a b\u1EA5m g\xEC th\xEC b\u1ECB t\xEDnh l\xE0 B\u1ECF cu\u1ED9c.
@@ -147,7 +159,8 @@ MonoBehaviour:
     waitFor: 0
     amount: 0
     cardId: 
-    showAfter: 0
+    showAfter: 3
+    announcement: 
   - text: "Ch\u1EEF tr\xEAn l\xE1 b\xE0i h\u01A1i nh\u1ECF. <b>Ch\u1EA1m v\xE0o l\xE1
       b\xE0i</b> \u0111\u1EC3 ph\xF3ng to v\xE0 \u0111\u1ECDc k\u1EF9."
     highlightTarget: 5
@@ -157,6 +170,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: 
   winCondition: 0
   winRelicCount: 6
   disableBidTimer: 0

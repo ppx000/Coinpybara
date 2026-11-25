@@ -2848,3 +2848,116 @@ Mở scene Loading, bấm Play (cần có mạng).
 | Khách liên kết Email | Cài đặt ▸ Tài khoản ▸ ô Email → Thêm email → bấm link trong thư → XÁC MINH → pop-up QUÀ LIÊN KẾT |
 
 **Chưa chạy thử trong Unity.** Đã biên dịch sạch (mã nguồn Firebase có assembly riêng nên không đưa vào lần kiểm tra).
+
+
+---
+
+## Phụ lục 37 — Sửa lỗi đăng nhập, âm thanh, hướng dẫn và hiển thị (25/11/2026)
+
+> Bản đầu của phụ lục này do một agent khác viết; ngày 25/11 đã đối chiếu lại từng mục với code, scene và mockup rồi sửa.
+> Mục nào lời giải thích cũ sai thì ghi rõ bên dưới.
+
+1. **Đăng nhập Email sai mật khẩu báo "Có lỗi xảy ra" (`FirebaseAccountService.SignInEmail`).**
+   `Editor.log` có 8 lần `[Firebase] Lỗi Failure: An internal error has occurred.`, lần nào cũng từ `SignInEmail` → `Map`.
+   Sửa: trong `SignInEmail`, `AuthError.Failure` được tính là `WrongCredentials` (đếm lần sai, "còn N lần thử"). Phần này đã có trong commit `560c762`.
+2. **Nhạc ván (`mus_game_base`) lặng ở đầu.** Không sửa code: `SoundBuilder` đã có `startOffset = 6,6`.
+   `SoundCatalog.asset` đã được chạy lại menu, giờ có `startOffset: 6.6`; `mus_minigame` cũng đổi `−8 → −0,4 dB` theo builder.
+3. **Âm "Tới lượt bạn" phát khi chưa bấm BẮT ĐẦU.** `StartNewMatch` → `StartGame` bắn `OnTurnStarted` ngay trong cùng frame, trước khi popup mở đầu đóng.
+   - Sửa: `TutorialManager.SuppressTurnAudio` (cờ `suppressingTurnAudio`, chỉ bật khi màn có popup mở đầu) chặn `turn_you` trong `MatchAudio`.
+   - Bấm BẮT ĐẦU thì tắt cờ, và phát `turn_you` nếu đang là lượt người chơi.
+   - Bản cũ chặn thêm khi có *bất kỳ* popup nào mở; đã bỏ phần đó.
+4. **Bảng tin còn trống lúc khoanh (Hướng dẫn).**
+   - Trường mới `TutorialStep.announcement`: dòng tin đẩy vào Bảng tin đúng lúc hiện bước.
+   - Màn 1: bước Bảng tin đẩy dòng "Chào mừng đến với Coinpybara! Đây là Bảng tin đấu giá nha!".
+   - Màn 2: thêm bước khoanh lại Bảng tin ngay sau bước "Đặt 3 xu", lúc dòng thật "[ĐẤU GIÁ] … nâng giá lên 3 xu!" vừa hiện.
+   - Bản cũ đẩy câu chào vào mọi bước khoanh Bảng tin; đã thay bằng trường dữ liệu ở trên.
+5. **Bấm Tiếp để rút bài nhưng không rút (màn 1).**
+   - Nguyên nhân: bước kế tiếp (đồng hồ, `BidTimer`) chỉ vào bảng góc của người chơi, thứ luôn có sẵn, nên hiện ra ngay trong cùng frame. Bước này là kiểu chờ nút Tiếp → `IsHolding` vẫn đúng → `GameManager.TurnExecutionRoutine` kẹt ở `WaitIfHeld()`, chưa rút bài.
+   - Sửa: bước đồng hồ có `showAfter = AuctionOpened`.
+6. **Lật lá bài thì nửa lá chìm xuống sàn (`Card3DView.FlipToFrontRoutine`).**
+   - Tâm lá nằm ở y = 0,13 (sát mặt sân) và lật quanh trục dọc (`flipSideways`). Lúc dựng đứng 90°, nửa bề ngang (1,92 / 2 = 0,96) chìm xuống dưới mặt sân.
+   - Sửa: nhấc theo `sin(góc) × flipLiftHeight`, với `flipLiftHeight = 1,05` (0,96 + khe hở ~0,09), rồi hạ về chỗ cũ.
+7. **Lá bài trên bàn rất khó bấm.**
+   - Nguyên nhân: trong `Gameplay.unity`, `CardRoot/FrontFace` và `BackFace` là World Space Canvas có `GraphicRaycaster`. Vì vậy `EventSystem.IsPointerOverGameObject()` luôn đúng khi trỏ vào lá, và `CardZoomView` bỏ qua cú chạm.
+   - Sửa: `ArenaBuilder` tắt `GraphicRaycaster` và `raycastTarget` của hai mặt thẻ. `CardZoomView` giữ nguyên như cũ.
+   - Lời giải thích cũ "capy, mây đè lên chặn tia" là **sai**: trong ván chỉ có 3 collider (`DrawDeckPile`, `Card`, `ArenaFloor`), capy và mây không có collider. Đã gỡ `RaycastNonAlloc` và phần tắt raycast lúc chạy (`Card3DView.Awake`), vì trùng với builder.
+8. **Tài khoản mới thoát giữa Hướng dẫn màn 1, mở lại vào thẳng màn hình chính.**
+   - Đã chốt với người dùng: **chỉ áp dụng cho tài khoản mới tạo**.
+   - `PlayerProfile.MarkNewAccountTutorial(PlayerId)` được gọi khi Đăng nhập đưa tài khoản vừa đặt tên vào màn 1.
+   - Màn Loading tự đăng nhập: đúng tài khoản đó và chưa thắng màn 1 → nạp Gameplay, màn 1.
+   - `ResetAll` xoá dấu này.
+   - Phụ lục 38 mở rộng điều kiện thành "chưa thắng hết 3 màn đầu" (hàm `PlayerProfile.InOnboarding`).
+   - Bản cũ áp cho mọi người chưa thắng màn 1. Màn 1 không có nút bỏ qua, nên người cài lại máy cũng bị đẩy vào màn 1 ở mọi lần mở game.
+9. **Nhạc menu không phát ở màn Loading.** `Loading.unity` không có `AudioListener`, trong khi mọi scene khác có. `LoadingBuilder` thêm `AudioListener` vào `Main Camera`.
+10. **Thông báo nhanh bị cắt mép trên trên màn 20:9 (`SettingsPopupBuilder.BuildToast`).**
+    - Mockup đặt thông báo cách đỉnh *màn hình* 30 px (khung 2145×965). Code cũ đặt nó trong khung 1920×1080 canh giữa, nên trên màn cao 965 nó lố lên 27,5 px.
+    - Sửa: neo vào mép trên-giữa toàn màn hình. Ba nơi dùng (Cài đặt, Đăng nhập, Hộp thư) đều truyền vào khung giãn toàn màn, nên đều đúng.
+11. **Repo:** commit `560c762` lỡ đưa `build.rsp` và `check.dll` (file sinh ra từ script kiểm biên dịch) vào repo. Đã gỡ khỏi git (file trên máy vẫn còn) và thêm vào `.gitignore`.
+
+### Menu cần chạy lại
+
+1. **Coinpybara ▸ Dựng sân đấu** (mở scene Gameplay trước): tắt raycast hai mặt thẻ.
+2. **Coinpybara ▸ Dựng pop-up Cài đặt**: thông báo nhanh mới.
+3. **Coinpybara ▸ Dựng màn Loading + Đăng nhập**: `AudioListener` và thông báo nhanh mới.
+4. **Coinpybara ▸ Công cụ lẻ ▸ Đặt lại dữ liệu Hướng dẫn về mặc định**: đưa các bước mới vào `Level_01` / `Level_02`.
+   Menu "Dựng dữ liệu Hướng dẫn" không cập nhật các bước của màn đã có. Theo git, 10 asset màn chưa từng được chỉnh tay kể từ khi tạo (22/10), nên ghi đè không mất gì.
+5. **Coinpybara ▸ Dựng màn hình chính**: theo thứ tự quen thuộc, sau Loading.
+
+### Lỗi đã ghi, chưa sửa
+
+- Dòng Bảng tin tự tắt sau `announceLifetime` = 5 giây. Người chơi đọc bước khoanh Bảng tin lâu hơn 5 giây thì ô lại trống (cả màn 1 lẫn màn 2).
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch bằng Roslyn của Unity (không tính mã nguồn Firebase).
+
+
+---
+
+## Phụ lục 38 — Tài khoản mới phải xong 3 màn Hướng dẫn đầu mới vào màn hình chính (25/11/2026)
+
+Người dùng chốt:
+- Bắt buộc **hết màn 3**: hết phần dắt tay (làm quen bàn chơi, đấu giá, Thẻ Bảo Vật).
+- Chỉ áp dụng cho **tài khoản mới tạo**, cùng quy tắc với Phụ lục 37 mục 8.
+- Trong màn 1–3 **ẩn cả hai lối về** màn hình chính.
+- Thắng màn 3 thì hiện bảng HOÀN THÀNH **một nút giữa**, đếm ngược **12 giây** rồi tự vào màn hình chính.
+- Kịch bản hướng dẫn các thành phần của màn hình chính: người dùng gửi sau.
+
+### Luật
+
+- `PlayerProfile.OnboardingLevels = 3`.
+- `InOnboarding(playerId)` đúng khi: dấu `coinpybara.tutorial.newAccount` trùng `playerId` **và** chưa thắng màn 3. Dấu này ghi lúc tài khoản vừa đặt tên vào màn 1.
+- `NextOnboardingLevel()` trả về màn đầu tiên trong 1..3 chưa thắng.
+
+### Luồng
+
+| Lúc | Đi đâu |
+|---|---|
+| Tạo tài khoản, đặt tên xong | Màn 1 (ghi dấu) |
+| Mở game, tự đăng nhập, `InOnboarding` | Màn chưa thắng đầu tiên trong 1..3 |
+| Đăng nhập lại qua màn Đăng nhập (phiên hết hạn…), `InOnboarding` | Như trên (`LoadingScreenController.Enter`) |
+| Thắng màn 1, 2 | Bảng HOÀN THÀNH chỉ có **MÀN TIẾP**, nằm giữa |
+| Thắng màn 3 | Bảng HOÀN THÀNH, nút giữa **XUẤT PHÁT (12)** đếm ngược. Bấm, hoặc hết 12 giây, thì vào màn hình chính (không mở bảng chọn màn) |
+| Đang ở màn 1–3 | Cài đặt trong ván **không có RỜI TRẬN** (`TutorialManager.LeaveLocked`) |
+
+- Màn 1–3 là màn dắt tay (`AllStepsDone`), không có đường thua, nên không có bảng "CHƯA VỀ NHẤT" cần chặn.
+- Người đã thắng màn 3, hoặc tài khoản cũ, chơi lại màn 1–3 từ bảng chọn màn thì vẫn như cũ (có VỀ DANH SÁCH, RỜI TRẬN).
+
+### Code
+
+- `TutorialManager`:
+  - `onboarding` tính lúc `Begin`, vì thắng màn 3 làm `InOnboarding` thành false.
+  - `onboardingEnterSeconds = 12` (Inspector).
+  - `OnboardingCountdown`, `EnterMainScreen`.
+- `TutorialOverlay.ShowResult`: không có nút phụ thì nút chính dời vào điểm giữa của hai vị trí gốc, tức giữa hộp. Áp dụng cho mọi bảng một nút; màn 10 thắng cũng hết lệch. Thêm `SetResultPrimaryLabel`.
+- `SettingsPopup.ApplyContext`: `RỜI TRẬN` chỉ hiện khi `inGame && !TutorialManager.LeaveLocked`.
+- `LoadingScreenController`: tự đăng nhập và `Enter` hỏi `InOnboarding` / `NextOnboardingLevel`.
+
+Không cần chạy lại menu nào: chỉ đổi code chạy lúc chơi.
+
+### Thử
+
+1. Menu **Coinpybara ▸ Giả lập ▸ Xoá phiên đăng nhập** và **Công cụ lẻ ▸ Xoá tiến trình người chơi**, rồi Play từ scene Loading.
+2. Tạo tài khoản → màn 1. Mở Cài đặt: không có RỜI TRẬN. Thắng: chỉ có MÀN TIẾP ở giữa.
+3. Giữa màn 2, dừng Play rồi Play lại từ Loading → vào thẳng màn 2.
+4. Thắng màn 3: nút XUẤT PHÁT đếm 12 → 1, tự vào màn hình chính.
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch.

@@ -1084,6 +1084,7 @@ namespace Coinpybara.EditorTools
             {
                 SizeCanvas(front);
                 PlaceCardFace(front, faceUp: true);
+                DisableFaceRaycasts(front.gameObject);
                 // Nằm dưới cùng để lớp chữ dự phòng (thẻ chưa có ảnh) vẫn vẽ đè lên được.
                 faceImg = EnsureStretchImage(front, "CardFaceImage", asFirstChild: true);
             }
@@ -1093,6 +1094,7 @@ namespace Coinpybara.EditorTools
             {
                 SizeCanvas(back);
                 PlaceCardFace(back, faceUp: false);
+                DisableFaceRaycasts(back.gameObject);
                 backImg = EnsureStretchImage(back, "CardBackImage", asFirstChild: true);
 
                 // Mặt lưng chỉ cần ĐÚNG MỘT tấm ảnh, không có lớp chữ dự phòng nào
@@ -1239,7 +1241,23 @@ namespace Coinpybara.EditorTools
             if (img == null) img = Undo.AddComponent<Image>(t.gameObject);
             img.preserveAspect = false;   // khung đã đúng tỉ lệ; bật vào chỉ sinh viền
             img.color = Color.white;
+            img.raycastTarget = false;
             return img;
+        }
+
+        private static void DisableFaceRaycasts(GameObject face)
+        {
+            if (face == null) return;
+            foreach (var r in face.GetComponentsInChildren<GraphicRaycaster>(true))
+            {
+                Undo.RecordObject(r, "Tắt raycast mặt thẻ");
+                r.enabled = false;
+            }
+            foreach (var g in face.GetComponentsInChildren<Graphic>(true))
+            {
+                Undo.RecordObject(g, "Tắt raycast mặt thẻ");
+                g.raycastTarget = false;
+            }
         }
 
         private static Sprite LoadSprite(string fileName)

@@ -95,8 +95,9 @@ namespace Coinpybara.EditorTools
             if (rebuild == null) return ScenePath;   // bấm Huỷ ở hộp hỏi lưu
             var scene = rebuild.Scene;
 
-            // Canvas Overlay không cần máy quay, nhưng thiếu máy quay thì Game view báo "No cameras rendering".
-            var camGo = new GameObject("Main Camera", typeof(Camera));
+            // Canvas Overlay không cần máy quay, nhưng thiếu máy quay thì Game view báo "No cameras rendering",
+            // thiếu AudioListener thì nhạc menu ở màn Loading không phát.
+            var camGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
             camGo.tag = "MainCamera";
             var cam = camGo.GetComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;

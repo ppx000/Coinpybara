@@ -40,8 +40,10 @@
 /[Aa]ssets/GeneratedLocalRepo/
 /[Aa]ssets/GeneratedLocalRepo.meta
 
-# Script kiểm tra biên dịch (tạm)
+# Script kiểm tra biên dịch (tạm) và file nó sinh ra
 check_compile.ps1
+/build.rsp
+/check.dll
 
 # Crash / build phụ
 sysinfo.txt

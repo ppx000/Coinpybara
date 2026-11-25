@@ -257,6 +257,13 @@ namespace Coinpybara.Tutorial
         /// vẫn phủ kín cả màn hình; chỉ bong bóng phải nằm trong vùng này.
         /// </summary>
         private Vector2? unlockHome;   // vị trí gốc của dòng "Mở khoá" trong ô thưởng
+        private Vector2? primaryHome;  // vị trí gốc của nút chính bảng kết quả (cạnh nút phụ)
+
+        /// <summary>Đổi chữ nút chính của bảng kết quả đang mở (đếm ngược "XUẤT PHÁT (12)").</summary>
+        public void SetResultPrimaryLabel(string label)
+        {
+            if (resultPrimaryLabel != null) resultPrimaryLabel.text = label;
+        }
 
         private Rect SafeRect(Rect c)
         {
@@ -382,8 +389,21 @@ namespace Coinpybara.Tutorial
             primaryAction = onPrimary;
             secondaryAction = onSecondary;
             if (resultPrimaryLabel != null) resultPrimaryLabel.text = primaryLabel;
-            if (resultSecondary != null) resultSecondary.gameObject.SetActive(!string.IsNullOrEmpty(secondaryLabel));
+            bool hasSecondary = !string.IsNullOrEmpty(secondaryLabel);
+            if (resultSecondary != null) resultSecondary.gameObject.SetActive(hasSecondary);
             if (resultSecondaryLabel != null) resultSecondaryLabel.text = secondaryLabel ?? string.Empty;
+
+            // Chỉ còn một nút thì dời nó vào giữa cặp nút (cũng là giữa hộp). Hai nút cùng neo, cùng cỡ,
+            // nên điểm giữa hai vị trí gốc là chỗ đứng của nút lẻ.
+            if (resultPrimary != null && resultSecondary != null)
+            {
+                var prt = (RectTransform)resultPrimary.transform;
+                var srt = (RectTransform)resultSecondary.transform;
+                if (primaryHome == null) primaryHome = prt.anchoredPosition;
+                prt.anchoredPosition = hasSecondary
+                    ? primaryHome.Value
+                    : new Vector2((primaryHome.Value.x + srt.anchoredPosition.x) * 0.5f, primaryHome.Value.y);
+            }
 
             resultRoot.SetActive(true);
             if (isActiveAndEnabled && resultBox != null) StartCoroutine(Pop(resultBox));

@@ -51,6 +51,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: 
   - text: "B\u1EA5m <b>Ti\u1EBFp</b> \u0111\u1EC3 r\xFAt b\xE0i."
     highlightTarget: 4
     anchorId: 
@@ -59,6 +60,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: 
   - text: "<b>B\u1EA3o v\u1EADt \u0110i l\xE0m</b> \u2014 gi\xE1 s\xE0n 5 xu. B\u1EA1n
       ch\u1EC9 c\xF3 2 xu, kh\xF4ng \u0111\u1EE7 \u0111\u1EC3 tr\u1EA3 gi\xE1."
     highlightTarget: 5
@@ -68,6 +70,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 2
+    announcement: 
   - text: "Kh\xF4ng \u0111\u1EE7 xu th\xEC n\xFAt \u0110\u1EB7t gi\xE1 bi\u1EBFn
       m\u1EA5t, ch\u1EC9 c\xF2n <b>B\u1ECF cu\u1ED9c</b>. B\u1EA5m B\u1ECF cu\u1ED9c
       \u0111\u1EC3 nh\u01B0\u1EDDng l\u01B0\u1EE3t."
@@ -78,6 +81,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: 
   - text: "{bot} c\u0169ng ch\u1EC9 c\xF3 2 xu n\xEAn s\u1EBD b\u1ECF cu\u1ED9c theo.
       Kh\xF4ng ai tr\u1EA3 gi\xE1 th\xEC l\xE1 b\xE0i b\u1ECB b\u1ECF \u0111i."
     highlightTarget: 0
@@ -87,6 +91,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: 
   - text: "Sang <b>v\xF2ng 2</b> \u2014 m\u1ED7i ng\u01B0\u1EDDi nh\u1EADn th\xEAm
       2 xu. B\u1EA1n c\xF3 <b>4 xu</b>."
     highlightTarget: 9
@@ -96,6 +101,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 1
+    announcement: 
   - text: "<b>B\u1EA3o v\u1EADt Ti\u1EC3u h\u1ECDc</b> \u2014 gi\xE1 s\xE0n 2 xu.
       Mua \u0111\u01B0\u1EE3c th\xEC tung x\xFAc x\u1EAFc 2 l\u1EA7n."
     highlightTarget: 5
@@ -105,6 +111,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 2
+    announcement: 
   - text: "{bot} ch\u1ECBu tr\u1EA3 t\u1EDBi 2 xu. Tr\u1EA3 h\u01A1n m\u1ED9t ch\xFAt
       cho ch\u1EAFc: <b>k\xE9o thanh l\xEAn 3</b> r\u1ED3i b\u1EA5m <b>\u0110\u1EB7t
       3 xu</b>."
@@ -115,6 +122,17 @@ MonoBehaviour:
     amount: 3
     cardId: 
     showAfter: 0
+    announcement: 
+  - text: "<b>B\u1EA3ng tin</b> b\xE1o ngay chuy\u1EC7n v\u1EEBa x\u1EA3y ra: ai
+      \u0111\u1EB7t gi\xE1, ai nh\u1EADn b\u1EA3o v\u1EADt\u2026"
+    highlightTarget: 11
+    anchorId: 
+    showHandPointer: 0
+    waitFor: 0
+    amount: 0
+    cardId: 
+    showAfter: 0
+    announcement: 
   - text: "\u0110\u1EE3i {bot} quy\u1EBFt \u0111\u1ECBnh\u2026"
     highlightTarget: 0
     anchorId: 
@@ -123,6 +141,7 @@ MonoBehaviour:
     amount: 0
     cardId: ART_02
     showAfter: 0
+    announcement: 
   - text: "B\u1EA1n mua \u0111\u01B0\u1EE3c r\u1ED3i! Th\u1EBB B\u1EA3o V\u1EADt
       cho b\u1EA1n tung x\xFAc x\u1EAFc t\xECm b\u1EA3o v\u1EADt. B\u1EA5m <b>TUNG
       X\xDAC X\u1EAEC</b>."
@@ -133,6 +152,7 @@ MonoBehaviour:
     amount: 1
     cardId: 
     showAfter: 0
+    announcement: 
   - text: "Ra s\u1ED1 1 \u2192 nh\u1EADn <b>b\u1EA3o v\u1EADt s\u1ED1 1</b>. T\u01B0\u1EE3ng
       \u0111\xE3 hi\u1EC7n tr\xEAn khay c\u1EE7a b\u1EA1n!"
     highlightTarget: 3
@@ -142,6 +162,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: 
   - text: "C\xF2n m\u1ED9t l\u01B0\u1EE3t n\u1EEFa. B\u1EA5m <b>TUNG X\xDAC X\u1EAEC</b>."
     highlightTarget: 19
     anchorId: 
@@ -150,6 +171,7 @@ MonoBehaviour:
     amount: 1
     cardId: 
     showAfter: 0
+    announcement: 
   - text: "\u0110ang c\u1EA5t b\u1EA3o v\u1EADt v\xE0o khay\u2026"
     highlightTarget: 0
     anchorId: 
@@ -158,6 +180,7 @@ MonoBehaviour:
     amount: 0
     cardId: ART_02
     showAfter: 0
+    announcement: 
   - text: "Ra s\u1ED1 4 \u2192 th\xEAm <b>b\u1EA3o v\u1EADt s\u1ED1 4</b>. B\u1EA1n
       \u0111\xE3 n\u1EAFm \u0111\u01B0\u1EE3c c\xE1ch \u0111\u1EA5u gi\xE1!"
     highlightTarget: 3
@@ -167,6 +190,7 @@ MonoBehaviour:
     amount: 0
     cardId: 
     showAfter: 0
+    announcement: 
   winCondition: 0
   winRelicCount: 6
   disableBidTimer: 1

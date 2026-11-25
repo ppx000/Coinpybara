@@ -23,6 +23,7 @@ MonoBehaviour:
     cooldown: 0
     maxInstances: 1
     endCrossfade: 2
+    startOffset: 0
   - id: mus_game_base
     clips:
     - {fileID: 8300000, guid: 90e3ab0f3df9ddf44ae6fee344b56781, type: 3}
@@ -33,16 +34,18 @@ MonoBehaviour:
     cooldown: 0
     maxInstances: 1
     endCrossfade: 2
+    startOffset: 6.6
   - id: mus_minigame
     clips:
     - {fileID: 8300000, guid: 5b1b68d5fcef9e94a9ba959d8e6210c9, type: 3}
     group: 0
     voice: 0
-    volumeDb: -8
+    volumeDb: -0.4
     pitchJitter: 0
     cooldown: 0
     maxInstances: 1
     endCrossfade: 0
+    startOffset: 0
   - id: ui_tap
     clips:
     - {fileID: 8300000, guid: 06c3cb3d7870ac84d8ba452f07352e31, type: 3}
@@ -53,6 +56,7 @@ MonoBehaviour:
     cooldown: 0.05
     maxInstances: 1
     endCrossfade: 0
+    startOffset: 0
   - id: ui_back
     clips:
     - {fileID: 8300000, guid: 727564ac8ca47c14db9a96be5a53a121, type: 3}
@@ -63,6 +67,7 @@ MonoBehaviour:
     cooldown: 0.05
     maxInstances: 1
     endCrossfade: 0
+    startOffset: 0
   - id: card_draw
     clips:
     - {fileID: 8300000, guid: c800260db34da9f418228d033d30d8d9, type: 3}
@@ -73,6 +78,7 @@ MonoBehaviour:
     cooldown: 0.05
     maxInstances: 2
     endCrossfade: 0
+    startOffset: 0
   - id: turn_you
     clips:
     - {fileID: 8300000, guid: adce1a07021e2974cb36a9b92f1a901e, type: 3}
@@ -83,6 +89,7 @@ MonoBehaviour:
     cooldown: 0.5
     maxInstances: 1
     endCrossfade: 0
+    startOffset: 0
   - id: vo_dice_1
     clips:
     - {fileID: 8300000, guid: d7959bc625188b140b1e3a28a436a6f3, type: 3}
@@ -93,6 +100,7 @@ MonoBehaviour:
     cooldown: 0
     maxInstances: 1
     endCrossfade: 0
+    startOffset: 0
   - id: vo_dice_2
     clips:
     - {fileID: 8300000, guid: 6a0c4c6c385570542a06196b905d0647, type: 3}
@@ -103,6 +111,7 @@ MonoBehaviour:
     cooldown: 0
     maxInstances: 1
     endCrossfade: 0
+    startOffset: 0
   - id: vo_dice_3
     clips:
     - {fileID: 8300000, guid: 8e079977a5c27d34eb551879c198bd6d, type: 3}
@@ -113,6 +122,7 @@ MonoBehaviour:
     cooldown: 0
     maxInstances: 1
     endCrossfade: 0
+    startOffset: 0
   - id: vo_dice_4
     clips:
     - {fileID: 8300000, guid: 17ebb93e6f28ea4409d90f5caf0a360a, type: 3}
@@ -123,6 +133,7 @@ MonoBehaviour:
     cooldown: 0
     maxInstances: 1
     endCrossfade: 0
+    startOffset: 0
   - id: vo_dice_5
     clips:
     - {fileID: 8300000, guid: 4f821e25c9893324db938257d2a38041, type: 3}
@@ -133,6 +144,7 @@ MonoBehaviour:
     cooldown: 0
     maxInstances: 1
     endCrossfade: 0
+    startOffset: 0
   - id: vo_dice_6
     clips:
     - {fileID: 8300000, guid: f62da9d1820fd884bb1064dcf7a5ebba, type: 3}
@@ -143,6 +155,7 @@ MonoBehaviour:
     cooldown: 0
     maxInstances: 1
     endCrossfade: 0
+    startOffset: 0
   - id: vo_coin_sap
     clips:
     - {fileID: 8300000, guid: bd2494b8da3e5cf41830b88621805c4c, type: 3}
@@ -153,6 +166,7 @@ MonoBehaviour:
     cooldown: 0
     maxInstances: 1
     endCrossfade: 0
+    startOffset: 0
   - id: vo_coin_ngua
     clips:
     - {fileID: 8300000, guid: 2e7a984de42ffc64aa151b3184d70308, type: 3}
@@ -163,3 +177,4 @@ MonoBehaviour:
     cooldown: 0
     maxInstances: 1
     endCrossfade: 0
+    startOffset: 0

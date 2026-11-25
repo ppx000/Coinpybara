@@ -47,8 +47,15 @@ namespace Coinpybara.Tutorial
         [Header("Nhip")]
         [Tooltip("Het man roi cho bao lau moi hien bang ket qua")]
         [SerializeField] private float resultDelay = 1.2f;
+        [Tooltip("Tài khoản mới thắng màn Hướng dẫn bắt buộc cuối cùng: bảng HOÀN THÀNH đếm ngược ngần này giây " +
+                 "rồi tự vào màn hình chính dù không bấm nút.")]
+        [SerializeField] private int onboardingEnterSeconds = 12;
+
+        private const string OnboardingEnterLabel = "XUẤT PHÁT";
 
         private TutorialLevelData level;
+        private bool onboarding;             // tài khoản mới, đang ở màn bắt buộc (1..PlayerProfile.OnboardingLevels)
+        private bool leaving;                // đã gọi chuyển scene — đếm ngược và nút không gọi lần nữa
         private TutorialOverlay overlay;
         private PlayerController human;
 
@@ -59,6 +66,7 @@ namespace Coinpybara.Tutorial
         private TutorialTrigger pendingTrigger;
         private bool triggerFired;
         private bool levelOver;
+        private bool suppressingTurnAudio;
 
         // ============================================================
         //  CỔNG STATIC CHO CODE VÁN THƯỜNG
@@ -67,6 +75,11 @@ namespace Coinpybara.Tutorial
         public static bool IsActive => Instance != null && Instance.level != null;
         public static TutorialLevelData Level => IsActive ? Instance.level : null;
         public static bool IsGuided => IsActive && Instance.level.IsGuided;
+        /// <summary>Đang mở popup giới thiệu đầu màn → chưa phát âm "Tới lượt bạn".</summary>
+        public static bool SuppressTurnAudio => IsActive && Instance.suppressingTurnAudio;
+
+        /// <summary>Tài khoản mới đang ở màn Hướng dẫn bắt buộc → Cài đặt trong ván ẩn nút RỜI TRẬN.</summary>
+        public static bool LeaveLocked => IsActive && Instance.onboarding;
 
         /// <summary>Đồng hồ đấu giá tắt hẳn, không hiện.</summary>
         public static bool BidTimerDisabled => IsActive && Instance.level.disableBidTimer;
@@ -210,7 +223,11 @@ namespace Coinpybara.Tutorial
         {
             level = lvl;
             levelOver = false;
-            Debug.Log($"<color=#FFB347>[Tutorial] VAO MAN {lvl.levelIndex}: {lvl.title} ({lvl.levelType})</color>");
+            // Tính lúc vào màn (thắng màn cuối là InOnboarding thành false, mà bảng kết quả vẫn cần biết).
+            onboarding = lvl.levelIndex <= PlayerProfile.OnboardingLevels
+                         && PlayerProfile.InOnboarding(Coinpybara.Account.GameServices.Account.PlayerId);
+            Debug.Log($"<color=#FFB347>[Tutorial] VAO MAN {lvl.levelIndex}: {lvl.title} ({lvl.levelType})" +
+                      (onboarding ? " — man bat buoc cua tai khoan moi" : "") + "</color>");
 
             if (catalog != null && catalog.overlayPrefab != null) overlay = Instantiate(catalog.overlayPrefab);
             else Debug.LogError("[Tutorial] Thieu TutorialCatalog hoac prefab TutorialOverlay — " +
@@ -226,6 +243,9 @@ namespace Coinpybara.Tutorial
             List<CardData> deck = lvl.HasScriptedDeck ? BuildDeck(lvl.scriptedDeck) : null;
 
             Subscribe();
+            // Chặn âm "Tới lượt bạn" phát khi popup mở đầu chưa bấm BẮT ĐẦU (StartNewMatch gọi StartGame ngay bên trong).
+            bool hasIntro = overlay != null && !string.IsNullOrWhiteSpace(lvl.introText);
+            suppressingTurnAudio = hasIntro;
             GameManager.Instance.StartNewMatch(seats, lvl.startCoins, deck, players =>
             {
                 // Trao bảo vật có sẵn TRƯỚC khi các view gắn vào người chơi — lúc Bind chúng
@@ -242,9 +262,15 @@ namespace Coinpybara.Tutorial
 
             // Popup mở đầu: màn này dạy gì, cần làm gì. Popup đang mở thì ván đấu đứng yên
             // (IsHolding), nên lá đầu tiên chỉ được rút sau khi bấm BẮT ĐẦU.
-            if (overlay != null && !string.IsNullOrWhiteSpace(lvl.introText))
+            if (hasIntro)
                 overlay.ShowPopup($"MÀN {lvl.levelIndex} · {(lvl.title ?? string.Empty).ToUpper()}",
-                                  Format(lvl.introText), "BẮT ĐẦU", null);
+                                  Format(lvl.introText), "BẮT ĐẦU", () =>
+                                  {
+                                      suppressingTurnAudio = false;
+                                      if (TurnManager.Instance != null && TurnManager.Instance.CurrentPlayer == human)
+                                          Coinpybara.Audio.AudioService.Play("turn_you");
+                                  });
+            else suppressingTurnAudio = false;
 
             if (lvl.IsGuided && overlay != null) StartCoroutine(RunSteps());
         }
@@ -320,6 +346,13 @@ namespace Coinpybara.Tutorial
                 // 2. Chờ đối tượng cần chỉ hiện ra. Trong lúc chờ, ván đấu vẫn chạy bình thường.
                 if (s.highlightTarget != TutorialTarget.None)
                     while (!stepDone && !TutorialTargetResolver.TryGetScreenRect(s, out _)) yield return null;
+
+                // Bước có dòng tin mẫu (màn 1 khoanh Bảng tin khi chưa có tin nào): đẩy vào đúng lúc khoanh.
+                if (!stepDone && !string.IsNullOrEmpty(s.announcement))
+                {
+                    if (TabletopUIManager.Instance != null) TabletopUIManager.Instance.ShowAnnouncement(Format(s.announcement));
+                    else Debug.LogError("[Tutorial] Buoc co dong tin mau nhung khong thay TabletopUIManager.");
+                }
 
                 // 3. Hiện bước và chờ nó xong.
                 if (!stepDone)
@@ -539,7 +572,24 @@ namespace Coinpybara.Tutorial
             string subtitle = $"Màn {level.levelIndex} · {level.title}";
             var next = (catalog != null) ? catalog.GetLevel(level.levelIndex + 1) : null;
 
-            if (won)
+            if (won && onboarding)
+            {
+                // Tài khoản mới: không có lối về màn hình chính cho tới hết màn bắt buộc. Màn cuối thì vào
+                // thẳng màn hình chính (không mở bảng chọn màn), tự vào sau onboardingEnterSeconds giây.
+                if (level.levelIndex < PlayerProfile.OnboardingLevels)
+                {
+                    if (next == null) Debug.LogError($"[Tutorial] Thieu man {level.levelIndex + 1} trong TutorialCatalog.");
+                    else overlay.ShowResult(true, "HOÀN THÀNH!", subtitle, note,
+                                            "MÀN TIẾP", () => LoadLevel(next.levelIndex), null, null);
+                }
+                else
+                {
+                    overlay.ShowResult(true, "HOÀN THÀNH!", subtitle, note,
+                                       $"{OnboardingEnterLabel} ({onboardingEnterSeconds})", EnterMainScreen, null, null);
+                    StartCoroutine(OnboardingCountdown());
+                }
+            }
+            else if (won)
             {
                 string primary = (next != null) ? "MÀN TIẾP" : "VỀ DANH SÁCH";
                 System.Action onPrimary = (next != null) ? () => LoadLevel(next.levelIndex) : (System.Action)GoToMenu;
@@ -564,6 +614,29 @@ namespace Coinpybara.Tutorial
             string scene = (catalog != null && !string.IsNullOrEmpty(catalog.gameplayScene))
                 ? catalog.gameplayScene : SceneManager.GetActiveScene().name;
             SceneManager.LoadScene(scene);
+        }
+
+        /// <summary>Đếm ngược trên nút của bảng HOÀN THÀNH màn bắt buộc cuối, hết giờ thì tự vào màn hình chính.</summary>
+        private IEnumerator OnboardingCountdown()
+        {
+            for (int s = onboardingEnterSeconds; s > 0 && !leaving; s--)
+            {
+                overlay.SetResultPrimaryLabel($"{OnboardingEnterLabel} ({s})");
+                yield return new WaitForSecondsRealtime(1f);
+            }
+            EnterMainScreen();
+        }
+
+        /// <summary>Xong màn bắt buộc cuối: vào màn hình chính (không mở bảng chọn màn).</summary>
+        private void EnterMainScreen()
+        {
+            if (leaving) return;
+            leaving = true;
+            Time.timeScale = 1f;
+            PendingLevelIndex = -1;
+            ReturnToLevelSelect = false;
+            if (MenuSceneAvailable()) SceneManager.LoadScene(catalog.menuScene);
+            else Debug.LogError("[Tutorial] Chua co scene man hinh chinh trong Build Settings — khong vao duoc man hinh chinh.");
         }
 
         /// <summary>Về màn hình chính. Đang trong màn hướng dẫn thì màn hình chính mở sẵn bảng chọn màn.</summary>

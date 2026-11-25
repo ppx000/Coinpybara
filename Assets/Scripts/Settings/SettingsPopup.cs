@@ -335,7 +335,8 @@ namespace Coinpybara.Settings
         {
             tabButtons[(int)Tab.Account].gameObject.SetActive(!inGame);
             menuFooter.SetActive(!inGame);
-            leaveButton.gameObject.SetActive(inGame);
+            // Tài khoản mới đang ở màn Hướng dẫn bắt buộc: không có lối về màn hình chính.
+            leaveButton.gameObject.SetActive(inGame && !Coinpybara.Tutorial.TutorialManager.LeaveLocked);
             tutorialRow.SetActive(!inGame);
             feedbackRow.SetActive(!inGame);
             accountDot.SetActive(!inGame && GameServices.Account.IsGuest);

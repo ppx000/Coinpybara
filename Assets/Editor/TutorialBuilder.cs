@@ -246,11 +246,12 @@ namespace Coinpybara.EditorTools
         private static TutorialStep Step(string text, TutorialTarget target = TutorialTarget.None,
                                          TutorialWaitFor waitFor = TutorialWaitFor.NextButton,
                                          bool hand = false, int amount = 0, string cardId = null,
-                                         TutorialTrigger showAfter = TutorialTrigger.None)
+                                         TutorialTrigger showAfter = TutorialTrigger.None,
+                                         string announcement = null)
             => new TutorialStep
             {
                 text = text, highlightTarget = target, waitFor = waitFor, showHandPointer = hand,
-                amount = amount, cardId = cardId, showAfter = showAfter
+                amount = amount, cardId = cardId, showAfter = showAfter, announcement = announcement
             };
 
         private static TutorialLevelData Level01()
@@ -277,8 +278,10 @@ namespace Coinpybara.EditorTools
                      TutorialTarget.DrawPile),
                 Step("<b>Bảng người chơi</b>: tên và số xu của bạn. Bảng của {bot} nằm ở góc trên.",
                      TutorialTarget.MyPlayerPanel),
+                // Màn này chưa có tin nào lúc khoanh → đẩy một dòng mẫu. Màn 2 khoanh lại khi có tin thật.
                 Step("<b>Bảng tin</b> báo ngay chuyện vừa xảy ra: ai đặt giá, ai nhận bảo vật…",
-                     TutorialTarget.Announcements),
+                     TutorialTarget.Announcements,
+                     announcement: "Chào mừng đến với Coinpybara! Đây là Bảng tin đấu giá nha!"),
                 Step("<b>Nhật ký ván đấu</b> ghi lại mọi sự kiện. Lỡ bỏ sót gì thì cuộn lên xem lại.",
                      TutorialTarget.ChatLog),
                 Step("Đầu mỗi vòng, ngân hàng phát cho mỗi người <b>2 xu</b>. Bạn vừa nhận 2 xu đầu tiên!",
@@ -286,7 +289,7 @@ namespace Coinpybara.EditorTools
                 Step("Bạn đi trước. Bấm <b>Tiếp</b> để rút lá bài đầu tiên.", TutorialTarget.DrawPile),
                 Step("Tới lượt bạn trả giá thì <b>đồng hồ</b> này đếm ngược 18 giây. Hết giờ mà chưa bấm gì " +
                      "thì bị tính là Bỏ cuộc. Trong màn hướng dẫn, đồng hồ tạm dừng.",
-                     TutorialTarget.BidTimer),
+                     TutorialTarget.BidTimer, showAfter: TutorialTrigger.AuctionOpened),
                 Step("Chữ trên lá bài hơi nhỏ. <b>Chạm vào lá bài</b> để phóng to và đọc kỹ.",
                      TutorialTarget.CurrentCard, TutorialWaitFor.CardZoomOpened, hand: true),
             };
@@ -322,6 +325,9 @@ namespace Coinpybara.EditorTools
                      TutorialTarget.CurrentCard, showAfter: TutorialTrigger.CardDrawn),
                 Step("{bot} chịu trả tới 2 xu. Trả hơn một chút cho chắc: <b>kéo thanh lên 3</b> rồi bấm <b>Đặt 3 xu</b>.",
                      TutorialTarget.BidControls, TutorialWaitFor.BidPlaced, hand: true, amount: 3),
+                // Khoanh lại Bảng tin lúc vừa hiện tin thật "[ĐẤU GIÁ] … nâng giá lên 3 xu!".
+                Step("<b>Bảng tin</b> báo ngay chuyện vừa xảy ra: ai đặt giá, ai nhận bảo vật…",
+                     TutorialTarget.Announcements),
                 Step("Đợi {bot} quyết định…", waitFor: TutorialWaitFor.AuctionWon, cardId: "ART_02"),
                 Step("Bạn mua được rồi! Thẻ Bảo Vật cho bạn tung xúc xắc tìm bảo vật. Bấm <b>TUNG XÚC XẮC</b>.",
                      TutorialTarget.RollButton, TutorialWaitFor.DiceRolled, hand: true, amount: 1),

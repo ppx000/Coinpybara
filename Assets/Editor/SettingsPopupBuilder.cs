@@ -972,8 +972,12 @@ namespace Coinpybara.EditorTools
         /// <summary>Thông báo nhanh: pill rộng 700, cao tối thiểu 64, đầu màn hình (y 30), navy 95% viền 3 #FFD54A, chữ 24.</summary>
         internal static void BuildToast(RectTransform root, SettingsToast toast)
         {
-            var frame = SB.CenteredFrame(root, "ThongBao");
-            var pill = GS.Box(frame, "Pill", 610, 30, 700, 64);
+            var frame = SB.Stretch(root, "ThongBao");
+            var pill = GS.Box(frame, "Pill", 0, 30, 700, 64);
+            // Neo vào mép trên-giữa toàn màn hình để màn tỉ lệ rộng (20:9, cao 965) không bị cắt mất phần đầu.
+            pill.anchorMin = pill.anchorMax = new Vector2(0.5f, 1f);
+            pill.pivot = new Vector2(0.5f, 1f);
+            pill.anchoredPosition = new Vector2(0f, -30f);
             Place(pill, Bake("SetToast", 76, 76, Slice.Full, RR(0, 0, 76, 76, 32, Solid("#1E3A5F", 0.95f), Solid("#FFD54A"), 3)), "Bg")
                 .gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             var vl = pill.gameObject.AddComponent<VerticalLayoutGroup>();

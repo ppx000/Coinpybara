@@ -78,6 +78,9 @@ namespace Coinpybara.Tutorial
 
         [Tooltip("Chi hien buoc nay sau khi chuyen nay xay ra")]
         public TutorialTrigger showAfter = TutorialTrigger.None;
+
+        [Tooltip("Đẩy dòng này vào Bảng tin đúng lúc hiện bước (vd màn 1 khoanh Bảng tin khi chưa có tin nào). Để trống = không đẩy.")]
+        public string announcement;
     }
 
     [Serializable]

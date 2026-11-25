@@ -58,6 +58,10 @@ namespace Coinpybara.Cards
         [Header("Animation Settings")]
         public float flyDuration = 0.5f;
         public float flipDuration = 0.4f;
+        [Tooltip("Nhấc thẻ lên cao từng này lúc đang dựng đứng 90 độ để mép dưới không chìm xuống mặt bàn. " +
+                 "Lật ngang (flipSideways) thì cần ≥ nửa bề ngang lá: 1,92 / 2 = 0,96, cộng khe hở ~0,09. " +
+                 "Lật dọc thì phải ≥ nửa bề dài: 3,2 / 2 = 1,6.")]
+        public float flipLiftHeight = 1.05f;
         [Tooltip("Goc nghieng cua the khi nam ngua giua ban. (0,0,0) = nam phang han tren mat ban.")]
         public Vector3 normalCenterRotation = Vector3.zero;
 
@@ -429,17 +433,21 @@ namespace Coinpybara.Cards
 
         private IEnumerator FlipToFrontRoutine()
         {
+            float halfDur = Mathf.Max(0.01f, flipDuration * 0.5f);
             float elapsed = 0f;
+            Vector3 basePos = cardRoot.transform.position;
             Quaternion startRot = cardRoot.transform.rotation;
             // 180 (úp) -> 90 (dựng nghiêng, gần như mất hút) -> 0 (ngửa)
             Quaternion halfRot = HalfFlipRotation;
             Quaternion endRot = FaceUpRotation;
 
-            // Xoay 0 -> 90 độ (Mặt sau mờ dần)
-            while (elapsed < flipDuration * 0.5f)
+            // Xoay 0 -> 90 độ (Mặt sau mờ dần), nhấc lên theo vòng cung để nửa lá không chìm xuống bàn
+            while (elapsed < halfDur)
             {
                 elapsed += Time.deltaTime;
-                float t = Mathf.SmoothStep(0f, 1f, elapsed / (flipDuration * 0.5f));
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / halfDur));
+                float arc = Mathf.Sin(t * 0.5f * Mathf.PI) * flipLiftHeight;
+                cardRoot.transform.position = basePos + Vector3.up * arc;
                 cardRoot.transform.rotation = Quaternion.Slerp(startRot, halfRot, t);
                 yield return null;
             }
@@ -448,16 +456,19 @@ namespace Coinpybara.Cards
             SetFaceState(faceUp: true);
             isFaceUp = true;
 
-            // Xoay 90 -> 180 (về 0) độ (Mặt trước hiện ra)
+            // Xoay 90 -> 180 (về 0) độ (Mặt trước hiện ra) và hạ về mặt bàn
             elapsed = 0f;
-            while (elapsed < flipDuration * 0.5f)
+            while (elapsed < halfDur)
             {
                 elapsed += Time.deltaTime;
-                float t = Mathf.SmoothStep(0f, 1f, elapsed / (flipDuration * 0.5f));
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / halfDur));
+                float arc = Mathf.Sin((0.5f + t * 0.5f) * Mathf.PI) * flipLiftHeight;
+                cardRoot.transform.position = basePos + Vector3.up * arc;
                 cardRoot.transform.rotation = Quaternion.Slerp(halfRot, endRot, t);
                 yield return null;
             }
 
+            cardRoot.transform.position = basePos;
             cardRoot.transform.rotation = endRot;
 
             // Lật xong mới xoay ngang — để người chơi thấy rõ "thẻ Minigame quay ngang ra",
