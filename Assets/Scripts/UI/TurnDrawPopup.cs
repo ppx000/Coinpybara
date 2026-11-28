@@ -142,8 +142,11 @@ namespace Coinpybara.UI
             for (int who = 0; who < n; who++)
             {
                 int slot = draw.Picks[who];
+                var p = people[who];
                 cards[slot].SetInteractable(false);
-                cards[slot].Reveal(draw.Numbers[slot], people[who].mine, who == first);
+                // Hết giờ được chọn hộ: không có tin "đã chọn" riêng — hiện ô tên ngay lúc lật.
+                if (!cards[slot].Taken) cards[slot].ShowPicked(p.name, p.avatar, p.mine);
+                cards[slot].Reveal(draw.Numbers[slot], p.mine, who == first);
             }
 
             yield return new WaitForSecondsRealtime(holdSeconds);

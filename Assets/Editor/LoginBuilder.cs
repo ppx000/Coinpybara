@@ -96,7 +96,7 @@ namespace Coinpybara.EditorTools
                 // Lớp tối 30% phủ nền Loading khi đang ở màn Đăng nhập.
                 var scrim = SB.Stretch(root, "PhuToi");
                 var scrimImg = scrim.gameObject.AddComponent<Image>();
-                scrimImg.color = Hex("#0A142E", 0.30f);
+                scrimImg.color = UIKit.DarkOverlay(Hex("#0A142E", 0.30f));   // bù cho không gian màu Linear
                 scrimImg.raycastTarget = false;
                 s.scrim = scrim.gameObject.AddComponent<CanvasGroup>();
                 s.scrim.alpha = 0f;

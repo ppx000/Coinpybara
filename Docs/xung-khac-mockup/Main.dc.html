@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Coinpybara — Xung khắc &amp; Cộng hưởng</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E3A5F;text-decoration:none}a:hover{color:#24477A}
+.cpbg{background-image:url(/_blob/c9fcb47616ac503403394c7d09e74d49);background-size:2145px 965px}
+button{font-family:inherit;padding:0;border:0;background:none;color:inherit;cursor:pointer}
+@keyframes cppop{0%{transform:scale(.7);opacity:0}70%{transform:scale(1.05);opacity:1}100%{transform:scale(1)}}
+.cppop{animation:cppop .32s ease-out both}
+@keyframes cpwarn{0%,100%{box-shadow:0 0 0 0 rgba(217,58,85,.9)}50%{box-shadow:0 0 0 7px rgba(217,58,85,0)}}
+.cpwarn{animation:cpwarn 1.2s ease-in-out infinite}
+@keyframes cpflash{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.cpflash{animation:cpflash .5s ease-in-out 4}
+@keyframes cprise{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-60px);opacity:0}}
+.cprise{animation:cprise 1.4s ease-out both}
+</style>
+</helmet>
+<div class="cpbg" style="width: 2145px; height: 965px; position: relative; overflow: hidden; font-family: 'Baloo 2', system-ui, sans-serif; color: #1E3A5F">
+
+  <!-- Bảng tin: dòng mới nhất (đè lên dòng có sẵn trong ảnh nền) -->
+  <sc-if value="{{hasNews}}" hint-placeholder-val="{{false}}">
+    <div role="status" style="position: absolute; left: 50%; top: 8px; transform: translateX(-50%); min-width: 780px; height: 52px; padding: 0 30px; box-sizing: border-box; border-radius: 26px; background: rgba(17,29,56,0.95); display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 28px; font-weight: 800; color: #FFFFFF; white-space: nowrap; z-index: 6">
+      <span style="{{newsTagStyle}}">[{{newsTag}}]</span><span>{{newsText}}</span>
+    </div>
+  </sc-if>
+
+  <!-- Số xu đổi (vá lên ô xu trong ảnh nền) -->
+  <sc-for list="{{patches}}" as="pt" hint-placeholder-count="0">
+    <div style="{{pt.style}}"><span aria-hidden="true" style="width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #FFE680, #E0A21C 70%); border: 2px solid #A8700E; box-sizing: border-box"></span>{{pt.text}}</div>
+  </sc-for>
+  <sc-for list="{{floats}}" as="fl" hint-placeholder-count="0">
+    <div class="cprise" style="{{fl.style}}">{{fl.txt}}</div>
+  </sc-for>
+
+  <!-- Nhãn trạng thái: Sẽ đi tù (đặt trên dải cặp) -->
+  <sc-if value="{{jail}}" hint-placeholder-val="{{false}}">
+    <div class="cppop" style="position: absolute; left: 27px; top: 700px; height: 44px; padding: 0 20px 0 12px; box-sizing: border-box; border-radius: 22px; background: linear-gradient(180deg,#FFE27A,#FFC21A); border: 3px solid #C98400; display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 800; color: #1E3A5F; white-space: nowrap; z-index: 3">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1E3A5F" stroke-width="2.6" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><path d="M8 3v18M12 3v18M16 3v18"></path></svg>
+      SẼ ĐI TÙ VÒNG SAU
+    </div>
+  </sc-if>
+
+  <!-- Dải 3 cặp gắn với bảng góc của từng người -->
+  <sc-for list="{{strips}}" as="s" hint-placeholder-count="4">
+    <button onClick="{{s.toggle}}" aria-label="{{s.aria}}" aria-expanded="{{s.expanded}}" style="{{s.style}}">
+      <sc-for list="{{s.chips}}" as="ch" hint-placeholder-count="3">
+        <span class="{{ch.cls}}" style="{{ch.style}}">
+          <span style="{{ch.iconStyle}}">
+            <sc-if value="{{ch.isJail}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><path d="M8 3v18M12 3v18M16 3v18"></path></svg></sc-if>
+            <sc-if value="{{ch.isMoney}}" hint-placeholder-val="{{true}}">{{ch.icon}}</sc-if>
+          </span>
+          <span class="{{ch.aCls}}" style="{{ch.aStyle}}">{{ch.a}}</span>
+          <span class="{{ch.bCls}}" style="{{ch.bStyle}}">{{ch.b}}</span>
+        </span>
+      </sc-for>
+    </button>
+  </sc-for>
+
+  <!-- Số trên khay 3D khi đang xem chi tiết -->
+  <sc-for list="{{trayTiles}}" as="tt" hint-placeholder-count="0">
+    <div aria-hidden="true" class="cppop" style="{{tt.style}}">{{tt.n}}</div>
+  </sc-for>
+
+  <!-- Bảng chi tiết khi chạm dải cặp -->
+  <sc-if value="{{hasPop}}" hint-placeholder-val="{{false}}">
+    <section aria-label="{{popAria}}" class="cppop" style="{{popStyle}}">
+      <div style="display: flex; align-items: center; gap: 12px">
+        <img src="{{popAv}}" alt="" style="width: 52px; height: 52px; border-radius: 50%; border: 3px solid #FFFFFF; object-fit: cover">
+        <h2 style="margin: 0; flex: 1; font-size: 28px; font-weight: 800; line-height: 1.1; color: #FFFFFF">Cặp bảo vật của {{popName}}</h2>
+        <button onClick="{{closePop}}" aria-label="Đóng" style="width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center">
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+        </button>
+      </div>
+      <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px">
+        <sc-for list="{{popRows}}" as="r" hint-placeholder-count="3">
+          <button onClick="{{r.focus}}" aria-pressed="{{r.on}}" style="{{r.style}}">
+            <span style="{{r.iconStyle}}">
+              <sc-if value="{{r.isJail}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><path d="M8 3v18M12 3v18M16 3v18"></path></svg></sc-if>
+              <sc-if value="{{r.isMoney}}" hint-placeholder-val="{{true}}">{{r.icon}}</sc-if>
+            </span>
+            <span style="flex: 1; display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; text-align: left">
+              <span style="{{r.titleStyle}}">{{r.title}}</span>
+              <span style="font-size: 20px; font-weight: 600; color: #DCE6F2">{{r.status}}</span>
+            </span>
+            <span style="{{r.aStyle}}">{{r.a}}</span>
+            <span style="{{r.bStyle}}">{{r.b}}</span>
+          </button>
+        </sc-for>
+      </div>
+      <p style="margin: 12px 2px 0; font-size: 18px; font-weight: 600; line-height: 1.3; color: #B9C8DA">Gom đủ cặp là kích hoạt ngay. Mất 1 món rồi gom lại đủ thì kích hoạt lần nữa. Chạm từng dòng để xem 2 ô trên khay.</p>
+    </section>
+  </sc-if>
+
+  <!-- Chọn bảo vật trên khay (Máy gắp / Huỷ giao dịch) -->
+  <sc-if value="{{hasSelect}}" hint-placeholder-val="{{false}}">
+    <div aria-hidden="true" style="{{holeStyle}}"></div>
+    <sc-for list="{{selTiles}}" as="t" hint-placeholder-count="3">
+      <button onClick="{{t.pick}}" aria-label="{{t.aria}}" style="{{t.style}}">
+        {{t.n}}
+        <sc-if value="{{t.hasBadge}}" hint-placeholder-val="{{false}}">
+          <span style="{{t.badgeStyle}}">
+            <sc-if value="{{t.badgeJail}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><path d="M8 3v18M12 3v18M16 3v18"></path></svg></sc-if>
+            <sc-if value="{{t.badgeMoney}}" hint-placeholder-val="{{true}}">{{t.badgeTxt}}</sc-if>
+          </span>
+        </sc-if>
+      </button>
+    </sc-for>
+    <div style="position: absolute; left: 50%; top: 830px; transform: translateX(-50%); width: 1240px; box-sizing: border-box; padding: 12px 28px 14px; border-radius: 26px; background: linear-gradient(180deg,#24477A,#1E3A5F); border: 4px solid #6EC6FF; box-shadow: 0 6px 0 rgba(10,20,46,0.35); text-align: center; z-index: 8">
+      <div style="font-size: 30px; font-weight: 800; color: #FFFFFF; line-height: 1.2">{{selTitle}}</div>
+      <div style="margin-top: 4px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px">
+        <sc-for list="{{selHints}}" as="h" hint-placeholder-count="2">
+          <span style="display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 700; color: #DCE6F2; white-space: nowrap"><span style="{{h.dot}}"></span>{{h.text}}</span>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- Khoảnh khắc kích hoạt -->
+  <sc-if value="{{hasTrig}}" hint-placeholder-val="{{false}}">
+    <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(10,20,46,0.42); z-index: 9"></div>
+    <section role="alert" class="cppop" style="{{trigBox}}">
+      <div style="{{trigKicker}}">{{trigTitle}}</div>
+      <div style="margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 26px">
+        <span style="{{trigTok}}">{{trigA}}</span>
+        <sc-if value="{{trigNeg}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="70" height="70" viewBox="0 0 24 24" fill="#FFFFFF" stroke="none"><path d="M13 2 4 14h7l-1 8 9-12h-7z"></path></svg></sc-if>
+        <sc-if value="{{trigPos}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="70" height="70" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.6"><circle cx="9" cy="12" r="5.5"></circle><circle cx="15" cy="12" r="5.5"></circle></svg></sc-if>
+        <span style="{{trigTok}}">{{trigB}}</span>
+      </div>
+      <div style="margin-top: 12px; font-size: 34px; font-weight: 800; color: #FFFFFF; line-height: 1.15">{{trigLine}}</div>
+      <div style="{{trigPill}}">
+        <sc-if value="{{trigJail}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#A8243C" stroke-width="2.6" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><path d="M8 3v18M12 3v18M16 3v18"></path></svg></sc-if>
+        <sc-if value="{{trigMoney}}" hint-placeholder-val="{{true}}"><span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #FFE680, #E0A21C 70%); border: 3px solid #A8700E; box-sizing: border-box"></span></sc-if>
+        {{trigEffect}}
+      </div>
+    </section>
+  </sc-if>
+
+  <!-- Đầu ván: công bố cặp của cả bàn -->
+  <sc-if value="{{hasIntro}}" hint-placeholder-val="{{false}}">
+    <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(10,20,46,0.74); z-index: 10"></div>
+    <section aria-label="Cặp bảo vật ván này" style="position: absolute; inset: 0; z-index: 11; display: flex; flex-direction: column; align-items: center; justify-content: center">
+      <h1 style="margin: 0; font-size: 70px; font-weight: 800; line-height: 1.05; color: #FFFFFF; -webkit-text-stroke: 7px #1E3A5F; paint-order: stroke fill; letter-spacing: 1px">CẶP BẢO VẬT VÁN NÀY</h1>
+      <p style="margin: 6px 0 0; font-size: 28px; font-weight: 700; color: #FFFFFF; opacity: 0.92">Gom đủ 2 bảo vật của một cặp là kích hoạt ngay. Cả bàn nhìn thấy cặp của nhau.</p>
+      <div style="margin-top: 24px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; gap: 14px">
+          <div style="width: 380px"></div>
+          <div style="width: 340px; height: 58px; border-radius: 29px; background: linear-gradient(180deg,#2E9E57,#1F7A40); border: 3px solid #FFFFFF; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 26px; font-weight: 800; color: #FFFFFF">CỘNG HƯỞNG · +3 xu</div>
+          <div style="width: 340px; height: 58px; border-radius: 29px; background: linear-gradient(180deg,#D93A55,#A8243C); border: 3px solid #FFFFFF; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 26px; font-weight: 800; color: #FFFFFF">XUNG KHẮC · −3 xu</div>
+          <div style="width: 340px; height: 58px; border-radius: 29px; background: linear-gradient(180deg,#D93A55,#A8243C); border: 3px solid #FFFFFF; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 26px; font-weight: 800; color: #FFFFFF">
+            <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><path d="M8 3v18M12 3v18M16 3v18"></path></svg>
+            XUNG KHẮC · Đi tù 1 vòng
+          </div>
+        </div>
+        <sc-for list="{{introRows}}" as="ir" hint-placeholder-count="4">
+          <div style="display: flex; gap: 14px">
+            <div style="{{ir.nameStyle}}">
+              <img src="{{ir.av}}" alt="" style="width: 64px; height: 64px; border-radius: 50%; border: 3px solid #FFFFFF; object-fit: cover; flex-shrink: 0">
+              <span style="font-size: 32px; font-weight: 800; color: #FFFFFF; white-space: nowrap">{{ir.name}}</span>
+              <sc-if value="{{ir.me}}" hint-placeholder-val="{{false}}"><span style="padding: 2px 14px; border-radius: 14px; background: #FF9F2E; font-size: 20px; font-weight: 800; color: #1E3A5F">BẠN</span></sc-if>
+            </div>
+            <sc-for list="{{ir.cells}}" as="ce" hint-placeholder-count="3">
+              <div style="{{ce.style}}">
+                <span style="{{ce.tok}}">{{ce.a}}</span>
+                <span aria-hidden="true" style="font-size: 34px; font-weight: 800; color: #FFFFFF">+</span>
+                <span style="{{ce.tok}}">{{ce.b}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </sc-for>
+      </div>
+      <div style="margin-top: 26px; display: flex; align-items: center; gap: 28px">
+        <div style="width: 520px; height: 18px; border-radius: 9px; background: rgba(255,255,255,0.22); overflow: hidden"><div style="{{barStyle}}"></div></div>
+        <button onClick="{{closeIntro}}" style="height: 72px; padding: 0 46px; border-radius: 24px; border: 4px solid #C96A0C; background: linear-gradient(180deg,#FFD27A,#FF9F2E 55%,#F28A12); box-shadow: 0 6px 0 #C96A0C; font-size: 32px; font-weight: 800; color: #1E3A5F">ĐÃ NHỚ</button>
+      </div>
+      <p style="margin: 14px 0 0; font-size: 22px; font-weight: 600; color: #DCE6F2">Chạm dải cặp cạnh bảng người chơi để xem lại bất cứ lúc nào.</p>
+    </section>
+  </sc-if>
+
+  <!-- Chỉ có trong mockup: nút mô phỏng -->
+  <sc-if value="{{hasControls}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; left: 50%; top: 884px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 24px; background: rgba(17,29,56,0.88); z-index: 7">
+      <span style="font-size: 20px; font-weight: 800; color: #FFFFFF; white-space: nowrap">Mô phỏng:</span>
+      <sc-for list="{{sims}}" as="b" hint-placeholder-count="5">
+        <button onClick="{{b.go}}" disabled="{{b.off}}" style="{{b.style}}">{{b.label}}</button>
+      </sc-for>
+      <button onClick="{{replay}}" aria-label="Xem lại từ đầu" style="width: 52px; height: 52px; border-radius: 18px; border: 3px solid #8C9BB0; background: #F4F7FB; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1E3A5F" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg>
+      </button>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"screen":{"editor":"enum","options":["play","intro","board","detail","trig_coin","trig_jail","trig_plus","claw","cancel"],"default":"play"},"$preview":{"width":2145,"height":965}}'>
+const BL = '/_blob/';
+const AV = { 0: BL + '74e95448ab1e9bbdad77355d7bd28870', 1: BL + '289c7f8910bd8a1494840d5ee4be867d', 2: BL + 'e057637f62a5c79b62431b63863565e5', 3: BL + 'cf9b72529364b641e4b2b12b9f26cc12' };
+const PEOPLE = [
+  { name: 'Bé Thử', corner: 'bl', me: true, pairs: [['plus', 2, 5], ['coin', 1, 3], ['jail', 4, 6]] },
+  { name: 'Nam', corner: 'tl', pairs: [['plus', 1, 2], ['coin', 3, 5], ['jail', 4, 6]] },
+  { name: 'Khôi', corner: 'tr', pairs: [['plus', 1, 6], ['coin', 2, 5], ['jail', 3, 4]] },
+  { name: 'Bảo Ngọc', corner: 'br', pairs: [['plus', 5, 6], ['coin', 2, 3], ['jail', 1, 4]] },
+];
+const START_COINS = { 0: 2, 1: 2, 2: 2, 3: 21 };
+const KIND = {
+  plus: { c: '#2E9E57', d: '#1F7A40', light: '#8BE8AE', title: 'CỘNG HƯỞNG', eff: '+3 xu', icon: '+3' },
+  coin: { c: '#D93A55', d: '#A8243C', light: '#FF9FB0', title: 'XUNG KHẮC', eff: '−3 xu', icon: '−3' },
+  jail: { c: '#D93A55', d: '#A8243C', light: '#FF9FB0', title: 'XUNG KHẮC', eff: 'Đi tù 1 vòng', icon: '' },
+};
+// Tâm 6 ô khay 3D trên màn 2145×965 (ảnh ONLINE4). Giả định: ô thứ i = bảo vật i+1.
+const SLOTS = {
+  0: [[901, 737], [969, 737], [1036, 737], [1105, 737], [1174, 737], [1241, 737]],
+  1: [[698, 300], [692, 343], [684, 387], [677, 430], [670, 473], [662, 516]],
+  2: [[942, 154], [993, 154], [1046, 154], [1098, 154], [1149, 154], [1201, 154]],
+  3: [[1441, 300], [1449, 343], [1459, 387], [1467, 430], [1476, 473], [1484, 516]],
+};
+const TILE_OFF = { 0: [0, -62], 1: [58, 0], 2: [0, 54], 3: [-58, 0] };
+const STRIP_POS = { bl: 'left: 27px; top: 754px;', tl: 'left: 27px; top: 160px;', tr: 'right: 27px; top: 160px;', br: 'right: 27px; top: 754px;' };
+const POP_POS = { bl: 'left: 27px; top: 326px;', tl: 'left: 27px; top: 226px;', tr: 'left: 1538px; top: 226px;', br: 'left: 1538px; top: 326px;' };
+const PATCH = { 0: 'left: 135px; top: 879px; width: 102px; background: #A73341;', 2: 'left: 1913px; top: 91px; width: 100px; background: #2F8248;' };
+const FLOAT = { 0: 'left: 250px; top: 846px;', 2: 'left: 1860px; top: 64px;' };
+const TOK = 'border-radius: 50%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-weight: 800; line-height: 1; flex-shrink: 0;';
+
+function pairOf(p, n) { return PEOPLE[p].pairs.findIndex(x => x[1] === n || x[2] === n); }
+
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.timers = [];
+    this.state = this.fresh();
+  }
+  scr() { return this.props.screen ?? 'play'; }
+  fresh() {
+    const s = this.scr();
+    const st = { phase: 'board', t0: Date.now(), now: Date.now(), open: null, focus: null, trig: null, mode: null,
+      rel: { 0: [2, 3, 5], 1: [1, 2, 3, 6], 2: [1, 2, 5, 6], 3: [1, 3, 5, 6] }, coins: {}, jail: false, news: null, floats: [], fk: 0 };
+    if (s === 'play' || s === 'intro') st.phase = 'intro';
+    if (s === 'detail') { st.open = 0; st.focus = 1; }
+    if (s === 'trig_coin') { st.rel[0] = [1, 2, 3, 5]; st.phase = 'trigger'; st.trig = { p: 0, k: 1 }; }
+    if (s === 'trig_jail') { st.rel[0] = [2, 3, 4, 5, 6]; st.phase = 'trigger'; st.trig = { p: 0, k: 2 }; }
+    if (s === 'trig_plus') { st.phase = 'trigger'; st.trig = { p: 2, k: 0, again: true }; }
+    if (s === 'claw') st.mode = 'claw';
+    if (s === 'cancel') st.mode = 'cancel';
+    return st;
+  }
+  componentDidMount() {
+    this.iv = setInterval(() => {
+      if (this.scr() !== 'play' || this.state.phase !== 'intro') return;
+      const now = Date.now();
+      if (now - this.state.t0 >= 8000) this.setState({ phase: 'board', now });
+      else this.setState({ now });
+    }, 100);
+  }
+  componentWillUnmount() { clearInterval(this.iv); this.clearT(); }
+  componentDidUpdate(prev) { if (prev.screen !== this.props.screen) { this.clearT(); this.setState(this.fresh()); } }
+  clearT() { this.timers.forEach(clearTimeout); this.timers = []; }
+  later(ms, fn) { this.timers.push(setTimeout(fn, ms)); }
+
+  gain(p, n, again) {
+    const rel = { ...this.state.rel };
+    if (rel[p].includes(n)) return;
+    rel[p] = [...rel[p], n].sort((a, b) => a - b);
+    const k = pairOf(p, n);
+    const pr = PEOPLE[p].pairs[k];
+    if (!(rel[p].includes(pr[1]) && rel[p].includes(pr[2]))) {
+      this.setState({ rel, mode: null, news: { tag: 'BẢO VẬT', text: PEOPLE[p].name + ' nhận Bảo Vật #' + n + ' (' + rel[p].length + '/6)!' } });
+      return;
+    }
+    this.setState({ rel, mode: null, open: null, phase: 'trigger', trig: { p, k, again: !!again } });
+    this.later(2400, () => this.apply(p, k));
+  }
+  apply(p, k) {
+    const pr = PEOPLE[p].pairs[k];
+    const who = PEOPLE[p].name;
+    const coins = { ...this.state.coins };
+    const base = coins[p] ?? START_COINS[p];
+    const got = who + ' gom đủ #' + pr[1] + ' + #' + pr[2] + ' → ';
+    let news, floats = [], jail = this.state.jail;
+    if (pr[0] === 'plus') { coins[p] = base + 3; news = { tag: 'CỘNG HƯỞNG', text: got + 'nhận 3 xu!' }; floats = [{ p, txt: '+3', good: true }]; }
+    else if (pr[0] === 'coin') { const lost = Math.min(3, base); coins[p] = base - lost; news = { tag: 'XUNG KHẮC', text: got + 'mất ' + lost + ' xu' + (lost < 3 ? ' (hết sạch)' : '') + '!' }; floats = [{ p, txt: '−' + lost }]; }
+    else { news = { tag: 'XUNG KHẮC', text: got + 'đi tù vòng sau!' }; if (p === 0) jail = true; }
+    this.setState({ phase: 'board', trig: null, coins, news, floats, jail, fk: Date.now() });
+  }
+  lose(p, n, tag, by) {
+    const rel = { ...this.state.rel };
+    rel[p] = rel[p].filter(x => x !== n);
+    this.setState({ rel, mode: null, news: { tag, text: by + ' huỷ Bảo Vật #' + n + ' của ' + PEOPLE[p].name + '!' } });
+  }
+  pickTile(n) {
+    if (this.state.mode === 'claw') this.gain(0, n);
+    else if (this.state.mode === 'cancel') this.lose(2, n, 'HUỶ GIAO DỊCH', 'Bé Thử');
+  }
+
+  chip(kind, a, b, rel, me) {
+    const K = KIND[kind];
+    const ha = rel.includes(a), hb = rel.includes(b), done = ha && hb;
+    const tok = (h, warn) => 'width: 34px; height: 34px; font-size: 22px; ' + TOK + (done
+      ? 'background: #FFFFFF; color: ' + K.d + '; border: 2px solid #FFFFFF;'
+      : h ? 'background: ' + K.c + '; color: #FFFFFF; border: 2px solid ' + K.c + ';'
+        : 'background: #EEF1F5; color: #5D6A7D; border: 2px dashed ' + (warn ? K.c : '#8E9BAD') + ';');
+    const warnA = me && kind !== 'plus' && !ha && hb, warnB = me && kind !== 'plus' && ha && !hb;
+    return {
+      done, isJail: kind === 'jail', isMoney: kind !== 'jail', icon: K.icon, a, b,
+      aStyle: tok(ha, warnA), bStyle: tok(hb, warnB), aCls: warnA ? 'cpwarn' : '', bCls: warnB ? 'cpwarn' : '',
+      style: 'height: 54px; box-sizing: border-box; padding: 0 9px 0 4px; border-radius: 27px; display: flex; align-items: center; gap: 5px; border: 3px solid ' + (done ? '#FFFFFF' : K.c) + '; background: ' + (done ? 'linear-gradient(180deg,' + K.c + ',' + K.d + ')' : 'rgba(255,255,255,0.95)') + '; box-shadow: 0 4px 0 rgba(10,20,46,0.35)' + (done ? ', 0 0 16px 3px ' + K.c + '99' : ''),
+      iconStyle: 'width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 21px; font-weight: 800; color: #FFFFFF; background: ' + (done ? 'rgba(255,255,255,0.22)' : K.c) + ';',
+    };
+  }
+
+  renderVals() {
+    const s = this.state;
+    const scr = this.scr();
+    const trig = s.phase === 'trigger' ? s.trig : null;
+
+    const strips = PEOPLE.map((P, p) => {
+      const chips = P.pairs.map(([kind, a, b], k) => {
+        const c = this.chip(kind, a, b, s.rel[p], !!P.me);
+        c.cls = trig && trig.p === p && trig.k === k ? 'cpflash' : '';
+        return c;
+      });
+      return {
+        chips, expanded: s.open === p,
+        aria: 'Cặp bảo vật của ' + P.name + ': ' + P.pairs.map(([kind, a, b]) => KIND[kind].title.toLowerCase() + ' ' + a + ' và ' + b + ' (' + KIND[kind].eff + ')').join(', '),
+        toggle: () => this.setState({ open: s.open === p ? null : p, focus: null }),
+        style: 'position: absolute; ' + STRIP_POS[P.corner] + ' display: flex; gap: 8px; z-index: 4; border-radius: 30px;' + (s.open === p ? ' box-shadow: 0 0 0 5px #6EC6FF;' : ''),
+      };
+    });
+
+    // Bảng chi tiết + số trên khay
+    let popRows = [], trayTiles = [], popStyle = '', popName = '', popAv = '';
+    if (s.open !== null) {
+      const p = s.open, P = PEOPLE[p], rel = s.rel[p];
+      popName = P.name + (P.me ? ' (Bạn)' : '');
+      popAv = AV[p];
+      popStyle = 'position: absolute; ' + POP_POS[P.corner] + ' width: 580px; box-sizing: border-box; padding: 16px 18px 16px; border-radius: 26px; background: linear-gradient(180deg,#24477A,#1E3A5F); border: 4px solid #6EC6FF; box-shadow: 0 8px 0 rgba(10,20,46,0.4); z-index: 6';
+      popRows = P.pairs.map(([kind, a, b], k) => {
+        const K = KIND[kind], c = this.chip(kind, a, b, rel, !!P.me), on = s.focus === k;
+        const has = rel.filter(x => x === a || x === b);
+        const status = c.done ? 'Đã đủ cặp · đã kích hoạt'
+          : has.length === 1 ? 'Có #' + has[0] + ' · nhận thêm #' + (has[0] === a ? b : a) + ' là kích hoạt'
+            : 'Chưa có món nào';
+        return {
+          on, isJail: kind === 'jail', isMoney: kind !== 'jail', icon: K.icon, title: K.title + ' · ' + K.eff, status, a, b,
+          aStyle: c.aStyle, bStyle: c.bStyle,
+          titleStyle: 'font-size: 22px; font-weight: 800; color: ' + K.light,
+          iconStyle: 'width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 21px; font-weight: 800; color: #FFFFFF; flex-shrink: 0; background: ' + K.c,
+          style: 'width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 12px; box-sizing: border-box; border-radius: 18px; background: ' + (on ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.07)') + '; border: 3px solid ' + (on ? K.c : 'transparent'),
+          focus: () => this.setState({ focus: on ? null : k }),
+        };
+      });
+      trayTiles = SLOTS[p].map(([x, y], i) => {
+        const n = i + 1, k = pairOf(p, n), K = KIND[P.pairs[k][0]], own = rel.includes(n), hi = s.focus === k;
+        const cx = x + TILE_OFF[p][0], cy = y + TILE_OFF[p][1];
+        return {
+          n,
+          style: 'position: absolute; left: ' + (cx - 23) + 'px; top: ' + (cy - 23) + 'px; width: 46px; height: 46px; z-index: 5; font-size: 26px; ' + TOK + 'border-radius: 12px; border: 4px solid ' + K.c + '; background: ' + (own ? K.c : '#FFFFFF') + '; color: ' + (own ? '#FFFFFF' : K.d) + '; transform: scale(' + (hi ? 1.22 : 1) + '); box-shadow: ' + (hi ? '0 0 0 5px #FFD54A, 0 0 26px 8px rgba(255,213,74,0.7)' : '0 4px 0 rgba(10,20,46,0.4)') + '; opacity: ' + (s.focus !== null && !hi ? 0.55 : 1) + '; transition: transform .2s, opacity .2s',
+        };
+      });
+    }
+
+    // Chọn bảo vật trên khay
+    let selTiles = [], selHints = [], holeStyle = '', selTitle = '';
+    if (s.mode) {
+      const claw = s.mode === 'claw', p = claw ? 0 : 2, rel = s.rel[p];
+      holeStyle = 'position: absolute; z-index: 7; border-radius: 18px; border: 4px solid #FFD54A; box-shadow: 0 0 0 3000px rgba(10,20,46,0.7); ' + (claw ? 'left: 866px; top: 676px; width: 412px; height: 100px;' : 'left: 905px; top: 104px; width: 335px; height: 84px;');
+      selTitle = claw ? 'Chọn 1 bảo vật chưa có để nhận ngay' : 'Chọn 1 bảo vật của Khôi để huỷ';
+      const list = claw ? [1, 2, 3, 4, 5, 6].filter(n => !rel.includes(n)) : rel;
+      const hints = {};
+      selTiles = list.map(n => {
+        const k = pairOf(p, n), [kind, a, b] = PEOPLE[p].pairs[k], K = KIND[kind];
+        const other = n === a ? b : a;
+        const fires = claw ? rel.includes(other) : rel.includes(other);
+        if (fires) {
+          const key = kind;
+          const txt = claw ? '#' + n + ' đủ cặp với #' + other + ' → ' + (kind === 'plus' ? 'Cộng hưởng, +3 xu' : kind === 'coin' ? 'Xung khắc, mất 3 xu' : 'Xung khắc, đi tù')
+            : 'Huỷ #' + a + ' hoặc #' + b + ': Khôi lấy lại sẽ ' + (kind === 'plus' ? 'được +3 xu' : kind === 'coin' ? 'mất 3 xu' : 'đi tù') + ' lần nữa';
+          hints[key + (claw ? n : a)] = { text: txt, dot: 'width: 16px; height: 16px; border-radius: 50%; background: ' + K.c + '; border: 2px solid #FFFFFF; flex-shrink: 0' };
+        }
+        const [x, y] = SLOTS[p][n - 1];
+        return {
+          n, hasBadge: fires, badgeJail: kind === 'jail', badgeMoney: kind !== 'jail', badgeTxt: K.icon,
+          aria: (claw ? 'Nhận bảo vật số ' : 'Huỷ bảo vật số ') + n + (fires ? '. ' + (claw ? 'Kích hoạt ' : 'Lấy lại sẽ kích hoạt ') + K.title.toLowerCase() + ': ' + K.eff : ''),
+          pick: () => this.pickTile(n),
+          style: 'position: absolute; z-index: 8; left: ' + (x - 28) + 'px; top: ' + (y - 40) + 'px; width: 56px; height: 56px; font-size: 32px; ' + TOK + 'border-radius: 14px; ' + (claw
+            ? 'background: linear-gradient(180deg,#FFE27A,#FFC21A); border: 4px solid #C98400; color: #1E3A5F;'
+            : 'background: linear-gradient(180deg,#FF8FA3,#E5485F); border: 4px solid #A8243C; color: #FFFFFF;') + ' box-shadow: 0 5px 0 rgba(10,20,46,0.45); position: absolute',
+          badgeStyle: 'position: absolute; right: -16px; top: -18px; width: 36px; height: 36px; font-size: 15px; ' + TOK + 'color: #FFFFFF; background: ' + K.c + '; border: 3px solid #FFFFFF; box-shadow: 0 3px 0 rgba(10,20,46,0.4)',
+        };
+      });
+      selHints = Object.values(hints);
+      if (claw) {
+        const quiet = selTiles.filter(t => !t.hasBadge).map(t => '#' + t.n);
+        if (quiet.length) selHints.push({ text: quiet.join(', ') + ': chưa đủ cặp, không kích hoạt', dot: 'width: 16px; height: 16px; border-radius: 50%; background: #8E9BAD; border: 2px solid #FFFFFF; flex-shrink: 0' });
+      }
+    }
+
+    // Kích hoạt
+    let tv = {};
+    if (trig) {
+      const pr = PEOPLE[trig.p].pairs[trig.k], K = KIND[pr[0]], who = PEOPLE[trig.p].name;
+      tv = {
+        trigTitle: K.title + '!', trigA: pr[1], trigB: pr[2], trigNeg: pr[0] !== 'plus', trigPos: pr[0] === 'plus',
+        trigJail: pr[0] === 'jail', trigMoney: pr[0] !== 'jail',
+        trigLine: who + (trig.again ? ' gom lại đủ #' : ' gom đủ #') + pr[1] + ' + #' + pr[2] + (trig.again ? ' · kích hoạt lần nữa' : ''),
+        trigEffect: pr[0] === 'plus' ? '+3 XU' : pr[0] === 'coin' ? '−3 XU' : 'ĐI TÙ VÒNG SAU',
+        trigBox: 'position: absolute; left: 50%; top: 228px; width: 880px; margin-left: -440px; box-sizing: border-box; padding: 22px 40px 30px; border-radius: 40px; text-align: center; z-index: 10; background: linear-gradient(180deg,' + K.c + ',' + K.d + '); border: 6px solid #FFFFFF; box-shadow: 0 10px 0 rgba(10,20,46,0.45), 0 0 80px 20px ' + K.c + '88',
+        trigKicker: 'font-size: 88px; font-weight: 800; line-height: 1; color: #FFFFFF; -webkit-text-stroke: 8px ' + K.d + '; paint-order: stroke fill; letter-spacing: 2px',
+        trigTok: 'width: 112px; height: 112px; font-size: 66px; ' + TOK + 'background: #FFFFFF; color: #1E3A5F; border: 7px solid ' + K.d + '; box-shadow: 0 6px 0 rgba(10,20,46,0.35)',
+        trigPill: 'margin: 16px auto 0; display: inline-flex; align-items: center; gap: 14px; height: 76px; padding: 0 34px; border-radius: 38px; background: #FFFFFF; font-size: 46px; font-weight: 800; color: ' + K.d,
+      };
+    }
+
+    // Đầu ván
+    const order = [0, 1, 2, 3];
+    const introRows = order.map(p => {
+      const P = PEOPLE[p];
+      return {
+        name: P.name, av: AV[p], me: !!P.me,
+        nameStyle: 'width: 380px; height: 88px; box-sizing: border-box; padding: 0 16px; border-radius: 22px; display: flex; align-items: center; gap: 14px; background: ' + (P.me ? 'rgba(255,159,46,0.24)' : 'rgba(255,255,255,0.1)') + '; border: 3px solid ' + (P.me ? '#FF9F2E' : 'transparent'),
+        cells: P.pairs.map(([kind, a, b]) => ({
+          a, b,
+          style: 'width: 340px; height: 88px; box-sizing: border-box; border-radius: 22px; display: flex; align-items: center; justify-content: center; gap: 16px; background: ' + (P.me ? 'rgba(255,159,46,0.24)' : 'rgba(255,255,255,0.1)') + '; border: 3px solid ' + (P.me ? '#FF9F2E' : 'transparent'),
+          tok: 'width: 60px; height: 60px; font-size: 36px; ' + TOK + 'background: #FFFFFF; color: #1E3A5F; border: 5px solid ' + KIND[kind].c,
+        })),
+      };
+    });
+    const left = scr === 'intro' ? 0.62 : Math.max(0, 1 - (s.now - s.t0) / 8000);
+
+    const NEWS_TAG = { 'XUNG KHẮC': '#FF9FB0', 'CỘNG HƯỞNG': '#8BE8AE', 'BẢO VẬT': '#FFD54A', 'HUỶ GIAO DỊCH': '#FFB86B', 'PHÁ KÉT': '#FFB86B' };
+    const patches = Object.keys(s.coins).filter(p => PATCH[p]).map(p => ({
+      text: s.coins[p] + ' xu',
+      style: 'position: absolute; ' + PATCH[p] + ' height: 38px; box-sizing: border-box; padding: 0 10px; border-radius: 19px; display: flex; align-items: center; gap: 8px; font-size: 27px; font-weight: 800; color: #FFFFFF; z-index: 3',
+    }));
+    const floats = s.floats.filter(f => FLOAT[f.p]).map(f => ({
+      txt: f.txt,
+      style: 'position: absolute; ' + FLOAT[f.p] + ' z-index: 6; font-size: 44px; font-weight: 800; color: ' + (f.good ? '#8BE8AE' : '#FF9FB0') + '; -webkit-text-stroke: 6px #1E3A5F; paint-order: stroke fill',
+    }));
+
+    const rel0 = s.rel[0], rel2 = s.rel[2];
+    const btn = off => 'height: 52px; padding: 0 16px; border-radius: 18px; border: 3px solid #8C9BB0; background: linear-gradient(180deg,#F4F7FB,#DCE4EE); font-size: 20px; font-weight: 800; color: #1E3A5F; white-space: nowrap; opacity: ' + (off ? 0.45 : 1);
+    const sims = [
+      { label: 'Nhận #1', off: rel0.includes(1), go: () => this.gain(0, 1) },
+      { label: 'Nhận #4 rồi #6', off: rel0.includes(4) || rel0.includes(6), go: () => { this.gain(0, 4); this.later(1500, () => this.gain(0, 6)); } },
+      { label: 'Khôi mất #6 rồi lấy lại', off: !rel2.includes(6), go: () => { this.lose(2, 6, 'PHÁ KÉT', 'Nam'); this.later(1800, () => this.gain(2, 6, true)); } },
+      { label: 'Máy gắp', off: rel0.length >= 6, go: () => this.setState({ mode: 'claw', open: null }) },
+      { label: 'Huỷ giao dịch', off: rel2.length === 0, go: () => this.setState({ mode: 'cancel', open: null }) },
+    ].map(b => ({ ...b, style: btn(b.off) }));
+
+    return {
+      strips, trayTiles, popRows, popStyle, popName, popAv,
+      popAria: 'Cặp bảo vật của ' + popName,
+      hasPop: s.open !== null && s.phase === 'board' && !s.mode,
+      closePop: () => this.setState({ open: null, focus: null }),
+      hasSelect: !!s.mode && s.phase === 'board', selTiles, selHints, holeStyle, selTitle,
+      hasTrig: !!trig, ...tv,
+      hasIntro: s.phase === 'intro', introRows,
+      barStyle: 'height: 100%; width: ' + (left * 100) + '%; border-radius: 9px; background: linear-gradient(90deg,#FFD54A,#FF9F2E)',
+      closeIntro: () => this.setState({ phase: 'board' }),
+      hasNews: !!s.news, newsTag: s.news ? s.news.tag : '', newsText: s.news ? s.news.text : '',
+      newsTagStyle: 'color: ' + (s.news ? NEWS_TAG[s.news.tag] || '#FFD54A' : '#FFD54A'),
+      patches, floats, jail: s.jail,
+      hasControls: scr === 'play' && s.phase === 'board' && !s.mode,
+      sims, replay: () => { this.clearT(); this.setState(this.fresh()); },
+    };
+  }
+}
+</script>
+</body>
+</html>

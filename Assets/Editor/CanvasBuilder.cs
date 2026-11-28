@@ -846,6 +846,7 @@ namespace Coinpybara.EditorTools
         internal static HoleMask BuildHoleMask(RectTransform p, Color dim, float radius, Baked frameSkin)
         {
             var mask = Undo.AddComponent<HoleMask>(p.gameObject);
+            dim = UIKit.DarkOverlay(dim);   // lớp phủ tối: bù cho không gian màu Linear (cả 4 tấm bao lẫn 4 góc bo)
             var dims = new List<Object>();
             foreach (var n in new[] { "DimTop", "DimBottom", "DimLeft", "DimRight" })
             {

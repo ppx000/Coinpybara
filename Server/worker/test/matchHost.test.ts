@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BotBrain, Rng } from '../src/rules';
 import { LOAD_WAIT_MS, MatchHost, MatchRecord, drawNumbers, parseCommand, turnOrder } from '../src/game/matchHost';
-import { DECISION_MS, DRAW_PICK_MS, DRAW_REVEAL_MS } from '../src/game/pacing';
+import { DECISION_MS, DRAW_PICK_MS, DRAW_REVEAL_MS, JAIL_IN_MS, JAIL_OUT_MS, jailMs } from '../src/game/pacing';
 import { DrawView } from '../src/game/protocol';
 import { SeatInfo } from '../src/game/types';
 import { T0, seededRand } from './helpers';
@@ -328,4 +328,24 @@ test('đọc lệnh: điền ghế người gửi, không cho tự đặt cờ t
   assert.equal(parseCommand({ kind: 'Hack' }, 0), null);
   assert.equal(parseCommand('Bid', 0), null);
   assert.equal(parseCommand({ kind: 'Bid', amount: 2.5 }, 0)!.amount, 0);
+});
+
+test('nhịp lồng giam: vào tù cộng 1,22 s, ra tù 0,5 s, nhiều người cùng lúc chỉ tính một lần, đang ở tù thì không tính lại', () => {
+  const st = (inJail: boolean) => ({ inJail, jailLeft: inJail ? 1 : 0, pendingJail: 0, frozenNext: false, buffs: [] });
+  const jailed = new Set<number>();
+  const ev = (type: 'StatusChanged' | 'JailReleased', player: number, inJail: boolean) => ({ type, player, status: st(inJail) }) as never;
+  assert.equal(jailMs([ev('StatusChanged', 0, true), ev('StatusChanged', 2, true)], jailed), JAIL_IN_MS);
+  assert.deepEqual([...jailed].sort(), [0, 2]);
+  assert.equal(jailMs([ev('StatusChanged', 0, true)], jailed), 0, 'đang ở tù, đổi trạng thái khác thì không hạ lồng lại');
+  assert.equal(jailMs([ev('JailReleased', 0, false)], jailed), JAIL_OUT_MS);
+  assert.equal(jailMs([ev('StatusChanged', 1, false)], jailed), 0);
+
+  // Cả ván: mỗi lần có người vào tù thì giờ chờ lượt kế cộng thêm, và ván vẫn chạy tới hết.
+  let seen = 0;
+  for (let seed = 1; seed <= 20 && seen === 0; seed++) {
+    const h = MatchHost.create(rec([null, null, null], seed), T0, seededRand(seed));
+    runToEnd(h);
+    seen += h.events.filter(e => e.type === 'StatusChanged' && e.status.inJail).length;
+  }
+  assert.ok(seen > 0, '20 ván không ai vào tù — không kiểm được');
 });

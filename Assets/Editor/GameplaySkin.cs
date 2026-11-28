@@ -296,7 +296,7 @@ namespace Coinpybara.EditorTools
             rt.anchorMax = Vector2.one;
             rt.offsetMin = rt.offsetMax = Vector2.zero;
             var img = g.GetComponent<Image>();
-            img.color = c;
+            img.color = UIKit.DarkOverlay(c);   // lớp phủ tối: bù cho không gian màu Linear
             img.raycastTarget = true;
             return img;
         }

@@ -1,0 +1,35 @@
+{
+  "v": 3,
+  "createdOnFiles": { "v": 1, "at": "2026-11-28T19:47:18Z" },
+  "title": "Coinpybara — Xung khắc & Cộng hưởng",
+  "launch": { "view": "canvas" },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": { "x": 0, "y": 0, "w": 2145, "h": 965, "title": "Chạy thử cả luồng (bấm Play): công bố cặp → bàn chơi → bấm nút mô phỏng / chạm dải cặp", "is_interactive": true },
+    "B01_CongBoCap.dc.html": { "x": 0, "y": 1450, "w": 2145, "h": 965, "title": "01 · Đầu ván, sau Bốc thẻ: công bố cặp của cả bàn · tự đóng sau 8 giây" },
+    "B02_BanChoi.dc.html": { "x": 2225, "y": 1450, "w": 2145, "h": 965, "title": "02 · Thường trực: dải 3 cặp gắn với bảng góc của từng người" },
+    "B03_XemChiTiet.dc.html": { "x": 4450, "y": 1450, "w": 2145, "h": 965, "title": "03 · Chạm dải cặp: bảng chi tiết + đánh số khay 3D, sáng 2 ô của cặp đang chọn" },
+    "B04_XungKhac_MatXu.dc.html": { "x": 6675, "y": 1450, "w": 2145, "h": 965, "title": "04 · Kích hoạt Xung khắc: mất xu (không đủ thì về 0)" },
+    "B05_XungKhac_DiTu.dc.html": { "x": 0, "y": 2535, "w": 2145, "h": 965, "title": "05 · Kích hoạt Xung khắc: đi tù vòng sau" },
+    "B06_CongHuong.dc.html": { "x": 2225, "y": 2535, "w": 2145, "h": 965, "title": "06 · Kích hoạt Cộng hưởng (ở đây là lần 2: mất #6 rồi lấy lại)" },
+    "B07_MayGap.dc.html": { "x": 4450, "y": 2535, "w": 2145, "h": 965, "title": "07 · Máy gắp bảo vật: ô số báo trước cặp sẽ kích hoạt" },
+    "B08_HuyGiaoDich.dc.html": { "x": 6675, "y": 2535, "w": 2145, "h": 965, "title": "08 · Huỷ giao dịch: ô số báo đối thủ lấy lại sẽ bị gì" }
+  },
+  "order": [
+    "Main.dc.html",
+    "B01_CongBoCap.dc.html",
+    "B02_BanChoi.dc.html",
+    "B03_XemChiTiet.dc.html",
+    "B04_XungKhac_MatXu.dc.html",
+    "B05_XungKhac_DiTu.dc.html",
+    "B06_CongHuong.dc.html",
+    "B07_MayGap.dc.html",
+    "B08_HuyGiaoDich.dc.html"
+  ],
+  "notes": {
+    "tungman": { "kind": "title1", "maxW": 8800, "text": "Từng màn — sửa trực tiếp ở đây", "x": 0, "y": 1185 },
+    "luat": { "x": 2225, "y": -40, "w": 620, "size": "l", "fill": "orange", "text": "Luật (đã chốt 29/11): mỗi người 3 cặp, chia 6 bảo vật thành 3 cặp không trùng: 1 Cộng hưởng (+3 xu), 2 Xung khắc (−3 xu, đi tù 1 vòng). Random riêng từng người, công khai cả bàn. Gom đủ cặp là kích hoạt ngay; mất 1 món rồi gom lại thì kích hoạt lần nữa. Trừ xu về 0. Đã có án tù vòng sau thì không cộng thêm." },
+    "giaodinh": { "x": 2225, "y": 520, "w": 620, "size": "m", "fill": "blue", "text": "Giả định của mockup: ô khay 3D đánh số 1→6 theo thứ tự trong ảnh (khay gần: trái → phải). Nền là ảnh chụp thật (ONLINE4) nên tượng trên khay và chữ trong Nhật ký đứng yên khi mô phỏng." }
+  },
+  "designSystems": []
+}

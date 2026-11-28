@@ -41,9 +41,21 @@ namespace Coinpybara.Player
 
         private float speed;
 
-        /// <summary>Đi tới <paramref name="worldPoint"/>. Điểm nằm ngoài sân thì bị kéo vào mép sân.</summary>
+        /// <summary>
+        /// Đang bị giam (JailCageView): mọi lệnh đi đều bị bỏ qua — ai gọi cũng vậy — để lồng không bao giờ chụp hụt.
+        /// Bật thì dừng ngay bước đang đi.
+        /// </summary>
+        public bool Locked
+        {
+            get => locked;
+            set { locked = value; if (value) Stop(); }
+        }
+        private bool locked;
+
+        /// <summary>Đi tới <paramref name="worldPoint"/>. Điểm nằm ngoài sân thì bị kéo vào mép sân. Đang bị giam thì bỏ qua.</summary>
         public void MoveTo(Vector3 worldPoint)
         {
+            if (locked) return;
             Destination = ClampToField(worldPoint);
             IsMoving = true;
         }
@@ -65,7 +77,7 @@ namespace Coinpybara.Player
 
         private void Update()
         {
-            if (!IsMoving) return;
+            if (!IsMoving || locked) return;
 
             Vector3 pos = transform.position;
             Vector3 toTarget = Destination - pos;

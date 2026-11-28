@@ -13,7 +13,7 @@
 // Lưu trữ: cấu hình + lượt bốc thẻ + chuỗi lệnh (+ trạng thái máy ngẫu nhiên của bot). Thức dậy thì phát lại chuỗi lệnh
 // để dựng ván — lõi luật tất định nên ra đúng y ván cũ.
 import { BotBrain, Command, CommandKind, MatchEngine, MatchEvent, Pending, Rng, matchConfig } from '../rules';
-import { DECISION_MS, DRAW_PICK_MS, DRAW_REVEAL_MS, botThinkMs, drawBotMs, presentationMs } from './pacing';
+import { DECISION_MS, DRAW_PICK_MS, DRAW_REVEAL_MS, botThinkMs, drawBotMs, jailMs, presentationMs } from './pacing';
 import { DrawView, MatchRank, MatchResult, MatchS2C, SeatView, TurnInfo } from './protocol';
 import { OnlinePlayer, Rand, SeatInfo, randInt } from './types';
 
@@ -105,6 +105,8 @@ export class MatchHost {
   private readonly loaded = new Set<number>();
   private draw: DrawSaved | null = null;
   private readonly numbers: number[];
+  /** Ghế đang ở tù theo các sự kiện đã phát — để ước thời gian hoạt ảnh lồng giam (pacing.jailMs). */
+  private readonly jailed = new Set<number>();
   private botRng: Rng;
   private due: Due | null = null;
   private endedAt: number | null = null;
@@ -143,6 +145,7 @@ export class MatchHost {
         h.cmds.push(c);
         h.events.push(...h.engine.takeEvents());
       }
+      jailMs(h.events, h.jailed);
     }
     h.botRng = new Rng(saved.botRng);
     h.left.push(...saved.left);
@@ -413,7 +416,7 @@ export class MatchHost {
     const evs = this.engine.takeEvents();
     const from = this.events.length;
     this.events.push(...evs);
-    this.schedule(now + presentationMs(evs));
+    this.schedule(now + presentationMs(evs) + jailMs(evs, this.jailed));
     const p = this.engine.Pending!;
 
     this.out.push({ to: 'all', msg: { t: 'ev', from, events: evs, turn: this.turn(), serverTime: now } });

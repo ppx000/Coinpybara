@@ -663,7 +663,7 @@ namespace Coinpybara.EditorTools
             // Phóng to: lớp tối 72% kín màn hình, chạm đâu cũng đóng. Lá 456×760 trong khung tại (732, 70).
             var zoom = SB.Stretch(host, "PhongTo");
             var zoomBg = Undo.AddComponent<Image>(zoom.gameObject);
-            zoomBg.color = Hex("#0A142E", 0.72f);
+            zoomBg.color = UIKit.DarkOverlay(Hex("#0A142E", 0.72f));   // bù cho không gian màu Linear
             var zoomBtn = Undo.AddComponent<Button>(zoom.gameObject);
             zoomBtn.targetGraphic = zoomBg;
             zoomBtn.transition = Selectable.Transition.None;

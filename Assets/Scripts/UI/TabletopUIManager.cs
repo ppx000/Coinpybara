@@ -343,7 +343,8 @@ namespace Coinpybara.UI
             // Dùng tên trơn, KHÔNG bọc <color>: bảng tin mờ dần bằng thẻ <alpha=#XX>, mà một
             // thẻ <color> lồng bên trong sẽ kéo alpha về FF — cả dòng nhạt đi còn mỗi cái tên
             // sáng trưng ở giữa.
-            ShowAnnouncement($"[LƯỢT] Tới lượt {activePlayer.playerName}{isYou} rút bài.");
+            // Lượt của mình: "Tới lượt bạn rút bài." — không kèm tên (user chốt 29/11/2026).
+            ShowAnnouncement(activePlayer.isAI ? $"[LƯỢT] Tới lượt {activePlayer.playerName} rút bài." : "[LƯỢT] Tới lượt bạn rút bài.");
         }
 
         private void DisplayDrawnCard(CardData card)
@@ -399,7 +400,7 @@ namespace Coinpybara.UI
                 // Figma: lượt bạn chữ vàng canh trái cạnh ô giá; lượt bot chữ trắng canh giữa phía trên ô giá.
                 if (isHumanTurn)
                 {
-                    currentTurnBidderText.text = $"ĐẾN LƯỢT BẠN ({currentBidder.playerName})";
+                    currentTurnBidderText.text = "ĐẾN LƯỢT BẠN";   // không kèm tên mình (user chốt 29/11/2026)
                     currentTurnBidderText.color = TurnYou;
                     currentTurnBidderText.alignment = TextAlignmentOptions.MidlineLeft;
                 }

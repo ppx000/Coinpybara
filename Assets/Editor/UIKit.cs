@@ -245,10 +245,23 @@ namespace Coinpybara.EditorTools
             return safe;
         }
 
+        /// <summary>
+        /// Bù độ tối cho lớp phủ (user chốt 29/11/2026). Mockup (CSS) trộn màu theo sRGB, dự án dùng Linear: cùng độ đục
+        /// thì lớp phủ tối trông nhạt hơn hẳn (rgba navy 0,64 chỉ tối như ~0,38). Đổi độ đục mockup <c>a</c> thành
+        /// <c>1 − (1 − a)^2,2</c> để nền phía sau tối đi đúng như mockup. Chỉ áp cho lớp phủ TỐI và trong suốt (màu gần đen,
+        /// 0 &lt; a &lt; 1); ảnh nền / lớp phủ sáng giữ nguyên.
+        /// </summary>
+        internal static Color DarkOverlay(Color c)
+        {
+            if (PlayerSettings.colorSpace != ColorSpace.Linear || c.a <= 0f || c.a >= 1f || c.maxColorComponent > 0.3f) return c;
+            c.a = 1f - Mathf.Pow(1f - c.a, 2.2f);
+            return c;
+        }
+
         internal static Image FullDim(RectTransform parent, Color color)
         {
             var img = Stretch(parent, "Dim").gameObject.AddComponent<Image>();
-            img.color = color;
+            img.color = DarkOverlay(color);
             img.raycastTarget = true;
             return img;
         }

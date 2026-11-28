@@ -43,6 +43,26 @@ export function eventMs(e: MatchEvent): number {
   }
 }
 
+/** Lồng giam (JailCageView): capy bị lôi về góc 0,6 s + lồng rơi 0,4 s + nảy 0,22 s. */
+export const JAIL_IN_MS = 1_220;
+/** Nhấc lồng lúc ra tù. */
+export const JAIL_OUT_MS = 500;
+
+/**
+ * Thời gian hoạt ảnh lồng giam của một đợt sự kiện. <paramref name="jailed"/> = ghế đang ở tù trước đợt này — hàm cập
+ * nhật luôn. Lồng của nhiều người chạy song song nên mỗi loại chỉ tính một lần.
+ */
+export function jailMs(events: readonly MatchEvent[], jailed: Set<number>): number {
+  let jailIn = false, jailOut = false;
+  for (const e of events) {
+    if (e.type !== 'StatusChanged' && e.type !== 'JailReleased' && e.type !== 'IncomeFrozenApplied' && e.type !== 'IncomeBuffExpired') continue;
+    const was = jailed.has(e.player);
+    if (e.status.inJail && !was) { jailed.add(e.player); jailIn = true; }
+    else if (!e.status.inJail && was) { jailed.delete(e.player); jailOut = true; }
+  }
+  return Math.max(jailIn ? JAIL_IN_MS : 0, jailOut ? JAIL_OUT_MS : 0);
+}
+
 export function presentationMs(events: readonly MatchEvent[]): number {
   let ms = 0;
   for (const e of events) ms += eventMs(e);

@@ -3457,3 +3457,65 @@ Làm theo `Docs/HANDOFF_Coinpybara_BocTheChonLuot.md` (mockup `Docs/boc-the-mock
   - `npm test`: 39/39.
   - `npm run e2e` trên `wrangler dev`: 4 kịch bản qua, gồm chờ load, bấm trùng thẻ, lật, bot giấu kín tự chọn.
 - Chưa deploy máy chủ. Chưa commit.
+
+## Phụ lục 47 — Lồng giam: kéo về góc, chống chụp hụt, tròn hơn, hết chìm — 29/11/2026
+
+### User đã chốt
+
+- Giữ kiểu lồng cũ, chỉ cho **tròn hơn**, và **bỏ nắp kín**: chỉ còn vành tròn trên cùng nối đầu các song, đỡ che bàn chơi.
+- Khi bị giam, capy **bị lôi trượt lùi** (giữ hướng đang đứng) về **góc sân của mình**, tức điểm xuất phát lúc đầu ván. Tới nơi thì lồng **rơi như cũ** (rơi 0,4 s, nảy, bụi).
+- Không được để người chơi kịp đi chỗ khác làm lồng chụp hụt.
+- Lỗi user báo: lồng thỉnh thoảng chìm dưới bàn, mất chân lồng.
+
+### Đã làm (`JailCageView`, `CapyMover`)
+
+- **Chống chụp hụt:**
+  - Khoá ngay lúc trạng thái chuyển sang ở tù, không chờ hoạt ảnh trước chạy xong.
+  - `CapyMover.Locked`: đang bị giam thì mọi lệnh "đi tới" đều bị bỏ qua, ai gọi cũng vậy. TapToMove và CapyWander cũng bị tắt.
+  - Lồng đứng cố định ở góc, không bám theo capy. Mỗi khung hình, capy bị ghim đúng tâm lồng.
+  - Chỉ mở khoá sau khi lồng đã nhấc lên hẳn. Bị giam lại ngay sau khi vừa ra thì vẫn giữ khoá.
+- **Hết chìm:**
+  - Nguyên nhân: đáy lồng từng đặt theo khung bao của mọi hình vẽ trên capy, gồm cả hạt lấp lánh của mây (bay ở toạ độ thế giới, để lại vệt) và mây đang nhấp nhô.
+  - Sửa: đáy lồng đặt đúng mặt sân, dò bằng tia chiếu xuống `ArenaFloor`. Cỡ lồng chỉ đo theo mô hình capy và mây.
+- **Tròn hơn:**
+  - 16 song (trước 10).
+  - Vành trên và vành dưới là ống tròn liền 48 đoạn, thay cho các khối hộp ghép.
+  - Không còn nắp. Muốn nắp kín lại thì bật ô `closedTop` của JailCageView trên `[GameFX]`.
+- **Ra tù:** lồng nhấc lên, capy nhảy mừng rồi đứng ở góc, đi lại bình thường.
+- **Máy chủ:** `pacing.ts` cộng 1,22 s cho đợt có người vào tù và 0,5 s khi ra tù. Lồng của nhiều người chạy song song nên mỗi đợt chỉ tính một lần.
+
+### Bạn cần làm
+
+Không cần chạy menu nào. Góc giam lấy theo tên các điểm `Spawn_Bottom`, `Spawn_Left`, `Spawn_Top`, `Spawn_Right` có sẵn trong scene (do Dựng sân đấu tạo).
+
+## Phụ lục 48 — Bù tối lớp phủ, hạ lồng, chữ lượt của mình — 29/11/2026
+
+### Bù tối cho lớp phủ (user chốt: bù cho mọi lớp phủ trong builder)
+
+- **Vì sao:** mockup (CSS) trộn màu theo sRGB, còn dự án dùng không gian màu **Linear**. Cùng một độ đục, lớp phủ tối trong game trông nhạt hơn hẳn mockup. Đo thật trên ảnh chụp: lớp phủ navy 0,64 của pop-up Bốc thẻ chỉ làm tối như khoảng 0,38.
+- **Cách bù:** hàm mới `UIKit.DarkOverlay` đổi độ đục mockup `a` thành `1 − (1 − a)^2,2`, ví dụ 0,55 → 0,83, 0,64 → 0,89, 0,72 → 0,94.
+  - Áp trong hai hàm dựng lớp phủ chung, `GameplaySkin.Dim` và `UIKit.FullDim`, cùng ba chỗ tự gán màu: vùng sáng Hướng dẫn (`CanvasBuilder.BuildHoleMask`), nền phóng to ở Kho đồ, lớp phủ trên nền màn Đăng nhập.
+  - Chỉ áp cho lớp phủ **tối và trong suốt**. Ảnh nền, lớp phủ sáng và lớp chặn chạm trong suốt hẳn giữ nguyên.
+- **Bạn cần chạy lại** các menu sau theo thứ tự, để prefab và scene nhận độ đục mới:
+  1. Dựng Canvas UI (mở scene Gameplay trước)
+  2. Dựng hộp báo
+  3. Dựng pop-up Cài đặt
+  4. Dựng màn Loading + Đăng nhập
+  5. Dựng giao diện online
+  6. Dựng Phòng chờ
+  7. Dựng màn hình chính
+  8. Dựng màn Cửa hàng
+  9. Dựng màn Kho đồ
+  10. Dựng pop-up Bốc thẻ
+  11. Dựng dữ liệu Hướng dẫn
+- Đã chạy thử đủ 11 menu trên bản sao dự án (29/11): không lỗi; độ đục sau khi dựng: hộp báo, Cài đặt, online, pop-up màn hình chính 0,55 → 0,83; Bốc thẻ 0,64 → 0,89; lớp tối ván đấu 0,72 → 0,94; vùng sáng Hướng dẫn 0,66 → 0,91; Đăng nhập 0,30 → 0,54; Cửa hàng 0,72–0,88 → 0,94–0,99.
+
+### Lồng giam thấp hơn
+
+- Hệ số chiều cao 1,12 → **0,9**, trường đổi tên thành `heightFactor`, nên scene dùng giá trị mới mà không cần dựng lại.
+- Khung bao của capy có xương (skinned) rộng hơn hình thật, nên với hệ số cũ đỉnh lồng cao khoảng 1,4 lần capy. Giờ đỉnh lồng chỉ cao hơn đầu capy một chút.
+
+### Chữ lượt của mình
+
+- Thanh đặt giá: **"ĐẾN LƯỢT BẠN"**, không kèm tên trong ngoặc.
+- Nhật ký / bảng tin: lượt của mình ghi **"[LƯỢT] Tới lượt bạn rút bài."**; lượt người khác vẫn ghi tên họ.
