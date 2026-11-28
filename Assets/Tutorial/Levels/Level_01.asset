@@ -57,7 +57,7 @@ MonoBehaviour:
     cardId: 
     showAfter: 0
     announcement: 
-  - text: "\u0110\xE2y l\xE0 capybara c\u1EE7a b\u1EA1n \u2014 <b>{me}</b>. Ch\u1EA1m
+  - text: "\u0110\xE2y l\xE0 capybara c\u1EE7a b\u1EA1n. Ch\u1EA1m
       v\xE0o m\u1EB7t s\xE2n l\xE0 n\xF3 ch\u1EA1y t\u1EDBi \u0111\xF3."
     highlightTarget: 2
     anchorId: 

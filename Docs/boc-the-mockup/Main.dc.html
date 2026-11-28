@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Coinpybara — Bốc thẻ chọn lượt</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E3A5F;text-decoration:none}a:hover{color:#24477A}
+.match{background-image:url(/_blob/337e091a1d7ba01027d84df034c156dc);background-size:2145px 965px}
+.ol{color:#FFFFFF;-webkit-text-stroke:7px #1E3A5F;paint-order:stroke fill}
+.ols{color:#FFFFFF;-webkit-text-stroke:5px #1E3A5F;paint-order:stroke fill}
+button{font-family:inherit;padding:0;border:0;background:none;color:inherit}
+.canpick{cursor:pointer;transition:transform .18s ease-out}
+.canpick:hover{transform:translateY(-18px)}
+@keyframes pop{0%{transform:scale(.8);opacity:0}100%{transform:scale(1);opacity:1}}
+.pop{animation:pop .28s ease-out both}
+@keyframes glow{0%,100%{box-shadow:0 0 0 6px #FFD54A,0 0 30px 8px rgba(255,213,74,.5)}50%{box-shadow:0 0 0 10px #FFD54A,0 0 70px 24px rgba(255,213,74,.75)}}
+.glow{animation:glow 1.1s ease-in-out infinite}
+@keyframes blink{50%{opacity:.4}}
+.blink{animation:blink 1s ease-in-out infinite}
+@keyframes fadeOut{to{opacity:0}}
+@keyframes boxOut{0%{transform:scale(1);opacity:1}30%{transform:scale(1.04);opacity:1}100%{transform:scale(.7);opacity:0}}
+.closing-bg{animation:fadeOut .35s ease-in .2s forwards}
+.closing-box{animation:boxOut .45s ease-in forwards}
+</style>
+</helmet>
+<div class="match" style="width: 2145px; height: 965px; position: relative; overflow: hidden; font-family: 'Baloo 2', system-ui, sans-serif; color: #1E3A5F">
+
+  <!-- Lớp bốc thẻ -->
+  <sc-if value="{{showOverlay}}" hint-placeholder-val="{{true}}">
+    <div aria-hidden="true" class="{{bgCls}}" style="position: absolute; inset: 0; background: rgba(10,20,46,0.64)"></div>
+    <section aria-label="Bốc thẻ chọn lượt" class="{{boxCls}}" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center">
+      <h1 class="ol" style="margin: 0; font-size: 76px; font-weight: 800; line-height: 1.05; letter-spacing: 1px">{{title}}</h1>
+      <sc-if value="{{showTimer}}" hint-placeholder-val="{{true}}">
+        <div style="margin-top: 24px; display: flex; flex-direction: column; align-items: center">
+          <div style="width: 560px; height: 18px; border-radius: 9px; background: rgba(255,255,255,0.22); overflow: hidden">
+            <div style="{{barStyle}}"></div>
+          </div>
+        </div>
+      </sc-if>
+      <sc-if value="{{noTimer}}" hint-placeholder-val="{{false}}">
+        <div aria-hidden="true" style="margin-top: 24px; height: 18px"></div>
+      </sc-if>
+
+      <!-- Hàng thẻ -->
+      <div style="margin-top: 50px; display: flex; gap: 60px; align-items: flex-start">
+        <sc-for list="{{cards}}" as="c" hint-placeholder-count="4">
+          <div style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 22px; width: 250px">
+            <sc-if value="{{c.winner}}" hint-placeholder-val="{{false}}">
+              <div class="pop" style="position: absolute; top: -34px; z-index: 3; padding: 4px 26px; border-radius: 22px; background: linear-gradient(180deg,#FFE27A,#FFC21A); border: 4px solid #C98400; box-shadow: 0 5px 0 #C98400; font-size: 28px; font-weight: 800; color: #1E3A5F; white-space: nowrap">ĐI TRƯỚC</div>
+            </sc-if>
+            <button class="{{c.cls}}" onClick="{{c.pick}}" disabled="{{c.disabled}}" aria-label="{{c.aria}}" style="{{c.btnStyle}}">
+              <div style="{{c.innerStyle}}">
+                <img src="/_blob/2624508f378131eb566175859bbd8918" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 22px; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 10px 0 rgba(10,20,46,0.5)">
+                <div style="{{c.faceStyle}}">
+                  <span style="position: absolute; left: 20px; top: 10px; font-size: 44px; font-weight: 800; color: #1E3A5F">{{c.num}}</span>
+                  <span style="position: absolute; right: 20px; bottom: 10px; font-size: 44px; font-weight: 800; color: #1E3A5F; transform: rotate(180deg)">{{c.num}}</span>
+                  <span style="font-size: 220px; font-weight: 800; line-height: 1; color: #FF9F2E; -webkit-text-stroke: 12px #1E3A5F; paint-order: stroke fill">{{c.num}}</span>
+                </div>
+              </div>
+            </button>
+            <sc-if value="{{c.picked}}" hint-placeholder-val="{{true}}">
+              <div class="pop" style="{{c.chipStyle}}">
+                <img src="{{c.av}}" alt="" style="width: 54px; height: 54px; border-radius: 50%; border: 3px solid #FFFFFF; background: #F5EFE8; object-fit: cover; flex-shrink: 0">
+                <span style="display: flex; flex-direction: column; line-height: 1.05; min-width: 0">
+                  <span style="font-size: 26px; font-weight: 800; color: #FFFFFF; white-space: nowrap">{{c.who}}</span>
+                </span>
+              </div>
+            </sc-if>
+            <sc-if value="{{c.free}}" hint-placeholder-val="{{false}}">
+              <div style="height: 66px; width: 230px; box-sizing: border-box; border-radius: 33px; border: 3px dashed rgba(255,255,255,0.45); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: rgba(255,255,255,0.75)">Chưa ai chọn</div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+
+    </section>
+  </sc-if>
+
+  <!-- Đã vào ván: thông báo người đi đầu -->
+  <sc-if value="{{showBoard}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none">
+    <div role="status" class="pop" style="padding: 18px 44px; border-radius: 30px; background: linear-gradient(180deg,#24477A,#1E3A5F); border: 4px solid #6EC6FF; box-shadow: 0 6px 0 rgba(10,20,46,0.35); font-size: 34px; font-weight: 800; color: #FFFFFF; white-space: nowrap"><b style="color: #FFD54A">{{firstName}}</b> đi lượt đầu tiên!</div>
+    </div>
+  </sc-if>
+
+  <!-- Chỉ có trong mockup: chạy lại để xem -->
+  <button onClick="{{replay}}" style="position: absolute; right: 36px; bottom: 30px; z-index: 5; height: 64px; padding: 0 26px; border-radius: 22px; border: 4px solid #8C9BB0; background: linear-gradient(180deg,#F4F7FB,#DCE4EE 55%,#C9D4E2); box-shadow: 0 5px 0 #8C9BB0; font-size: 24px; font-weight: 800; color: #1E3A5F; display: flex; align-items: center; gap: 10px">
+    <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1E3A5F" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg>
+    Xem lại (chỉ trong mockup)
+  </button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"players":{"editor":"enum","options":["2 người","3 người","4 người"],"default":"4 người"},"afk":{"editor":"boolean","default":true},"$preview":{"width":2145,"height":965}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = this.fresh();
+  }
+  count() {
+    const p = this.props.players ?? '4 người';
+    return parseInt(p, 10) || 4;
+  }
+  seats(n) { return n === 2 ? [0, 2] : n === 3 ? [0, 1, 3] : [0, 1, 2, 3]; }
+  fresh() {
+    const n = this.count();
+    const nums = [];
+    for (let i = 1; i <= n; i++) nums.push(i);
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [nums[i], nums[j]] = [nums[j], nums[i]]; }
+    const afk = this.props.afk ?? true;
+    const times = [1400, 2900, 4400].sort(() => Math.random() - 0.5);
+    const plan = [null];
+    for (let i = 1; i < n; i++) plan.push(afk && i === n - 1 ? null : times[i - 1]);
+    return { n, nums, cardOf: new Array(n).fill(null), pickerOf: new Array(n).fill(null), auto: new Array(n).fill(false), plan, phase: 'pick', t0: Date.now(), tPhase: Date.now(), now: Date.now() };
+  }
+  componentDidMount() { this.timer = setInterval(() => this.tick(), 100); }
+  componentWillUnmount() { clearInterval(this.timer); }
+  componentDidUpdate(prev) {
+    if (prev.players !== this.props.players || prev.afk !== this.props.afk) this.setState(this.fresh());
+  }
+  assign(s, player, auto) {
+    const freeCards = [];
+    s.pickerOf.forEach((p, i) => { if (p === null) freeCards.push(i); });
+    if (!freeCards.length) return;
+    const c = freeCards[Math.floor(Math.random() * freeCards.length)];
+    s.pickerOf[c] = player; s.cardOf[player] = c; s.auto[player] = auto;
+  }
+  tick() {
+    const now = Date.now();
+    const s = { ...this.state, cardOf: [...this.state.cardOf], pickerOf: [...this.state.pickerOf], auto: [...this.state.auto], now };
+    const el = now - s.t0;
+    if (s.phase === 'pick') {
+      for (let p = 1; p < s.n; p++) if (s.cardOf[p] === null && s.plan[p] !== null && el >= s.plan[p]) this.assign(s, p, false);
+      if (el >= 5000) for (let p = 0; p < s.n; p++) if (s.cardOf[p] === null) this.assign(s, p, true);
+      if (s.cardOf.every(c => c !== null)) { s.phase = 'result'; s.tPhase = now; }
+    } else if (s.phase === 'reveal' && now - s.tPhase >= 1800) { s.phase = 'result'; s.tPhase = now; }
+    else if (s.phase === 'result' && now - s.tPhase >= 1000) { s.phase = 'closing'; s.tPhase = now; }
+    else if (s.phase === 'closing' && now - s.tPhase >= 550) { s.phase = 'board'; s.tPhase = now; }
+    this.setState(s);
+  }
+  pickMine(i) {
+    const s = this.state;
+    if (s.phase !== 'pick' || s.cardOf[0] !== null || s.pickerOf[i] !== null) return;
+    const pickerOf = [...s.pickerOf], cardOf = [...s.cardOf];
+    pickerOf[i] = 0; cardOf[0] = i;
+    this.setState({ pickerOf, cardOf });
+  }
+  renderVals() {
+    const s = this.state;
+    const n = s.n;
+    const seats = this.seats(n);
+    const PEOPLE = {
+      0: { name: 'Capy Cam', av: '/_blob/80fe0968bff943838f630982d8f6f26c' },
+      1: { name: 'Capy Xù', av: '/_blob/3b7ae8fe139dc59c9a3acbb13571d076' },
+      2: { name: 'Capy Quý Phái', av: '/_blob/57752f5e5ae6cb7b5665f6a079c02ff0' },
+      3: { name: 'Capy Đại Gia', av: '/_blob/53e88d10e9530f3883261e78ccaea225' },
+    };
+    const players = seats.map(seat => ({ seat, ...PEOPLE[seat] }));
+    const left = Math.max(0, 5000 - (s.now - s.t0));
+    const picking = s.phase === 'pick';
+    const done = s.phase === 'result' || s.phase === 'closing' || s.phase === 'board';
+    const winCard = s.nums.indexOf(1);
+    const winner = done ? s.pickerOf[winCard] : null;
+    const order = [];
+    if (winner !== null) for (let k = 0; k < n; k++) order.push((winner + k) % n);
+    const rank = {};
+    order.forEach((p, k) => { rank[p] = k + 1; });
+
+    const cards = s.nums.map((num, i) => {
+      const who = s.pickerOf[i];
+      const taken = who !== null;
+      const flipped = taken && !picking;
+      const held = taken && picking;
+      const mine = who === 0;
+      const canPick = picking && s.cardOf[0] === null && !taken;
+      const isWin = done && i === winCard;
+      const dim = done && !isWin;
+      const ring = isWin ? 'border: 6px solid #FFD54A;' : mine ? 'border: 6px solid #FFB547;' : 'border: 6px solid #FFFFFF;';
+      return {
+        num,
+        cls: canPick ? 'canpick' : '',
+        disabled: !canPick,
+        pick: () => this.pickMine(i),
+        aria: flipped ? 'Thẻ số ' + num + ' của ' + players[who].name : held ? 'Thẻ úp ' + (i + 1) + ', ' + players[who].name + ' đã chọn' : 'Thẻ úp ' + (i + 1),
+        btnStyle: 'position: relative; width: 250px; height: 416px; perspective: 1400px; border-radius: 22px; cursor: ' + (canPick ? 'pointer' : 'default') + '; opacity: ' + (dim ? 0.45 : 1) + '; filter: ' + (dim ? 'saturate(.5)' : 'none') + '; transform: translateY(' + (held ? -14 : 0) + 'px); box-shadow: ' + (held ? '0 0 0 7px ' + (mine ? '#FF9F2E' : '#6EC6FF') : 'none') + '; transition: opacity .4s, filter .4s, transform .2s',
+        innerStyle: 'position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.3,1.35,.5,1); transform: rotateY(' + (flipped ? 180 : 0) + 'deg) scale(' + (isWin ? 1.06 : 1) + ')',
+        faceStyle: 'position: absolute; inset: 0; box-sizing: border-box; border-radius: 22px; ' + ring + ' background: linear-gradient(180deg,#FFFFFF,#FFF4DE 60%,#FFE7BD); backface-visibility: hidden; -webkit-backface-visibility: hidden; transform: rotateY(180deg); display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 0 rgba(10,20,46,0.5)' + (isWin ? ', 0 0 60px 16px rgba(255,213,74,.7)' : ''),
+        picked: taken,
+        free: !taken,
+        winner: isWin,
+        who: taken ? players[who].name : '',
+        av: taken ? players[who].av : '',
+        auto: taken && s.auto[who],
+        chipStyle: 'height: 66px; max-width: 290px; box-sizing: border-box; padding: 0 22px 0 6px; border-radius: 33px; display: flex; align-items: center; gap: 10px; border: 3px solid ' + (mine ? '#C96A0C' : '#6EC6FF') + '; background: ' + (mine ? 'linear-gradient(180deg,#FFD27A,#FF9F2E 55%,#F28A12)' : 'linear-gradient(180deg,#24477A,#1E3A5F)') + '; box-shadow: 0 5px 0 rgba(10,20,46,0.4)',
+      };
+    });
+
+    const BADGE = { 0: [492, 836], 1: [492, 50], 2: [1580, 50], 3: [1580, 836] };
+    const badges = done ? order.map((p, k) => {
+      const xy = BADGE[players[p].seat];
+      const first = k === 0;
+      return {
+        num: k + 1,
+        style: 'position: absolute; left: ' + xy[0] + 'px; top: ' + xy[1] + 'px; z-index: 2; width: 76px; height: 76px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 42px; font-weight: 800; color: #1E3A5F; border: 5px solid ' + (first ? '#C98400' : '#2A7FC0') + '; background: ' + (first ? 'linear-gradient(180deg,#FFE27A,#FFC21A)' : 'linear-gradient(180deg,#FFFFFF,#DCEFFF)') + '; box-shadow: 0 5px 0 rgba(10,20,46,0.45)' + (first ? ', 0 0 30px 8px rgba(255,213,74,.6)' : ''),
+      };
+    }) : [];
+
+    const firstName = winner !== null ? players[winner].name : '';
+    const meFirst = winner === 0;
+    let title = 'BỐC THẺ CHỌN LƯỢT', status = 'Chạm 1 thẻ. Ai bốc số nhỏ nhất đi trước, sau đó đi theo vòng bàn.';
+    if (picking && s.cardOf[0] !== null) status = 'Đã chọn! Thẻ sẽ lật khi cả bàn chọn xong hoặc hết giờ.';
+    if (s.phase === 'reveal') {
+      title = 'LẬT THẺ!';
+      const autoNames = players.filter((p, k) => s.auto[k]).map(p => p.name);
+      status = autoNames.length ? 'Hết giờ! ' + autoNames.join(', ') + ' được chọn hộ.' : 'Cả bàn đã chọn xong.';
+    }
+    if (done) { title = meFirst ? 'BẠN ĐI TRƯỚC!' : firstName.toUpperCase() + ' ĐI TRƯỚC!'; status = 'Số 1 nhỏ nhất. Sau đó đi lần lượt theo vòng bàn.'; }
+
+    const secs = Math.ceil(left / 1000);
+    const hot = secs <= 3;
+    return {
+      cards, badges, title, status, secs, firstName,
+      showOverlay: s.phase !== 'board',
+      showBoard: s.phase === 'board',
+      bgCls: s.phase === 'closing' ? 'closing-bg' : '',
+      boxCls: s.phase === 'closing' ? 'closing-box' : '',
+      showTimer: picking,
+      noTimer: !picking,
+      showOrder: done,
+      order: order.map((p, k) => ({ num: k + 1, name: players[p].name, av: players[p].av, arrow: k > 0 })),
+      timerStyle: 'height: 60px; padding: 0 26px 0 18px; border-radius: 30px; display: flex; align-items: center; gap: 10px; font-size: 30px; font-weight: 800; color: #FFFFFF; border: 4px solid ' + (hot ? '#B02A44' : '#6EC6FF') + '; background: ' + (hot ? 'linear-gradient(180deg,#FF8FA3,#E5485F)' : 'linear-gradient(180deg,#24477A,#1E3A5F)'),
+      barStyle: 'height: 100%; width: ' + (left / 50) + '%; border-radius: 9px; background: ' + (hot ? 'linear-gradient(90deg,#FF8FA3,#E5485F)' : 'linear-gradient(90deg,#FFD54A,#FF9F2E)'),
+      replay: () => this.setState(this.fresh()),
+    };
+  }
+}
+</script>
+</body>
+</html>

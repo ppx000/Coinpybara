@@ -151,6 +151,10 @@ namespace Coinpybara.EditorTools
         internal static Material PurpleOutline => _purple != null ? _purple : (_purple = OutlineVariant("Purple Outline", Hex("#3A1F7A"), 0.25f, 0.1f));
         private static Material _purple;
 
+        /// <summary>Viền navy mảnh hơn cho chữ rất to (số giữa thẻ Bốc thẻ: 220px, viền 12 — mockup).</summary>
+        internal static Material NavyOutlineThin => _navyThin != null ? _navyThin : (_navyThin = OutlineVariant("Navy Outline Thin", Hex("#1E3A5F"), 0.13f, 0.06f));
+        private static Material _navyThin;
+
         private static Material OutlineVariant(string suffix, Color color, float width, float dilate)
         {
             var font = Font;

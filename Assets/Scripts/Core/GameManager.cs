@@ -14,8 +14,13 @@ namespace Coinpybara.Core
     /// <summary>Cách mở một ván (màn Hướng dẫn đặt phần kịch bản; ván thường chỉ cần seats).</summary>
     public sealed class MatchOptions
     {
-        /// <summary>Id ghế theo thứ tự lượt. Ghế 0 là người chơi thật, các ghế khác là bot.</summary>
+        /// <summary>
+        /// Id ghế theo vòng bàn. Không bốc thẻ thì đây cũng là thứ tự lượt; có bốc thẻ (<see cref="turnDraw"/>) thì người
+        /// bốc số 1 đi đầu, rồi tiếp theo vòng bàn. Ghế 0 là người chơi thật, các ghế khác là bot.
+        /// </summary>
         public List<int> seats;
+        /// <summary>Đầu ván hiện pop-up Bốc thẻ chọn lượt (ván online + Chơi với máy; màn Hướng dẫn thì không).</summary>
+        public bool turnDraw;
         public int startCoins;
         public List<string> scriptedDeck;
         public List<int> scriptedDice;
@@ -174,7 +179,7 @@ namespace Coinpybara.Core
 
             // Chơi với máy: số người chọn ở pop-up CHẾ ĐỘ (2–4), mở thẳng scene này thì theo playerCount.
             var seats = MatchLayout.Seats(MatchSetup.OfflinePlayers ?? playerCount);
-            StartNewMatch(new MatchOptions { seats = seats });
+            StartNewMatch(new MatchOptions { seats = seats, turnDraw = true });
             MatchLayout.HideUnusedSeats(seats);
         }
 
@@ -189,13 +194,17 @@ namespace Coinpybara.Core
             StartNewMatch(new MatchOptions
             {
                 seats = seats,
+                turnDraw = true,
                 beforeStart = list =>
                 {
-                    for (int i = 0; i < list.Count && i < match.players.Count; i++)
+                    // Ghép theo id ghế (không theo vị trí trong danh sách): người thứ i của ván ngồi ghế seats[i].
+                    foreach (var pc in list)
                     {
+                        int i = seats.IndexOf(pc.playerId);
+                        if (i < 0 || i >= match.players.Count) continue;
                         var who = match.players[i];
-                        list[i].playerName = who.name;
-                        if (i > 0) Coinpybara.Online.OnlineSeats.ShowCharacter(list[i].playerId, who.characterId);
+                        pc.playerName = who.name;
+                        if (i > 0) Coinpybara.Online.OnlineSeats.ShowCharacter(pc.playerId, who.characterId);
                     }
                 },
             });
@@ -269,6 +278,45 @@ namespace Coinpybara.Core
             o.beforeStart?.Invoke(players);
             MatchFeed.Publish(new PlayersReady { players = players });
 
+            if (o.turnDraw)
+            {
+                StartCoroutine(DrawThenRun(config));
+                return;
+            }
+            engine.Start();
+            StartCoroutine(RunMatch());
+        }
+
+        /// <summary>
+        /// Bốc thẻ chọn lượt (bàn + bảng tên đã hiện), rồi tạo lại lõi luật với thứ tự lượt bắt đầu từ người bốc số 1 và đi
+        /// tiếp theo vòng bàn. Người chơi (bản hiển thị) giữ nguyên: lõi chưa chạy nên giá trị ban đầu không đổi.
+        /// </summary>
+        private IEnumerator DrawThenRun(MatchConfig config)
+        {
+            yield return null;   // một frame cho các view đăng ký nghe trong Start
+            var popup = TurnDrawPopup.Create();
+            if (popup == null) yield break;
+
+            var seats = new List<int>(config.seats);
+            var people = new List<TurnDrawPerson>(seats.Count);
+            foreach (int id in seats)
+            {
+                var pc = GetPlayerById(id);
+                bool mine = pc != null && !pc.isAI;
+                people.Add(new TurnDrawPerson
+                {
+                    // Của mình: tên thật (không ghi "Bạn"); bot giấu kín hiện y như người.
+                    name = pc != null ? pc.playerName : GetCapyName(id),
+                    avatar = PlayerPalette.GetAvatar(id),
+                    mine = mine,
+                });
+            }
+            var draw = new LocalTurnDraw(config.seed, seats.Count, people.FindIndex(p => p.mine));
+            yield return popup.Play(draw, people);
+
+            config.seats = TurnDraw.Rotate(seats, draw.First);
+            engine = new MatchEngine(config);
+            Debug.Log($"<color=cyan>[GameManager] Boc the: {GetPlayerById(config.seats[0])?.playerName} di truoc, thu tu ghe {string.Join(",", config.seats)}</color>");
             engine.Start();
             StartCoroutine(RunMatch());
         }
@@ -678,8 +726,10 @@ namespace Coinpybara.Core
             }
         }
 
+        /// <summary>Tên ghế: ghế 0 (mình) luôn là tên tài khoản (user chốt 29/11/2026: chỗ nào cũng tên thật); ghế bot theo bảng.</summary>
         private string GetCapyName(int index)
         {
+            if (index == 0) return Coinpybara.Account.GameServices.Account.DisplayName;
             string[] names = { "Capy Cam", "Capy Xù", "Capy Quý Phái", "Capy Đại Gia" };
             return (index >= 0 && index < names.Length) ? names[index] : $"Capybara #{index + 1}";
         }

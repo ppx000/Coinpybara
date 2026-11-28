@@ -102,6 +102,13 @@ namespace Coinpybara.Online
         /// <summary>Hỏi máy chủ ván dở dang còn chạy hay đã xong. Ván đã xong thì mình bị tính về chót.</summary>
         void CheckUnfinished(Action<ResumeInfo> done);
 
+        /// <summary>
+        /// Máy này đã load xong scene ván đấu (thanh Loading dừng ở 80% chờ). <paramref name="allLoaded"/> chạy khi mọi người
+        /// thật trong ván đã load xong — hoặc máy chủ chờ quá 60 s thì vào luôn, kệ người chưa xong (tin 'loaded' / 'draw'
+        /// trong Server/worker/src/game/protocol.ts).
+        /// </summary>
+        void ReportLoaded(MatchInfo match, Action allLoaded);
+
         void Enter(MatchInfo match);
         /// <summary>Bấm Rời ván: rời hẳn, không vào lại được, bị tính về chót.</summary>
         void Leave();

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using Coinpybara.Account;
+using Coinpybara.Core;
 using Coinpybara.Login;
 using Coinpybara.Online;
 using Coinpybara.Tutorial;
@@ -20,6 +21,8 @@ namespace Coinpybara.Loading
     /// Không có / hết hạn / chưa đặt tên → thanh chạy hết, ẩn thanh + chữ, logo trượt lên, hiện <see cref="LoginScreen"/>;
     /// đăng nhập xong mới nạp scene đích (màn hình chính, hoặc màn Hướng dẫn 1–3 đầu tiên chưa thắng).
     /// Mất mạng / bảo trì / cập nhật / bị khoá → hộp <see cref="NoticeDialog"/>.
+    /// Vào ván online mới: load xong scene ván thì thanh dừng ở <see cref="waitOthersAt"/> chờ cả bàn load xong
+    /// (IMatchService.ReportLoaded; máy chủ chờ tối đa 60 s rồi vào luôn). Chơi với máy cũng qua đây, thanh chạy thẳng 100%.
     /// Scene dựng bằng Coinpybara ▸ Dựng màn Loading + Đăng nhập (LoadingBuilder).
     /// </summary>
     public class LoadingScreenController : MonoBehaviour
@@ -50,6 +53,9 @@ namespace Coinpybara.Loading
         [Tooltip("Chưa có kết quả đăng nhập (hoặc mất mạng) thì thanh dừng ở mốc này.")]
         [Range(0f, 1f)]
         [SerializeField] private float authAt = 0.55f;
+        [Tooltip("Vào ván online: load xong thì thanh dừng ở mốc này chờ những người khác load xong (máy chủ chờ tối đa 60 s).")]
+        [Range(0f, 1f)]
+        [SerializeField] private float waitOthersAt = 0.8f;
         [Tooltip("Giữ chữ \"Sẵn sàng!\" và 100% ngần này giây rồi mới chuyển scene.")]
         [SerializeField] private float readyHoldSeconds = 0.3f;
 
@@ -102,12 +108,18 @@ namespace Coinpybara.Loading
             // Chơi online (HANDOFF Chơi online bản 2 mục 3.3, 5.8): vào trận từ màn ghép bàn / Phòng chờ, hoặc mở lại game
             // khi ván còn dở (rớt mạng / tắt game giữa ván) → hỏi máy chủ ván còn chạy hay đã khép lại.
             bool enteringMatch = OnlineSession.PendingMatch != null;
+            // Ván online mới: load xong thì chờ cả bàn load xong (thanh dừng ở waitOthersAt, không ghi gì thêm).
+            var waitFor = OnlineSession.PendingMatch;
+            bool othersReady = waitFor == null, reported = false;
+            // Chơi với máy: không chờ ai, thanh chạy thẳng 100%.
+            bool enteringOffline = MatchSetup.OfflinePending;
+            MatchSetup.OfflinePending = false;
             bool resumeAsked = false, resumeKnown = false;
             ResumeInfo resume = null;
 
             float elapsed = 0f;
             nextStatusTime = Time.unscaledTime + statusIntervalSeconds;
-            while (!(handled && AllDone() && bar.Shown >= 1f && (needLogin || sceneStep != null)))
+            while (!(handled && AllDone() && bar.Shown >= 1f && (needLogin || (sceneStep != null && othersReady))))
             {
                 // Có phiên thì nạp cảnh đích ngay khi biết (song song với thanh).
                 // Chưa thắng hết các màn Hướng dẫn bắt buộc (tài khoản nào cũng vậy)
@@ -115,7 +127,7 @@ namespace Coinpybara.Loading
                 if (sceneStep == null && auth.Done && auth.Result.Ok && !auth.Result.needsProfile)
                 {
                     string target = null;
-                    if (enteringMatch) target = gameplayScene;
+                    if (enteringMatch || enteringOffline) target = gameplayScene;
                     else
                     {
                         goTutorial = PlayerProfile.InOnboarding(GameServices.Account.PlayerId);
@@ -196,8 +208,15 @@ namespace Coinpybara.Loading
                     }
                 }
 
+                if (!reported && sceneStep != null && sceneStep.Done && !needLogin)
+                {
+                    reported = true;
+                    GameServices.Matches.ReportLoaded(waitFor, () => othersReady = true);
+                }
+
                 float timed = fillSeconds > 0f ? elapsed / fillSeconds : 1f;
                 float cap = !handled ? authAt : AllDone() ? 1f : holdAt;
+                if (!othersReady && !needLogin) cap = Mathf.Min(cap, waitOthersAt);
                 bar.SetTarget(Mathf.Min(timed, cap));
                 yield return null;
                 if (!waitingBox) elapsed += LoadingClock.Delta;
@@ -234,7 +253,7 @@ namespace Coinpybara.Loading
                 Activate(sceneStep);
                 yield break;
             }
-            statusText.Set(enteringMatch ? readyLabel : "Chào mừng trở lại, " + GameServices.Account.DisplayName + "!");
+            statusText.Set(enteringMatch || enteringOffline ? readyLabel : "Chào mừng trở lại, " + GameServices.Account.DisplayName + "!");
             yield return new WaitForSecondsRealtime(readyHoldSeconds);
             Activate(sceneStep);
         }

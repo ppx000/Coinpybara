@@ -1,0 +1,229 @@
+// Phòng chờ của Lập đội (Durable Object Room, mỗi mã phòng một cái). TypeScript thuần — test được bằng đồng hồ giả.
+// Làm theo bản giả Assets/Scripts/Online/LocalRoomService.cs:
+//   • mở phòng 2 ghế, người mở là chủ; chủ phòng đổi số ghế (2–4, không bớt ghế đang có người), thêm / bỏ bot, mời ra;
+//   • người vào bằng mã 6 số; bị mời ra thì không vào lại được phòng đó (Kicked); phòng đã xuất phát → Started; hết ghế → Full;
+//   • chủ phòng rời → vương miện sang người thật ngồi kế tiếp, có dòng chat hệ thống; không còn người thật → phòng giải tán;
+//   • XUẤT PHÁT khi mọi người (trừ chủ) đã sẵn sàng: còn ghế trống → cả phòng sang ghép bàn; đủ ghế → vào ván luôn;
+//   • quá ROOM_TIMEOUT_MS chưa xuất phát thì tự đóng (đang ghép bàn không tính; ghép không thành về lại phòng thì đếm lại).
+import { ChatLine, RoomS2C, RoomView } from './protocol';
+import { roomBot } from './people';
+import { Identity, JoinResult, MAX_SEATS, MIN_SEATS, OnlinePlayer, Rand, SeatInfo, newId } from './types';
+import { MmMember } from './matchmaker';
+
+export const ROOM_TIMEOUT_MS = 10 * 60_000;
+const MAX_CHAT = 200;
+
+export interface RoomState {
+  code: string;
+  hostId: string;
+  seatCount: number;
+  /** Thứ tự = thứ tự ghế: chủ phòng, rồi theo thứ tự vào. Người thật có id = uid. */
+  players: OnlinePlayer[];
+  /** uid bị mời ra khỏi phòng này. */
+  kicked: string[];
+  openedAt: number;
+  /** Đã bấm XUẤT PHÁT, cả phòng đang ở màn ghép bàn. */
+  departed: boolean;
+  botSerial: number;
+}
+
+export type RoomEffect =
+  | { kind: 'send'; uid: string; msg: RoomS2C }
+  /** Ngắt kết nối của người này (bị mời ra). */
+  | { kind: 'drop'; uid: string }
+  /** Cả phòng sang ghép bàn: Durable Object gọi Matchmaker.enqueueGroup rồi gửi goMatchmaking cho mọi người. */
+  | { kind: 'enqueueGroup'; size: number; members: MmMember[] }
+  /** Đủ ghế: tạo ván — làm TRƯỚC các tin goMatch đi sau. */
+  | { kind: 'createMatch'; matchId: string; seats: SeatInfo[] }
+  /** Phòng giải tán: xoá trạng thái, đóng mọi kết nối. */
+  | { kind: 'close' };
+
+export class RoomLogic {
+  effects: RoomEffect[] = [];
+
+  constructor(public state: RoomState, private readonly rand: Rand) {}
+
+  static create(code: string, host: Identity, now: number, rand: Rand): RoomLogic {
+    return new RoomLogic({
+      code, hostId: host.uid, seatCount: MIN_SEATS, players: [person(host)], kicked: [], openedAt: now, departed: false, botSerial: 0,
+    }, rand);
+  }
+
+  private get s(): RoomState {
+    return this.state;
+  }
+
+  private isHost(uid: string): boolean {
+    return this.s.hostId === uid;
+  }
+
+  private find(id: string): OnlinePlayer | undefined {
+    return this.s.players.find(p => p.id === id);
+  }
+
+  private humans(): OnlinePlayer[] {
+    return this.s.players.filter(p => !p.isBot);
+  }
+
+  private emptySeats(): number {
+    return Math.max(0, this.s.seatCount - this.s.players.length);
+  }
+
+  // ============================================================
+  //  VÀO / RA
+  // ============================================================
+
+  /** Kết nối vào phòng (cả lần nối lại). */
+  join(who: Identity): JoinResult {
+    if (this.find(who.uid)) {
+      this.send(who.uid, { t: 'joined', result: 'Ok' });
+      this.send(who.uid, { t: 'room', room: this.view() });
+      return 'Ok';
+    }
+    let r: JoinResult = 'Ok';
+    if (this.s.kicked.includes(who.uid)) r = 'Kicked';
+    else if (this.s.departed) r = 'Started';
+    else if (this.emptySeats() <= 0) r = 'Full';
+    this.send(who.uid, { t: 'joined', result: r });
+    if (r !== 'Ok') return r;
+    this.s.players.push(person(who));
+    this.broadcastRoom();
+    return 'Ok';
+  }
+
+  leave(uid: string): void {
+    const p = this.find(uid);
+    if (p == null) return;
+    this.s.players = this.s.players.filter(x => x !== p);
+    if (this.humans().length === 0) { this.effects.push({ kind: 'close' }); return; }
+    if (this.isHost(uid)) {
+      const next = this.humans()[0];
+      this.s.hostId = next.id;
+      next.ready = false;
+      this.chatAll({ whoId: null, who: null, text: `${p.name} đã rời phòng. ${next.name} giờ là chủ phòng.`, system: true });
+    }
+    this.broadcastRoom();
+  }
+
+  // ============================================================
+  //  CHỦ PHÒNG
+  // ============================================================
+
+  setSeatCount(uid: string, count: number): void {
+    if (!this.isHost(uid) || this.s.departed) return;
+    const n = Math.min(MAX_SEATS, Math.max(MIN_SEATS, Math.trunc(Number(count) || 0)));
+    if (n < this.s.players.length || n === this.s.seatCount) return;   // không đóng được ghế đang có người
+    this.s.seatCount = n;
+    this.broadcastRoom();
+  }
+
+  addBot(uid: string): void {
+    if (!this.isHost(uid) || this.s.departed || this.emptySeats() <= 0) return;
+    this.s.players.push(roomBot(this.s.botSerial++, this.rand));
+    this.broadcastRoom();
+  }
+
+  removeBot(uid: string, botId: string): void {
+    if (!this.isHost(uid) || this.s.departed) return;
+    const p = this.find(botId);
+    if (p == null || !p.isBot) return;
+    this.s.players = this.s.players.filter(x => x !== p);
+    this.broadcastRoom();
+  }
+
+  kick(uid: string, target: string): void {
+    if (!this.isHost(uid) || this.s.departed) return;
+    const p = this.find(target);
+    if (p == null || p.isBot || p.id === this.s.hostId) return;
+    this.s.players = this.s.players.filter(x => x !== p);
+    this.s.kicked.push(p.id);
+    this.send(p.id, { t: 'closed', reason: 'Kicked' });
+    this.effects.push({ kind: 'drop', uid: p.id });
+    this.broadcastRoom();
+  }
+
+  start(uid: string): void {
+    if (!this.isHost(uid) || this.s.departed) return;
+    if (this.s.players.some(p => p.id !== this.s.hostId && !p.ready)) return;
+    if (this.emptySeats() > 0) {
+      this.s.departed = true;
+      this.effects.push({
+        kind: 'enqueueGroup', size: this.s.seatCount,
+        members: this.s.players.map(p => ({ uid: p.isBot ? null : p.id, player: { ...p } })),
+      });
+      return;
+    }
+    const matchId = newId(this.rand, 'm_');
+    const seats: SeatInfo[] = this.s.players.map((p, i) => ({ seat: i, uid: p.isBot ? null : p.id, player: { ...p, ready: false } }));
+    this.effects.push({ kind: 'createMatch', matchId, seats });
+    const players = seats.map(x => x.player);
+    for (const x of seats) if (x.uid) this.send(x.uid, { t: 'goMatch', matchId, players, you: x.seat });
+    this.effects.push({ kind: 'close' });
+  }
+
+  /** Ghép bàn không thành / huỷ ghép: về lại phòng, đếm lại 10 phút. */
+  back(now: number): void {
+    if (!this.s.departed) return;
+    this.s.departed = false;
+    this.s.openedAt = now;
+    for (const p of this.s.players) if (p.id !== this.s.hostId && !p.isBot) p.ready = false;
+    for (const p of this.humans()) this.send(p.id, { t: 'back' });
+    this.broadcastRoom();
+  }
+
+  /** Nhóm của phòng đã vào ván (Matchmaker báo): phòng giải tán. */
+  matched(): void {
+    this.effects.push({ kind: 'close' });
+  }
+
+  // ============================================================
+  //  MỌI NGƯỜI
+  // ============================================================
+
+  setReady(uid: string, ready: boolean): void {
+    const p = this.find(uid);
+    if (p == null || this.isHost(uid) || this.s.departed || p.ready === ready) return;
+    p.ready = ready;
+    this.broadcastRoom();
+  }
+
+  chat(uid: string, text: unknown): void {
+    const p = this.find(uid);
+    if (p == null || typeof text !== 'string') return;
+    const t = Array.from(text.replace(/[\u0000-\u001f]/g, ' ').trim()).slice(0, MAX_CHAT).join('');
+    if (t.length === 0) return;
+    this.chatAll({ whoId: p.id, who: p.name, text: t, system: false });
+  }
+
+  tick(now: number): void {
+    if (!this.s.departed && now >= this.s.openedAt + ROOM_TIMEOUT_MS) {
+      for (const p of this.humans()) this.send(p.id, { t: 'closed', reason: 'Timeout' });
+      this.effects.push({ kind: 'close' });
+    }
+  }
+
+  nextWake(): number | null {
+    return this.s.departed ? null : this.s.openedAt + ROOM_TIMEOUT_MS;
+  }
+
+  view(): RoomView {
+    return { code: this.s.code, hostId: this.s.hostId, seatCount: this.s.seatCount, players: this.s.players };
+  }
+
+  private broadcastRoom(): void {
+    const room = this.view();
+    for (const p of this.humans()) this.send(p.id, { t: 'room', room });
+  }
+
+  private chatAll(line: ChatLine): void {
+    for (const p of this.humans()) this.send(p.id, { t: 'chat', line });
+  }
+
+  private send(uid: string, msg: RoomS2C): void {
+    this.effects.push({ kind: 'send', uid, msg });
+  }
+}
+
+function person(who: Identity): OnlinePlayer {
+  return { id: who.uid, name: who.name, characterId: who.characterId, isBot: false, ready: false };
+}

@@ -1,0 +1,243 @@
+// Chạy thử đầu-cuối với máy chủ đang chạy trên máy (npm run dev, cổng 8787) — giả vài người chơi qua WebSocket thật.
+// Vé chạy thử "dev:<uid>" chỉ được nhận khi .dev.vars có DEV_AUTH=1.
+//   node e2e/run.mjs [http://127.0.0.1:8787]
+// Mất khoảng 1 phút (ghép nhanh phải chờ 30 s mới có bot, xác nhận 15 s).
+
+const BASE = process.argv[2] ?? 'http://127.0.0.1:8787';
+const WS = BASE.replace(/^http/, 'ws');
+const run = Date.now().toString(36);
+let failures = 0;
+
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+function check(ok, what) {
+  if (ok) log('  ✔', what);
+  else { failures++; log('  ✖', what); }
+}
+
+const qs = (uid, name) => `token=dev:${uid}&name=${encodeURIComponent(name)}&char=char_capy_ca`;
+
+async function http(method, path, uid, name = uid) {
+  const res = await fetch(`${BASE}${path}${path.includes('?') ? '&' : '?'}${uid ? qs(uid, name) : ''}`, { method });
+  let body = null;
+  try { body = await res.json(); } catch { /* không phải JSON */ }
+  return { status: res.status, body };
+}
+
+class Client {
+  constructor(name, uid) {
+    this.name = name;
+    this.uid = uid;
+    this.msgs = [];
+    this.waiters = [];
+  }
+
+  open(path) {
+    return new Promise((resolve, reject) => {
+      this.msgs = [];
+      this.ws = new WebSocket(`${WS}${path}?${qs(this.uid, this.name)}`);
+      this.ws.onopen = () => resolve(this);
+      this.ws.onerror = e => reject(new Error(`${this.name}: không kết nối được ${path}: ${e.message ?? e}`));
+      this.ws.onmessage = ev => {
+        const m = JSON.parse(ev.data);
+        this.msgs.push(m);
+        for (const w of [...this.waiters]) if (w.pred(m)) { this.waiters.splice(this.waiters.indexOf(w), 1); w.resolve(m); }
+        this.onMessage?.(m);
+      };
+      this.ws.onclose = () => { this.closed = true; };
+    });
+  }
+
+  send(o) { this.ws.send(JSON.stringify(o)); }
+  close() { this.ws.close(); }
+
+  /** Chờ tin thoả điều kiện (tính cả tin đã tới trước đó). */
+  wait(pred, ms, what) {
+    const old = this.msgs.find(pred);
+    if (old) return Promise.resolve(old);
+    return new Promise((resolve, reject) => {
+      const w = { pred, resolve };
+      this.waiters.push(w);
+      setTimeout(() => {
+        const i = this.waiters.indexOf(w);
+        if (i >= 0) { this.waiters.splice(i, 1); reject(new Error(`${this.name}: hết ${ms} ms chờ ${what}`)); }
+      }, ms);
+    });
+  }
+
+  /** Trong ván: tới lượt mình (người quyết định) thì gửi lệnh đơn giản. */
+  autoplay() {
+    this.played = 0;
+    this.onMessage = m => {
+      const turn = m.t === 'ev' || m.t === 'state' ? m.turn : null;
+      if (!turn || turn.by !== 'human' || turn.pending.player !== this.seat) return;
+      const p = turn.pending;
+      const cmd = p.kind === 'Bid' ? { kind: 'Pass' }
+        : p.kind === 'ChooseOpponent' ? { kind: 'ChooseOpponent', target: p.options[0] }
+        : p.kind === 'ChooseRelic' ? { kind: 'ChooseRelic', relic: p.options[0] }
+        : p.kind === 'OfferBuy' ? { kind: 'OfferBuy', buy: false }
+        : { kind: p.kind };
+      // Giả người bấm sau nửa giây.
+      setTimeout(() => { this.send({ t: 'cmd', cmd }); this.played++; }, 500);
+    };
+  }
+}
+
+async function scenarioBasics() {
+  log('1. Cơ bản');
+  const h = await http('GET', '/v1/health');
+  check(h.status === 200 && h.body.ok, 'health');
+  check((await http('GET', '/v1/me')).status === 401, 'không có vé → 401');
+  const me = await http('GET', '/v1/me', `a_${run}`);
+  check(me.status === 200 && me.body.uid === `a_${run}` && me.body.ban === null && me.body.matchId === null, '/v1/me với vé chạy thử');
+}
+
+async function scenarioRoomToMatch() {
+  log('2. Phòng chờ → vào ván → chơi → nối lại → rời ván');
+  const A = new Client('Chủ phòng', `a_${run}`);
+  const B = new Client('Khách', `b_${run}`);
+  const { body } = await http('POST', '/v1/rooms', A.uid, A.name);
+  check(/^\d{6}$/.test(body?.code ?? ''), `mở phòng, mã ${body?.code}`);
+  const code = body.code;
+
+  await A.open(`/v1/rooms/${code}`);
+  check((await A.wait(m => m.t === 'joined', 3000, 'joined')).result === 'Ok', 'chủ phòng vào phòng');
+  await B.open(`/v1/rooms/${code}`);
+  check((await B.wait(m => m.t === 'joined', 3000, 'joined')).result === 'Ok', 'khách vào bằng mã');
+  const room = await A.wait(m => m.t === 'room' && m.room.players.length === 2, 3000, 'phòng 2 người');
+  check(room.room.hostId === A.uid, 'chủ phòng đúng người');
+
+  const C = new Client('Người thứ ba', `c_${run}`);
+  await C.open(`/v1/rooms/${code}`);
+  check((await C.wait(m => m.t === 'joined', 3000, 'joined')).result === 'Full', 'phòng 2 ghế đã đủ → Full');
+
+  A.send({ t: 'chat', text: 'chào cả nhà' });
+  const chat = await B.wait(m => m.t === 'chat', 3000, 'chat');
+  check(chat.line.text === 'chào cả nhà' && chat.line.who === 'Chủ phòng', 'chat tới người khác');
+
+  A.send({ t: 'start' });
+  await new Promise(r => setTimeout(r, 500));
+  check(!A.msgs.some(m => m.t === 'goMatch'), 'khách chưa sẵn sàng thì chưa xuất phát được');
+  B.send({ t: 'ready', ready: true });
+  await A.wait(m => m.t === 'room' && m.room.players[1]?.ready, 3000, 'khách sẵn sàng');
+  A.send({ t: 'start' });
+  const ga = await A.wait(m => m.t === 'goMatch', 5000, 'goMatch');
+  const gb = await B.wait(m => m.t === 'goMatch', 5000, 'goMatch');
+  check(ga.matchId === gb.matchId && ga.you === 0 && gb.you === 1, `cả phòng vào ván ${ga.matchId}`);
+  const me = await http('GET', '/v1/me', A.uid);
+  check(me.body.matchId === ga.matchId, '/v1/me ghi ván đang chơi');
+
+  await A.open(`/v1/matches/${ga.matchId}`);
+  await B.open(`/v1/matches/${ga.matchId}`);
+  const sa = await A.wait(m => m.t === 'state', 5000, 'state');
+  check(sa.you === 0 && sa.seats.length === 2 && sa.draw === null && sa.events.length === 0, 'state: đang chờ mọi người load xong');
+  A.seat = 0; B.seat = 1;
+  A.autoplay(); B.autoplay();
+
+  // Chờ load: một người xong thì chưa bốc; đủ hai người thì mở bốc thẻ.
+  A.send({ t: 'loaded' });
+  await new Promise(r => setTimeout(r, 500));
+  check(!A.msgs.some(m => m.t === 'draw'), 'mới một người load xong thì chưa bốc thẻ');
+  B.send({ t: 'loaded' });
+  const da = await A.wait(m => m.t === 'draw', 5000, 'draw');
+  check(da.draw.cards === 2 && da.draw.numbers === null, 'đủ người load xong → mở bốc thẻ, chưa lộ số');
+
+  // Bốc thẻ: A lấy thẻ 0; B bấm trùng bị từ chối, rồi lấy thẻ 1 → lật ngay.
+  A.send({ t: 'pick', slot: 0 });
+  await B.wait(m => m.t === 'drawPick' && m.seat === 0, 3000, 'A chọn thẻ');
+  B.send({ t: 'pick', slot: 0 });
+  const dup = await B.wait(m => m.t === 'reject', 3000, 'reject');
+  check(dup.error === 'Thẻ này đã có người chọn.', `bấm trùng thẻ: "${dup.error}"`);
+  B.msgs = B.msgs.filter(m => m.t !== 'reject');
+  B.send({ t: 'pick', slot: 1 });
+  const rv = await A.wait(m => m.t === 'drawReveal', 3000, 'drawReveal');
+  check(rv.draw.numbers.length === 2 && rv.draw.numbers[rv.draw.picks[rv.draw.first]] === 1,
+    `lật thẻ: ghế ${rv.draw.first} bốc số 1, đi đầu`);
+
+  // Chờ vài lượt người thật tự gửi lệnh.
+  const deadline = Date.now() + 40_000;
+  while (A.played + B.played < 4 && Date.now() < deadline) await new Promise(r => setTimeout(r, 300));
+  check(A.played + B.played >= 4, `người thật tự đánh ${A.played + B.played} lượt`);
+  check(!A.msgs.some(m => m.t === 'reject') && !B.msgs.some(m => m.t === 'reject'), 'không lệnh nào bị từ chối');
+
+  // Gửi lệnh khi chưa tới lượt → bị từ chối.
+  B.send({ t: 'cmd', cmd: { kind: 'Roll' } });
+  B.send({ t: 'cmd', cmd: { kind: 'Roll' } });
+  const rej = await B.wait(m => m.t === 'reject', 5000, 'reject').catch(() => null);
+  check(rej != null, `lệnh sai bị từ chối: "${rej?.error}"`);
+
+  // Nối lại: B đóng rồi mở lại, nhận đủ sự kiện.
+  const countA = A.msgs.filter(m => m.t === 'ev').reduce((n, m) => Math.max(n, m.from + m.events.length), sa.events.length);
+  B.onMessage = null;
+  B.close();
+  await A.wait(m => m.t === 'presence' && m.seat === 1 && !m.online, 5000, 'B rớt mạng');
+  check(true, 'người kia thấy B rớt mạng');
+  await B.open(`/v1/matches/${ga.matchId}`);
+  const sb = await B.wait(m => m.t === 'state', 5000, 'state');
+  check(sb.events.length >= countA, `B vào lại nhận ${sb.events.length} sự kiện (A đã thấy ${countA})`);
+
+  // Rời ván.
+  A.onMessage = null;
+  A.send({ t: 'leave' });
+  await B.wait(m => m.t === 'presence' && m.seat === 0 && m.left, 5000, 'A rời');
+  check(true, 'B thấy A rời ván');
+  check((await http('GET', '/v1/me', A.uid)).body.matchId === null, 'rời ván thì không còn "ván đang chơi"');
+  const resume = await http('GET', `/v1/matches/${ga.matchId}/resume`, B.uid);
+  check(resume.status === 200 && resume.body.ended === false && resume.body.seats.length === 2, 'màn Vào lại: ván còn chạy');
+  for (const c of [A, B, C]) c.close();
+}
+
+async function scenarioQuickMatch() {
+  log('3. Ghép nhanh 2 người một mình → 30 s bot vào → xác nhận → vào ván');
+  const Q = new Client('Ghép nhanh', `q_${run}`);
+  await Q.open('/v1/mm');
+  Q.send({ t: 'queue', size: 2 });
+  const q = await Q.wait(m => m.t === 'queued', 3000, 'queued');
+  check(q.tableSize === 2, 'vào hàng chờ bàn 2');
+  const t0 = Date.now();
+  const conf = await Q.wait(m => m.t === 'seats' && m.seats.phase === 'confirm', 40_000, 'đủ bàn');
+  const waited = (Date.now() - t0) / 1000;
+  check(waited >= 28 && waited <= 36, `bot vào sau ${waited.toFixed(1)} s`);
+  check(conf.seats.seats[1] && !conf.seats.seats[1].isBot, `bot giấu kín: "${conf.seats.seats[1]?.name}", không nhãn bot`);
+  Q.send({ t: 'ready' });
+  const match = await Q.wait(m => m.t === 'match', 10_000, 'match');
+  check(match.you === 0 && match.players.length === 2, `vào ván ${match.matchId}`);
+  check((await http('GET', '/v1/me', Q.uid)).body.matchId === match.matchId, '/v1/me ghi ván đang chơi');
+  Q.close();
+  await Q.open(`/v1/matches/${match.matchId}`);
+  const st = await Q.wait(m => m.t === 'state', 5000, 'state');
+  check(st.seats[1].human === false, 'ghế kia do máy chủ đánh');
+  Q.send({ t: 'loaded' });
+  await Q.wait(m => m.t === 'draw', 5000, 'draw');
+  const botPick = await Q.wait(m => m.t === 'drawPick' && m.seat === 1, 4000, 'bot chọn thẻ');
+  check(botPick != null, 'bot giấu kín tự chọn thẻ');
+  Q.send({ t: 'leave' });
+  Q.close();
+}
+
+async function scenarioBan() {
+  log('4. Không bấm Sẵn sàng → bị khoá 5 phút → ghép lại bị chặn');
+  const D = new Client('Hay từ chối', `d_${run}`);
+  await D.open('/v1/mm');
+  D.send({ t: 'queue', size: 3 });
+  const ex = await D.wait(m => m.t === 'expelled', 60_000, 'expelled');
+  check(ex.reason === 'SelfNotReady' && ex.ban?.level === 1, `bị đuổi, khoá mức ${ex.ban?.level}`);
+  const left = (ex.ban.until - Date.now()) / 60_000;
+  check(left > 4.9 && left <= 5, `khoá còn ${left.toFixed(2)} phút`);
+  check((await http('GET', '/v1/me', D.uid)).body.ban?.level === 1, '/v1/me báo đang bị khoá');
+  D.send({ t: 'queue', size: 2 });
+  const b = await D.wait(m => m.t === 'banned', 3000, 'banned');
+  check(b.ban.level === 1, 'đang khoá thì không vào hàng chờ được');
+  D.close();
+}
+
+try {
+  await scenarioBasics();
+  await scenarioRoomToMatch();
+  // Hai kịch bản chờ lâu chạy song song (khác cỡ bàn nên không ghép chung).
+  await Promise.all([scenarioQuickMatch(), scenarioBan()]);
+} catch (e) {
+  failures++;
+  log('✖ LỖI:', e.message);
+}
+log(failures === 0 ? 'XONG — tất cả đều qua.' : `XONG — ${failures} chỗ hỏng.`);
+process.exit(failures === 0 ? 0 : 1);

@@ -142,6 +142,8 @@ namespace Coinpybara.Menu
         }
 
         private Coinpybara.Online.OnlineMenu onlineMenu;
+        [Tooltip("Chơi với máy đi qua màn Loading này trước khi vào ván.")]
+        [SerializeField] private string loadingScene = "Loading";
 
         private void Start()
         {
@@ -385,8 +387,9 @@ namespace Coinpybara.Menu
         public void PlayBots(int players)
         {
             Coinpybara.Core.MatchSetup.OfflinePlayers = players;
+            Coinpybara.Core.MatchSetup.OfflinePending = true;
             TutorialManager.PendingLevelIndex = -1;
-            SceneManager.LoadScene(GameplayScene());
+            SceneManager.LoadScene(loadingScene);
         }
 
         /// <summary>Phòng chờ (Lập đội) tải chồng như màn Nhân vật.</summary>

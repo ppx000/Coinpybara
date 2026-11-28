@@ -36,5 +36,7 @@ namespace Coinpybara.Core
     public static class MatchSetup
     {
         public static int? OfflinePlayers;
+        /// <summary>Chơi với máy vừa bấm ở màn hình chính: màn Loading nạp thẳng scene ván đấu (thanh chạy một mạch tới 100%).</summary>
+        public static bool OfflinePending;
     }
 }

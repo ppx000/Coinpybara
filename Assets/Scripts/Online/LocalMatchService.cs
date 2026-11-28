@@ -72,6 +72,9 @@ namespace Coinpybara.Online
             });
         }
 
+        /// <summary>Bản giả: những người khác trong ván coi như đã load xong ngay (user chốt 29/11/2026).</summary>
+        public void ReportLoaded(MatchInfo match, Action allLoaded) => allLoaded?.Invoke();
+
         public void Enter(MatchInfo match)
         {
             current = match;

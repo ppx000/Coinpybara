@@ -1,0 +1,27 @@
+// Cấu hình máy chủ Coinpybara trên Cloudflare (gói Workers Free). Xem Server/README.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "coinpybara",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // Địa chỉ: https://coinpybara.coinpybara.workers.dev (tên Worker + tên miền con của tài khoản).
+  "workers_dev": true,
+  "vars": {
+    // Mã dự án Firebase — vé đăng nhập phải là của dự án này.
+    "FIREBASE_PROJECT_ID": "coinpybara-a7d66"
+    // DEV_AUTH = "1" CHỈ đặt trong file .dev.vars (chạy thử trên máy), KHÔNG BAO GIỜ đặt ở đây.
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "PLAYER", "class_name": "PlayerDO" },
+      { "name": "ROOM", "class_name": "RoomDO" },
+      { "name": "MATCHMAKER", "class_name": "MatchmakerDO" },
+      { "name": "MATCH", "class_name": "MatchDO" }
+    ]
+  },
+  // Gói Free chỉ tạo được Durable Object loại SQLite.
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["PlayerDO", "RoomDO", "MatchmakerDO", "MatchDO"] }
+  ],
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,77 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "B01_MoiVao.dc.html": {
+      "h": 965,
+      "title": "01 · Mới vào: n thẻ úp, đếm 5 giây",
+      "w": 2145,
+      "x": 0,
+      "y": 1450
+    },
+    "B02_DangChon.dc.html": {
+      "h": 965,
+      "title": "02 · Đã chọn: thẻ vẫn úp, chờ người khác (còn 4 giây)",
+      "w": 2145,
+      "x": 2225,
+      "y": 1450
+    },
+    "B03_SapHetGio.dc.html": {
+      "h": 965,
+      "title": "03 · Còn 3 giây trở xuống: thanh thời gian đỏ",
+      "w": 2145,
+      "x": 4450,
+      "y": 1450
+    },
+    "B05_KetQua.dc.html": {
+      "h": 965,
+      "title": "04 · Cả bàn chọn xong hoặc hết giờ → lật thẻ, số 1 sáng ngay · 1 giây rồi tự đóng",
+      "w": 2145,
+      "x": 6675,
+      "y": 1450
+    },
+    "B06_VaoVan.dc.html": {
+      "h": 965,
+      "title": "05 · Pop-up đóng (bật nhẹ, thu nhỏ, mờ dần ~0,5 giây) rồi vào ván",
+      "w": 2145,
+      "x": 8900,
+      "y": 1450
+    },
+    "Main.dc.html": {
+      "h": 965,
+      "is_interactive": true,
+      "title": "Chạy thử cả luồng (bấm Play)",
+      "w": 2145,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-28T16:16:32Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "tungman": {
+      "kind": "title1",
+      "maxW": 8000,
+      "text": "Từng màn — sửa trực tiếp ở đây",
+      "w": 240,
+      "x": 0,
+      "y": 1185
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "B01_MoiVao.dc.html",
+    "B02_DangChon.dc.html",
+    "B03_SapHetGio.dc.html",
+    "B05_KetQua.dc.html",
+    "B06_VaoVan.dc.html"
+  ],
+  "pages": [],
+  "title": "Coinpybara — Bốc thẻ chọn lượt"
+}

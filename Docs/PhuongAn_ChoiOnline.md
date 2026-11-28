@@ -1,70 +1,72 @@
-# Coinpybara — Phương án chơi online (chốt 25/11/2026)
+# Coinpybara — Phương án chơi online
 
-Trạng thái: **đã chốt phương án, chưa code.**
+Chốt 25/11/2026, **đổi chỗ chạy máy chủ sang Cloudflare ngày 28/11/2026**. Lý do: nâng Firebase lên gói Blaze đòi trả trước 800k; gói Cloudflare Workers Free không thu phí, không cần thẻ.
+
+Trạng thái 28/11/2026:
+- Đợt 1 xong: tách lõi luật C# (Phụ lục 43).
+- Đợt 2 xong: lõi luật TypeScript + bộ ván mẫu so khớp (Phụ lục 44, [Server/README.md](../Server/README.md)).
+- Đợt 3 đang làm.
+- Giao diện online (đợt 5) đã có trên bản giả (Phụ lục 42).
 
 ## 1. Quyết định đã chốt
 
 | Mục | Chốt | Ghi chú |
 |---|---|---|
-| Mạng | **Firebase Cloud Functions** | Máy chủ quyết định mọi thứ: xáo bài, xúc xắc, đồng xu, đấu giá, đồng hồ. Máy người chơi chỉ gửi lệnh và phát hoạt ảnh. |
-| Lưu trạng thái ván | **Realtime Database** | Tính tiền theo dung lượng tải về, không theo số lần ghi; có sẵn cơ chế biết ai rớt mạng (`onDisconnect`). |
-| Phần thưởng | **Đợt đầu ván online chưa có thưởng** | Ví (Quýt, Ngọc…) hiện ở `PlayerPrefs` trên máy ([PlayerProfile.cs](../Assets/Scripts/Tutorial/PlayerProfile.cs)). Chuyển ví lên máy chủ là đợt riêng sau. |
-| Vào phòng | **Phòng mã 6 số + Ghép nhanh** | Chờ lâu không đủ người thì bot vào thay. 2–4 người. |
-| Rớt mạng / thoát | **Bot đánh thay, vào lại được** | Mở lại game khi ván còn chạy thì tự vào lại đúng ghế, lấy lại quyền điều khiển. |
-| Giao diện online | **User làm Figma/HANDOFF** | Agent làm máy chủ + logic trước; giao diện đợi bản thiết kế. |
-| Dừng ván | **Không dừng** | Mở pop-up trong ván không dừng thời gian (quy tắc đã có). |
+| Máy chủ | **Cloudflare Workers + Durable Objects, gói Free** (28/11) | Máy chủ quyết định mọi thứ: xáo bài, xúc xắc, đồng xu, đấu giá, đồng hồ, bot. Máy người chơi chỉ gửi lệnh và phát hoạt ảnh. Vượt hạn mức ngày thì yêu cầu bị từ chối, không bị tính tiền. Tài khoản: `coinpybara.workers.dev` |
+| Đăng nhập | **Firebase Auth** (gói Spark miễn phí, đang chạy) | Máy chủ Cloudflare kiểm "vé" đăng nhập Firebase (ID token) |
+| Lưu trạng thái ván | **Trong Durable Object của từng ván** | Lưu hạt giống, cấu hình và chuỗi lệnh; thức dậy thì phát lại để dựng ván |
+| Phần thưởng | **Đợt đầu ván online chưa có thưởng** | Ví (Quýt, Ngọc…) vẫn ở `PlayerPrefs` trên máy. Chuyển ví lên máy chủ là đợt riêng sau |
+| Vào phòng | **Phòng mã 6 số + Ghép nhanh** | Ghép nhanh tìm người thật **30 giây**, chưa đủ thì bot giấu kín (tên người, không nhãn) vào ghế trống. 2–4 người |
+| Rớt mạng / thoát | **Bot đánh thay, vào lại được** | Kết nối lại cùng tài khoản thì lấy lại ghế |
+| Đồng hồ | **Máy chủ tự hẹn giờ** | Đặt giá 18 s, tung 5 s, Chợ đen 12 s như offline. Online thêm: Chọn đối thủ / Chọn bảo vật **15 s** rồi máy chủ chọn hộ như bot |
+| Giao diện online | User làm Figma/HANDOFF | Đã làm trên bản giả |
+| Dừng ván | **Không dừng** | Mở pop-up trong ván không dừng thời gian |
 
 Các phương án đã cân nhắc và bỏ:
-- Photon Fusion: miễn phí đến 100 người cùng lúc, nhưng chủ phòng có thể gian lận.
+- Photon Fusion: chủ phòng có thể gian lận.
 - Máy chủ .NET riêng: phải tự vận hành máy chủ.
+- Firebase Cloud Functions + Realtime DB: phải lên gói Blaze, trả trước 800k (28/11).
 
 ## 2. Kiến trúc
 
 ```
-Máy người chơi (Unity)                    Firebase
-──────────────────────                    ───────────────────────────────
-Bấm Đặt giá / Pass / Chọn mục tiêu ──▶   Cloud Function (TypeScript)
-                                            ├ kiểm lệnh có hợp lệ không
-                                            ├ chạy luật, bốc ngẫu nhiên
-                                            └ ghi sự kiện vào Realtime DB
-Phát hoạt ảnh theo sự kiện  ◀──────────   /matches/{id}/events, /state
+Unity ──WebSocket──▶ Worker coinpybara.workers.dev
+                       ├ kiểm vé đăng nhập Firebase
+                       ├ Player   (Durable Object, mỗi tài khoản một cái): khoá ghép trận, ván đang chơi
+                       ├ Room     (mỗi mã phòng một cái): ghế, sẵn sàng, chat, mời ra, thêm bot, hết hạn 10 phút
+                       ├ Matchmaker (một cái chung): Ghép nhanh 2/3/4 người, chờ 30 s rồi thêm bot, xác nhận 15 s, khoá 5/10/20/30 phút
+                       └ Match    (mỗi ván một cái): chạy lõi luật TS, phát sự kiện, hẹn giờ, bot thay
 ```
 
-- **Lệnh vào:** `Bid`, `Pass`, `ChooseTarget`, `Roll`, `ClaimTimeout`.
-- **Sự kiện ra:** `CardDrawn`, `BidPlaced`, `Passed`, `AuctionEnded`, `DiceRolled`, `CoinFlipped`, `TurnStarted`, `GameWon`…
-- **Đồng hồ:** Functions không tự đếm giờ được. Máy chủ ghi **hạn chót** vào trạng thái ván. Hết giờ thì máy nào trong phòng cũng gửi được `ClaimTimeout`; máy chủ kiểm lại giờ rồi mới cho Pass hoặc chọn thay. Có thêm một hàm chạy định kỳ để dọn những ván mà mọi máy đều đã rời.
-- **Hoạt ảnh:** mỗi máy tự phát. Máy chủ chỉ cho một khoảng chờ cố định giữa các bước, không chờ từng máy.
-- **Bot:** máy chủ chạy AI bot cho ghế trống và ghế rớt mạng.
+- **Lệnh vào:** đúng các `Command` của lõi luật (Bid, Pass, Roll, Flip, ChooseOpponent, ChooseRelic, OfferBuy).
+- **Sự kiện ra:** đúng các `MatchEvent` của lõi luật, kèm số thứ tự để máy vào lại biết tua tới đâu.
+- **Hoạt ảnh:** mỗi máy tự phát. Máy chủ ước thời gian hoạt ảnh của từng bước (giống các nhịp chờ của `GameManager`) rồi mới tính giờ cho người kế tiếp.
+- **Bot:** máy chủ chạy BotBrain cho ghế bot, ghế rớt mạng và ghế đã rời ván.
 
 ### Hai bộ luật
-- **Bản C#:** dùng cho chơi offline với bot và màn Hướng dẫn (bộ bài và nước đi bot đã soạn sẵn).
-- **Bản TypeScript:** dùng cho online.
+- **Bản C#** (`Assets/Scripts/Rules/`): chơi offline với bot và màn Hướng dẫn.
+- **Bản TypeScript** (`Server/worker/src/rules/`): online.
 
-Để hai bản không lệch nhau, cả hai dùng chung **bộ ván mẫu**: cùng hạt giống và cùng chuỗi lệnh thì phải ra cùng chuỗi sự kiện. Sửa luật ở một bên thì bộ ván mẫu phải qua ở cả hai bên.
+Hai bản dùng chung **bộ ván mẫu** `Server/golden/`: cùng hạt giống và cùng chuỗi lệnh thì phải ra cùng chuỗi sự kiện. Sửa luật ở một bên thì phải sửa cả bên kia, sinh lại ván mẫu và chạy `npm test` (xem Server/README.md).
 
-## 3. Code hiện tại cần đổi
+## 3. Thứ tự làm
 
-| Hiện trạng | Đổi thành |
-|---|---|
-| Luật nằm trong singleton MonoBehaviour và coroutine (`GameManager`, `AuctionManager`, `CardResolver`, `TurnManager`) | Lõi luật C# thuần (không dùng MonoBehaviour): nhận lệnh, trả sự kiện |
-| Lượt sau phải chờ hoạt ảnh xong (`WaitForPresentation`, `PresentationGate`) | Lõi không chờ hoạt ảnh; phần hình ảnh đọc sự kiện rồi tự phát |
-| Bốc ngẫu nhiên rải ở 6 chỗ: `DeckManager` (xáo bài), `DiceManager`, `CoinFlipManager`, `CardResolver` (2 chỗ), `PlayerController` | Một máy ngẫu nhiên chung, có hạt giống |
-| Ghế 0 mặc định là người thật (`ai: i > 0`) | Ghế nào cũng có thể là người thật, bot hoặc người ở máy khác |
+1. ✅ **Tách lõi luật C#** và gom về một máy ngẫu nhiên có hạt giống.
+2. ✅ **Luật bản TypeScript**, kèm bộ ván mẫu so khớp với bản C#.
+3. **Máy chủ Cloudflare:** phòng có mã, Ghép nhanh, bot vào thay khi thiếu người, đồng hồ, bot đánh thay khi rớt mạng, vào lại ván. Chạy thử trên máy bằng `wrangler dev`.
+4. **Phía Unity:** thay các dịch vụ bản giả (`Local*Service`) bằng bản nối máy chủ; gửi lệnh lên, nhận sự kiện về rồi phát hoạt ảnh bằng hình ảnh đang có.
+5. ✅ **Giao diện online** theo HANDOFF (đã có trên bản giả).
+6. *(Đợt riêng, sau này)* Chuyển ví lên máy chủ, cộng thưởng cho ván online; hồ sơ người khác lấy từ máy chủ.
 
-## 4. Thứ tự làm
+## 4. Việc trên tài khoản
 
-1. **Tách lõi luật C#** và gom về một máy ngẫu nhiên có hạt giống. Chưa đụng tới mạng. Chơi offline với bot và màn Hướng dẫn phải chạy y như cũ, nên user phải chạy thử Unity xong mới sang đợt 2.
-2. **Luật bản TypeScript** trong Cloud Functions, kèm bộ ván mẫu so khớp với bản C#.
-3. **Phòng:** tạo phòng có mã, Ghép nhanh, bot vào thay khi thiếu người, đồng hồ hạn chót, bot đánh thay khi rớt mạng, vào lại ván.
-4. **Phía máy người chơi:** gửi lệnh lên, nhận sự kiện về rồi phát hoạt ảnh bằng hình ảnh đang có.
-5. **Giao diện online** theo HANDOFF của user: nút vào online ở màn hình chính, ô nhập mã phòng, phòng chờ, chỉ báo mạng trong ván.
-6. *(Đợt riêng, sau này)* Chuyển ví lên máy chủ, cộng thưởng cho ván online.
+- [x] Tạo tài khoản Cloudflare, gói **Workers Free**, không gắn thẻ, bật xác thực 2 lớp, tên miền con `coinpybara.workers.dev` (28/11).
+- [x] Cài **Node.js** (28/11, bản zip v26.13.1 trong `%LOCALAPPDATA%\Programs`).
+- [ ] Đăng nhập Wrangler (`npx wrangler login`, mở trình duyệt để bấm cho phép) khi deploy lần đầu.
 
-## 5. User tự làm trên Firebase (trước đợt 3)
+Hạn mức gói Free (28/11/2026):
+- 100.000 lượt gọi mỗi ngày;
+- 10 ms CPU mỗi lượt;
+- Durable Objects 100.000 lượt mỗi ngày.
 
-- [ ] Nâng dự án lên **gói Blaze** (phải gắn thẻ thanh toán). Phần miễn phí vẫn giữ: khoảng 2 triệu lần gọi hàm mỗi tháng; vượt mức thì **bị tính tiền chứ không bị tắt**.
-- [ ] Đặt **Budget alert** trong Google Cloud Billing (ví dụ 1 USD). Alert chỉ gửi email, **không tự chặn chi tiêu**.
-- [ ] Bật **Realtime Database**.
-- [ ] Cài **Node.js** và **Firebase CLI** trên máy. Agent sẽ viết hướng dẫn từng bước khi tới lúc.
-
-Giá và quota có thể thay đổi; xem lại trên <https://firebase.google.com/pricing> trước khi nâng gói.
+Hạn mức đặt lại lúc 7 giờ sáng giờ Việt Nam. Xem lại ở <https://developers.cloudflare.com/workers/platform/limits/>.

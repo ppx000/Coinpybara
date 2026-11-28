@@ -3302,3 +3302,158 @@ Facebook SDK có scene mẫu `Assets/FacebookSDK/Examples/Mobile/MainMenu.unity`
 - Cả 10 màn Hướng dẫn (bộ bài + xúc xắc kịch bản, bot bỏ lượt, nhắc khi đặt sai giá, Khám phá hoàn tất).
 - Ván online bản giả (tên + nhân vật từng ghế, rớt mạng giả).
 - Âm thanh, rung, Nhiệm vụ / Thành tựu sau ván.
+
+
+## Phụ lục 44 — Lõi luật TypeScript cho máy chủ + bộ ván mẫu so khớp với C# (đợt 2 chơi online) — 28/11/2026
+
+Đợt 2 của phương án online. Luật ván đấu giờ có **hai bản giống hệt nhau**:
+- bản C# (`Assets/Scripts/Rules/`) cho chơi offline và Hướng dẫn;
+- bản TypeScript (`Server/functions/src/rules/`) cho máy chủ online.
+
+Một **bộ ván mẫu** chứng minh hai bản ra cùng kết quả. Chưa đụng tới Firebase, chưa deploy, game trong Unity không đổi gì. Chi tiết và cách chạy ở [Server/README.md](../Server/README.md).
+
+### Có gì mới
+
+| Ở đâu | Là gì |
+|---|---|
+| `Server/functions/` | Dự án TypeScript dựng khung Firebase Functions. `src/rules/` dịch từng dòng từ 8 file C# (luật, bot, bảng thẻ, máy ngẫu nhiên) |
+| `Server/golden/` | Ván mẫu sinh từ bản C#: 240 ván thường + 120 ván kịch bản, khoảng 38.000 bước, 1,5 MB nén |
+| `Tools/RulesGolden/` | Công cụ C# ngoài Unity: sinh ván mẫu, tự đánh 3000 ván để kiểm bản C#, in một ván ra để xem. Bộ thử 3000 ván trước nằm ở thư mục tạm, giờ chuyển vào đây |
+
+### Test kiểm những gì
+
+Mỗi ván mẫu, bản TS phải ra đúng như bản C# ở từng bước:
+- lõi đang chờ ai làm gì;
+- bot quyết định gì;
+- lệnh sai bị từ chối với đúng câu báo nào;
+- những sự kiện nào sinh ra, với mọi trường;
+- trạng thái cuối ván.
+
+Ngoài ra test so riêng máy ngẫu nhiên và bảng thẻ. Bộ ván mẫu có đủ mọi loại sự kiện và mọi mã bảng tin.
+
+Kết quả 28/11: `npm test` qua cả 4 test. Để chắc test không qua cho có, mình cố ý làm sai 11 chỗ khác nhau, mỗi lần một chỗ: luật Mãi là bạn tốt, vòng đấu giá, chia dư Nhà từ thiện, nhịp, chữ, bảng tin, câu từ chối, bot đặt giá, bot chọn mục tiêu, máy ngẫu nhiên, số lá trong bộ. Lần nào test cũng báo lệch, chỉ đúng ván và đúng bước.
+
+### Quy tắc từ nay: sửa luật thì sửa cả hai bản
+
+1. Sửa C#, rồi sửa đúng chỗ đó bên TS.
+2. Chạy `powershell -ExecutionPolicy Bypass -File Tools\RulesGolden\run.ps1 golden` để sinh lại ván mẫu.
+3. `cd Server/functions` rồi `npm test`: phải qua hết.
+4. Commit cả C#, TS và `Server/golden/`.
+
+### Ghi chú
+
+- **Node.js** v26.13.1 cài dạng zip ở `%LOCALAPPDATA%\Programs\node-v26.13.1-win-x64`, đã thêm vào PATH người dùng. Lý do: bản cài MSI qua winget đứng chờ quyền admin mãi không chạy tiếp. Cửa sổ terminal mở trước lúc cài phải mở lại mới thấy `node`.
+- Trong JSON, trường `type` của sự kiện `MinigameStarted` (loại minigame) ghi thành `minigameType`, vì trùng khoá `type` dùng để ghi tên sự kiện. Đợt 4, lúc Unity đọc sự kiện từ máy chủ, phải đổi lại tên này.
+- Trong luật có một nhánh **không bao giờ chạy**: `MiniAllJailed` (cả bàn ở tù khi có minigame). Người mở minigame luôn đang không ở tù, vì án tù chỉ có hiệu lực từ đầu vòng sau. Đây không phải lỗi, mình để nguyên.
+
+
+## Phụ lục 45 — Máy chủ online trên Cloudflare (đợt 3) — 28/11/2026
+
+**Đổi chỗ chạy máy chủ.** Nâng Firebase lên gói Blaze đòi trả trước 800k, nên user chốt chuyển sang **Cloudflare Workers + Durable Objects, gói Free**: không thu phí, không gắn thẻ, vượt hạn mức ngày thì bị từ chối chứ không bị tính tiền. Đăng nhập vẫn là Firebase Auth (gói Spark miễn phí). Tài khoản Cloudflare đã tạo: gói Workers Free, không thẻ, xác thực 2 lớp, tên miền con `coinpybara.workers.dev`.
+
+**Đã code xong và chạy thử trên máy (`wrangler dev`). Chưa deploy, Unity chưa nối (đợt 4).** Chi tiết: [Server/README.md](../Server/README.md).
+
+### Có gì
+
+- `Server/functions` đổi thành `Server/worker`; bỏ khung Firebase Functions.
+- **Phòng chờ:** mã 6 số, 2–4 ghế, thêm / bỏ bot, mời ra (không vào lại được), chat, chủ phòng rời thì vương miện chuyển, 10 phút chưa xuất phát thì đóng. XUẤT PHÁT: còn ghế trống thì cả phòng sang ghép bàn, đủ ghế thì vào ván luôn.
+- **Ghép nhanh:**
+  - tìm người thật **30 s**, chưa đủ thì bot giấu kín vào;
+  - đủ người thì xác nhận 15 s;
+  - không bấm Sẵn sàng thì bị khoá 5 / 10 / 20 / 30 phút;
+  - đi theo nhóm từ phòng thì cả nhóm ngồi cùng bàn.
+- **Ván đấu:**
+  - máy chủ chạy lõi luật TS, tự hẹn giờ: đặt giá 18 s, tung 5 s, Chợ đen 12 s, **chọn đối thủ / bảo vật 15 s** (mới, offline không giới hạn);
+  - ghế bot, rớt mạng hay đã rời ván thì BotBrain đánh;
+  - nối lại thì nhận toàn bộ sự kiện để tua;
+  - rời ván thì xếp chót.
+- **Bắt đầu ván:** ván mới **chờ mọi người vào bàn tối đa 15 s** (họ còn đang qua màn Loading), ai chưa vào kịp thì bot đánh hộ.
+- **Vào lại:** `/v1/me` cho biết ván đang chơi; `/v1/matches/{id}/resume` cho màn Vào lại (bảo vật, xu, hạng).
+- **Kiểm vé đăng nhập Firebase** ngay trên Cloudflare (JWT RS256, khoá công khai của Google).
+
+### Đã kiểm
+
+- `npm test`: 34 test.
+  - Ván mẫu khớp C#.
+  - Vé đăng nhập: vé giả, vé hết hạn, vé sai chữ ký, vé bị sửa đều bị từ chối.
+  - Khoá ghép.
+  - Ván: tự chơi tới hết, hết giờ làm hộ, rớt mạng, vào lại, rời ván, lưu rồi dựng lại giữa ván ra y hệt, chờ vào bàn.
+  - Ghép bàn: bot sau 30 s, khoá, nhóm phòng, ghép lại, huỷ.
+  - Phòng chờ.
+- `npm run e2e` trên máy chủ chạy thật ở máy: cả 4 kịch bản qua.
+  - Phòng → ván → chơi → rớt mạng → vào lại đủ sự kiện → rời ván.
+  - Ghép nhanh: bot vào đúng sau 30,0 s.
+  - Không bấm Sẵn sàng: khoá đúng 5 phút.
+- `node e2e/full-match.mjs`: một ván (người rời ngay, bot đánh cả hai ghế) chạy tới hết trên Durable Object sau 13 phút thật. Hẹn giờ, lưu và dựng lại chạy suốt cả ván; người rời xếp chót.
+
+### Cần biết
+
+- Máy chủ **ước** thời gian hoạt ảnh theo nhịp chờ của `GameManager` (`Server/worker/src/game/pacing.ts`). Unity đổi nhịp (rút bài, xúc xắc, đồng xu…) thì sửa ở đó cho khớp. Đợt 4 chạy thật sẽ chỉnh lại số nếu thấy lệch.
+- Ván online **không có tạm dừng**. Mất kết nối giữa lượt thì lượt đó bot làm hộ.
+- Phòng chờ: đang ở màn ghép bàn mà tắt kết nối phòng thì vẫn giữ chỗ. Ghép không thành, về lại phòng, ai đã thoát hẳn thì coi như rời phòng.
+- Chưa làm: hồ sơ người khác lấy từ máy chủ, thưởng cho ván online (đợt riêng sau).
+
+## Phụ lục 46 — Bốc thẻ chọn lượt + Loading chờ cả bàn — 29/11/2026
+
+Làm theo `Docs/HANDOFF_Coinpybara_BocTheChonLuot.md` (mockup `Docs/boc-the-mockup/`), kèm yêu cầu thêm của user: màn Loading trước ván online chờ những người khác load xong. **Chưa chạy thử trong Unity.**
+
+### User đã chốt
+
+- Bốc thẻ có ở **ván online và Chơi với máy**. Màn Hướng dẫn không bốc, bạn vẫn đi trước.
+- **Bỏ** thông báo "{tên} đi lượt đầu tiên!" (màn B06). Pop-up đóng là vào ván luôn.
+- Thanh thời gian đổi sang đỏ khi còn **≤ 2 giây** (mockup ghi 3).
+- Mặt lưng thẻ: **lưng bạn đang diện** ở Cửa hàng; chưa diện bộ nào thì dùng `BACK_Normal`.
+- Bấm thẻ: **chờ máy chủ xác nhận** rồi thẻ mới nhô lên. Bản giả xác nhận ngay.
+- Rớt mạng rồi vào lại giữa lúc bốc: còn giờ thì thấy lại pop-up, đã lật thì vào thẳng ván.
+- Bot chọn thẻ ở thời điểm ngẫu nhiên **0,5–2,5 s**.
+- **Loading trước ván online:** load xong thì thanh dừng ở **80%**, không ghi thêm chữ gì. Cả bàn load xong thì chạy nốt lên 100%. Quá **60 s** mà còn người chưa xong thì vào luôn, kệ người đó. Bản giả: người khác coi như xong ngay.
+- **Chơi với máy** cũng đi qua màn Loading, thanh chạy thẳng lên 100%.
+
+### Đã làm
+
+- **Thứ tự lượt:** người bốc số 1 đi đầu, sau đó theo vòng bàn (thứ tự ghế như cũ), mọi vòng đều vậy.
+  - Lõi luật C# và TS **không đổi**: chỉ xoay danh sách ghế, ví dụ `[0,1,2,3]`, người số 1 ngồi ghế 2 → `[2,3,0,1]`. Bộ ván mẫu vẫn khớp.
+  - Luật "người đầu tiên theo thứ tự lượt đủ bảo vật thì thắng" cũng tính từ người đi trước.
+- **Unity** (`GameManager`):
+  - Bàn, bảng tên và người chơi hiện như cũ, rồi mới mở pop-up.
+  - Bốc xong mới tạo lõi luật với thứ tự đã xoay.
+  - Danh sách người chơi vẫn xếp theo số ghế, nên bảng tên các góc không đổi chỗ.
+  - Tên và nhân vật ván online giờ ghép theo id ghế, không theo vị trí trong danh sách.
+- **Pop-up** `TurnDrawPopup` (prefab `Resources/Online/TurnDrawPopup`), theo đúng số liệu mục 3–4 của handoff:
+  - Lớp tối; tiêu đề; thanh 5 s.
+  - Thẻ 250×416: có người chọn thì nhô lên 14, viền cam (mình) hoặc xanh (người khác); ô tên hiện avatar + tên thật.
+  - Lật: cả bàn chọn xong hoặc hết giờ thì lật tất cả cùng lúc, 0,6 s, hơi nảy.
+  - Kết quả: thẻ số 1 sáng vàng + ĐI TRƯỚC, các thẻ khác mờ.
+  - Đóng: giữ 1 s, rồi đóng 0,55 s.
+  - Tên của mình trên **ô tên / bảng tên** là **tên tài khoản** (user chốt 29/11): ô tên trong pop-up, bảng góc ghế 0 cả ván với máy lẫn Hướng dẫn (trước ghi "Capy Cam"), tên trong bảng tin. **Giữ chung chung "Bạn"** ở chat màn hình chính và lời thoại Hướng dẫn. Câu màn 1 bỏ tên: "Đây là capybara của bạn. Chạm vào mặt sân là nó chạy tới đó." Câu đã sửa cả trong Level_01.asset, không cần dựng lại dữ liệu Hướng dẫn.
+- **Loading:** `IMatchService.ReportLoaded` báo "mình load xong", gọi lại khi cả bàn xong. Bản giả trả lời ngay.
+- **Máy chủ** (`Server/worker`):
+  - Chờ load 60 s (thay cho "chờ kết nối 15 s"), rồi tới giai đoạn bốc thẻ.
+  - Chia số theo hạt giống ván. Xử bấm trùng: ai tới trước được.
+  - Bot chọn lúc 0,5–2,5 s; hết giờ thì chọn hộ.
+  - Số chỉ gửi lúc lật. Lưu và dựng lại được giữa lúc bốc.
+  - Thêm tin `loaded`, `pick`, `draw`, `drawPick`, `drawReveal` vào `protocol.ts`. Chi tiết ở `Server/README.md`.
+
+### Bạn cần làm
+
+1. Chạy **Coinpybara ▸ Dựng pop-up Bốc thẻ** (menu mới, nằm trong nhóm ván đấu). Menu này chỉ dựng prefab pop-up.
+2. Chơi thử:
+   - Chơi với máy 2, 3 và 4 người: qua màn Loading, rồi bốc thẻ.
+     - Chọn sớm thì lật ngay khi bot chọn xong.
+     - Để hết giờ thì máy chọn hộ.
+     - Xem người số 1 có đi lượt đầu không, và các lượt sau có theo vòng bàn không.
+   - Ván online bản giả: qua Ghép nhanh và qua Phòng chờ.
+   - Màn Hướng dẫn: không có bốc thẻ, bạn đi trước như cũ.
+
+### Cần biết
+
+- Mấy chỗ agent tự quyết, chưa hỏi bạn:
+  - Pop-up nằm trên HUD ván online, dưới Hồ sơ.
+  - Ở máy chủ, người thật đang rớt mạng lúc bốc thì đến hết giờ mới được chọn hộ (handoff mục 5.2).
+  - Ở máy chủ, người chưa load xong mà bấm Rời ván thì không chờ người đó nữa.
+- Kiểm đã chạy:
+  - Biên dịch toàn bộ C# sạch.
+  - Thử 300 ván bốc thẻ trên máy (C#) qua hết. Số trên thẻ C# và TS giống hệt nhau.
+  - `npm test`: 39/39.
+  - `npm run e2e` trên `wrangler dev`: 4 kịch bản qua, gồm chờ load, bấm trùng thẻ, lật, bot giấu kín tự chọn.
+- Chưa deploy máy chủ. Chưa commit.

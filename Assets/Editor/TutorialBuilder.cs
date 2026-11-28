@@ -269,7 +269,7 @@ namespace Coinpybara.EditorTools
                      "Giờ mình đi một vòng quanh bàn chơi nhé."),
                 Step("Đây là <b>sân đấu</b>. Mỗi lượt, một lá bài được rút ra đặt giữa sân để cả bàn đấu giá.",
                      TutorialTarget.Arena),
-                Step("Đây là capybara của bạn — <b>{me}</b>. Chạm vào mặt sân là nó chạy tới đó.",
+                Step("Đây là capybara của bạn. Chạm vào mặt sân là nó chạy tới đó.",
                      TutorialTarget.MyCapybara),
                 Step("<b>Khay 6 ô</b> của bạn. Mỗi ô là một bảo vật, đánh số từ 1 đến 6. Lấp đầy cả 6 ô là thắng!",
                      TutorialTarget.MyRelicTray),

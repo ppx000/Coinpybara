@@ -53,3 +53,6 @@
 *.srcaar  filter=lfs diff=lfs merge=lfs -text
 *.exe     filter=lfs diff=lfs merge=lfs -text
 *.jar     filter=lfs diff=lfs merge=lfs -text
+
+# Bộ ván mẫu lõi luật (Server/golden) — nén sẵn, nhỏ, không đưa lên LFS
+*.gz binary
