@@ -1,16 +1,43 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Coinpybara.Cards;
-using Coinpybara.Player;
 using Coinpybara.Enums;
-using Coinpybara.Auction;
-using Coinpybara.Dice;
-using Coinpybara.Minigames;
+using Coinpybara.Player;
+using Coinpybara.Rules;
 using Coinpybara.Tutorial;
+using Coinpybara.UI;
 
 namespace Coinpybara.Core
 {
+    /// <summary>Cách mở một ván (màn Hướng dẫn đặt phần kịch bản; ván thường chỉ cần seats).</summary>
+    public sealed class MatchOptions
+    {
+        /// <summary>Id ghế theo thứ tự lượt. Ghế 0 là người chơi thật, các ghế khác là bot.</summary>
+        public List<int> seats;
+        public int startCoins;
+        public List<string> scriptedDeck;
+        public List<int> scriptedDice;
+        public List<CoinSide> scriptedCoins;
+        public List<int> startRelics;
+        public List<int> skipTurnSeats;
+        public int winRelics = 6;
+        /// <summary>Chạy sau khi tạo người chơi, trước khi các view gắn vào (đặt tên / nhân vật ván online).</summary>
+        public Action<List<PlayerController>> beforeStart;
+    }
+
+    /// <summary>
+    /// BỘ ĐIỀU PHỐI VÁN ĐẤU. Luật nằm ở lõi (<see cref="MatchEngine"/>, C# thuần); lớp này:
+    /// 1. phát lại từng sự kiện của lõi lên <see cref="MatchFeed"/>, chờ hoạt ảnh ở giữa (xúc xắc nằm yên, thẻ lật xong…)
+    ///    và cập nhật bản hiển thị (PlayerController) đúng lúc;
+    /// 2. tới chỗ lõi chờ quyết định thì mở bảng hỏi cho người thật (đặt giá 18 s, tung 5 s, Chợ đen 12 s, chọn đối thủ /
+    ///    bảo vật) hoặc cho bot nghĩ, rồi gửi lệnh vào lõi;
+    /// 3. giữ các chốt của màn Hướng dẫn (TutorialManager.WaitIfHeld).
+    ///
+    /// Giữ tên GameManager để scene ván đấu không mất liên kết. Các manager luật cũ (TurnManager, AuctionManager,
+    /// DeckManager, DiceManager, CoinFlipManager, MinigameManager, CardResolver) đã bỏ — 28/11/2026.
+    /// </summary>
     public class GameManager : MonoBehaviour
     {
         public static GameManager Instance { get; private set; }
@@ -37,6 +64,27 @@ namespace Coinpybara.Core
         [Tooltip("Cho hoat anh (xuc xac, phong to the) toi da bao nhieu giay roi di tiep du sao — chong treo van")]
         [SerializeField] private float maxPresentationWait = 20f;
 
+        [Header("Dong ho dat gia")]
+        [Tooltip("So giay toi da cho moi luot dat gia cua NGUOI CHOI THAT. Het gio thi tu dong Bo cuoc. 0 = tat.")]
+        [SerializeField] private float bidTimeoutSeconds = 18f;
+
+        [Header("Nhip xuc xac")]
+        [Tooltip("Cho xuc xac nam phang TOI DA bay nhieu giay (ThrowSync). Binh thuong Dice3DView bao som hon nhieu.")]
+        [SerializeField] private float diceShowSeconds = 2.3f;
+        [Tooltip("Xuc xac vua nam phang thi doi them bay nhieu giay roi moi lo ket qua")]
+        [SerializeField] private float revealBeatSeconds = 0.15f;
+        [Tooltip("Cho toi da khi phai mo phong tai cho (khong co cu bake hop) — lau hon diceShowSeconds")]
+        [SerializeField] private float maxThrowWaitSeconds = 4f;
+
+        [Header("Nhip dong xu")]
+        [SerializeField] private float coinRevealSeconds = 2.2f;
+        [Tooltip("Dong xu vua nam phang thi doi them bay nhieu giay roi moi lo ket qua")]
+        [SerializeField] private float coinRevealBeat = 0.15f;
+        [Tooltip("Lo ket qua xong, cho bay nhieu giay cho nguoi choi doc SAP/NGUA roi hieu ung cua the moi chay")]
+        [SerializeField] private float coinReadSeconds = 0.35f;
+        [Tooltip("Cho toi da khi phai mo phong tai cho (khong co cu bake hop)")]
+        [SerializeField] private float coinMaxWaitSeconds = 4f;
+
         [Header("Runtime State")]
         [SerializeField] private GamePhase currentPhase = GamePhase.Setup;
         [SerializeField] private CardData currentDrawnCard;
@@ -44,247 +92,570 @@ namespace Coinpybara.Core
         public GamePhase CurrentPhase => currentPhase;
         public CardData CurrentDrawnCard => currentDrawnCard;
 
-        /// <summary>Cho phép sub-system báo lại pha hiện tại (vd: CardResolver khi đang chờ người chơi chọn mục tiêu).</summary>
-        public void SetPhase(GamePhase phase)
-        {
-            currentPhase = phase;
-        }
+        // ---------- Bản hiển thị (khớp cái đang hiện trên bàn, có thể đi sau lõi vài sự kiện) ----------
+
+        private readonly List<PlayerController> players = new List<PlayerController>();
+        private Dictionary<string, CardData> cards = new Dictionary<string, CardData>();
+
+        public List<PlayerController> Players => players;
+        public int CurrentRound { get; private set; }
+        /// <summary>Người đang tới lượt rút bài.</summary>
+        public PlayerController CurrentPlayer { get; private set; }
+
+        public PlayerController GetPlayerById(int id) => players.Find(p => p != null && p.playerId == id);
+        public List<PlayerController> GetOpponents(PlayerController self) => players.FindAll(p => p != null && p != self);
+
+        public CardData Card(string id) => id != null && cards.TryGetValue(id, out var c) ? c : null;
+
+        // Đấu giá đang hiện
+        public CardData AuctionCard { get; private set; }
+        public bool IsAuctionActive => AuctionCard != null;
+        public int CurrentBid { get; private set; }
+        public int MinNextBid { get; private set; }
+        public PlayerController CurrentBidder { get; private set; }
+        public PlayerController HighestBidder { get; private set; }
+
+        // Chồng bài đang hiện
+        /// <summary>Mặt lưng lá trên cùng chồng rút (thẻ thường / Huyền Bí khác lưng).</summary>
+        public DeckTop DeckTopBack { get; private set; } = DeckTop.Empty;
+        public int DrawPileCount { get; private set; }
+        public bool IsScriptedDeck { get; private set; }
+
+        /// <summary>Lõi luật của ván đang chạy (đọc để gỡ lỗi; không gửi lệnh thẳng vào đây).</summary>
+        public MatchEngine Engine => engine;
+
+        // ---------- Đồng hồ đặt giá ----------
+
+        /// <summary>(người đang tới lượt, số giây còn lại). Bắn mỗi frame khi đồng hồ chạy.</summary>
+        public event Action<PlayerController, float> OnBidTimerTick;
+        /// <summary>Đồng hồ dừng (hết phiên đấu giá).</summary>
+        public event Action OnBidTimerStopped;
+        public bool IsBidTimerRunning => bidTimerRunning;
+
+        private float bidTimeRemaining;
+        private bool bidTimerRunning;
+        private PlayerController bidTimerOwner;
+
+        private MatchEngine engine;
+        private Rng botRng;
+        private readonly Queue<MatchEvent> queue = new Queue<MatchEvent>();
+        private Command? humanCommand;
+        private bool popSpotlightAfterThrow;
+
+        public void SetPhase(GamePhase phase) => currentPhase = phase;
 
         private void Awake()
         {
-            if (Instance == null)
-            {
-                Instance = this;
-            }
-            else
-            {
-                Destroy(gameObject);
-            }
+            if (Instance == null) Instance = this;
+            else Destroy(gameObject);
         }
 
         private void Start()
         {
-            // Subscribe to sub-manager events
-            TurnManager.Instance.OnTurnStarted += HandleTurnStarted;
-            TurnManager.Instance.OnGameWon += HandleGameWon;
-
-            AuctionManager.Instance.OnAuctionEnded += HandleAuctionEnded;
-            AuctionManager.Instance.OnAuctionCancelled += HandleAuctionCancelled;
-            AuctionManager.Instance.OnNextBidderTurn += HandleNextBidderTurn;
-
-            // Bộ đếm nhiệm vụ (ghế 0, chế độ Thường) — đăng ký trước khi tạo người chơi.
+            // Bộ đếm nhiệm vụ (ghế 0, chế độ Thường) — gắn trước khi tạo người chơi.
             Coinpybara.Quests.QuestGameTracker.Attach();
             // Rung nhẹ cho ghế 0 (tung xúc xắc, thắng đấu giá, tới lượt) — HANDOFF Cài đặt mục 5.1.
             Coinpybara.Settings.Haptics.AttachToMatch();
-            // Nhạc ván + âm rút thẻ, tới lượt, đọc số xúc xắc / đồng xu — HANDOFF Âm thanh đợt 1.
+            // Nhạc ván + âm rút thẻ, tới lượt, đọc đồng xu — HANDOFF Âm thanh đợt 1.
             Coinpybara.Audio.MatchAudio.Attach();
 
             // Có màn hướng dẫn đang chờ (chọn từ danh sách, Thử lại, Màn tiếp) thì vào màn đó thay vì ván thường.
             if (TutorialManager.Instance != null && TutorialManager.Instance.TryBeginPendingLevel()) return;
 
-            if (autoStartGame)
+            if (!autoStartGame) return;
+
+            // Ván online (bản giả: mọi ghế khác do AI đánh) — HANDOFF Chơi online bản 2 mục 5.7.
+            var online = Coinpybara.Online.OnlineSession.TakePendingMatch();
+            if (online != null)
             {
-                StartNewMatch(playerCount);
+                StartOnlineMatch(online);
+                return;
             }
+
+            // Chơi với máy: số người chọn ở pop-up CHẾ ĐỘ (2–4), mở thẳng scene này thì theo playerCount.
+            var seats = MatchLayout.Seats(MatchSetup.OfflinePlayers ?? playerCount);
+            StartNewMatch(new MatchOptions { seats = seats });
+            MatchLayout.HideUnusedSeats(seats);
+        }
+
+        /// <summary>
+        /// Ván online: người thứ i của ván ngồi ghế MatchLayout.Seats(n)[i] (mình ghế 0). Tên + nhân vật của từng người;
+        /// các ghế khác là AI (bản giả chưa có máy chủ đồng bộ ván).
+        /// </summary>
+        private void StartOnlineMatch(Coinpybara.Online.MatchInfo match)
+        {
+            var seats = MatchLayout.Seats(match.players.Count);
+            Coinpybara.Account.GameServices.Matches.Enter(match);
+            StartNewMatch(new MatchOptions
+            {
+                seats = seats,
+                beforeStart = list =>
+                {
+                    for (int i = 0; i < list.Count && i < match.players.Count; i++)
+                    {
+                        var who = match.players[i];
+                        list[i].playerName = who.name;
+                        if (i > 0) Coinpybara.Online.OnlineSeats.ShowCharacter(list[i].playerId, who.characterId);
+                    }
+                },
+            });
+            MatchLayout.HideUnusedSeats(seats);
+            Coinpybara.Online.OnlineMatchHud.Spawn(match, seats);
         }
 
         private void OnDestroy()
         {
-            if (TurnManager.Instance != null)
-            {
-                TurnManager.Instance.OnTurnStarted -= HandleTurnStarted;
-                TurnManager.Instance.OnGameWon -= HandleGameWon;
-            }
-
-            if (AuctionManager.Instance != null)
-            {
-                AuctionManager.Instance.OnAuctionEnded -= HandleAuctionEnded;
-                AuctionManager.Instance.OnAuctionCancelled -= HandleAuctionCancelled;
-                AuctionManager.Instance.OnNextBidderTurn -= HandleNextBidderTurn;
-            }
+            if (Instance != this) return;
+            Instance = null;
+            MatchFeed.Reset();   // rời scene ván đấu: không ai còn nghe ván cũ
         }
 
         public void StartNewMatch(int numPlayers)
         {
-            var seats = new List<int>();
-            for (int i = 0; i < numPlayers; i++) seats.Add(i);
-            StartNewMatch(seats, 0, null, null);
+            var seats = MatchLayout.Seats(numPlayers);
+            StartNewMatch(new MatchOptions { seats = seats });
+            MatchLayout.HideUnusedSeats(seats);
         }
 
         /// <summary>
-        /// Mở ván với ghế ngồi, xu khởi đầu và bộ bài tuỳ chọn — dành cho màn hướng dẫn.
-        /// seatIds: id ghế của từng người (ghế 0 là người chơi thật). Ván 1 bot thì bot ngồi
-        /// ghế 2 (phía trên), nên id người chơi không còn liền nhau 0..n-1.
-        /// scriptedDeck = null → bộ 88 lá có xáo như thường.
-        /// beforeStart: chạy sau khi tạo người chơi, trước khi các view gắn vào và vòng 1 bắt đầu.
+        /// Mở ván. Người chơi (bản hiển thị) có ngay khi hàm trả về; sự kiện đầu tiên của lõi phát từ frame sau,
+        /// để mọi view kịp đăng ký nghe trong Start.
         /// </summary>
-        public void StartNewMatch(List<int> seatIds, int startCoins, List<CardData> scriptedDeck,
-                                  System.Action<List<PlayerController>> beforeStart)
+        public void StartNewMatch(MatchOptions o)
         {
+            StopAllCoroutines();
             currentPhase = GamePhase.Setup;
             PresentationGate.Reset();   // phong truong hop van truoc co chot bi ket
             ThrowSync.Reset();          // ... hoac con dem xuc xac / dong xu chua nam phang
             TurnSpotlight.Reset();      // ... hoac con ket den chieu o ai do
+            PlayerPalette.ClearAvatarOverrides();   // ván online trước đè mặt các ghế
+            StopBidTimer();
+            queue.Clear();
+            humanCommand = null;
+            AuctionCard = null;
+            currentDrawnCard = null;
 
-            // 1. Create or initialize players
-            var players = new List<PlayerController>();
-
-            foreach (int i in seatIds)
+            uint seed = NewSeed();
+            var config = new MatchConfig
             {
-                var playerObj = new GameObject($"Player_{i + 1}_{GetCapyName(i)}");
-                playerObj.transform.SetParent(transform);
-                var pc = playerObj.AddComponent<PlayerController>();
-                // Player 0 is Human (unless bots enabled for all), Player 1..N can be Bots or Hotseat
-                pc.Initialize(i, GetCapyName(i), PlayerPalette.Get(i), ai: (i > 0), initialCoins: startCoins);
+                seed = seed,
+                seats = new List<int>(o.seats),
+                startCoins = o.startCoins,
+                scriptedDeck = o.scriptedDeck,
+                scriptedDice = o.scriptedDice,
+                scriptedCoins = o.scriptedCoins,
+                startRelics = o.startRelics,
+                skipTurnSeats = o.skipTurnSeats,
+                winRelics = o.winRelics,
+            };
+            engine = new MatchEngine(config);
+            botRng = new Rng(Rng.Derive(seed, 0xB07u));
+            cards = CardDatabase.CreateMatchCards();
+            Debug.Log($"<color=cyan>[GameManager] Mo van {o.seats.Count} nguoi, hat giong {seed}</color>");
+
+            foreach (var p in players) if (p != null) Destroy(p.gameObject);
+            players.Clear();
+            foreach (var st in engine.State.players)
+            {
+                int id = st.id;
+                var go = new GameObject($"Player_{id + 1}_{GetCapyName(id)}");
+                go.transform.SetParent(transform);
+                var pc = go.AddComponent<PlayerController>();
+                // Ghế 0 là người chơi thật, các ghế khác là bot.
+                pc.Initialize(id, GetCapyName(id), PlayerPalette.Get(id), ai: id > 0, start: st);
                 players.Add(pc);
             }
 
-            beforeStart?.Invoke(players);
+            o.beforeStart?.Invoke(players);
+            MatchFeed.Publish(new PlayersReady { players = players });
 
-            // 2. Initialize Deck
-            if (scriptedDeck != null) DeckManager.Instance.InitializeScriptedDeck(scriptedDeck);
-            else DeckManager.Instance.InitializeDeck();
-
-            // 3. Initialize TurnManager and Start
-            TurnManager.Instance.SetupPlayers(players);
-            TurnManager.Instance.StartGame();
+            engine.Start();
+            StartCoroutine(RunMatch());
         }
 
-        private void HandleTurnStarted(PlayerController activePlayer)
+        private static uint NewSeed()
         {
-            currentPhase = GamePhase.TurnStart;
-            StartCoroutine(TurnExecutionRoutine(activePlayer));
-        }
-
-        private IEnumerator TurnExecutionRoutine(PlayerController activePlayer)
-        {
-            yield return new WaitForSeconds(drawDelay);
-            if (TutorialManager.IsActive) yield return TutorialManager.WaitIfHeld();
-
-            // 1. Active player draws a card
-            currentPhase = GamePhase.CardDrawn;
-            currentDrawnCard = DeckManager.Instance.DrawCard();
-
-            if (currentDrawnCard == null)
+            unchecked
             {
-                Debug.LogError("[GameManager] Could not draw card!");
-                TurnManager.Instance.NextTurn();
-                yield break;
+                return (uint)DateTime.UtcNow.Ticks ^ (uint)Guid.NewGuid().GetHashCode();
             }
+        }
 
-            Debug.Log($"[GameManager] {activePlayer.playerName} drew: {currentDrawnCard.cardName} [{currentDrawnCard.cardType}]");
+        // ============================================================
+        //  VÒNG CHẠY: phát sự kiện → hỏi quyết định → gửi lệnh
+        // ============================================================
 
-            yield return new WaitForSeconds(revealDelay);
-            if (TutorialManager.IsActive) yield return TutorialManager.WaitIfHeld();
+        private IEnumerator RunMatch()
+        {
+            yield return null;   // một frame cho các view đăng ký nghe trong Start
 
-            // 2. Route based on Card Type
-            if (currentDrawnCard.cardType == CardType.Minigame)
+            while (true)
             {
-                // Minigame: No auction, immediately triggers for all players!
-                currentPhase = GamePhase.MinigameRunning;
-                MinigameManager.Instance.ExecuteMinigame(currentDrawnCard, TurnManager.Instance.Players, () =>
+                foreach (var e in engine.TakeEvents()) queue.Enqueue(e);
+                while (queue.Count > 0)
                 {
-                    DeckManager.Instance.Discard(currentDrawnCard);
-                    currentDrawnCard = null;
-                    CheckVictoryOrNextTurn();
-                });
-            }
-            else
-            {
-                // Artifact, Opportunity, Mystery: English Auction!
-                currentPhase = GamePhase.Auction;
-                AuctionManager.Instance.StartAuction(currentDrawnCard, TurnManager.Instance.Players, activePlayer);
-            }
-        }
-
-        private void HandleNextBidderTurn(PlayerController bidder)
-        {
-            if (bidder == null || currentPhase != GamePhase.Auction) return;
-
-            if (bidder.isAI && autoPlayBots)
-            {
-                StartCoroutine(AIBidRoutine(bidder));
-            }
-        }
-
-        private IEnumerator AIBidRoutine(PlayerController bot)
-        {
-            // Bot nghĩ lâu bằng người thật — để người chơi cũng có thời gian cân nhắc,
-            // và để ván đấu có nhịp thở thay vì bot bắn quyết định tức thì.
-            yield return new WaitForSeconds(UnityEngine.Random.Range(botThinkMin, botThinkMax));
-            if (TutorialManager.IsActive) yield return TutorialManager.WaitIfHeld();
-
-            int minBid = AuctionManager.Instance.MinNextBid;
-
-            // Màn hướng dẫn có dắt tay: bot làm theo kịch bản của lá này, không đoán mò.
-            if (TutorialManager.TryGetScriptedBotBid(bot, currentDrawnCard, minBid, out int scriptedBid))
-            {
-                if (scriptedBid > 0) AuctionManager.Instance.PlaceBid(bot, scriptedBid);
-                else AuctionManager.Instance.Pass(bot);
-                yield break;
-            }
-
-            bool shouldBid = false;
-
-            // AI Decision logic:
-            if (bot.Coins >= minBid)
-            {
-                // AI bids if it has enough money and price is reasonable
-                int maxBotWillingToPay = Mathf.Max(bot.Coins / 2 + 1, minBid);
-                if (currentDrawnCard.cardType == CardType.Artifact)
-                {
-                    // Prioritize artifact if missing relics
-                    maxBotWillingToPay = bot.Coins;
+                    // Tự bơm thay vì "yield return Play(e)": sự kiện không phải chờ gì (xu, bảo vật, bảng tin…) phát
+                    // NGAY trong cùng frame, không tốn một frame mỗi sự kiện — Cướp kho bạc cần báo + đổi chủ cùng frame.
+                    var step = Play(queue.Dequeue());
+                    while (step.MoveNext()) yield return step.Current;
                 }
 
-                if (minBid <= maxBotWillingToPay && UnityEngine.Random.value < 0.75f)
+                var pending = engine.Pending;
+                if (pending.IsOver) yield break;
+
+                Command cmd = default;
+                yield return Decide(pending, c => cmd = c);
+                if (!engine.Submit(cmd, out string error))
+                    Debug.LogWarning($"[GameManager] Lenh {cmd} bi tu choi: {error}");
+            }
+        }
+
+        private IEnumerator Play(MatchEvent e)
+        {
+            switch (e)
+            {
+                case DeckShuffled d: SetDeck(d.top, d.drawCount); IsScriptedDeck = false; break;
+                case DeckScripted d:
+                    SetDeck(d.top, d.drawCount);
+                    IsScriptedDeck = true;
+                    Debug.Log($"[GameManager] Bo bai kich ban {d.drawCount} la, khong xao.");
+                    break;
+
+                case RoundStarted r:
+                    CurrentRound = r.round;
+                    currentPhase = GamePhase.RoundStart;
+                    Debug.Log($"<color=yellow>================= VONG {r.round} =================</color>");
+                    break;
+
+                case CoinsChanged c: P(c.player)?.ApplyCoins(c.total); break;
+                case RelicChanged r: P(r.player)?.ApplyRelic(r.relic, r.gained); break;
+                case StatusChanged s: P(s.player)?.ApplyStatus(s.status); break;
+                case JailReleased j: P(j.player)?.ApplyJailReleased(j.status); break;
+                case IncomeFrozenApplied f: P(f.player)?.ApplyIncomeFrozen(f.status); break;
+                case IncomeBuffExpired b: P(b.player)?.ApplyBuffExpired(b.status, b.perRound); break;
+                // Báo trước khi bảo vật đổi chủ để tượng mang nguyên mô hình sang tay người cướp (cùng frame).
+                case RelicStolen s: Player3DStation.PrepareRelicTransfer(s.from, s.relic); break;
+
+                case TurnStarted t:
+                    CurrentPlayer = P(t.player);
+                    currentPhase = GamePhase.TurnStart;
+                    Publish(e);
+                    yield return new WaitForSeconds(drawDelay);
+                    if (TutorialManager.IsActive) yield return TutorialManager.WaitIfHeld();
+                    yield break;
+
+                case CardDrawn c:
+                    SetDeck(c.top, c.drawCount);
+                    currentDrawnCard = Card(c.cardId);
+                    currentPhase = GamePhase.CardDrawn;
+                    Debug.Log($"[GameManager] {CurrentPlayer?.playerName} rut: {currentDrawnCard?.cardName} [{currentDrawnCard?.cardType}]");
+                    Publish(e);
+                    yield return new WaitForSeconds(revealDelay);
+                    if (TutorialManager.IsActive) yield return TutorialManager.WaitIfHeld();
+                    yield break;
+
+                case ExtraCardDrawn x: SetDeck(x.top, x.drawCount); break;
+                case CardDiscarded d:
+                    SetDeck(d.top, d.drawCount);
+                    if (!d.silent) currentDrawnCard = null;
+                    break;
+
+                case AuctionStarted a:
+                    currentPhase = GamePhase.Auction;
+                    AuctionCard = Card(a.cardId);
+                    CurrentBid = a.startBid;
+                    MinNextBid = a.startBid;
+                    HighestBidder = null;
+                    CurrentBidder = P(a.firstBidder);
+                    Debug.Log($"<color=orange>[Auction] Mo dau gia {AuctionCard?.cardName} | gia san {a.startBid} | {CurrentBidder?.playerName} dat truoc</color>");
+                    break;
+
+                case BidderTurn b:
+                    CurrentBidder = P(b.player);
+                    CurrentBid = b.currentBid;
+                    MinNextBid = b.minBid;
+                    HighestBidder = P(b.highest);
+                    break;
+
+                case BidPlaced b:
+                    CurrentBid = b.amount;
+                    MinNextBid = b.amount + 1;
+                    HighestBidder = P(b.player);
+                    Debug.Log($"[Auction] {P(b.player)?.playerName} dat {b.amount} xu");
+                    break;
+
+                case AuctionWon w:
+                    StopBidTimer();
+                    ClearAuction();
+                    currentPhase = GamePhase.CardResolution;
+                    Debug.Log($"<color=green>[Auction] {P(w.player)?.playerName} thang {Card(w.cardId)?.cardName} voi {w.price} xu</color>");
+                    Publish(e);
+                    // Đợi thẻ lật xong (Huyền Bí úp suốt phiên) và phóng to xem xong; rồi thẻ bay về tay người mua TRƯỚC,
+                    // hiệu ứng nổ SAU — làm ngược lại thì xúc xắc lăn khi lá bài còn nằm giữa sân.
+                    yield return WaitForPresentation();
+                    if (Card3DView.Instance != null) Card3DView.Instance.FlyAway();
+                    yield return WaitForPresentation();
+                    yield break;
+
+                case AuctionCancelled _:
+                    StopBidTimer();
+                    ClearAuction();
+                    break;
+
+                case ResolveStarted r:
+                    // Suốt lúc giải thẻ, đèn chiếu vào NGƯỜI MUA — không phải người tới lượt rút bài.
+                    if (!r.nested) TurnSpotlight.Push(P(r.player));
+                    break;
+                case ResolveFinished r:
+                    if (!r.nested) TurnSpotlight.Pop();
+                    break;
+
+                case RelicRollsStarted r:
+                    TurnSpotlight.Push(P(r.player));
+                    Debug.Log($"[GameManager] {P(r.player)?.playerName} tung {r.count} lan tim bao vat");
+                    break;
+                case RelicRollsFinished _: TurnSpotlight.Pop(); break;
+
+                case DiceRolled d:
+                    Debug.Log($"[GameManager] {P(d.player)?.playerName} do 1d6 ({d.context}) -> {d.value}");
+                    Publish(e);
+                    yield return WaitForDiceShown();
+                    if (popSpotlightAfterThrow) { popSpotlightAfterThrow = false; TurnSpotlight.Pop(); }
+                    yield break;
+
+                case CoinFlipped c:
+                    Debug.Log($"[GameManager] {P(c.player)?.playerName} tung xu ({c.context}) -> {(c.side == CoinSide.Heads ? "Sap" : "Ngua")}");
+                    Publish(e);
+                    yield return ThrowSync.WaitSettled(ThrowSync.Kind.Coin, Mathf.Max(coinRevealSeconds, coinMaxWaitSeconds));
+                    if (coinRevealBeat > 0f) yield return new WaitForSeconds(coinRevealBeat);
+                    Publish(new CoinRevealed { player = c.player, side = c.side, context = c.context });
+                    if (coinReadSeconds > 0f) yield return new WaitForSeconds(coinReadSeconds);
+                    if (popSpotlightAfterThrow) { popSpotlightAfterThrow = false; TurnSpotlight.Pop(); }
+                    yield break;
+
+                case MinigameStarted m:
+                    currentPhase = GamePhase.MinigameRunning;
+                    Debug.Log($"[Minigame] BAT DAU: {Card(m.cardId)?.cardName}");
+                    break;
+
+                case Beat b:
+                    if (b.seconds > 0f) yield return new WaitForSeconds(b.seconds);
+                    yield break;
+
+                case Notice n: Debug.Log($"[Bang tin] {MatchText.Notice(n)}"); break;
+
+                case TurnEnded _:
+                    currentPhase = GamePhase.TurnEnd;
+                    Publish(e);
+                    // Đợi mọi hoạt ảnh đang diễn xem xong rồi mới sang lượt (không thì thẻ mới rút ra khi xúc xắc còn lăn).
+                    yield return WaitForPresentation();
+                    if (TutorialManager.IsActive) yield return TutorialManager.WaitIfHeld();
+                    yield break;
+
+                case DeckExhausted _: Debug.Log("[GameManager] Chong bai kich ban da het — dung van."); break;
+                case DrawFailed _: Debug.LogError("[GameManager] Khong rut duoc la nao (ca hai chong deu rong) — dung van."); break;
+
+                case GameWon g:
+                    currentPhase = GamePhase.GameOver;
+                    Debug.Log($"<color=green>*** HET VAN! {P(g.player)?.playerName?.ToUpper()} THANG! ***</color>");
+                    break;
+            }
+            Publish(e);
+        }
+
+        private static void Publish(MatchEvent e) => MatchFeed.Publish(e);
+
+        private PlayerController P(int id) => id >= 0 ? GetPlayerById(id) : null;
+
+        private void SetDeck(DeckTop top, int count)
+        {
+            DeckTopBack = top;
+            DrawPileCount = count;
+        }
+
+        private void ClearAuction()
+        {
+            AuctionCard = null;
+            CurrentBidder = null;
+            HighestBidder = null;
+        }
+
+        // ============================================================
+        //  QUYẾT ĐỊNH: người thật qua bảng hỏi, bot qua BotBrain
+        // ============================================================
+
+        private IEnumerator Decide(Pending p, Action<Command> done)
+        {
+            var who = P(p.player);
+            bool bot = who == null || who.isAI;
+
+            switch (p.kind)
+            {
+                case PendingKind.Bid:
                 {
-                    shouldBid = true;
+                    // Đồng hồ chạy cho cả bot (để bảng góc nào cũng có viền đếm giờ); hết giờ chỉ người thật bị Bỏ cuộc hộ.
+                    RestartBidTimer(who);
+                    if (bot && autoPlayBots)
+                    {
+                        // Bot nghĩ lâu bằng người thật — ván có nhịp thở thay vì bot bắn quyết định tức thì.
+                        yield return new WaitForSeconds(UnityEngine.Random.Range(botThinkMin, botThinkMax));
+                        if (TutorialManager.IsActive) yield return TutorialManager.WaitIfHeld();
+                        // Màn hướng dẫn có dắt tay: bot làm theo kịch bản của lá này.
+                        if (TutorialManager.TryGetScriptedBotBid(who, AuctionCard, p.minBid, out int scripted))
+                            done(scripted > 0 ? Command.Bid(p.player, scripted) : Command.Pass(p.player));
+                        else done(BotBrain.Bid(engine.State, p, botRng));
+                        yield break;
+                    }
+
+                    humanCommand = null;
+                    bidTimedOut = false;
+                    while (humanCommand == null && !bidTimedOut) yield return null;
+                    if (humanCommand != null) { done(humanCommand.Value); humanCommand = null; }
+                    else
+                    {
+                        Debug.Log($"[Auction] {who?.playerName} het gio suy nghi -> tu dong BO CUOC.");
+                        done(Command.Pass(p.player, timeout: true));
+                    }
+                    yield break;
+                }
+
+                case PendingKind.Roll:
+                    // Tung cho hiệu ứng thẻ / minigame: đèn chạy theo người tung (chuỗi tìm bảo vật đã có đèn riêng).
+                    if (p.purpose == RollPurpose.Effect) { TurnSpotlight.Push(who); popSpotlightAfterThrow = true; }
+                    yield return DiceRollPrompt.WaitFor(who);
+                    done(Command.Roll(p.player));
+                    yield break;
+
+                case PendingKind.Flip:
+                    TurnSpotlight.Push(who);
+                    popSpotlightAfterThrow = true;
+                    yield return DiceRollPrompt.WaitFor(who, "TUNG ĐỒNG XU");
+                    done(Command.Flip(p.player));
+                    yield break;
+
+                case PendingKind.ChooseOpponent:
+                {
+                    int fallback = BotBrain.Target(engine.State, p.options);
+                    if (bot || TargetSelectionUI.Instance == null) { done(Command.Opponent(p.player, fallback)); yield break; }
+
+                    var options = new List<PlayerController>();
+                    foreach (int id in p.options) options.Add(P(id));
+                    MatchText.TargetPrompt(p.action, p.amount, out string title, out string request);
+                    int picked = -1;
+                    currentPhase = GamePhase.TargetSelection;
+                    yield return TargetSelectionUI.Instance.RequestPlayer(title, request, options, i => picked = i);
+                    currentPhase = GamePhase.CardResolution;
+                    done(Command.Opponent(p.player, picked >= 0 && picked < p.options.Length ? p.options[picked] : fallback));
+                    yield break;
+                }
+
+                case PendingKind.ChooseRelic:
+                {
+                    if (bot) { done(Command.Relic(p.player, BotBrain.Relic(p.options, botRng))); yield break; }
+                    if (TraySelectView.Instance == null)
+                    {
+                        Debug.LogError("[GameManager] Khong co TraySelectView trong scene — chay Coinpybara ▸ Dung Canvas UI. " +
+                                       "Lan nay chon thay nguoi choi.");
+                        done(Command.Relic(p.player, BotBrain.Relic(p.options, botRng)));
+                        yield break;
+                    }
+                    var list = new List<int>(p.options);
+                    int picked = -1;
+                    currentPhase = GamePhase.TargetSelection;
+                    yield return TraySelectView.Instance.RequestRelic(P(p.trayOwner), list, p.destroy,
+                        MatchText.RelicHint(p.destroy, p.trayOwner), n => picked = n);
+                    currentPhase = GamePhase.CardResolution;
+                    done(Command.Relic(p.player, list.Contains(picked) ? picked : list[0]));
+                    yield break;
+                }
+
+                case PendingKind.OfferBuy:
+                {
+                    bool buy = false;
+                    var state = engine.State;
+                    yield return CardOfferPrompt.Ask(who, Card(p.cardId), p.price,
+                        () => BotBrain.WantsToBuy(state, p, botRng), r => buy = r);
+                    done(Command.Offer(p.player, buy));
+                    yield break;
                 }
             }
+        }
 
-            if (shouldBid)
+        // ---------- Nút của người chơi (TabletopUIManager gọi) ----------
+
+        /// <summary>Người chơi bấm Đặt giá. false = không phải lúc (chưa tới lượt bạn / sai mức giá).</summary>
+        public bool SubmitHumanBid(int amount)
+        {
+            var p = engine?.Pending;
+            if (p == null || p.kind != PendingKind.Bid || CurrentBidder == null || CurrentBidder.isAI) return false;
+            if (amount < p.minBid || amount > CurrentBidder.Coins) return false;
+            humanCommand = Command.Bid(p.player, amount);
+            return true;
+        }
+
+        /// <summary>Người chơi bấm Bỏ cuộc.</summary>
+        public bool SubmitHumanPass()
+        {
+            var p = engine?.Pending;
+            if (p == null || p.kind != PendingKind.Bid || CurrentBidder == null || CurrentBidder.isAI) return false;
+            humanCommand = Command.Pass(p.player);
+            return true;
+        }
+
+        // ============================================================
+        //  ĐỒNG HỒ ĐẶT GIÁ
+        // ============================================================
+
+        private bool bidTimedOut;
+
+        private void Update()
+        {
+            if (!bidTimerRunning) return;
+
+            // Màn hướng dẫn có dắt tay: đồng hồ hiện để giới thiệu nhưng đứng yên.
+            if (TutorialManager.BidTimerFrozen) return;
+
+            bidTimeRemaining -= Time.deltaTime;
+            OnBidTimerTick?.Invoke(bidTimerOwner, Mathf.Max(0f, bidTimeRemaining));
+
+            if (bidTimeRemaining <= 0f)
             {
-                AuctionManager.Instance.PlaceBid(bot, minBid);
-            }
-            else
-            {
-                AuctionManager.Instance.Pass(bot);
+                var who = bidTimerOwner;
+                StopBidTimer();
+                // Bot không bị Bỏ cuộc hộ: đồng hồ của bot chỉ để hiện viền, bot tự quyết theo nhịp riêng.
+                if (who != null && !who.isAI) bidTimedOut = true;
             }
         }
 
-        private void HandleAuctionEnded(PlayerController winner, CardData card, int finalPrice)
+        private void RestartBidTimer(PlayerController who)
         {
-            currentPhase = GamePhase.CardResolution;
-            StartCoroutine(ResolveWhenPresentationDone(winner, card, finalPrice));
+            if (bidTimeoutSeconds <= 0f || who == null || TutorialManager.BidTimerDisabled)
+            {
+                StopBidTimer();
+                return;
+            }
+            bidTimerOwner = who;
+            bidTimeRemaining = bidTimeoutSeconds;
+            bidTimerRunning = true;
+            OnBidTimerTick?.Invoke(who, bidTimeRemaining);
         }
 
-        /// <summary>
-        /// Đợi thẻ lật xong và phóng to xem xong rồi mới cho hiệu ứng nổ ra.
-        ///
-        /// Quan trọng nhất với THẺ HUYỀN BÍ: nó úp mặt suốt phiên đấu giá, chỉ lật lên khi có
-        /// người thắng. Nếu giải hiệu ứng ngay lúc đó thì với thẻ tức thì (vd Mưa tiền) thẻ bị
-        /// bỏ đi trước cả khi lật xong — người chơi trả tiền mù rồi không bao giờ biết mình
-        /// vừa mua phải cái gì. Mất hẳn khoảnh khắc đáng giá nhất của cơ chế đấu giá mù.
-        /// </summary>
-        private IEnumerator ResolveWhenPresentationDone(PlayerController winner, CardData card, int finalPrice)
+        private void StopBidTimer()
         {
-            yield return WaitForPresentation();
+            if (!bidTimerRunning) return;
+            bidTimerRunning = false;
+            OnBidTimerStopped?.Invoke();
+        }
 
-            // Thẻ bay về tay người mua TRƯỚC, hiệu ứng nổ SAU. Làm ngược lại thì xúc xắc lăn
-            // trong lúc lá bài vẫn nằm chình ình giữa sân, chẳng ai hiểu thẻ về tay ai.
-            //
-            // Chỉ cho bay phần HÌNH thôi; thẻ vào chồng bỏ ở cuối như cũ, vì Chợ đen còn bốc
-            // thêm bài giữa chừng — bỏ sớm là có ngày bốc trúng lại chính lá đang giải.
-            if (Card3DView.Instance != null) Card3DView.Instance.FlyAway();
-            yield return WaitForPresentation();
+        // ============================================================
+        //  CHỜ HOẠT ẢNH
+        // ============================================================
 
-            CardResolver.Instance.ResolveCard(winner, card, finalPrice, () =>
-            {
-                DeckManager.Instance.Discard(card);
-                currentDrawnCard = null;
-                CheckVictoryOrNextTurn();
-            });
+        /// <summary>Chờ cục xúc xắc vừa tung nằm phẳng (Dice3DView báo qua ThrowSync), thêm một nhịp ngắn.</summary>
+        private IEnumerator WaitForDiceShown()
+        {
+            yield return ThrowSync.WaitSettled(ThrowSync.Kind.Dice, Mathf.Max(diceShowSeconds, maxThrowWaitSeconds));
+            if (revealBeatSeconds > 0f) yield return new WaitForSeconds(revealBeatSeconds);
         }
 
         /// <summary>Chờ mọi hoạt ảnh "phải xem cho xong" nhả chốt, kèm giới hạn chống treo.</summary>
@@ -307,44 +678,9 @@ namespace Coinpybara.Core
             }
         }
 
-        private void HandleAuctionCancelled(CardData card)
-        {
-            DeckManager.Instance.Discard(card);
-            currentDrawnCard = null;
-            CheckVictoryOrNextTurn();
-        }
-
-        private void CheckVictoryOrNextTurn()
-        {
-            currentPhase = GamePhase.TurnEnd;
-            StartCoroutine(NextTurnWhenPresentationDone());
-        }
-
-        /// <summary>
-        /// Đợi mọi hoạt ảnh đang trình diễn (xúc xắc lăn, thẻ phóng to…) xem xong rồi mới
-        /// sang lượt. Không có bước này thì thẻ mới được rút ra trong lúc xúc xắc còn lăn.
-        /// </summary>
-        private IEnumerator NextTurnWhenPresentationDone()
-        {
-            yield return WaitForPresentation();
-            if (TutorialManager.IsActive) yield return TutorialManager.WaitIfHeld();
-
-            // Chồng bài kịch bản của màn hướng dẫn đã hết: không xáo lại chồng bỏ như ván thường,
-            // màn tự kết thúc. Ván thường luôn trả false ở đây.
-            if (TutorialManager.TryHandleDeckExhausted()) yield break;
-
-            TurnManager.Instance.NextTurn();
-        }
-
-        private void HandleGameWon(PlayerController winner)
-        {
-            currentPhase = GamePhase.GameOver;
-            Debug.Log($"<color=green>*** GAME OVER! THE SUPREME COINPYBARA IS {winner.playerName.ToUpper()}! ***</color>");
-        }
-
         private string GetCapyName(int index)
         {
-            string[] names = new string[] { "Capy Cam", "Capy Xù", "Capy Quý Phái", "Capy Đại Gia" };
+            string[] names = { "Capy Cam", "Capy Xù", "Capy Quý Phái", "Capy Đại Gia" };
             return (index >= 0 && index < names.Length) ? names[index] : $"Capybara #{index + 1}";
         }
     }

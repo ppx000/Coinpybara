@@ -34,9 +34,24 @@ namespace Coinpybara.Player
         /// Ảnh mặt capy của người <paramref name="playerId"/> — Resources/Avatars/Avatar_&lt;id&gt;.png,
         /// do Coinpybara ▸ Dựng sân đấu chụp từ model (CapyModelBuilder). Chưa chụp thì trả null.
         /// </summary>
+        private static readonly Sprite[] overrides = new Sprite[4];
+
+        /// <summary>Ván online: ghế <paramref name="playerId"/> dùng mặt nhân vật của người ngồi đó. null = bỏ đè.</summary>
+        public static void SetAvatarOverride(int playerId, Sprite sprite)
+        {
+            int i = ((playerId % overrides.Length) + overrides.Length) % overrides.Length;
+            overrides[i] = sprite;
+        }
+
+        public static void ClearAvatarOverrides()
+        {
+            for (int i = 0; i < overrides.Length; i++) overrides[i] = null;
+        }
+
         public static Sprite GetAvatar(int playerId)
         {
             int i = ((playerId % avatars.Length) + avatars.Length) % avatars.Length;
+            if (overrides[i] != null) return overrides[i];
             // Người chơi (ghế 0) dùng mặt của nhân vật đang trang bị ở Cửa hàng, nếu không phải mặc định.
             if (i == 0 && Coinpybara.Shop.EquippedCharacter.Avatar is Sprite equipped) return equipped;
             if (avatars[i] == null) avatars[i] = Resources.Load<Sprite>($"Avatars/Avatar_{i}");

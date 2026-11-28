@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Coinpybara — Ghép nhanh</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E3A5F;text-decoration:none}a:hover{color:#24477A}
+.menu{background-image:url(/_blob/6f142fc23a13cb43df59756246faef79);background-size:2145px 965px}
+.ol{color:#FFFFFF;-webkit-text-stroke:7px #1E3A5F;paint-order:stroke fill}
+.ols{color:#FFFFFF;-webkit-text-stroke:5px #1E3A5F;paint-order:stroke fill}
+button{font-family:inherit;cursor:pointer;padding:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin 1.4s linear infinite}
+@keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.08)}100%{transform:scale(1)}}
+.pop{animation:pop .35s ease-out}
+</style>
+</helmet>
+<div class="menu" style="width: 2145px; height: 965px; position: relative; overflow: hidden; font-family: 'Baloo 2', system-ui, sans-serif; color: #1E3A5F">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(10,20,46,0.6)"></div>
+
+  <section role="dialog" aria-label="Ghép bàn" style="position: absolute; left: 372px; top: 92px; width: 1400px; height: 780px; box-sizing: border-box; border-radius: 44px; background: linear-gradient(180deg, #FFFFFF 0%, #FFF9EF 50%, #F5EFE8 100%); border: 4px solid rgba(169,188,208,0.8); box-shadow: 0 10px 0 rgba(10,20,46,0.35)">
+
+    <h2 class="ol" style="position: absolute; left: 0; right: 0; top: 28px; margin: 0; text-align: center; font-size: 56px; font-weight: 800; line-height: 1">{{title}}</h2>
+
+    <!-- Đồng hồ: đã chờ bao lâu / còn bao lâu để xác nhận -->
+    <div style="position: absolute; left: 0; right: 0; top: 104px; display: flex; justify-content: center">
+      <div style="{{clockStyle}}">
+        <img src="/_blob/6af21ad9a1de1497c5f7684b3d04664c" alt="" style="width: 36px; height: 36px">
+        {{clock}}
+      </div>
+    </div>
+
+    <!-- Ghế theo cỡ bàn (2–4), cùng một màu nền -->
+    <div style="{{gridStyle}}">
+      <sc-for list="{{seats}}" as="s" hint-placeholder-count="4">
+        <div style="{{s.cardStyle}}">
+          <sc-if value="{{s.empty}}" hint-placeholder-val="{{false}}">
+            <div style="width: 150px; height: 150px; border-radius: 75px; border: 5px dashed #A9BCD0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.4)">
+              <svg class="spin" aria-hidden="true" width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#6EC6FF" stroke-width="3" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-9 9"></path></svg>
+            </div>
+          </sc-if>
+          <sc-if value="{{s.filled}}" hint-placeholder-val="{{true}}">
+            <img class="pop" src="{{s.img}}" alt="" style="width: 150px; height: 150px; border-radius: 75px; border: 5px solid #FFFFFF; box-sizing: border-box; box-shadow: 0 0 0 4px {{s.ring}}; background: #FFFFFF; object-fit: contain; padding: 8px">
+          </sc-if>
+          <div style="margin-top: 16px; font-size: 32px; font-weight: 800; line-height: 1.1; text-align: center">{{s.name}}</div>
+        </div>
+      </sc-for>
+    </div>
+
+    <!-- Dòng trạng thái + thanh -->
+    <div style="position: absolute; left: 170px; top: 580px; width: 1060px">
+      <div style="display: flex; justify-content: space-between; font-size: 24px; font-weight: 700; color: #3B5677">
+        <span>{{hint}}</span>
+        <span>{{counter}}</span>
+      </div>
+      <div style="margin-top: 8px; height: 22px; border-radius: 11px; background: #DCE5EF; overflow: hidden">
+        <div style="{{barStyle}}"></div>
+      </div>
+    </div>
+
+    <!-- Nút dưới -->
+    <sc-if value="{{showCancel}}" hint-placeholder-val="{{true}}">
+      <a href="{{backHref}}" style="position: absolute; left: 520px; top: 672px; width: 360px; height: 76px; box-sizing: border-box; border-radius: 26px; border: 4px solid #8C9BB0; background: linear-gradient(180deg, #F4F7FB, #DCE4EE 55%, #C9D4E2); box-shadow: 0 6px 0 #8C9BB0; font-size: 32px; font-weight: 800; color: #1E3A5F; display: flex; align-items: center; justify-content: center">HUỶ GHÉP</a>
+    </sc-if>
+    <sc-if value="{{showReady}}" hint-placeholder-val="{{false}}">
+      <button onClick="{{ready}}" disabled="{{readyOff}}" style="{{readyStyle}}"><span class="ols" style="font-size: 34px; font-weight: 800">{{readyLabel}}</span></button>
+    </sc-if>
+    <sc-if value="{{showGo}}" hint-placeholder-val="{{false}}">
+      <a href="LoadingVaoTran.dc.html" style="position: absolute; left: 500px; top: 668px; width: 400px; height: 84px; box-sizing: border-box; border-radius: 28px; border: 4px solid #C96A0C; background: linear-gradient(180deg, #FFD27A, #FF9F2E 55%, #F28A12); box-shadow: 0 7px 0 #C96A0C; display: flex; align-items: center; justify-content: center"><span class="ols" style="font-size: 36px; font-weight: 800">VÀO TRẬN</span></a>
+    </sc-if>
+    <sc-if value="{{showOut}}" hint-placeholder-val="{{false}}">
+      <a href="{{backHref}}" style="position: absolute; left: 500px; top: 668px; width: 400px; height: 84px; box-sizing: border-box; border-radius: 28px; border: 4px solid #2A7FC0; background: linear-gradient(180deg, #A9DEFF, #6EC6FF 55%, #3FA9F0); box-shadow: 0 7px 0 #2A7FC0; display: flex; align-items: center; justify-content: center"><span class="ols" style="font-size: 32px; font-weight: 800">{{outLabel}}</span></a>
+    </sc-if>
+  </section>
+
+  <!-- Hết giờ: ai chưa sẵn sàng (và cả phòng của người đó) về thẳng màn hình chính -->
+  <sc-if value="{{outBan}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0"><dc-import name="ManHinhChinh" hint-size="2145px,965px"></dc-import></div>
+  </sc-if>
+  <sc-if value="{{outRoom}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0"><dc-import name="ManHinhChinh" room-notice="Bạn cùng phòng từ chối ghép trận." hint-size="2145px,965px"></dc-import></div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"size":{"editor":"enum","options":["2 người","3 người","4 người"],"default":"4 người"},"source":{"editor":"enum","options":["Ghép nhanh","Từ phòng chờ"],"default":"Ghép nhanh"},"afk":{"editor":"enum","options":["Không ai","Một người lạ","Người cùng phòng"],"default":"Không ai"},"$preview":{"width":2145,"height":965}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { phase: 'search', t: 0, meReady: false, round: 1 };
+  }
+  componentDidMount() { this.timer = setInterval(() => this.tick(), 1000); }
+  componentWillUnmount() { clearInterval(this.timer); }
+  // cấu hình theo props (được renderVals cập nhật)
+  cfg() {
+    const n = parseInt(this.props.size ?? '4 người', 10) || 4;
+    const room = (this.props.source ?? 'Ghép nhanh') === 'Từ phòng chờ';
+    const afk = this.props.afk ?? 'Không ai';
+    const MA = ['Minh Anh', '/_blob/938036874052f851fb16713739ff0640'];
+    // [tên, ảnh, giây vào bàn, giây bấm sẵn sàng (-1 = không bấm)]
+    const r2 = this.state.round > 1;
+    const strangers = r2
+      ? [['Linh Chi', '/_blob/5545f2d6b10c4835044fb59ff4230ce5'], ['Duy', '/_blob/01a2f65d1a9805a8861209affbfa9717'], ['Thảo', '/_blob/e39c21d092998f6a26d89447e01888b6']]
+      : [['Khôi', '/_blob/ae628b2c8222145be88cb4e7af82e90d'], ['Tuấn', '/_blob/ae628b2c8222145be88cb4e7af82e90d'], ['Hải Đăng', '/_blob/e39c21d092998f6a26d89447e01888b6']];
+    const people = room ? [[MA[0], MA[1], 0]] : [];
+    const joinT = [3, 6, 9];
+    strangers.forEach((p, k) => people.push([p[0], p[1], joinT[k]]));
+    const others = people.slice(0, n - 1).map((p, k, arr) => {
+      const isLast = k === arr.length - 1;
+      const afkHere = (afk === 'Một người lạ' && !r2 && isLast && !(room && k === 0)) || (afk === 'Người cùng phòng' && room && k === 0);
+      return { name: p[0], img: p[1], joinAt: p[2], readyAt: afkHere ? -1 : 2 + k * 2 };
+    });
+    const full = others.length ? Math.max(...others.map((o) => o.joinAt)) : 0;
+    return { n, room, others, full, mateAfk: room && afk === 'Người cùng phòng' };
+  }
+  tick() {
+    const s = this.state;
+    const c = this.cfg();
+    const t = s.t + 1;
+    if (s.phase === 'search') {
+      if (t >= c.full) this.setState({ phase: 'confirm', t: 0, meReady: false }); else this.setState({ t });
+    } else if (s.phase === 'confirm') {
+      const othersReady = c.others.every((o) => o.readyAt >= 0 && t >= o.readyAt);
+      if (othersReady && s.meReady) { this.setState({ phase: 'go', t: 0 }); return; }
+      if (t >= 15) {
+        if (!s.meReady) this.setState({ phase: 'out', t: 0 });                       // mình không bấm → về, bị khoá
+        else if (c.mateAfk) this.setState({ phase: 'outRoom', t: 0 });                // người cùng phòng không bấm → cả phòng về
+        else this.setState({ phase: 'search', t: 0, round: s.round + 1, meReady: false }); // người lạ không bấm → ghép lại
+        return;
+      }
+      this.setState({ t });
+    }
+  }
+  renderVals() {
+    const { phase, t, meReady, round } = this.state;
+    const c = this.cfg();
+    const ME = { name: 'Bảo Phú', img: '/_blob/1c82afc6b41e5d6ebf449d1dd28be762' };
+    const pill = (ok) => 'margin-top: 12px; padding: 4px 18px; border-radius: 16px; font-size: 22px; font-weight: 800; ' + (ok ? 'background: #7EE0B5; color: #0E4A31' : 'background: #FFFFFF; color: #7A8BA3');
+    const confirm = phase === 'confirm' || phase === 'go';
+    const card = (ready) => 'height: 340px; box-sizing: border-box; border-radius: 32px; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: background .3s, border-color .3s; ' + (ready
+      ? 'border: 4px solid #2F9C6C; background: linear-gradient(180deg, #C4F5DF, #7EE0B5); box-shadow: 0 6px 0 #2F9C6C'
+      : 'border: 4px solid #D9E4EF; background: #FFFFFF; box-shadow: 0 6px 0 #D9E4EF');
+    const seatOf = (p, ready) => ({ filled: true, empty: false, name: p.name, img: p.img, ready, cardStyle: card(ready), ring: ready ? '#2F9C6C' : '#C9D4E2' });
+    const empty = { filled: false, empty: true, name: 'Đang tìm…', img: '', ready: false, cardStyle: card(false), ring: '#C9D4E2' };
+    const inRoom = c.room ? c.others.filter((o, k) => k === 0) : [];
+    let seats;
+    if (phase === 'search') {
+      seats = [seatOf(ME, false)].concat(c.others.map((o) => (t >= o.joinAt || (c.room && o === c.others[0] && round >= 1)) ? seatOf(o, false) : empty));
+    } else {
+      seats = [seatOf(ME, meReady || phase === 'go')].concat(c.others.map((o) => seatOf(o, phase === 'go' || (o.readyAt >= 0 && t >= o.readyAt))));
+    }
+    const n = c.n;
+    const found = seats.filter((s) => s.filled).length;
+    const readyN = seats.filter((s) => s.ready).length;
+    const w = n * 292 + (n - 1) * 30;
+    const left = Math.max(0, 15 - t);
+    const navy = 'display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 28px; border-radius: 30px; color: #FFFFFF; font-size: 34px; font-weight: 800; background: ';
+    const titles = { search: round > 1 ? 'ĐANG GHÉP LẠI…' : 'ĐANG GHÉP BÀN', confirm: 'ĐÃ ĐỦ ' + n + ' CAPY!', go: 'VÀO TRẬN THÔI!', outRoom: '', out: 'BẠN CHƯA SẴN SÀNG' };
+    const hints = {
+      search: round > 1 ? 'Có người chưa sẵn sàng, đang tìm người mới thay vào…' : 'Đang tìm bạn cùng bàn xứng tầm…',
+      confirm: 'Bấm Sẵn sàng trước khi hết giờ để vào trận.',
+      go: 'Cả bàn đã sẵn sàng!',
+      outRoom: '',
+      out: c.room ? 'Đang đưa bạn về phòng…' : 'Đang đưa bạn về màn hình chính…',
+    };
+    const bar = phase === 'search' ? Math.round(found / n * 100) : phase === 'confirm' ? Math.round(left / 15 * 100) : phase === 'go' ? 100 : 0;
+    const barColor = phase === 'confirm' ? (left <= 5 ? '#F06A84' : 'linear-gradient(90deg,#FFD54A,#FF9F2E)') : phase === 'go' ? '#7EE0B5' : 'linear-gradient(90deg,#FFD54A,#FF9F2E)';
+    return {
+      seats,
+      gridStyle: 'position: absolute; left: ' + (70 + (1260 - w) / 2) + 'px; top: 200px; width: ' + w + 'px; display: grid; grid-template-columns: repeat(' + n + ', minmax(0, 1fr)); gap: 30px',
+      title: titles[phase],
+      clock: phase === 'search' ? '0:' + String(Math.min(t, 59)).padStart(2, '0') : phase === 'confirm' ? 'Còn ' + left + ' giây' : phase === 'go' ? 'Đang vào…' : 'Hết giờ',
+      clockStyle: navy + (phase === 'confirm' && left <= 5 ? 'linear-gradient(180deg,#F06A84,#C2405E)' : 'linear-gradient(180deg,#24477A,#1E3A5F)'),
+      hint: hints[phase],
+      counter: phase === 'search' ? found + '/' + n + ' người' : phase === 'out' ? '' : readyN + '/' + n + ' sẵn sàng',
+      barStyle: 'height: 100%; width: ' + bar + '%; border-radius: 11px; transition: width .9s linear; background: ' + barColor,
+      showCancel: phase === 'search',
+      showReady: phase === 'confirm',
+      readyOff: meReady,
+      readyLabel: meReady ? 'ĐÃ SẴN SÀNG' : 'SẴN SÀNG',
+      readyStyle: 'position: absolute; left: 500px; top: 668px; width: 400px; height: 84px; border-radius: 28px; ' + (meReady ? 'border: 4px solid #A9BCD0; background: linear-gradient(180deg,#EEF2F6,#D5DEE8); box-shadow: 0 7px 0 #A9BCD0' : 'border: 4px solid #2F9C6C; background: linear-gradient(180deg,#C4F5DF,#7EE0B5 55%,#4FC896); box-shadow: 0 7px 0 #2F9C6C'),
+      ready: () => this.setState({ meReady: true }),
+      showGo: phase === 'go',
+      showOut: false,
+      outBan: phase === 'out',
+      outRoom: phase === 'outRoom',
+      outLabel: c.room ? 'VỀ PHÒNG' : 'VỀ MÀN HÌNH CHÍNH',
+      backHref: c.room ? 'PhongCho.dc.html' : 'ManHinhChinh.dc.html',
+    };
+  }
+}
+</script>
+</body>
+</html>

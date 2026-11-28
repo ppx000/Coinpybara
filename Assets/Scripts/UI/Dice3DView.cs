@@ -1,5 +1,4 @@
 using UnityEngine;
-using Coinpybara.Dice;
 using Coinpybara.Player;
 
 namespace Coinpybara.UI
@@ -80,27 +79,22 @@ namespace Coinpybara.UI
 
         private void Start()
         {
-            if (DiceManager.Instance == null) return;
-
-            // Ném theo sự kiện BẮT ĐẦU, không phải sự kiện kết quả — kết quả chỉ được
+            // Ném theo sự kiện TUNG (DiceRolled), không phải sự kiện kết quả — kết quả chỉ được
             // lộ ra (tượng nảy, ô khay loé) sau khi cục xúc xắc này đã nằm yên.
-            DiceManager.Instance.OnDiceRollStarted -= HandleRelicDice;
-            DiceManager.Instance.OnDiceRollStarted += HandleRelicDice;
-
-            DiceManager.Instance.OnUtilityDiceRolled -= HandleUtilityDice;
-            DiceManager.Instance.OnUtilityDiceRolled += HandleUtilityDice;
+            Coinpybara.Core.MatchFeed.OnEvent -= HandleEvent;
+            Coinpybara.Core.MatchFeed.OnEvent += HandleEvent;
         }
 
         protected override void OnDestroy()
         {
             base.OnDestroy();
-            if (DiceManager.Instance == null) return;
-            DiceManager.Instance.OnDiceRollStarted -= HandleRelicDice;
-            DiceManager.Instance.OnUtilityDiceRolled -= HandleUtilityDice;
+            Coinpybara.Core.MatchFeed.OnEvent -= HandleEvent;
         }
 
-        private void HandleRelicDice(PlayerController player, int value) => Show(player, value);
-        private void HandleUtilityDice(PlayerController player, int value, string context) => Show(player, value);
+        private void HandleEvent(Coinpybara.Rules.MatchEvent e)
+        {
+            if (e is Coinpybara.Rules.DiceRolled d) Show(Coinpybara.Core.MatchFeed.Player(d.player), d.value);
+        }
 
         public void Show(PlayerController player, int value)
         {

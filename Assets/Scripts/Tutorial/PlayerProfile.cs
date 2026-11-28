@@ -29,7 +29,6 @@ namespace Coinpybara.Tutorial
         private const string KeyGachaSpins   = Prefix + "gacha.spins";
         private const string KeyGachaHistory = Prefix + "gacha.history";
         private const string KeyTopUpDone    = Prefix + "topup.done";
-        private const string KeyNewAccountTutorial = Prefix + "tutorial.newAccount";
 
         public const string FeatureRanking = "XepHang";
         public const string FeatureShop    = "CuaHang";
@@ -179,24 +178,16 @@ namespace Coinpybara.Tutorial
         /// <summary>Đánh dấu đã xong. true = LẦN ĐẦU hoàn thành → được phát thưởng.</summary>
         public static bool MarkLevelCompleted(int levelIndex) => AddToSet(KeyCompleted, levelIndex.ToString());
 
-        /// <summary>Tài khoản mới phải thắng hết ngần này màn Hướng dẫn đầu mới được vào màn hình chính (user chốt 25/11/2026).</summary>
+        /// <summary>Phải thắng hết ngần này màn Hướng dẫn đầu mới được vào màn hình chính (user chốt 25/11/2026).</summary>
         public const int OnboardingLevels = 3;
 
         /// <summary>
-        /// Tài khoản vừa tạo (đặt tên xong, vào Hướng dẫn màn 1): ghi mã người chơi. Từ đó tới khi thắng màn
-        /// <see cref="OnboardingLevels"/>, tài khoản này không vào được màn hình chính — chỉ cho đúng tài khoản này.
+        /// Đã đăng nhập (<paramref name="playerId"/> khác rỗng) mà chưa thắng màn <see cref="OnboardingLevels"/>:
+        /// không vào được màn hình chính. Áp cho MỌI tài khoản, kể cả tài khoản tạo trước bản 25/11 (user chốt 25/11/2026).
+        /// Tiến trình chỉ lưu trên máy (chưa có lưu đám mây), nên cài lại game / đổi máy là phải chơi lại các màn này.
         /// </summary>
-        public static void MarkNewAccountTutorial(string playerId)
-        {
-            PlayerPrefs.SetString(KeyNewAccountTutorial, playerId ?? string.Empty);
-            PlayerPrefs.Save();
-        }
-
-        /// <summary>Tài khoản vừa tạo và chưa thắng hết <see cref="OnboardingLevels"/> màn đầu.</summary>
         public static bool InOnboarding(string playerId) =>
-            !string.IsNullOrEmpty(playerId)
-            && PlayerPrefs.GetString(KeyNewAccountTutorial, string.Empty) == playerId
-            && !IsLevelCompleted(OnboardingLevels);
+            !string.IsNullOrEmpty(playerId) && !IsLevelCompleted(OnboardingLevels);
 
         /// <summary>Màn đầu tiên trong 1..<see cref="OnboardingLevels"/> chưa thắng; thắng hết thì -1.</summary>
         public static int NextOnboardingLevel()
@@ -283,6 +274,35 @@ namespace Coinpybara.Tutorial
             PlayerPrefs.Save();
         }
 
+        // ============================================================
+        //  PHONG ĐỘ — hạng 5 ván Thường gần đây (pop-up Hồ sơ, HANDOFF Chơi online bản 2 mục 5.6)
+        // ============================================================
+
+        private const string KeyRecentRanks = Prefix + "recentRanks";
+        public const int RecentRankCount = 5;
+
+        /// <summary>Hạng các ván gần đây, ván cũ trước, tối đa <see cref="RecentRankCount"/>.</summary>
+        public static List<int> RecentRanks
+        {
+            get
+            {
+                var list = new List<int>();
+                foreach (var s in PlayerPrefs.GetString(KeyRecentRanks, string.Empty).Split(','))
+                    if (int.TryParse(s, out int r) && r > 0) list.Add(r);
+                return list;
+            }
+        }
+
+        /// <summary>Ghi hạng một ván vừa xong (rời ván online = hạng chót).</summary>
+        public static void RecordRecentRank(int rank)
+        {
+            var list = RecentRanks;
+            list.Add(rank);
+            while (list.Count > RecentRankCount) list.RemoveAt(0);
+            PlayerPrefs.SetString(KeyRecentRanks, string.Join(",", list));
+            PlayerPrefs.Save();
+        }
+
         public static bool IsFeatureUnlocked(string feature) => ReadSet(KeyFeatures).Contains(feature);
 
         /// <summary>true = vừa mở khoá lần đầu.</summary>
@@ -317,12 +337,12 @@ namespace Coinpybara.Tutorial
             PlayerPrefs.DeleteKey(KeyGachaHistory);
             PlayerPrefs.DeleteKey(KeyTopUpDone);
             PlayerPrefs.DeleteKey(KeyCompleted);
-            PlayerPrefs.DeleteKey(KeyNewAccountTutorial);
             PlayerPrefs.DeleteKey(KeyItems);
             PlayerPrefs.DeleteKey(KeyUnseen);
             foreach (var f in QuestFields) PlayerPrefs.DeleteKey(KeyQuestPrefix + f);
             foreach (var f in AchFields) PlayerPrefs.DeleteKey(KeyAchPrefix + f);
             PlayerPrefs.DeleteKey(KeyFeatures);
+            PlayerPrefs.DeleteKey(KeyRecentRanks);
             for (int i = 1; i <= maxLevel; i++) PlayerPrefs.DeleteKey(KeyLossPrefix + i);
             // Hộp thư + nhắc liên kết (HANDOFF Đăng nhập mục 3.6). Phiên đăng nhập và cài đặt máy KHÔNG xoá ở đây.
             PlayerPrefs.DeleteKey(Prefix + "mail.items");

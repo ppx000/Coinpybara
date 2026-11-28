@@ -107,6 +107,8 @@ namespace Coinpybara.Settings
         public event Action Closed;
         /// <summary>Trong ván: đồng ý "Về màn hình chính?".</summary>
         public event Action LeaveRequested;
+        /// <summary>Trong ván: bấm RỜI TRẬN. Trả true = nơi khác đã lo hộp hỏi (ván online), pop-up tự đóng.</summary>
+        public Func<bool> LeaveIntercept;
         /// <summary>Màn hình chính: XEM LẠI (pop-up đã đóng) — mở bảng chọn màn Hướng dẫn.</summary>
         public event Action TutorialLevelsRequested;
         /// <summary>Khách vừa liên kết lần đầu — màn hình chính hiện pop-up QUÀ LIÊN KẾT (đè lên Cài đặt).</summary>
@@ -168,8 +170,17 @@ namespace Coinpybara.Settings
             versionText.text = "Phiên bản " + Application.version;
             termsButton.onClick.AddListener(() => LegalLinks.Open(LegalLinks.TermsUrl, "Điều khoản"));
             privacyButton.onClick.AddListener(() => LegalLinks.Open(LegalLinks.PrivacyUrl, "Bảo mật"));
-            leaveButton.onClick.AddListener(() => confirmDialog.Show("Về màn hình chính?", "Ván đang chơi sẽ không được lưu.",
-                                                                     "Ở LẠI", "VỀ MENU", () => LeaveRequested?.Invoke()));
+            leaveButton.onClick.AddListener(() =>
+            {
+                // Ván online: hộp "Rời bàn giữa chừng?" của OnlineMatchHud thay cho hộp hỏi của pop-up.
+                if (LeaveIntercept != null && LeaveIntercept())
+                {
+                    Close();
+                    return;
+                }
+                confirmDialog.Show("Về màn hình chính?", "Ván đang chơi sẽ không được lưu.",
+                                   "Ở LẠI", "VỀ MENU", () => LeaveRequested?.Invoke());
+            });
 
             // ---------- Âm thanh ----------
             WireVolume(musicRow, musicSlider, () => SettingsService.MusicVolume, v => SettingsService.MusicVolume = v,
@@ -270,6 +281,9 @@ namespace Coinpybara.Settings
                     case AuthStatus.NotSupported:
                         toast.Show("Liên kết " + name + " sẽ có ở bản sau");
                         break;
+                    case AuthStatus.Failed:
+                        toast.Show("Có lỗi xảy ra, thử lại sau nhé");
+                        break;
                     case AuthStatus.AccountTakenByOther:
                         if (wasGuest)
                             confirmDialog.Show("Đã có tài khoản khác",
@@ -306,8 +320,9 @@ namespace Coinpybara.Settings
         {
             GameServices.Account.SwitchToTakenAccount(r =>
             {
-                if (r.Ok) SceneManager.LoadScene(loadingScene);
-                else Debug.LogError($"[SettingsPopup] SwitchToTakenAccount trả {r.status}.");
+                if (r.Ok) { SceneManager.LoadScene(loadingScene); return; }
+                Debug.LogError($"[SettingsPopup] SwitchToTakenAccount trả {r.status}.");
+                if (this != null) toast.Show("Không chuyển được tài khoản, thử lại sau nhé");
             });
         }
 
@@ -335,7 +350,7 @@ namespace Coinpybara.Settings
         {
             tabButtons[(int)Tab.Account].gameObject.SetActive(!inGame);
             menuFooter.SetActive(!inGame);
-            // Tài khoản mới đang ở màn Hướng dẫn bắt buộc: không có lối về màn hình chính.
+            // Đang ở màn Hướng dẫn bắt buộc, chưa thắng hết: không có lối về màn hình chính.
             leaveButton.gameObject.SetActive(inGame && !Coinpybara.Tutorial.TutorialManager.LeaveLocked);
             tutorialRow.SetActive(!inGame);
             feedbackRow.SetActive(!inGame);

@@ -2,11 +2,10 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using Coinpybara.Auction;
 using Coinpybara.Cards;
 using Coinpybara.Core;
-using Coinpybara.Dice;
 using Coinpybara.Player;
+using Coinpybara.Rules;
 using Coinpybara.UI;
 
 namespace Coinpybara.Tutorial
@@ -14,8 +13,9 @@ namespace Coinpybara.Tutorial
     /// <summary>
     /// Bộ điều phối chế độ Hướng dẫn. Đặt trên [GameCore], cạnh GameManager.
     ///
-    /// Nguyên tắc: KHÔNG viết lại luật. Game chạy bằng đúng các manager của ván thường; chỗ nào
-    /// cần can thiệp thì code ván thường hỏi một hàm static ở đây. Các hàm đó đều trả về giá trị
+    /// Nguyên tắc: KHÔNG viết lại luật. Game chạy bằng đúng lõi luật của ván thường (MatchEngine); phần kịch bản
+    /// (bộ bài, xúc xắc, đồng xu, bảo vật có sẵn, bot bỏ lượt, mức thắng) đi vào qua <see cref="MatchOptions"/>,
+    /// còn chỗ cần can thiệp lúc chạy thì GameManager / UI hỏi một hàm static ở đây. Các hàm đó đều trả về giá trị
     /// "như chưa có gì" khi <see cref="IsActive"/> = false, nên ván thường không đổi một li.
     ///
     /// Ván đấu chỉ bị GIỮ LẠI khi bước đang hiện là bước "bấm Tiếp" (hoặc đã hết màn). Giữ ở
@@ -47,14 +47,14 @@ namespace Coinpybara.Tutorial
         [Header("Nhip")]
         [Tooltip("Het man roi cho bao lau moi hien bang ket qua")]
         [SerializeField] private float resultDelay = 1.2f;
-        [Tooltip("Tài khoản mới thắng màn Hướng dẫn bắt buộc cuối cùng: bảng HOÀN THÀNH đếm ngược ngần này giây " +
+        [Tooltip("Thắng lần đầu màn Hướng dẫn bắt buộc cuối cùng: bảng HOÀN THÀNH đếm ngược ngần này giây " +
                  "rồi tự vào màn hình chính dù không bấm nút.")]
         [SerializeField] private int onboardingEnterSeconds = 12;
 
         private const string OnboardingEnterLabel = "XUẤT PHÁT";
 
         private TutorialLevelData level;
-        private bool onboarding;             // tài khoản mới, đang ở màn bắt buộc (1..PlayerProfile.OnboardingLevels)
+        private bool onboarding;             // chưa thắng hết màn bắt buộc, đang ở một trong số đó (1..PlayerProfile.OnboardingLevels)
         private bool leaving;                // đã gọi chuyển scene — đếm ngược và nút không gọi lần nữa
         private TutorialOverlay overlay;
         private PlayerController human;
@@ -78,7 +78,7 @@ namespace Coinpybara.Tutorial
         /// <summary>Đang mở popup giới thiệu đầu màn → chưa phát âm "Tới lượt bạn".</summary>
         public static bool SuppressTurnAudio => IsActive && Instance.suppressingTurnAudio;
 
-        /// <summary>Tài khoản mới đang ở màn Hướng dẫn bắt buộc → Cài đặt trong ván ẩn nút RỜI TRẬN.</summary>
+        /// <summary>Đang ở màn Hướng dẫn bắt buộc, chưa thắng hết → Cài đặt trong ván ẩn nút RỜI TRẬN.</summary>
         public static bool LeaveLocked => IsActive && Instance.onboarding;
 
         /// <summary>Đồng hồ đấu giá tắt hẳn, không hiện.</summary>
@@ -97,17 +97,6 @@ namespace Coinpybara.Tutorial
         public static IEnumerator WaitIfHeld()
         {
             while (IsActive && Instance.IsHolding) yield return null;
-        }
-
-        public static bool ShouldSkipTurn(PlayerController p)
-            => IsGuided && Instance.level.skipBotTurns && p != null && p.isAI;
-
-        /// <summary>Đủ bảo vật để thắng chưa — màn hướng dẫn có thể hạ mức 6 xuống.</summary>
-        public static bool HasReachedGoal(PlayerController p)
-        {
-            if (p == null) return false;
-            if (!IsActive) return p.HasWon();
-            return p.RelicCount >= Mathf.Clamp(Instance.level.winRelicCount, 1, 6);
         }
 
         /// <summary>
@@ -149,19 +138,6 @@ namespace Coinpybara.Tutorial
 
         /// <summary>Nút Bỏ cuộc của người chơi. false = thao tác sai, đã nhắc làm lại.</summary>
         public static bool AllowHumanPass() => !IsGuided || Instance.CheckPass();
-
-        /// <summary>
-        /// Gọi lúc sắp sang lượt. Chồng bài kịch bản đã hết → màn tự lo phần kết, trả true để
-        /// GameManager dừng vòng lặp lượt (không rút lá null rồi báo lỗi).
-        /// </summary>
-        public static bool TryHandleDeckExhausted()
-        {
-            if (!IsActive) return false;
-            var deck = DeckManager.Instance;
-            if (deck == null || !deck.IsScripted || deck.DrawPileCount > 0) return false;
-            Instance.OnDeckExhausted();
-            return true;
-        }
 
         private bool IsHolding =>
             levelOver
@@ -227,35 +203,38 @@ namespace Coinpybara.Tutorial
             onboarding = lvl.levelIndex <= PlayerProfile.OnboardingLevels
                          && PlayerProfile.InOnboarding(Coinpybara.Account.GameServices.Account.PlayerId);
             Debug.Log($"<color=#FFB347>[Tutorial] VAO MAN {lvl.levelIndex}: {lvl.title} ({lvl.levelType})" +
-                      (onboarding ? " — man bat buoc cua tai khoan moi" : "") + "</color>");
+                      (onboarding ? " — man bat buoc, chua thang het" : "") + "</color>");
 
             if (catalog != null && catalog.overlayPrefab != null) overlay = Instantiate(catalog.overlayPrefab);
             else Debug.LogError("[Tutorial] Thieu TutorialCatalog hoac prefab TutorialOverlay — " +
                                 "chay menu Coinpybara ▸ Dung du lieu Huong dan.");
 
-            if (lvl.IsGuided)
-            {
-                if (DiceManager.Instance != null) DiceManager.Instance.QueueScriptedRolls(lvl.scriptedDice);
-                if (CoinFlipManager.Instance != null) CoinFlipManager.Instance.QueueScriptedFlips(lvl.scriptedCoins);
-            }
-
             var seats = SeatsFor(lvl.botCount);
-            List<CardData> deck = lvl.HasScriptedDeck ? BuildDeck(lvl.scriptedDeck) : null;
+
+            // Màn dắt tay: bot ngồi yên, không rút bài (mọi ghế trừ ghế 0 của người chơi).
+            List<int> skip = null;
+            if (lvl.IsGuided && lvl.skipBotTurns) skip = seats.FindAll(s => s != 0);
+
+            var options = new MatchOptions
+            {
+                seats = seats,
+                startCoins = lvl.startCoins,
+                scriptedDeck = lvl.HasScriptedDeck ? BuildDeck(lvl.scriptedDeck) : null,
+                scriptedDice = lvl.IsGuided ? lvl.scriptedDice : null,
+                scriptedCoins = lvl.IsGuided ? lvl.scriptedCoins : null,
+                // Lõi trao bảo vật có sẵn ngay lúc tạo người chơi — các view Bind vào đã thấy tượng, không nhảy lên từng cái.
+                startRelics = lvl.startRelics,
+                skipTurnSeats = skip,
+                winRelics = Mathf.Clamp(lvl.winRelicCount, 1, 6),
+            };
 
             Subscribe();
-            // Chặn âm "Tới lượt bạn" phát khi popup mở đầu chưa bấm BẮT ĐẦU (StartNewMatch gọi StartGame ngay bên trong).
+            // Chặn âm "Tới lượt bạn" phát khi popup mở đầu chưa bấm BẮT ĐẦU.
             bool hasIntro = overlay != null && !string.IsNullOrWhiteSpace(lvl.introText);
             suppressingTurnAudio = hasIntro;
-            GameManager.Instance.StartNewMatch(seats, lvl.startCoins, deck, players =>
-            {
-                // Trao bảo vật có sẵn TRƯỚC khi các view gắn vào người chơi — lúc Bind chúng
-                // tự đồng bộ theo HasRelic, nên tượng hiện sẵn chứ không nhảy lên từng cái.
-                if (lvl.startRelics == null) return;
-                foreach (var p in players)
-                    foreach (int r in lvl.startRelics) p.AddRelic(r);
-            });
+            GameManager.Instance.StartNewMatch(options);
 
-            human = TurnManager.Instance.Players.Find(p => p != null && !p.isAI);
+            human = GameManager.Instance.Players.Find(p => p != null && !p.isAI);
             if (human != null) human.OnRelicChanged += HandleHumanRelic;
 
             HideUnusedSeats(seats);
@@ -267,7 +246,7 @@ namespace Coinpybara.Tutorial
                                   Format(lvl.introText), "BẮT ĐẦU", () =>
                                   {
                                       suppressingTurnAudio = false;
-                                      if (TurnManager.Instance != null && TurnManager.Instance.CurrentPlayer == human)
+                                      if (GameManager.Instance != null && GameManager.Instance.CurrentPlayer == human)
                                           Coinpybara.Audio.AudioService.Play("turn_you");
                                   });
             else suppressingTurnAudio = false;
@@ -276,41 +255,20 @@ namespace Coinpybara.Tutorial
         }
 
         /// <summary>
-        /// Ghế theo số bot. Bot duy nhất ngồi ghế TRÊN (id 2) — đối diện người chơi, dễ nhìn;
+        /// Ghế theo số bot (MatchLayout): bot duy nhất ngồi ghế TRÊN (id 2) — đối diện người chơi, dễ nhìn;
         /// hai ghế trái/phải bị ẩn hẳn cả capybara lẫn khay.
         /// </summary>
-        private static List<int> SeatsFor(int botCount)
-        {
-            switch (Mathf.Clamp(botCount, 1, 3))
-            {
-                case 1:  return new List<int> { 0, 2 };
-                case 2:  return new List<int> { 0, 1, 3 };
-                default: return new List<int> { 0, 1, 2, 3 };
-            }
-        }
+        private static List<int> SeatsFor(int botCount) => MatchLayout.Seats(Mathf.Clamp(botCount, 1, 3) + 1);
 
-        private static void HideUnusedSeats(List<int> seats)
-        {
-            foreach (var st in FindObjectsOfType<Player3DStation>(true))
-            {
-                if (seats.Contains(st.targetPlayerId)) continue;
-                st.gameObject.SetActive(false);
-                if (st.playerModel != null) st.playerModel.SetActive(false);
-            }
-        }
+        private static void HideUnusedSeats(List<int> seats) => MatchLayout.HideUnusedSeats(seats);
 
-        private static List<CardData> BuildDeck(List<string> ids)
+        private static List<string> BuildDeck(List<string> ids)
         {
-            // Bộ 88 lá dựng một lần để tra mẫu theo mã — mỗi mã chỉ có một CardData dùng chung
-            // cho mọi bản sao, y như bộ bài thường.
-            var byId = new Dictionary<string, CardData>();
-            foreach (var c in CardDatabase.CreateStandard88Deck())
-                if (!byId.ContainsKey(c.cardId)) byId.Add(c.cardId, c);
-
-            var deck = new List<CardData>();
+            var deck = new List<string>();
             foreach (var id in ids)
             {
-                if (byId.TryGetValue(id?.Trim() ?? string.Empty, out var card)) deck.Add(card);
+                string key = id?.Trim() ?? string.Empty;
+                if (CardCatalog.Get(key) != null) deck.Add(key);
                 else Debug.LogError($"[Tutorial] Ma the khong ton tai: '{id}' — bo qua.");
             }
             return deck;
@@ -379,7 +337,7 @@ namespace Coinpybara.Tutorial
         private string Format(string text)
         {
             if (string.IsNullOrEmpty(text)) return string.Empty;
-            var bot = TurnManager.Instance.Players.Find(p => p != null && p.isAI);
+            var bot = GameManager.Instance.Players.Find(p => p != null && p.isAI);
             return text.Replace("{me}", human != null ? human.playerName : "Bạn")
                        .Replace("{bot}", bot != null ? bot.playerName : "Bot");
         }
@@ -456,7 +414,7 @@ namespace Coinpybara.Tutorial
 
         private static string CurrentAuctionCardId()
         {
-            var card = (AuctionManager.Instance != null) ? AuctionManager.Instance.CurrentCard : null;
+            var card = (GameManager.Instance != null) ? GameManager.Instance.AuctionCard : null;
             return (card != null) ? card.cardId : null;
         }
 
@@ -574,7 +532,7 @@ namespace Coinpybara.Tutorial
 
             if (won && onboarding)
             {
-                // Tài khoản mới: không có lối về màn hình chính cho tới hết màn bắt buộc. Màn cuối thì vào
+                // Chưa thắng hết màn bắt buộc: không có lối về màn hình chính. Màn cuối thì vào
                 // thẳng màn hình chính (không mở bảng chọn màn), tự vào sau onboardingEnterSeconds giây.
                 if (level.levelIndex < PlayerProfile.OnboardingLevels)
                 {
@@ -661,97 +619,63 @@ namespace Coinpybara.Tutorial
 
         private void Subscribe()
         {
-            var am = AuctionManager.Instance;
-            if (am != null)
-            {
-                am.OnAuctionStarted += HandleAuctionStarted;
-                am.OnBidPlaced += HandleBidPlaced;
-                am.OnPlayerPassed += HandlePassed;
-                am.OnAuctionEnded += HandleAuctionEnded;
-                am.OnAuctionCancelled += HandleAuctionCancelled;
-            }
-            if (TurnManager.Instance != null)
-            {
-                TurnManager.Instance.OnRoundStarted += HandleRoundStarted;
-                TurnManager.Instance.OnGameWon += HandleGameWon;
-            }
-            if (DeckManager.Instance != null) DeckManager.Instance.OnCardDrawn += HandleCardDrawn;
-            if (DiceManager.Instance != null)
-            {
-                DiceManager.Instance.OnSingleDiceResult += HandleRelicDice;
-                DiceManager.Instance.OnUtilityDiceRolled += HandleUtilityDice;
-            }
-            if (CardResolver.Instance != null) CardResolver.Instance.OnCardResolved += HandleCardResolved;
+            MatchFeed.OnEvent -= HandleMatchEvent;
+            MatchFeed.OnEvent += HandleMatchEvent;
             if (CardZoomView.Instance != null) CardZoomView.Instance.OnOpened += HandleZoomOpened;
         }
 
         private void Unsubscribe()
         {
-            var am = AuctionManager.Instance;
-            if (am != null)
-            {
-                am.OnAuctionStarted -= HandleAuctionStarted;
-                am.OnBidPlaced -= HandleBidPlaced;
-                am.OnPlayerPassed -= HandlePassed;
-                am.OnAuctionEnded -= HandleAuctionEnded;
-                am.OnAuctionCancelled -= HandleAuctionCancelled;
-            }
-            if (TurnManager.Instance != null)
-            {
-                TurnManager.Instance.OnRoundStarted -= HandleRoundStarted;
-                TurnManager.Instance.OnGameWon -= HandleGameWon;
-            }
-            if (DeckManager.Instance != null) DeckManager.Instance.OnCardDrawn -= HandleCardDrawn;
-            if (DiceManager.Instance != null)
-            {
-                DiceManager.Instance.OnSingleDiceResult -= HandleRelicDice;
-                DiceManager.Instance.OnUtilityDiceRolled -= HandleUtilityDice;
-            }
-            if (CardResolver.Instance != null) CardResolver.Instance.OnCardResolved -= HandleCardResolved;
+            MatchFeed.OnEvent -= HandleMatchEvent;
             if (CardZoomView.Instance != null) CardZoomView.Instance.OnOpened -= HandleZoomOpened;
             if (human != null) human.OnRelicChanged -= HandleHumanRelic;
         }
 
-        private bool IsHuman(PlayerController p) => p != null && p == human;
+        private bool IsHuman(int playerId) => human != null && human.playerId == playerId;
 
-        private void HandleAuctionStarted(CardData c, int price, PlayerController first) => Trigger(TutorialTrigger.AuctionOpened);
-        private void HandleRoundStarted(int round) => Trigger(TutorialTrigger.RoundStarted);
-        private void HandleCardDrawn(CardData c) => Trigger(TutorialTrigger.CardDrawn);
-        private void HandleAuctionCancelled(CardData c) => Trigger(TutorialTrigger.AuctionClosed);
-
-        private void HandleAuctionEnded(PlayerController winner, CardData card, int price)
+        private void HandleMatchEvent(MatchEvent e)
         {
-            Trigger(TutorialTrigger.AuctionClosed);
-            if (IsHuman(winner)) Signal(TutorialWaitFor.AuctionWon, card != null ? card.cardId : null);
-        }
+            switch (e)
+            {
+                case AuctionStarted _: Trigger(TutorialTrigger.AuctionOpened); break;
+                case RoundStarted _:   Trigger(TutorialTrigger.RoundStarted); break;
+                case CardDrawn _:      Trigger(TutorialTrigger.CardDrawn); break;
+                case AuctionCancelled _: Trigger(TutorialTrigger.AuctionClosed); break;
 
-        private void HandleBidPlaced(PlayerController p, int amount)
-        {
-            if (IsHuman(p)) Signal(TutorialWaitFor.BidPlaced, amount: amount);
-        }
+                case AuctionWon w:
+                    Trigger(TutorialTrigger.AuctionClosed);
+                    if (IsHuman(w.player)) Signal(TutorialWaitFor.AuctionWon, w.cardId);
+                    break;
 
-        private void HandlePassed(PlayerController p)
-        {
-            if (IsHuman(p)) Signal(TutorialWaitFor.Passed);
-        }
+                case BidPlaced b:
+                    if (IsHuman(b.player)) Signal(TutorialWaitFor.BidPlaced, amount: b.amount);
+                    break;
 
-        private void HandleRelicDice(PlayerController p, int value, bool isNew)
-        {
-            if (IsHuman(p)) Signal(TutorialWaitFor.DiceRolled);
-        }
+                case Passed p:
+                    if (IsHuman(p.player)) Signal(TutorialWaitFor.Passed);
+                    break;
 
-        private void HandleUtilityDice(PlayerController p, int value, string context)
-        {
-            if (IsHuman(p)) Signal(TutorialWaitFor.DiceRolled);
+                // Tung tìm bảo vật đếm theo kết quả (RelicRollResult); tung cho hiệu ứng thẻ đếm theo DiceRolled.
+                case RelicRollResult r:
+                    if (IsHuman(r.player)) Signal(TutorialWaitFor.DiceRolled);
+                    break;
+                case DiceRolled d when d.purpose == RollPurpose.Effect:
+                    if (IsHuman(d.player)) Signal(TutorialWaitFor.DiceRolled);
+                    break;
+
+                case ResolveFinished r when !r.nested:
+                    Signal(TutorialWaitFor.CardResolved, r.cardId);
+                    break;
+
+                case DeckExhausted _: OnDeckExhausted(); break;
+                case GameWon g:       HandleGameWon(MatchFeed.Player(g.player)); break;
+            }
         }
 
         private void HandleHumanRelic(int relic, bool acquired)
         {
             if (acquired) Signal(TutorialWaitFor.RelicAcquired);
         }
-
-        private void HandleCardResolved(PlayerController winner, CardData card)
-            => Signal(TutorialWaitFor.CardResolved, card != null ? card.cardId : null);
 
         private void HandleZoomOpened() => Signal(TutorialWaitFor.CardZoomOpened);
     }

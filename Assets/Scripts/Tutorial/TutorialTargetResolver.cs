@@ -95,7 +95,7 @@ namespace Coinpybara.Tutorial
 
         private static int HumanId()
         {
-            var players = (TurnManager.Instance != null) ? TurnManager.Instance.Players : null;
+            var players = (GameManager.Instance != null) ? GameManager.Instance.Players : null;
             var p = players?.Find(x => x != null && !x.isAI);
             return (p != null) ? p.playerId : 0;
         }
@@ -103,7 +103,7 @@ namespace Coinpybara.Tutorial
         /// <summary>Bot đầu tiên — màn hướng dẫn chỉ có 1 bot, ngồi ghế trên.</summary>
         private static int BotId()
         {
-            var players = (TurnManager.Instance != null) ? TurnManager.Instance.Players : null;
+            var players = (GameManager.Instance != null) ? GameManager.Instance.Players : null;
             var p = players?.Find(x => x != null && x.isAI);
             return (p != null) ? p.playerId : -1;
         }

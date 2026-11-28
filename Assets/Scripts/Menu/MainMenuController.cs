@@ -19,7 +19,7 @@ namespace Coinpybara.Menu
     ///
     /// Scene dựng bằng menu Coinpybara ▸ Dựng dữ liệu Hướng dẫn — đừng kéo thả tay.
     /// </summary>
-    public class MainMenuController : MonoBehaviour
+    public class MainMenuController : MonoBehaviour, Coinpybara.Online.IOnlineMenuHost
     {
         [System.Serializable]
         private struct ComingSoonButton
@@ -112,6 +112,11 @@ namespace Coinpybara.Menu
         [Tooltip("Cham do nut Cai dat khi la khach")]
         [SerializeField] private GameObject settingsDot;
 
+        [Header("Ho so (HANDOFF Choi online ban 2 muc 5.6)")]
+        [Tooltip("Avatar + bang ten trai tren — mo Ho so cua minh")]
+        [SerializeField] private Button profileButton;
+        [SerializeField] private Button namePillButton;
+
         [Header("Nut chua co tinh nang")]
         [SerializeField] private ComingSoonButton[] comingSoonButtons;
 
@@ -136,9 +141,15 @@ namespace Coinpybara.Menu
             TutorialManager.LaunchedFromMenu = true;
         }
 
+        private Coinpybara.Online.OnlineMenu onlineMenu;
+
         private void Start()
         {
+            // Pop-up CHẾ ĐỘ, ghép bàn, thông báo online (HANDOFF Chơi online bản 2 mục 3.3).
+            onlineMenu = Coinpybara.Online.OnlineMenu.Create(this);
             if (normalButton != null) normalButton.onClick.AddListener(PlayNormal);
+            if (profileButton != null) profileButton.onClick.AddListener(OpenOwnProfile);
+            if (namePillButton != null) namePillButton.onClick.AddListener(OpenOwnProfile);
             if (tutorialButton != null) tutorialButton.onClick.AddListener(() => ShowLevels(true));
             if (backButton != null) backButton.onClick.AddListener(() => ShowLevels(false));
             if (rankingButton != null) rankingButton.onClick.AddListener(() => Toast("Xếp hạng — sắp ra mắt!"));
@@ -359,11 +370,38 @@ namespace Coinpybara.Menu
             if (levelPanel != null) levelPanel.SetActive(show);
         }
 
+        /// <summary>Nút "Chế độ Thường" (và ĐI của nhiệm vụ ván Thường) → pop-up CHẾ ĐỘ.</summary>
         private void PlayNormal()
         {
+            if (onlineMenu == null)
+            {
+                Debug.LogError("[MainMenu] Không có OnlineMenu — chạy Coinpybara ▸ Dựng giao diện online.");
+                return;
+            }
+            onlineMenu.OpenModeSelect();
+        }
+
+        /// <summary>Chơi với máy N người (thẻ Chơi với máy của pop-up CHẾ ĐỘ) — ván offline như trước.</summary>
+        public void PlayBots(int players)
+        {
+            Coinpybara.Core.MatchSetup.OfflinePlayers = players;
             TutorialManager.PendingLevelIndex = -1;
             SceneManager.LoadScene(GameplayScene());
         }
+
+        /// <summary>Phòng chờ (Lập đội) tải chồng như màn Nhân vật.</summary>
+        public void OpenLobby()
+        {
+            if (Coinpybara.Lobby.LobbyScene.IsOpenAdditive) return;
+            HideForOverlay();
+            Coinpybara.Lobby.LobbyScene.Open(exit =>
+            {
+                RestoreAfterOverlay();
+                if (onlineMenu != null) onlineMenu.HandleLobbyExit(exit);
+            });
+        }
+
+        private void OpenOwnProfile() => Coinpybara.Profile.ProfilePopup.Open(null, OpenInventory);
 
         private void PlayTutorial(TutorialLevelData level)
         {

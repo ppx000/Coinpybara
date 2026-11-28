@@ -2,9 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Coinpybara.Core;
-using Coinpybara.Auction;
 using Coinpybara.Cards;
-using Coinpybara.Dice;
 
 namespace Coinpybara.Player
 {
@@ -184,12 +182,12 @@ namespace Coinpybara.Player
 
         private void Start()
         {
-            SubscribeToTurnManager();
+            SubscribeToMatch();
 
             // Nếu game đã khởi tạo sẵn player từ trước
-            if (TurnManager.Instance != null && TurnManager.Instance.Players != null)
+            if (GameManager.Instance != null)
             {
-                var player = TurnManager.Instance.GetPlayerById(targetPlayerId);
+                var player = GameManager.Instance.GetPlayerById(targetPlayerId);
                 if (player != null)
                 {
                     Bind(player);
@@ -197,56 +195,41 @@ namespace Coinpybara.Player
             }
         }
 
-        private void SubscribeToTurnManager()
+        private void SubscribeToMatch()
         {
-            if (TurnManager.Instance != null)
-            {
-                TurnManager.Instance.OnPlayersSetup -= HandlePlayersSetup;
-                TurnManager.Instance.OnPlayersSetup += HandlePlayersSetup;
-
-                TurnManager.Instance.OnTurnStarted -= HandleTurnStarted;
-                TurnManager.Instance.OnTurnStarted += HandleTurnStarted;
-            }
-
-            if (AuctionManager.Instance != null)
-            {
-                AuctionManager.Instance.OnNextBidderTurn -= HandleBidderTurn;
-                AuctionManager.Instance.OnNextBidderTurn += HandleBidderTurn;
-
-                AuctionManager.Instance.OnAuctionEnded -= HandleAuctionEnded;
-                AuctionManager.Instance.OnAuctionEnded += HandleAuctionEnded;
-
-                AuctionManager.Instance.OnAuctionCancelled -= HandleAuctionCancelled;
-                AuctionManager.Instance.OnAuctionCancelled += HandleAuctionCancelled;
-            }
-
-            // Ô khay loé lên đúng con số vừa tung — kể cả khi tung hụt, để người chơi thấy
-            // rõ mình vừa trượt ô nào. OnRelicChanged chỉ bắn khi TRÚNG nên không đủ.
-            if (DiceManager.Instance != null)
-            {
-                DiceManager.Instance.OnSingleDiceResult -= HandleRelicDice;
-                DiceManager.Instance.OnSingleDiceResult += HandleRelicDice;
-            }
+            MatchFeed.OnEvent -= HandleEvent;
+            MatchFeed.OnEvent += HandleEvent;
 
             TurnSpotlight.OnChanged -= ApplySpotlight;
             TurnSpotlight.OnChanged += ApplySpotlight;
         }
 
-        // Ngoai phien dau gia: sang theo nguoi dang toi luot rut bai.
-        private void HandleTurnStarted(PlayerController p) { baseTurnId = Id(p); ApplySpotlight(); }
-
-        // Trong phien dau gia: sang theo nguoi dang toi luot dat gia.
-        private void HandleBidderTurn(PlayerController p) { baseTurnId = Id(p); ApplySpotlight(); }
-
-        private void HandleAuctionEnded(PlayerController winner, CardData card, int price) => RestoreTurnHighlight();
-        private void HandleAuctionCancelled(CardData card) => RestoreTurnHighlight();
+        private void HandleEvent(Coinpybara.Rules.MatchEvent e)
+        {
+            switch (e)
+            {
+                case PlayersReady r: HandlePlayersSetup(r.players); break;
+                // Ngoài phiên đấu giá: sáng theo người đang tới lượt rút bài.
+                case Coinpybara.Rules.TurnStarted t: baseTurnId = t.player; ApplySpotlight(); break;
+                // Trong phiên đấu giá: sáng theo người đang tới lượt đặt giá.
+                case Coinpybara.Rules.BidderTurn b: baseTurnId = b.player; ApplySpotlight(); break;
+                case Coinpybara.Rules.AuctionWon _:
+                case Coinpybara.Rules.AuctionCancelled _:
+                    RestoreTurnHighlight();
+                    break;
+                // Ô khay loé lên đúng con số vừa tung — kể cả khi tung hụt, để người chơi thấy
+                // rõ mình vừa trượt ô nào. OnRelicChanged chỉ bắn khi TRÚNG nên không đủ.
+                case Coinpybara.Rules.RelicRollResult r:
+                    if (r.player == targetPlayerId) FlashCell(r.value, r.isNew);
+                    break;
+            }
+        }
 
         private static int Id(PlayerController p) => (p != null) ? p.playerId : -1;
-        private bool IsMe(PlayerController p) => p != null && p.playerId == targetPlayerId;
 
         private void RestoreTurnHighlight()
         {
-            baseTurnId = Id((TurnManager.Instance != null) ? TurnManager.Instance.CurrentPlayer : null);
+            baseTurnId = Id((GameManager.Instance != null) ? GameManager.Instance.CurrentPlayer : null);
             ApplySpotlight();
         }
 
@@ -256,34 +239,11 @@ namespace Coinpybara.Player
             SetActiveTurn(lit == targetPlayerId);
         }
 
-        private void HandleRelicDice(PlayerController player, int value, bool isNew)
-        {
-            if (!IsMe(player)) return;
-            FlashCell(value, isNew);
-        }
-
         private void OnDestroy()
         {
             stations.Remove(this);
             TurnSpotlight.OnChanged -= ApplySpotlight;
-
-            if (DiceManager.Instance != null)
-            {
-                DiceManager.Instance.OnSingleDiceResult -= HandleRelicDice;
-            }
-
-            if (TurnManager.Instance != null)
-            {
-                TurnManager.Instance.OnPlayersSetup -= HandlePlayersSetup;
-                TurnManager.Instance.OnTurnStarted -= HandleTurnStarted;
-            }
-
-            if (AuctionManager.Instance != null)
-            {
-                AuctionManager.Instance.OnNextBidderTurn -= HandleBidderTurn;
-                AuctionManager.Instance.OnAuctionEnded -= HandleAuctionEnded;
-                AuctionManager.Instance.OnAuctionCancelled -= HandleAuctionCancelled;
-            }
+            MatchFeed.OnEvent -= HandleEvent;
 
             if (boundPlayer != null)
             {

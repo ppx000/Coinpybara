@@ -1,5 +1,4 @@
 using UnityEngine;
-using Coinpybara.Dice;
 using Coinpybara.Enums;
 using Coinpybara.Player;
 
@@ -62,17 +61,20 @@ namespace Coinpybara.UI
 
         private void Start()
         {
-            if (CoinFlipManager.Instance == null) return;
-            CoinFlipManager.Instance.OnCoinFlipStarted -= HandleFlip;
-            CoinFlipManager.Instance.OnCoinFlipStarted += HandleFlip;
+            Coinpybara.Core.MatchFeed.OnEvent -= HandleEvent;
+            Coinpybara.Core.MatchFeed.OnEvent += HandleEvent;
         }
 
         protected override void OnDestroy()
         {
             base.OnDestroy();
-            if (CoinFlipManager.Instance != null) CoinFlipManager.Instance.OnCoinFlipStarted -= HandleFlip;
+            Coinpybara.Core.MatchFeed.OnEvent -= HandleEvent;
         }
 
-        private void HandleFlip(PlayerController player, CoinSide side) => Enqueue(player, FaceOf(side));
+        // Đồng xu BẮT ĐẦU bay — kết quả đã định, chỉ lộ ra khi nằm yên (GameManager phát CoinRevealed).
+        private void HandleEvent(Coinpybara.Rules.MatchEvent e)
+        {
+            if (e is Coinpybara.Rules.CoinFlipped c) Enqueue(Coinpybara.Core.MatchFeed.Player(c.player), FaceOf(c.side));
+        }
     }
 }

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Coinpybara.Core
 {
     /// <summary>
-    /// Nối giữa LOGIC tung (DiceManager, CoinFlipManager) và HÌNH ẢNH ném (Dice3DView, CoinFlip3DView): bên
+    /// Nối giữa LOGIC tung (GameManager phát lại DiceRolled / CoinFlipped của lõi) và HÌNH ẢNH ném (Dice3DView, CoinFlip3DView): bên
     /// hình ảnh báo "bắt đầu ném" và "đã nằm phẳng", bên logic chờ tới lúc nằm phẳng rồi mới lộ kết quả.
     ///
     /// Trước 28/10/2026 bên logic chờ một mốc cố định (xúc xắc 2,3s, đồng xu 2,2s): khối nằm yên sớm thì vẫn

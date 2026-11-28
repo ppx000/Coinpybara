@@ -77,18 +77,21 @@ namespace Coinpybara.UI
 
         private void Start()
         {
-            if (TurnManager.Instance == null) return;
-
-            TurnManager.Instance.OnPlayersSetup -= Track;
-            TurnManager.Instance.OnPlayersSetup += Track;
-            if (TurnManager.Instance.Players != null) Track(TurnManager.Instance.Players);
+            MatchFeed.OnEvent -= HandleEvent;
+            MatchFeed.OnEvent += HandleEvent;
+            if (GameManager.Instance != null && GameManager.Instance.Players.Count > 0) Track(GameManager.Instance.Players);
         }
 
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
-            if (TurnManager.Instance != null) TurnManager.Instance.OnPlayersSetup -= Track;
+            MatchFeed.OnEvent -= HandleEvent;
             Untrack();
+        }
+
+        private void HandleEvent(Coinpybara.Rules.MatchEvent e)
+        {
+            if (e is PlayersReady r) Track(r.players);
         }
 
         // ============================================================

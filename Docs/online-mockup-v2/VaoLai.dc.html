@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Coinpybara — Vào lại ván</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E3A5F;text-decoration:none}a:hover{color:#24477A}
+.menu{background-image:url(/_blob/6f142fc23a13cb43df59756246faef79);background-size:2145px 965px}
+.ol{color:#FFFFFF;-webkit-text-stroke:7px #1E3A5F;paint-order:stroke fill}
+.ols{color:#FFFFFF;-webkit-text-stroke:5px #1E3A5F;paint-order:stroke fill}
+button{font-family:inherit;cursor:pointer;padding:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin 1s linear infinite}
+</style>
+</helmet>
+<div class="menu" style="width: 2145px; height: 965px; position: relative; overflow: hidden; font-family: 'Baloo 2', system-ui, sans-serif; color: #1E3A5F">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(10,20,46,0.7)"></div>
+
+  <section role="dialog" aria-label="{{title}}" style="position: absolute; left: 422px; top: 50%; transform: translateY(-50%); width: 1300px; box-sizing: border-box; padding-bottom: 48px; border-radius: 44px; background: linear-gradient(180deg, #FFFFFF 0%, #FFF9EF 50%, #F5EFE8 100%); border: 4px solid rgba(169,188,208,0.8); box-shadow: 0 10px 0 rgba(10,20,46,0.35); display: flex; flex-direction: column; align-items: center; padding-top: 34px">
+
+    <h2 class="ol" style="margin: 0; font-size: 56px; font-weight: 800; line-height: 1.1">{{title}}</h2>
+    
+
+    <!-- 4 người trong ván -->
+    <div style="margin-top: 30px; display: flex; gap: 26px">
+      <sc-for list="{{players}}" as="p" hint-placeholder-count="4">
+        <div style="{{p.cardStyle}}">
+          <sc-if value="{{p.hasRank}}" hint-placeholder-val="{{false}}">
+            <div style="{{p.rankStyle}}">{{p.rank}}</div>
+          </sc-if>
+          <img src="{{p.img}}" alt="" style="{{p.avStyle}}">
+          <div style="margin-top: 10px; font-size: 28px; font-weight: 800; line-height: 1.1">{{p.name}}</div>
+          <div style="margin-top: 6px; font-size: 22px; font-weight: 700; color: #3B5677">{{p.stat}}</div>
+        </div>
+      </sc-for>
+    </div>
+
+    <sc-if value="{{running}}" hint-placeholder-val="{{true}}">
+      <div style="margin-top: 40px; width: 820px; display: flex; flex-direction: column; align-items: center">
+        <div style="display: flex; align-items: center; gap: 14px; font-size: 32px; font-weight: 800; color: #1E3A5F">
+          <svg class="spin" aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#FF9F2E" stroke-width="3" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-9 9"></path></svg>
+          {{step}}
+        </div>
+        <div role="progressbar" aria-label="Đang vào lại trận" aria-valuenow="{{pct}}" aria-valuemin="0" aria-valuemax="100" style="margin-top: 16px; width: 100%; height: 30px; box-sizing: border-box; border-radius: 15px; background: #DCE5EF; border: 3px solid #C9D4E2; overflow: hidden"><div style="{{barStyle}}"></div></div>
+        <div style="margin-top: 12px; font-size: 22px; font-weight: 700; color: #6E86A6">Ván vẫn chạy trong lúc tải, bạn không lỡ lượt nào đâu.</div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ended}}" hint-placeholder-val="{{false}}">
+      <a href="ManHinhChinh.dc.html" style="margin-top: 40px; height: 88px; padding: 0 70px; border-radius: 30px; border: 4px solid #2A7FC0; background: linear-gradient(180deg, #A9DEFF, #6EC6FF 55%, #3FA9F0); box-shadow: 0 7px 0 #2A7FC0; display: flex; align-items: center; justify-content: center; box-sizing: border-box"><span class="ols" style="font-size: 38px; font-weight: 800">VỀ MÀN HÌNH CHÍNH</span></a>
+    </sc-if>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["Ván còn chạy","Ván đã kết thúc"],"default":"Ván còn chạy"},"$preview":{"width":2145,"height":965}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { t: 0 }; }
+  componentDidMount() { this.timer = setInterval(() => this.setState({ t: (this.state.t + 1) % 13 }), 450); }
+  componentWillUnmount() { clearInterval(this.timer); }
+  renderVals() {
+    const ended = (this.props.state ?? 'Ván còn chạy') === 'Ván đã kết thúc';
+    const t = this.state.t;
+    const pct = Math.min(100, t * 10);
+    const step = t < 3 ? 'Đang nối lại máy chủ…' : t < 6 ? 'Đang bày lại bàn chơi…' : t < 9 ? 'Đang trả bạn về đúng ghế…' : 'Vào bàn thôi!';
+    // ảnh nền phóng 1.5 lần; tâm ảnh đại diện: Xù (179,88) Cam (179,876) Quý Phái (1965,88) Đại Gia (1965,876)
+    const IMG = { ca: '/_blob/1c82afc6b41e5d6ebf449d1dd28be762', ga: '/_blob/938036874052f851fb16713739ff0640', casau: '/_blob/ae628b2c8222145be88cb4e7af82e90d', capyvit: '/_blob/e39c21d092998f6a26d89447e01888b6' };
+    const pos = (cx, cy) => '-' + (cx * 1.5 - 60) + 'px -' + (cy * 1.5 - 60) + 'px';
+    const mk = (name, me, img, stat, rank) => ({
+      name, stat, img, botNow: me && !ended, hasRank: ended, rank: rank ? 'Hạng ' + rank : '',
+      rankStyle: 'position: absolute; top: -18px; padding: 2px 14px; border-radius: 14px; font-size: 20px; font-weight: 800; color: #FFFFFF; background: ' + (rank === 1 ? '#FF9F2E' : '#6E86A6'),
+      avStyle: 'width: 120px; height: 120px; border-radius: 60px; border: 4px solid #FFFFFF; box-sizing: border-box; box-shadow: 0 0 0 4px ' + (me ? '#FF9F2E' : '#6EC6FF') + '; background: ' + (me ? '#FFF3DC' : '#EAF6FF') + '; object-fit: contain; padding: 6px',
+      cardStyle: 'position: relative; width: 250px; height: 270px; box-sizing: border-box; border-radius: 28px; border: 4px solid ' + (me ? '#FF9F2E' : '#C9D4E2') + '; background: ' + (me ? 'linear-gradient(180deg,#FFE7C2,#FFD08A)' : '#FFFFFF') + '; display: flex; flex-direction: column; align-items: center; padding-top: 26px',
+    });
+    const players = ended
+      ? [mk('Bạn', true, IMG.ca, '4 bảo vật · 3 xu', 4), mk('Minh Anh', false, IMG.ga, '6 bảo vật · 1 xu', 1), mk('Tuấn', false, IMG.casau, '3 bảo vật · 5 xu', 2), mk('Hải Đăng', false, IMG.capyvit, '2 bảo vật · 0 xu', 3)]
+      : [mk('Bạn', true, IMG.ca, '3 bảo vật · 2 xu'), mk('Minh Anh', false, IMG.ga, '4 bảo vật · 1 xu'), mk('Tuấn', false, IMG.casau, '2 bảo vật · 4 xu'), mk('Hải Đăng', false, IMG.capyvit, '2 bảo vật · 0 xu')];
+    return {
+      players, ended, running: !ended, step, pct,
+      title: ended ? 'VÁN ĐÃ KHÉP LẠI' : 'ĐANG ĐƯA BẠN VỀ BÀN',
+      sub: ended ? 'Ván ở phòng 482 915 đã xong trong lúc bạn vắng mặt' : 'Ván vẫn đang diễn ra · Vòng 3',
+      barStyle: 'height: 100%; border-radius: 12px; transition: width .4s; background: linear-gradient(90deg,#FFD54A,#FF9F2E); width: ' + pct + '%',
+    };
+  }
+}
+</script>
+</body>
+</html>

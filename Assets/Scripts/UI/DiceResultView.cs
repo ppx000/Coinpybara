@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
-using Coinpybara.Dice;
 using Coinpybara.Enums;
 using Coinpybara.Player;
 
@@ -75,33 +74,22 @@ namespace Coinpybara.UI
 
         private void SubscribeEvents()
         {
-            if (DiceManager.Instance != null)
-            {
-                DiceManager.Instance.OnSingleDiceResult -= HandleRelicDice;
-                DiceManager.Instance.OnSingleDiceResult += HandleRelicDice;
-
-                DiceManager.Instance.OnUtilityDiceRolled -= HandleUtilityDice;
-                DiceManager.Instance.OnUtilityDiceRolled += HandleUtilityDice;
-            }
-
-            if (CoinFlipManager.Instance != null)
-            {
-                CoinFlipManager.Instance.OnCoinFlipResult -= HandleCoinFlip;
-                CoinFlipManager.Instance.OnCoinFlipResult += HandleCoinFlip;
-            }
+            Coinpybara.Core.MatchFeed.OnEvent -= HandleEvent;
+            Coinpybara.Core.MatchFeed.OnEvent += HandleEvent;
         }
 
-        private void UnsubscribeEvents()
-        {
-            if (DiceManager.Instance != null)
-            {
-                DiceManager.Instance.OnSingleDiceResult -= HandleRelicDice;
-                DiceManager.Instance.OnUtilityDiceRolled -= HandleUtilityDice;
-            }
+        private void UnsubscribeEvents() => Coinpybara.Core.MatchFeed.OnEvent -= HandleEvent;
 
-            if (CoinFlipManager.Instance != null)
+        private void HandleEvent(Coinpybara.Rules.MatchEvent e)
+        {
+            switch (e)
             {
-                CoinFlipManager.Instance.OnCoinFlipResult -= HandleCoinFlip;
+                case Coinpybara.Rules.RelicRollResult r: HandleRelicDice(Coinpybara.Core.MatchFeed.Player(r.player), r.value, r.isNew); break;
+                case Coinpybara.Rules.DiceRolled d:
+                    if (d.purpose == Coinpybara.Rules.RollPurpose.Effect)
+                        HandleUtilityDice(Coinpybara.Core.MatchFeed.Player(d.player), d.value, d.context);
+                    break;
+                case Coinpybara.Core.CoinRevealed c: HandleCoinFlip(Coinpybara.Core.MatchFeed.Player(c.player), c.side); break;
             }
         }
 

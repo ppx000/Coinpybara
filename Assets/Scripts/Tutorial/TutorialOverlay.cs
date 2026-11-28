@@ -39,6 +39,18 @@ namespace Coinpybara.Tutorial
         [SerializeField] private GameObject hintRoot;
         [SerializeField] private TextMeshProUGUI hintText;
         [SerializeField] private Button nextButton;
+        [Tooltip("Mascot ngoi tren goc phai, nho len khoi mep tren bong bong — tinh vao khi kep bong bong trong man hinh")]
+        [SerializeField] private RectTransform mascot;
+
+        [Header("Chieu cao bong bong theo noi dung (TutorialBuilder ghi)")]
+        [Tooltip("Mep tren bong bong -> mep tren loi thoai")]
+        [SerializeField] private float bodyTop = 50f;
+        [Tooltip("Loi thoai -> hang nut TIEP / o nhac")]
+        [SerializeField] private float rowGap = 12f;
+        [Tooltip("Hang nut tinh tu day bong bong (nut + le day)")]
+        [SerializeField] private float rowBand = 78f;
+        [Tooltip("Khong co hang nut: loi thoai -> day bong bong")]
+        [SerializeField] private float textBottomPad = 24f;
 
         [Header("Popup")]
         [SerializeField] private GameObject popupRoot;
@@ -61,6 +73,8 @@ namespace Coinpybara.Tutorial
         [Tooltip("Dong +N Quyt co icon qua quyt")]
         [SerializeField] private GameObject resultQuytRow;
         [SerializeField] private TextMeshProUGUI resultQuytText;
+        [Tooltip("Icon qua quyt dau dong Quyt — cung chu duoc doi vao giua hang")]
+        [SerializeField] private RectTransform resultQuytIcon;
         [Tooltip("Dong nho duoi: Mo khoa ...")]
         [SerializeField] private TextMeshProUGUI resultUnlockText;
         [Tooltip("Ghi chu lon (thua: Lan thu thu 2.)")]
@@ -118,7 +132,39 @@ namespace Coinpybara.Tutorial
             if (nextButton != null) nextButton.gameObject.SetActive(s.waitFor == TutorialWaitFor.NextButton);
 
             if (coachRoot != null) coachRoot.SetActive(true);
+            MeasureBody();
             Layout();
+        }
+
+        private float bodyHeight;
+        private readonly Vector3[] mascotCorners = new Vector3[4];
+
+        /// <summary>Chiều cao lời thoại ở cỡ chữ cố định, theo bề ngang ô chữ. Chỉ đổi khi đổi bước.</summary>
+        private void MeasureBody()
+        {
+            if (bodyText == null) return;
+            var rt = bodyText.rectTransform;
+            bodyHeight = Mathf.Ceil(bodyText.GetPreferredValues(bodyText.text, rt.rect.width, 0f).y);
+            rt.sizeDelta = new Vector2(rt.sizeDelta.x, bodyHeight);
+        }
+
+        /// <summary>Bong bóng cao vừa nội dung: tiêu đề + lời thoại + hàng nút TIẾP / ô nhắc nếu đang hiện.</summary>
+        private void FitBubbleHeight()
+        {
+            if (bubble == null) return;
+            bool hasRow = (nextButton != null && nextButton.gameObject.activeSelf)
+                          || (hintRoot != null && hintRoot.activeSelf);
+            float h = bodyTop + bodyHeight + (hasRow ? rowGap + rowBand : textBottomPad);
+            if (!Mathf.Approximately(bubble.sizeDelta.y, h)) bubble.sizeDelta = new Vector2(bubble.sizeDelta.x, h);
+        }
+
+        /// <summary>Mascot nhô lên khỏi mép trên bong bóng bao nhiêu (0 nếu không nhô).</summary>
+        private float MascotOverTop()
+        {
+            if (mascot == null || bubble == null || !mascot.gameObject.activeSelf) return 0f;
+            mascot.GetWorldCorners(mascotCorners);
+            float top = bubble.InverseTransformPoint(mascotCorners[1]).y;
+            return Mathf.Max(0f, top - bubble.rect.yMax);
         }
 
         public void HideCoach()
@@ -182,6 +228,7 @@ namespace Coinpybara.Tutorial
         {
             if (step == null || canvasRect == null || mask == null) return;
 
+            FitBubbleHeight();   // ô nhắc bật/tắt giữa bước thì khung cao/thấp theo
             Rect c = canvasRect.rect;
             bool waitingNext = step.waitFor == TutorialWaitFor.NextButton;
             bool hasHole = TutorialTargetResolver.TryGetScreenRect(step, out Rect screen);
@@ -214,7 +261,8 @@ namespace Coinpybara.Tutorial
 
                 if (bubble != null)
                 {
-                    float y = waitingNext ? 0f : (SafeRect(c).yMax - bubble.rect.height * 0.5f - 40f);
+                    // Bước chờ: nằm trên cùng, đỉnh MASCOT (không phải đỉnh khung) cách mép trên 40.
+                    float y = waitingNext ? 0f : (SafeRect(c).yMax - MascotOverTop() - bubble.rect.height * 0.5f - 40f);
                     bubble.anchoredPosition = new Vector2(shakeOffset, y);
                 }
             }
@@ -257,7 +305,34 @@ namespace Coinpybara.Tutorial
         /// vẫn phủ kín cả màn hình; chỉ bong bóng phải nằm trong vùng này.
         /// </summary>
         private Vector2? unlockHome;   // vị trí gốc của dòng "Mở khoá" trong ô thưởng
+        private Vector2? quytRowHome;  // vị trí gốc của dòng Quýt (sát đỉnh ô thưởng)
+        private float quytGap = -1f;   // khoảng icon → chữ trong dòng Quýt, đo từ bố cục gốc
         private Vector2? primaryHome;  // vị trí gốc của nút chính bảng kết quả (cạnh nút phụ)
+
+        /// <summary>
+        /// Dòng "+N Quýt" nằm giữa ô thưởng:
+        /// - dọc: có dòng "Mở khoá" thì giữ sát đỉnh (dòng kia nằm dưới), không có thì hạ vào giữa ô;
+        /// - ngang: cụm icon + chữ canh giữa theo bề rộng chữ thật (số ngắn / dài đều giữa).
+        /// </summary>
+        private void LayoutQuytRow(bool hasUnlock)
+        {
+            if (resultQuytRow == null || resultRewardBox == null) return;
+            var row = (RectTransform)resultQuytRow.transform;
+            var box = (RectTransform)resultRewardBox.transform;
+            if (quytRowHome == null) quytRowHome = row.anchoredPosition;
+            float drop = hasUnlock ? 0f : Mathf.Max(0f, (box.rect.height - row.rect.height) * 0.5f);
+            row.anchoredPosition = quytRowHome.Value + new Vector2(0f, -drop);
+
+            if (resultQuytIcon == null || resultQuytText == null) return;
+            var trt = resultQuytText.rectTransform;
+            float iconW = resultQuytIcon.rect.width;
+            if (quytGap < 0f) quytGap = Mathf.Max(0f, trt.anchoredPosition.x - (resultQuytIcon.anchoredPosition.x + iconW));
+            float textW = Mathf.Ceil(resultQuytText.GetPreferredValues(resultQuytText.text).x);
+            float x0 = (row.rect.width - (iconW + quytGap + textW)) * 0.5f;
+            resultQuytIcon.anchoredPosition = new Vector2(x0, resultQuytIcon.anchoredPosition.y);
+            trt.anchoredPosition = new Vector2(x0 + iconW + quytGap, trt.anchoredPosition.y);
+            trt.sizeDelta = new Vector2(textW + 4f, trt.sizeDelta.y);   // +4: không xuống dòng vì làm tròn
+        }
 
         /// <summary>Đổi chữ nút chính của bảng kết quả đang mở (đếm ngược "XUẤT PHÁT (12)").</summary>
         public void SetResultPrimaryLabel(string label)
@@ -281,7 +356,8 @@ namespace Coinpybara.Tutorial
             bool below = (h.yMin - c.yMin) >= (c.yMax - h.yMax);
             float y = below ? h.yMin - bubbleGap - bh * 0.5f : h.yMax + bubbleGap + bh * 0.5f;
             // Đối tượng to quá (cả sân đấu) thì không còn chỗ — đành đè lên mép trong, vẫn đọc được.
-            y = Mathf.Clamp(y, c.yMin + bh * 0.5f + 16f, c.yMax - bh * 0.5f - 16f);
+            // Mép trên tính cả mascot nhô lên, kẻo mascot lọt ra ngoài màn hình.
+            y = Mathf.Clamp(y, c.yMin + bh * 0.5f + 16f, c.yMax - MascotOverTop() - bh * 0.5f - 16f);
             float x = Mathf.Clamp(h.center.x, c.xMin + bw * 0.5f + 16f, c.xMax - bw * 0.5f - 16f);
 
             bubble.anchoredPosition = new Vector2(x + shakeOffset, y);
@@ -370,9 +446,11 @@ namespace Coinpybara.Tutorial
             }
             if (resultQuytRow != null) resultQuytRow.SetActive(quyt != null);
             if (resultQuytText != null) resultQuytText.text = quyt ?? string.Empty;
+            bool hasUnlock = won && !string.IsNullOrEmpty(rest);
+            if (quyt != null) LayoutQuytRow(hasUnlock);
             if (resultUnlockText != null)
             {
-                resultUnlockText.gameObject.SetActive(won && !string.IsNullOrEmpty(rest));
+                resultUnlockText.gameObject.SetActive(hasUnlock);
                 resultUnlockText.text = won ? rest : string.Empty;
                 // Dòng "Mở khoá" nằm dưới dòng Quýt (y 78 trong ô 130). Không có Quýt (chơi lại màn đã xong)
                 // thì lên giữa ô (y 42) — không thì nửa trên ô trống trơn.

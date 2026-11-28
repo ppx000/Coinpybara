@@ -1,5 +1,5 @@
 using UnityEngine;
-using Coinpybara.Auction;
+using Coinpybara.Core;
 using Coinpybara.Player;
 
 namespace Coinpybara.UI
@@ -7,9 +7,9 @@ namespace Coinpybara.UI
     /// <summary>
     /// Đồng hồ lượt đặt giá (người thật lẫn bot). Từ bản Figma 04/11/2026 không còn huy hiệu số riêng: thời gian
     /// còn lại hiện bằng viền sáng giảm dần quanh bảng góc (<see cref="PanelTimer"/>), sắp hết giờ thì đỏ lên.
-    /// Hết giờ thì AuctionManager tự Bỏ cuộc hộ như trước.
+    /// Hết giờ thì GameManager tự Bỏ cuộc hộ như trước.
     ///
-    /// Muốn tắt hẳn: đặt `Bid Timeout Seconds` = 0 trên AuctionManager ([GameCore]).
+    /// Muốn tắt hẳn: đặt `Bid Timeout Seconds` = 0 trên GameManager ([GameCore]).
     /// Script đặt trên [Canvas_TabletopUI].
     /// </summary>
     public class BidTimerView : MonoBehaviour
@@ -22,18 +22,18 @@ namespace Coinpybara.UI
 
         private void Start()
         {
-            if (AuctionManager.Instance == null) return;
-            AuctionManager.Instance.OnBidTimerTick -= HandleTick;
-            AuctionManager.Instance.OnBidTimerTick += HandleTick;
-            AuctionManager.Instance.OnBidTimerStopped -= HandleStopped;
-            AuctionManager.Instance.OnBidTimerStopped += HandleStopped;
+            if (GameManager.Instance == null) return;
+            GameManager.Instance.OnBidTimerTick -= HandleTick;
+            GameManager.Instance.OnBidTimerTick += HandleTick;
+            GameManager.Instance.OnBidTimerStopped -= HandleStopped;
+            GameManager.Instance.OnBidTimerStopped += HandleStopped;
         }
 
         private void OnDestroy()
         {
-            if (AuctionManager.Instance == null) return;
-            AuctionManager.Instance.OnBidTimerTick -= HandleTick;
-            AuctionManager.Instance.OnBidTimerStopped -= HandleStopped;
+            if (GameManager.Instance == null) return;
+            GameManager.Instance.OnBidTimerTick -= HandleTick;
+            GameManager.Instance.OnBidTimerStopped -= HandleStopped;
         }
 
         private void HandleTick(PlayerController bidder, float secondsLeft)

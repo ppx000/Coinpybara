@@ -5,10 +5,8 @@ using TMPro;
 using Coinpybara.Core;
 using Coinpybara.Cards;
 using Coinpybara.Player;
-using Coinpybara.Auction;
-using Coinpybara.Dice;
-using Coinpybara.Minigames;
 using Coinpybara.Enums;
+using Coinpybara.Rules;
 
 namespace Coinpybara.UI
 {
@@ -110,10 +108,17 @@ namespace Coinpybara.UI
             if (cardPanel != null) cardPanel.SetActive(false);
             if (auctionPanel != null) auctionPanel.SetActive(false);
 
-            if (TurnManager.Instance != null && TurnManager.Instance.Players != null && TurnManager.Instance.Players.Count > 0)
+            if (GameManager.Instance != null && GameManager.Instance.Players.Count > 0)
             {
-                BindPlayers(TurnManager.Instance.Players);
+                HandlePlayersSetup(GameManager.Instance.Players);
+                BindPlayers(GameManager.Instance.Players);
             }
+        }
+
+        private void OnDestroy()
+        {
+            MatchFeed.OnEvent -= HandleEvent;
+            UnwatchPlayers();
         }
 
         public void SetupListeners()
@@ -140,85 +145,43 @@ namespace Coinpybara.UI
 
         public void SubscribeEvents()
         {
-            if (TurnManager.Instance != null)
+            MatchFeed.OnEvent -= HandleEvent;
+            MatchFeed.OnEvent += HandleEvent;
+            // Màn thắng (podium) do VictoryPodiumView tự nghe GameWon.
+        }
+
+        private static PlayerController P(int id) => MatchFeed.Player(id);
+
+        private void HandleEvent(MatchEvent e)
+        {
+            switch (e)
             {
-                TurnManager.Instance.OnPlayersSetup -= HandlePlayersSetup;
-                TurnManager.Instance.OnPlayersSetup += HandlePlayersSetup;
+                case PlayersReady r: HandlePlayersSetup(r.players); BindPlayers(r.players); break;
+                case RoundStarted r: UpdateRoundDisplay(r.round); break;
+                case TurnStarted t: UpdateTurnDisplay(P(t.player)); break;
+                case TurnSkippedJail s: HandlePlayerSkippedJail(P(s.player)); break;
 
-                TurnManager.Instance.OnPlayersSetup -= BindPlayers;
-                TurnManager.Instance.OnPlayersSetup += BindPlayers;
+                case CardDrawn d: DisplayDrawnCard(MatchFeed.Card(d.cardId)); break;
+                // Lá Chợ đen bốc thêm trả về IM LẶNG — không ẩn lá chính đang giải.
+                case CardDiscarded d: if (!d.silent) HideCardDisplay(); break;
+                // Xáo lúc mở ván không phải "hết bài".
+                case DeckShuffled s: if (!s.initial) HandleDeckReshuffled(); break;
 
-                TurnManager.Instance.OnRoundStarted -= UpdateRoundDisplay;
-                TurnManager.Instance.OnRoundStarted += UpdateRoundDisplay;
+                case AuctionStarted _: HandleAuctionStarted(); break;
+                case BidderTurn _: UpdateAuctionUI(); break;
+                case BidPlaced b: HandleBidPlaced(P(b.player), b.amount); break;
+                case Passed p: HandlePlayerPassed(P(p.player), p.timeout); break;
+                case AuctionWon w: HandleAuctionEnded(P(w.player), MatchFeed.Card(w.cardId), w.price); break;
+                case AuctionCancelled c: HandleAuctionCancelled(MatchFeed.Card(c.cardId)); break;
 
-                TurnManager.Instance.OnTurnStarted -= UpdateTurnDisplay;
-                TurnManager.Instance.OnTurnStarted += UpdateTurnDisplay;
-
-                TurnManager.Instance.OnPlayerSkippedJail -= HandlePlayerSkippedJail;
-                TurnManager.Instance.OnPlayerSkippedJail += HandlePlayerSkippedJail;
-                // Màn thắng (podium) do VictoryPodiumView tự nghe OnGameWon.
-            }
-
-            if (DeckManager.Instance != null)
-            {
-                DeckManager.Instance.OnCardDrawn -= DisplayDrawnCard;
-                DeckManager.Instance.OnCardDrawn += DisplayDrawnCard;
-
-                DeckManager.Instance.OnCardDiscarded -= HandleCardDiscarded;
-                DeckManager.Instance.OnCardDiscarded += HandleCardDiscarded;
-
-                DeckManager.Instance.OnDeckReshuffled -= HandleDeckReshuffled;
-                DeckManager.Instance.OnDeckReshuffled += HandleDeckReshuffled;
-            }
-
-            if (AuctionManager.Instance != null)
-            {
-                AuctionManager.Instance.OnAuctionStarted -= HandleAuctionStarted;
-                AuctionManager.Instance.OnAuctionStarted += HandleAuctionStarted;
-
-                AuctionManager.Instance.OnNextBidderTurn -= HandleNextBidder;
-                AuctionManager.Instance.OnNextBidderTurn += HandleNextBidder;
-
-                AuctionManager.Instance.OnBidPlaced -= HandleBidPlaced;
-                AuctionManager.Instance.OnBidPlaced += HandleBidPlaced;
-
-                AuctionManager.Instance.OnPlayerPassed -= HandlePlayerPassed;
-                AuctionManager.Instance.OnPlayerPassed += HandlePlayerPassed;
-
-                AuctionManager.Instance.OnAuctionEnded -= HandleAuctionEnded;
-                AuctionManager.Instance.OnAuctionEnded += HandleAuctionEnded;
-
-                AuctionManager.Instance.OnAuctionCancelled -= HandleAuctionCancelled;
-                AuctionManager.Instance.OnAuctionCancelled += HandleAuctionCancelled;
-            }
-
-            if (MinigameManager.Instance != null)
-            {
-                MinigameManager.Instance.OnMinigameStarted -= HandleMinigameStarted;
-                MinigameManager.Instance.OnMinigameStarted += HandleMinigameStarted;
-
-                MinigameManager.Instance.OnMinigameAnnouncement -= ShowAnnouncement;
-                MinigameManager.Instance.OnMinigameAnnouncement += ShowAnnouncement;
-
-                MinigameManager.Instance.OnMinigameFinished -= HandleMinigameFinished;
-                MinigameManager.Instance.OnMinigameFinished += HandleMinigameFinished;
-            }
-
-            if (DiceManager.Instance != null)
-            {
-                DiceManager.Instance.OnSingleDiceResult -= HandleRelicDice;
-                DiceManager.Instance.OnSingleDiceResult += HandleRelicDice;
-            }
-
-            if (CardResolver.Instance != null)
-            {
-                CardResolver.Instance.OnEffectMessage -= ShowAnnouncement;
-                CardResolver.Instance.OnEffectMessage += ShowAnnouncement;
+                case MinigameStarted m: HandleMinigameStarted(MatchFeed.Card(m.cardId)); break;
+                case MinigameFinished _: HandleMinigameFinished(); break;
+                case RelicRollResult r: HandleRelicDice(P(r.player), r.value, r.isNew); break;
+                case Notice n: ShowAnnouncement(MatchText.Notice(n)); break;
             }
         }
 
-        private void HandleCardDiscarded(CardData c) => HideCardDisplay();
-        private void HandleMinigameStarted(MinigameType type, string name) => ShowAnnouncement($"[MINIGAME] {name.ToUpper()}!");
+        private void HandleMinigameStarted(CardData card) => ShowAnnouncement($"[MINIGAME] {(card != null ? card.cardName : "").ToUpper()}!");
         private void HandleMinigameFinished() => ShowAnnouncement("[MINIGAME] Kết thúc minigame.");
         private void HandlePlayerSkippedJail(PlayerController p) => ShowAnnouncement($"[Ở TÙ] {p.playerName} đang ở tù → mất lượt vòng này.");
         private void HandleDeckReshuffled() => ShowAnnouncement("[BỘ BÀI] Hết bài — xáo lại chồng bỏ thành chồng rút.");
@@ -239,13 +202,12 @@ namespace Coinpybara.UI
                 : "[ĐẤU GIÁ] Không ai đặt giá → thẻ bị bỏ.");
         }
 
-        private void HandlePlayerPassed(PlayerController p)
+        private void HandlePlayerPassed(PlayerController p, bool timedOut)
         {
             if (p == null) return;
 
             // Tự bấm bỏ cuộc và bị hết giờ là hai chuyện khác nhau — gộp chung thì người chơi
             // không biết mình vừa bị tính là bỏ lượt vì ngồi im.
-            bool timedOut = AuctionManager.Instance != null && AuctionManager.Instance.LastPassWasTimeout;
             ShowAnnouncement(timedOut
                 ? $"[ĐẤU GIÁ] {p.playerName} hết giờ suy nghĩ → tự động bỏ cuộc."
                 : $"[ĐẤU GIÁ] {p.playerName} bỏ cuộc.");
@@ -351,8 +313,8 @@ namespace Coinpybara.UI
 
             // Ai bi phat thi phai noi ra ngay dau vong, khong thi den luot ho nguoi choi moi
             // ngo ra vi sao ho bi bo qua / khong duoc phat tien.
-            if (TurnManager.Instance == null || TurnManager.Instance.Players == null) return;
-            foreach (var p in TurnManager.Instance.Players)
+            if (GameManager.Instance == null) return;
+            foreach (var p in GameManager.Instance.Players)
             {
                 if (p == null) continue;
                 if (p.IsInJail) ShowAnnouncement($"[Ở TÙ] {p.playerName} vào tù vòng này → không lương, không đấu giá.");
@@ -406,14 +368,9 @@ namespace Coinpybara.UI
             if (cardPanel != null) cardPanel.SetActive(false);
         }
 
-        private void HandleAuctionStarted(CardData card, int startBid, PlayerController firstBidder)
+        private void HandleAuctionStarted()
         {
             if (auctionPanel != null) auctionPanel.SetActive(true);
-            UpdateAuctionUI();
-        }
-
-        private void HandleNextBidder(PlayerController bidder)
-        {
             UpdateAuctionUI();
         }
 
@@ -425,13 +382,13 @@ namespace Coinpybara.UI
 
         private void UpdateAuctionUI()
         {
-            if (AuctionManager.Instance == null || !AuctionManager.Instance.IsAuctionActive) return;
+            if (GameManager.Instance == null || !GameManager.Instance.IsAuctionActive) return;
 
-            int minBid = AuctionManager.Instance.MinNextBid;
-            var currentBidder = AuctionManager.Instance.CurrentBidder;
-            var highest = AuctionManager.Instance.HighestBidder;
+            int minBid = GameManager.Instance.MinNextBid;
+            var currentBidder = GameManager.Instance.CurrentBidder;
+            var highest = GameManager.Instance.HighestBidder;
 
-            if (currentBidText != null) currentBidText.text = $"Giá hiện tại: <color=#FFD45E>{AuctionManager.Instance.CurrentBid} xu</color>";
+            if (currentBidText != null) currentBidText.text = $"Giá hiện tại: <color=#FFD45E>{GameManager.Instance.CurrentBid} xu</color>";
             if (highestBidderText != null) highestBidderText.text = highest != null ? $"Trả cao nhất: {highest.playerName}" : "Chưa ai đặt giá";
 
             bool isHumanTurn = (currentBidder != null && !currentBidder.isAI);
@@ -499,7 +456,7 @@ namespace Coinpybara.UI
 
                 // Figma YourBid: đoạn xám luôn từ 0 tới GIÁ HIỆN TẠI. Chưa ai đặt thì núm đứng ngay
                 // cuối đoạn xám (được đặt đúng giá sàn); có người đặt rồi thì núm cách đó 1 xu.
-                bidLockedTo = Mathf.Clamp01(AuctionManager.Instance.CurrentBid / (float)coins);
+                bidLockedTo = Mathf.Clamp01(GameManager.Instance.CurrentBid / (float)coins);
                 if (bidSliderLockedZone != null)
                 {
                     bidSliderLockedZone.anchorMin = new Vector2(0f, 0f);
@@ -565,7 +522,7 @@ namespace Coinpybara.UI
         {
             // Slider của Unity chỉ có một cận dưới là minValue — mà minValue = 0 để thanh vẽ được
             // cả túi tiền. Nên tự chặn ở đây: kéo xuống dưới mức tối thiểu là núm dội lại.
-            var auction = AuctionManager.Instance;
+            var auction = GameManager.Instance;
             if (bidSlider != null && auction != null && auction.IsAuctionActive && value < auction.MinNextBid)
                 bidSlider.SetValueWithoutNotify(auction.MinNextBid);
 
@@ -589,7 +546,7 @@ namespace Coinpybara.UI
         /// <summary>Mức giá đang chọn trên thanh kéo, luôn nằm trong [mức tối thiểu, số xu đang có].</summary>
         private int SelectedBid()
         {
-            var auction = AuctionManager.Instance;
+            var auction = GameManager.Instance;
             int min = auction.MinNextBid;
             if (bidSlider == null) return min;
 
@@ -599,7 +556,7 @@ namespace Coinpybara.UI
 
         private void RefreshBidLabels()
         {
-            var auction = AuctionManager.Instance;
+            var auction = GameManager.Instance;
             if (auction == null || !auction.IsAuctionActive) return;
 
             var bidder = auction.CurrentBidder;
@@ -733,23 +690,23 @@ namespace Coinpybara.UI
 
         private void OnUserClickBid()
         {
-            var bidder = AuctionManager.Instance.CurrentBidder;
+            var bidder = GameManager.Instance.CurrentBidder;
             if (bidder != null && !bidder.isAI)
             {
                 int amount = SelectedBid();
                 // Màn hướng dẫn: đặt sai mức giá thì bị chặn lại và nhắc làm lại bước đó.
                 if (!Tutorial.TutorialManager.AllowHumanBid(amount)) return;
-                AuctionManager.Instance.PlaceBid(bidder, amount);
+                GameManager.Instance.SubmitHumanBid(amount);
             }
         }
 
         private void OnUserClickPass()
         {
-            var bidder = AuctionManager.Instance.CurrentBidder;
+            var bidder = GameManager.Instance.CurrentBidder;
             if (bidder != null && !bidder.isAI)
             {
                 if (!Tutorial.TutorialManager.AllowHumanPass()) return;
-                AuctionManager.Instance.Pass(bidder);
+                GameManager.Instance.SubmitHumanPass();
             }
         }
 

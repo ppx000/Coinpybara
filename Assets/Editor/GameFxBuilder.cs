@@ -40,10 +40,10 @@ namespace Coinpybara.EditorTools
         [MenuItem("Coinpybara/Dựng hiệu ứng ván đấu", false, 12)]
         private static void Build()
         {
-            if (Object.FindObjectOfType<TurnManager>() == null)
+            if (Object.FindObjectOfType<GameManager>() == null)
             {
                 EditorUtility.DisplayDialog("Dựng hiệu ứng ván đấu",
-                    "Scene đang mở không có TurnManager — mở scene Gameplay rồi chạy lại.", "OK");
+                    "Scene đang mở không có GameManager — mở scene Gameplay rồi chạy lại.", "OK");
                 return;
             }
             var cam = Camera.main;

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Coinpybara — Chọn cách chơi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E3A5F;text-decoration:none}a:hover{color:#24477A}
+.menu{background-image:url(/_blob/6f142fc23a13cb43df59756246faef79);background-size:2145px 965px}
+.ol{color:#FFFFFF;-webkit-text-stroke:7px #1E3A5F;paint-order:stroke fill}
+.ols{color:#FFFFFF;-webkit-text-stroke:5px #1E3A5F;paint-order:stroke fill}
+button{font-family:inherit;cursor:pointer;padding:0}
+.card{transition:transform .12s}.card:hover{transform:translateY(-6px)}
+@keyframes toastLife{0%{opacity:0;transform:translateX(-50%) scale(.9)}8%{opacity:1;transform:translateX(-50%) scale(1)}75%{opacity:1}100%{opacity:0}}
+.toast{animation:toastLife 3s ease-out forwards}
+</style>
+</helmet>
+<div class="menu" style="width: 2145px; height: 965px; position: relative; overflow: hidden; font-family: 'Baloo 2', system-ui, sans-serif; color: #1E3A5F">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(10,20,46,0.55)"></div>
+
+  <section role="dialog" aria-label="Chọn cách chơi" style="position: absolute; left: 322px; top: 92px; width: 1500px; height: 780px; box-sizing: border-box; border-radius: 44px; background: linear-gradient(180deg, #FFFFFF 0%, #FFF9EF 50%, #F5EFE8 100%); border: 4px solid rgba(169,188,208,0.8); box-shadow: 0 10px 0 rgba(10,20,46,0.35)">
+
+    <h2 class="ol" style="position: absolute; left: 0; right: 0; top: 28px; margin: 0; text-align: center; font-size: 56px; font-weight: 800; line-height: 1; letter-spacing: 1px">CHẾ ĐỘ</h2>
+
+    <button aria-label="Đóng" style="position: absolute; left: 1400px; top: 22px; width: 76px; height: 76px; border-radius: 38px; border: 4px solid #C2405E; background: linear-gradient(180deg, #FFC2CE, #FF8FA3 50%, #F06A84); box-shadow: 0 6px 0 #C2405E; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+    </button>
+
+    <div style="position: absolute; left: 56px; top: 130px; width: 1380px; display: flex; gap: 30px">
+
+      <!-- Ghép nhanh -->
+      <div class="card" style="width: 440px; height: 540px; box-sizing: border-box; border-radius: 36px; border: 4px solid #C96A0C; background: linear-gradient(180deg, #FFD27A 0%, #FF9F2E 55%, #F28A12 100%); box-shadow: 0 10px 0 #C96A0C; position: relative; display: flex; flex-direction: column; align-items: center; padding: 30px 30px 0">
+        
+        <span style="position: absolute; right: 22px; top: 22px; padding: 4px 14px; border-radius: 16px; background: #FFFFFF; color: #C96A0C; font-size: 20px; font-weight: 800">ĐỀ XUẤT</span>
+        <div style="margin-top: 22px; height: 150px; display: flex; align-items: center; justify-content: center"><img src="/_blob/3eb17843745410c7c6d28d219823ceb9" alt="" style="width: 150px; height: 150px; object-fit: contain; filter: drop-shadow(0 6px 6px rgba(90,42,0,0.3))"></div>
+        <div class="ol" style="margin-top: 16px; font-size: 52px; font-weight: 800; line-height: 1.1">Ghép nhanh</div>
+        <p style="margin: 8px 0 0; text-align: center; font-size: 25px; font-weight: 700; line-height: 1.3; color: #5A2A00">Tự tìm {{others}} người chơi khác<br>rồi vào ván ngay.</p>
+        <div role="radiogroup" aria-label="Số người trong bàn" style="margin-top: 14px; width: 100%; display: flex; gap: 10px">
+          <sc-for list="{{sizes}}" as="z" hint-placeholder-count="3">
+            <button role="radio" aria-checked="{{z.on}}" onClick="{{z.pick}}" style="{{z.style}}">{{z.label}}</button>
+          </sc-for>
+        </div>
+        <a href="{{quickHref}}" onClick="{{tapLocked}}" style="position: absolute; bottom: 26px; left: 30px; right: 30px; height: 70px; border-radius: 24px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 800; color: #C96A0C; box-shadow: 0 5px 0 rgba(150,70,0,0.35)">TÌM VÁN</a>
+      </div>
+
+      <!-- Chơi với bạn -->
+      <a class="card" href="{{roomHref}}" onClick="{{tapLocked}}" style="width: 440px; height: 540px; box-sizing: border-box; border-radius: 36px; border: 4px solid #2A7FC0; background: linear-gradient(180deg, #A9DEFF 0%, #6EC6FF 55%, #3FA9F0 100%); box-shadow: 0 10px 0 #2A7FC0; position: relative; display: flex; flex-direction: column; align-items: center; padding: 30px 30px 0">
+        
+        <div style="margin-top: 22px; height: 150px; display: flex; align-items: center; justify-content: center"><div style="position: relative; width: 210px; height: 170px"><img src="/_blob/938036874052f851fb16713739ff0640" alt="" style="position: absolute; left: 0; top: 14px; width: 130px; height: 130px; object-fit: contain"><img src="/_blob/ae628b2c8222145be88cb4e7af82e90d" alt="" style="position: absolute; right: 0; top: 0; width: 140px; height: 140px; object-fit: contain"></div></div>
+        <div class="ol" style="margin-top: 22px; font-size: 52px; font-weight: 800; line-height: 1.1">Lập đội</div>
+        <p style="margin: 14px 0 0; text-align: center; font-size: 25px; font-weight: 700; line-height: 1.3; color: #0F3558">Mở ngay một phòng riêng, rủ bạn bè hoặc ghép thêm người.</p>
+        <div style="position: absolute; bottom: 26px; left: 30px; right: 30px; height: 70px; border-radius: 24px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 800; color: #2A7FC0; box-shadow: 0 5px 0 rgba(20,70,120,0.35)">MỞ PHÒNG</div>
+      </a>
+
+      <!-- Chơi với máy -->
+      <div class="card" style="width: 440px; height: 540px; box-sizing: border-box; border-radius: 36px; border: 4px solid #2F9C6C; background: linear-gradient(180deg, #C4F5DF 0%, #7EE0B5 55%, #4FC896 100%); box-shadow: 0 10px 0 #2F9C6C; position: relative; display: flex; flex-direction: column; align-items: center; padding: 30px 30px 0">
+        
+        <div style="margin-top: 22px; height: 150px; display: flex; align-items: center; justify-content: center"><img src="/_blob/070854fce5567696a3ac04d46d0ea583" alt="" style="width: 150px; height: 150px; object-fit: contain; filter: drop-shadow(0 6px 6px rgba(14,74,49,0.3))"></div>
+        <div class="ol" style="margin-top: 16px; font-size: 52px; font-weight: 800; line-height: 1.1">Chơi với máy</div>
+        <p style="margin: 8px 0 0; text-align: center; font-size: 25px; font-weight: 700; line-height: 1.3; color: #0E4A31">Đấu {{bots}} bot ngay,<br>không cần mạng.</p>
+        <div role="radiogroup" aria-label="Số người trong bàn" style="margin-top: 14px; width: 100%; display: flex; gap: 10px">
+          <sc-for list="{{botSizes}}" as="z" hint-placeholder-count="3">
+            <button role="radio" aria-checked="{{z.on}}" onClick="{{z.pick}}" style="{{z.style}}">{{z.label}}</button>
+          </sc-for>
+        </div>
+        <a href="#" style="position: absolute; bottom: 26px; left: 30px; right: 30px; height: 70px; border-radius: 24px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 800; color: #2F9C6C; box-shadow: 0 5px 0 rgba(20,90,60,0.35)">CHƠI NGAY</a>
+      </div>
+    </div>
+
+    <!-- Trạng thái máy chủ -->
+    <div style="position: absolute; left: 0; right: 0; bottom: 28px; display: flex; justify-content: center">
+      
+    </div>
+  </section>
+
+  <!-- Thông báo nhỏ, tự mờ dần sau ~2,5 giây -->
+  <sc-if value="{{hasToast}}" hint-placeholder-val="{{false}}">
+    <div role="status" class="{{toastClass}}" style="position: absolute; left: 50%; top: 400px; transform: translateX(-50%); min-width: 640px; box-sizing: border-box; padding: 22px 40px; border-radius: 30px; background: linear-gradient(180deg, #24477A, #1E3A5F); border: 4px solid #6EC6FF; box-shadow: 0 8px 0 rgba(10,20,46,0.35); text-align: center; color: #FFFFFF">
+      <div style="font-size: 30px; font-weight: 800; line-height: 1.3">{{toastText}}</div>
+      <sc-if value="{{toastHasSub}}" hint-placeholder-val="{{true}}">
+        <div style="margin-top: 6px; font-size: 26px; font-weight: 700; color: #FFD54A">{{toastSub}}</div>
+      </sc-if>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"ban":{"editor":"enum","options":["Không khoá","Lần 1 · 5 phút","Lần 2 · 10 phút","Lần 3 · 20 phút","Lần 4+ · 30 phút"],"default":"Không khoá"},"roomNotice":{"editor":null},"sticky":{"editor":null},"$preview":{"width":2145,"height":965}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { size: 4, botSize: 4, el: 0, toast: null }; }
+  componentDidMount() {
+    this.bt = setInterval(() => this.setState({ el: this.state.el + 1 }), 1000);
+    if (this.props.sticky === 'ban') this.setState({ toast: { text: 'Bạn tạm thời bị khóa đấu giá do từ chối ghép trận', banTimer: true, sticky: true } });
+    else if (this.props.roomNotice) this.showToast({ text: this.props.roomNotice, sticky: this.props.sticky === 'room' });
+  }
+  componentWillUnmount() { clearInterval(this.bt); clearTimeout(this.tt); }
+  showToast(t) {
+    clearTimeout(this.tt);
+    if (t.sticky) { this.setState({ toast: t }); return; }
+    this.setState({ toast: null }, () => this.setState({ toast: Object.assign({ key: Date.now() }, t) }));
+    this.tt = setTimeout(() => this.setState({ toast: null }), 3000);
+  }
+  renderVals() {
+    const { size, botSize } = this.state;
+    const picker = (cur, key, ink, shade) => [2, 3, 4].map((n) => ({
+      label: n + ' người', on: n === cur,
+      pick: () => this.setState({ [key]: n }),
+      style: 'flex: 1; height: 58px; border-radius: 20px; font-size: 26px; font-weight: 800; ' + (n === cur
+        ? 'border: 4px solid #FFFFFF; background: #1E3A5F; color: #FFD54A; box-shadow: 0 4px 0 ' + shade
+        : 'border: 3px solid rgba(255,255,255,0.7); background: rgba(255,255,255,0.25); color: ' + ink),
+    }));
+    const ban = this.props.ban ?? 'Không khoá';
+    const banMinutes = { 'Lần 1 · 5 phút': 5, 'Lần 2 · 10 phút': 10, 'Lần 3 · 20 phút': 20, 'Lần 4+ · 30 phút': 30 }[ban] || 0;
+    const leftS = Math.max(0, banMinutes * 60 - this.state.el);
+    const banned = leftS > 0;
+    return {
+      banned, banMinutes, banLeft: Math.floor(leftS / 60) + ':' + String(leftS % 60).padStart(2, '0'),
+      quickHref: banned ? '#' : 'GhepNhanh.dc.html', roomHref: banned ? '#' : 'PhongCho.dc.html',
+      tapLocked: (e) => { if (banned) { e.preventDefault(); this.showToast({ text: 'Bạn tạm thời bị khóa đấu giá do từ chối ghép trận', banTimer: true }); } },
+      hasToast: !!this.state.toast,
+      toastText: this.state.toast ? this.state.toast.text : '',
+      toastHasSub: !!(this.state.toast && this.state.toast.banTimer),
+      toastClass: this.state.toast && this.state.toast.sticky ? '' : 'toast',
+      toastSub: 'Mở lại sau: ' + Math.floor(leftS / 60) + ':' + String(leftS % 60).padStart(2, '0'),
+      sizes: picker(size, 'size', '#5A2A00', 'rgba(150,70,0,0.4)'), others: size - 1,
+      botSizes: picker(botSize, 'botSize', '#0E4A31', 'rgba(20,90,60,0.4)'), bots: botSize - 1,
+    };
+  }
+}
+</script>
+</body>
+</html>

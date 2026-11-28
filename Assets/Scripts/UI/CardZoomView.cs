@@ -3,7 +3,8 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using TMPro;
-using Coinpybara.Auction;
+using Coinpybara.Core;
+using Coinpybara.Rules;
 using Coinpybara.Cards;
 using Coinpybara.Enums;
 using Coinpybara.Player;
@@ -137,21 +138,19 @@ namespace Coinpybara.UI
 
         private void SubscribeEvents()
         {
-            if (DeckManager.Instance != null)
-            {
-                DeckManager.Instance.OnCardDrawn -= HandleCardDrawn;
-                DeckManager.Instance.OnCardDrawn += HandleCardDrawn;
+            MatchFeed.OnEvent -= HandleEvent;
+            MatchFeed.OnEvent += HandleEvent;
+        }
 
-                DeckManager.Instance.OnCardDiscarded -= HandleCardDiscarded;
-                DeckManager.Instance.OnCardDiscarded += HandleCardDiscarded;
-            }
-
-            if (AuctionManager.Instance != null)
+        private void HandleEvent(MatchEvent e)
+        {
+            switch (e)
             {
-                // The Huyen Bi giu up mat suot phien dau gia, chi lat ngua khi co nguoi thang.
-                // Do moi la luc no dang duoc phong to.
-                AuctionManager.Instance.OnAuctionEnded -= HandleAuctionEnded;
-                AuctionManager.Instance.OnAuctionEnded += HandleAuctionEnded;
+                case CardDrawn d: HandleCardDrawn(MatchFeed.Card(d.cardId)); break;
+                // Lá Chợ đen trả về IM LẶNG — không tắt phần phóng to của chính lá đang giải.
+                case CardDiscarded d: if (!d.silent) HandleCardDiscarded(MatchFeed.Card(d.cardId)); break;
+                // Thẻ Huyền Bí giữ úp mặt suốt phiên đấu giá, chỉ lật ngửa khi có người thắng — đó mới là lúc phóng to.
+                case AuctionWon w: HandleAuctionEnded(MatchFeed.Player(w.player), MatchFeed.Card(w.cardId), w.price); break;
             }
         }
 
@@ -163,19 +162,7 @@ namespace Coinpybara.UI
             autoPeekRoutine = StartCoroutine(AutoPeekRoutine());
         }
 
-        private void UnsubscribeEvents()
-        {
-            if (DeckManager.Instance != null)
-            {
-                DeckManager.Instance.OnCardDrawn -= HandleCardDrawn;
-                DeckManager.Instance.OnCardDiscarded -= HandleCardDiscarded;
-            }
-
-            if (AuctionManager.Instance != null)
-            {
-                AuctionManager.Instance.OnAuctionEnded -= HandleAuctionEnded;
-            }
-        }
+        private void UnsubscribeEvents() => MatchFeed.OnEvent -= HandleEvent;
 
         private void HandleCardDrawn(CardData card)
         {

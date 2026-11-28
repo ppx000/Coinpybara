@@ -8,7 +8,7 @@ namespace Coinpybara.UI
     /// <summary>
     /// Đồng hồ của lượt người chơi (cả người thật lẫn bot), hiện bằng viền sáng giảm dần quanh bảng góc (Figma: PlayerPanel
     /// Timed / TimedUrgent) thay cho các số đếm ngược riêng. Ba chỗ đếm giờ cùng báo về đây:
-    /// đặt giá (AuctionManager qua BidTimerView), bảng mời tung (DiceRollPrompt), Chợ đen (CardOfferPrompt).
+    /// đặt giá (GameManager qua BidTimerView), bảng mời tung (DiceRollPrompt), Chợ đen (CardOfferPrompt).
     /// Bảng góc nào gắn đúng người đó thì tự vẽ (PlayerSlotUI nghe <see cref="OnChanged"/>).
     /// Mỗi lúc chỉ có một đồng hồ chạy. Bot dùng cùng tổng thời gian với người thật; bot quyết xong
     /// (sau vài giây suy nghĩ) thì viền tắt ngay.

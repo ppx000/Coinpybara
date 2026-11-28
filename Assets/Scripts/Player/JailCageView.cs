@@ -55,22 +55,24 @@ namespace Coinpybara.Player
 
         private void Start()
         {
-            if (TurnManager.Instance == null) return;
-            TurnManager.Instance.OnPlayersSetup -= Track;
-            TurnManager.Instance.OnPlayersSetup += Track;
-            TurnManager.Instance.OnPlayerSkippedJail -= HandleSkipped;
-            TurnManager.Instance.OnPlayerSkippedJail += HandleSkipped;
-            if (TurnManager.Instance.Players != null) Track(TurnManager.Instance.Players);
+            MatchFeed.OnEvent -= HandleEvent;
+            MatchFeed.OnEvent += HandleEvent;
+            if (GameManager.Instance != null && GameManager.Instance.Players.Count > 0) Track(GameManager.Instance.Players);
         }
 
         private void OnDestroy()
         {
-            if (TurnManager.Instance != null)
-            {
-                TurnManager.Instance.OnPlayersSetup -= Track;
-                TurnManager.Instance.OnPlayerSkippedJail -= HandleSkipped;
-            }
+            MatchFeed.OnEvent -= HandleEvent;
             Untrack();
+        }
+
+        private void HandleEvent(Coinpybara.Rules.MatchEvent e)
+        {
+            switch (e)
+            {
+                case PlayersReady r: Track(r.players); break;
+                case Coinpybara.Rules.TurnSkippedJail s: HandleSkipped(MatchFeed.Player(s.player)); break;
+            }
         }
 
         private void Track(List<PlayerController> players)

@@ -1053,20 +1053,12 @@ namespace Coinpybara.EditorTools
         [MenuItem("Coinpybara/Công cụ lẻ/Áp dụng nhịp độ ván đấu", false, 102)]
         internal static void ApplyPacing()
         {
-            var auction = Object.FindObjectOfType<Coinpybara.Auction.AuctionManager>();
-            if (auction != null)
-            {
-                var so = new SerializedObject(auction);
-                so.FindProperty("bidTimeoutSeconds").floatValue = 18f;
-                so.ApplyModifiedPropertiesWithoutUndo();
-                EditorUtility.SetDirty(auction);
-            }
-            else Debug.LogWarning("[CanvasBuilder] Không thấy AuctionManager trong scene — chưa đặt được đồng hồ 18s.");
-
+            // Đồng hồ đặt giá 18 s nằm trên GameManager từ khi bỏ AuctionManager (28/11/2026).
             var gm = Object.FindObjectOfType<Coinpybara.Core.GameManager>();
             if (gm != null)
             {
                 var so = new SerializedObject(gm);
+                so.FindProperty("bidTimeoutSeconds").floatValue = 18f;
                 so.FindProperty("drawDelay").floatValue = 0.8f;
                 so.FindProperty("revealDelay").floatValue = 2.2f;
                 so.FindProperty("botThinkMin").floatValue = 3f;
@@ -1074,7 +1066,7 @@ namespace Coinpybara.EditorTools
                 so.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(gm);
             }
-            else Debug.LogWarning("[CanvasBuilder] Không thấy GameManager trong scene — chưa đặt được thời gian bot suy nghĩ.");
+            else Debug.LogWarning("[CanvasBuilder] Không thấy GameManager trong scene — chưa đặt được đồng hồ 18s và thời gian bot suy nghĩ.");
 
             // CardZoomView nằm trên chính Canvas — cũng là field serialize nên phải ghi đè.
             var zoom = Object.FindObjectOfType<CardZoomView>();

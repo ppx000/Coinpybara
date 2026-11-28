@@ -1,8 +1,5 @@
 using UnityEngine;
-using Coinpybara.Auction;
 using Coinpybara.Core;
-using Coinpybara.Dice;
-using Coinpybara.Player;
 
 namespace Coinpybara.Settings
 {
@@ -65,23 +62,24 @@ namespace Coinpybara.Settings
         //  TRONG VÁN — ghế 0 (người chơi)
         // ============================================================
 
-        private static bool IsHuman(PlayerController p) => p != null && p.playerId == HumanSeat;
-
         /// <summary>
         /// Gắn rung vào ba thời điểm của ghế 0 (mục 5.1): tung xúc xắc (tìm bảo vật và xúc xắc thẻ/minigame),
-        /// thắng đấu giá, bắt đầu lượt. GameManager.Start gọi một lần mỗi ván; manager chết cùng scene nên không gỡ.
+        /// thắng đấu giá, bắt đầu lượt. GameManager.Start gọi một lần mỗi ván; MatchFeed tự xoá người nghe khi rời scene ván đấu.
         /// </summary>
         public static void AttachToMatch()
         {
-            if (DiceManager.Instance != null)
+            Coinpybara.Core.MatchFeed.OnEvent -= HandleMatch;
+            Coinpybara.Core.MatchFeed.OnEvent += HandleMatch;
+        }
+
+        private static void HandleMatch(Coinpybara.Rules.MatchEvent e)
+        {
+            switch (e)
             {
-                DiceManager.Instance.OnDiceRollStarted += (player, value) => { if (IsHuman(player)) Light(); };
-                DiceManager.Instance.OnUtilityDiceRolled += (player, value, context) => { if (IsHuman(player)) Light(); };
+                case Coinpybara.Rules.DiceRolled d: if (d.player == HumanSeat) Light(); break;
+                case Coinpybara.Rules.AuctionWon w: if (w.player == HumanSeat) Light(); break;
+                case Coinpybara.Rules.TurnStarted t: if (t.player == HumanSeat) Light(); break;
             }
-            if (AuctionManager.Instance != null)
-                AuctionManager.Instance.OnAuctionEnded += (winner, card, price) => { if (IsHuman(winner)) Light(); };
-            if (TurnManager.Instance != null)
-                TurnManager.Instance.OnTurnStarted += player => { if (IsHuman(player)) Light(); };
         }
     }
 }

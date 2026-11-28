@@ -1,5 +1,6 @@
 using UnityEngine;
-using Coinpybara.Enums;
+using Coinpybara.Core;
+using Coinpybara.Rules;
 
 namespace Coinpybara.Cards
 {
@@ -25,9 +26,6 @@ namespace Coinpybara.Cards
 
         [Tooltip("BAT = luon hien mat lung thuong, khong lo la ke tiep co phai Huyen Bi khong")]
         [SerializeField] private bool alwaysShowNormalBack = false;
-
-        [Tooltip("Het bai thi an tam mat tren di")]
-        [SerializeField] private bool hideWhenEmpty = true;
 
         private Material runtimeMat;
 
@@ -56,40 +54,41 @@ namespace Coinpybara.Cards
 
         private void Subscribe()
         {
-            if (DeckManager.Instance == null) return;
-
-            DeckManager.Instance.OnCardDrawn -= HandleCardChanged;
-            DeckManager.Instance.OnCardDrawn += HandleCardChanged;
-
-            DeckManager.Instance.OnCardDiscarded -= HandleCardChanged;
-            DeckManager.Instance.OnCardDiscarded += HandleCardChanged;
-
-            DeckManager.Instance.OnDeckReshuffled -= Refresh;
-            DeckManager.Instance.OnDeckReshuffled += Refresh;
+            MatchFeed.OnEvent -= HandleEvent;
+            MatchFeed.OnEvent += HandleEvent;
         }
 
-        private void Unsubscribe()
+        private void Unsubscribe() => MatchFeed.OnEvent -= HandleEvent;
+
+        // Mỗi sự kiện mang sẵn mặt lưng lá trên cùng SAU khi lá đã rời / vào chồng. Lá Chợ đen bốc thêm (rút im lặng)
+        // và trả về im lặng thì không vẽ lại — y như trước.
+        private void HandleEvent(MatchEvent e)
         {
-            if (DeckManager.Instance == null) return;
-
-            DeckManager.Instance.OnCardDrawn -= HandleCardChanged;
-            DeckManager.Instance.OnCardDiscarded -= HandleCardChanged;
-            DeckManager.Instance.OnDeckReshuffled -= Refresh;
+            switch (e)
+            {
+                case CardDrawn _:
+                case DeckShuffled _:
+                case DeckScripted _:
+                    Refresh();
+                    break;
+                case CardDiscarded d:
+                    if (!d.silent) Refresh();
+                    break;
+            }
         }
-
-        // OnCardDrawn bắn SAU khi lá đã rời chồng, nên PeekNext lúc này đã là lá kế tiếp thật.
-        private void HandleCardChanged(CardData _) => Refresh();
 
         public void Refresh()
         {
             if (topFace == null) return;
 
-            var next = (DeckManager.Instance != null) ? DeckManager.Instance.PeekNext() : null;
+            var next = (GameManager.Instance != null) ? GameManager.Instance.DeckTopBack : DeckTop.Empty;
 
-            if (hideWhenEmpty) topFace.enabled = (next != null);
-            if (next == null) return;
+            // Hết bài thì giữ nguyên mặt lưng đang hiện (user chốt 25/11/2026). Trước đây tấm mặt trên bị ẩn,
+            // chỉ còn thân chồng bài xám trơn — Hướng dẫn màn 1 (bộ bài 1 lá) rút xong là thấy ngay.
+            // Ván thường: lượt sau chồng bỏ được xáo lại nên vẫn còn bài thật.
+            if (next == DeckTop.Empty) return;
 
-            bool mystery = !alwaysShowNormalBack && next.cardType == CardType.Mystery;
+            bool mystery = !alwaysShowNormalBack && next == DeckTop.Mystery;
             var tex = mystery ? backMystery : backNormal;
             if (tex == null) return;
 

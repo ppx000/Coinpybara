@@ -17,7 +17,7 @@ namespace Coinpybara.UI
     /// Điểm xuất phát thật (theo bảng góc trên màn hình này) lệch chút so với lúc bake — phần lệch được kéo dần
     /// về 0 trong startBlendSeconds đầu, lúc khối còn ở trên cao.
     ///
-    /// Nằm phẳng là báo ThrowSync ngay: DiceManager / CoinFlipManager lộ kết quả đúng lúc đó, không đợi mốc cố định.
+    /// Nằm phẳng là báo ThrowSync ngay: GameManager lộ kết quả đúng lúc đó, không đợi mốc cố định.
     ///
     /// Ô nào đã nằm trong scene thì đổi mặc định trong code không có tác dụng — muốn đổi thì đổi tên ô.
     /// </summary>

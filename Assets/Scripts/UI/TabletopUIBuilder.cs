@@ -252,7 +252,7 @@ namespace Coinpybara.UI
 
         private System.Collections.IEnumerator BindPlayersRoutine()
         {
-            while (TurnManager.Instance == null || TurnManager.Instance.Players == null || TurnManager.Instance.Players.Count == 0)
+            while (GameManager.Instance == null || GameManager.Instance.Players == null || GameManager.Instance.Players.Count == 0)
             {
                 yield return null;
             }
@@ -260,7 +260,7 @@ namespace Coinpybara.UI
             var uiMgr = FindObjectOfType<TabletopUIManager>();
             if (uiMgr != null)
             {
-                uiMgr.BindPlayers(TurnManager.Instance.Players);
+                uiMgr.BindPlayers(GameManager.Instance.Players);
             }
         }
 

@@ -437,7 +437,7 @@ namespace Coinpybara.EditorTools
 
         private static void ValidateDecks(TutorialCatalog catalog)
         {
-            var ids = new HashSet<string>(CardDatabase.CreateStandard88Deck().Select(c => c.cardId));
+            var ids = new HashSet<string>(Coinpybara.Rules.CardCatalog.All.Select(c => c.id));
             foreach (var l in catalog.levels)
             {
                 foreach (var id in l.scriptedDeck)
@@ -454,7 +454,9 @@ namespace Coinpybara.EditorTools
         internal static string FindScenePath(string sceneName)
         {
             if (string.IsNullOrEmpty(sceneName)) return null;
-            return AssetDatabase.FindAssets("t:Scene " + sceneName)
+            // Chỉ tìm trong Assets/Scenes: Facebook SDK có scene mẫu trùng tên "MainMenu" (Assets/FacebookSDK/Examples),
+            // tìm cả project thì vớ nhầm scene đó (27/11/2026).
+            return AssetDatabase.FindAssets("t:Scene " + sceneName, new[] { "Assets/Scenes" })
                 .Select(AssetDatabase.GUIDToAssetPath)
                 .FirstOrDefault(p => Path.GetFileNameWithoutExtension(p) == sceneName);
         }
@@ -499,6 +501,20 @@ namespace Coinpybara.EditorTools
         //  PREFAB TutorialOverlay
         // ============================================================
 
+        // Bố cục dọc của bong bóng lời thoại (px thiết kế, tính từ mép trên / mép dưới bong bóng).
+        // Số cũ của bản cao cố định 270: lời thoại y 50…180, nút TIẾP y 192…256.
+        private const float BubbleBodyTop = 50f;        // mép trên lời thoại (dưới dòng tiêu đề)
+        private const float BubbleRowGap = 12f;         // lời thoại → hàng nút
+        private const float BubbleRowBand = 78f;        // hàng nút tính từ đáy: nút 64 + lề đáy 14
+        private const float BubbleTextBottomPad = 24f;  // không có hàng nút: lời thoại → đáy
+
+        /// <summary>Neo góc dưới-trái của bong bóng, cách mép trái x, cách đáy bottom.</summary>
+        private static void PinToBottom(RectTransform rt, float x, float bottom)
+        {
+            rt.anchorMin = rt.anchorMax = rt.pivot = Vector2.zero;
+            rt.anchoredPosition = new Vector2(x, bottom);
+        }
+
         private static TutorialOverlay BuildOverlayPrefab()
         {
             var root = MakeCanvasRoot("TutorialOverlay", 500);   // trên mọi UI của ván đấu
@@ -513,20 +529,20 @@ namespace Coinpybara.EditorTools
             var mask = CanvasBuilder.BuildHoleMask(coach, FigmaSkin.Hex("#0A1430", 0.74f), 26f, frameSkin);
             var blocker = Piece(coach, "HoleBlocker", new Color(0, 0, 0, 0), true);
 
-            // Bong bóng 780×270 (Figma Tutorial_Step): nền trắng → xanh nhạt, viền xanh, mascot ngồi góc trên phải.
+            // Bong bóng rộng 780 (Figma Tutorial_Step, bản gốc cao 270): nền trắng → xanh nhạt, viền xanh, mascot
+            // ngồi góc trên phải. Chiều cao do TutorialOverlay tính lúc chạy theo nội dung (user yêu cầu 25/11/2026):
+            // tiêu đề + lời thoại + hàng nút TIẾP / ô nhắc (nếu có). Nền 9 mảnh đủ 4 phía để giãn dọc không méo góc.
             var bubble = GameplaySkin.Box(coach, "Bubble", 0, 0, 780, 270);
             bubble.anchorMin = bubble.anchorMax = bubble.pivot = new Vector2(0.5f, 0.5f);
-            FigmaSkin.Place(bubble, FigmaSkin.Bake("TutorialBubble", 92f, 270f, FigmaSkin.Slice.Horizontal,
+            FigmaSkin.Place(bubble, FigmaSkin.Bake("TutorialBubble", 92f, 270f, FigmaSkin.Slice.Full,
                 FigmaSkin.RR(0, 0, 92, 270, 30, FigmaSkin.V("#FFFFFF", "#DFF1FF"), FigmaSkin.Solid("#4DB2F5"), 6,
                              FigmaSkin.Align.Inside, FigmaSkin.Drop("#0A142E", 0.5f, 0, 10, 30))), "Bg", raycast: true);
-            GameplaySkin.IconImage(bubble, "Mascot", 646, -92, 136, 136, GameplaySkin.Icon("Mascot.png", 512));
+            var mascot = GameplaySkin.IconImage(bubble, "Mascot", 646, -92, 136, 136, GameplaySkin.Icon("Mascot.png", 512));
             var header = GameplaySkin.FText(bubble, "HeaderText", 40, 10, 600, 38, 25f, true, FigmaSkin.Hex("#1E78D6"),
                                             TextAlignmentOptions.MidlineLeft, null);
-            var body = GameplaySkin.FText(bubble, "BodyText", 40, 50, 700, 130, 32f, false, FigmaSkin.Hex("#1E3A5F"),
-                                          TextAlignmentOptions.MidlineLeft, null);
-            body.enableAutoSizing = true;   // lời dài thì tự co, tối đa khoảng 4 dòng
-            body.fontSizeMin = 20;
-            body.fontSizeMax = 32;
+            // Cỡ chữ cố định (bỏ tự co 20–32): khung cao theo số dòng, mọi bước cùng một cỡ chữ.
+            var body = GameplaySkin.FText(bubble, "BodyText", 40, BubbleBodyTop, 700, 130, 32f, false, FigmaSkin.Hex("#1E3A5F"),
+                                          TextAlignmentOptions.TopLeft, null);
 
             // Ô nhắc khi làm sai: nền hồng, viền cam, icon cảnh báo, chữ đỏ (Figma "Lời nhắc khi làm sai").
             var hintBox = GameplaySkin.Framed(bubble, "Hint", 30, 196, 720, 56,
@@ -539,6 +555,11 @@ namespace Coinpybara.EditorTools
             hint.fontSizeMax = 27;
 
             var next = GameplaySkin.MakeButton(bubble, "NextButton", 558, 192, 200, 64, GameplaySkin.Kind.Orange, "TIẾP", 32f, out _);
+
+            // Hàng dưới (nút TIẾP, ô nhắc) neo đáy bong bóng, để khung đổi chiều cao thì vẫn nằm sát đáy.
+            // Cùng khoảng cách tới đáy như bản 270 gốc: nút 14, ô nhắc 18 (cao 56, thấp hơn nút 8 px).
+            PinToBottom(next.transform as RectTransform, 558f, BubbleRowBand - 64f);
+            PinToBottom(hintBox, 30f, BubbleRowBand - 64f + 4f);
 
             // ---------- Popup (giới thiệu mục tiêu màn, "Khám phá hoàn tất!") — Canvas 650, phủ cả nút cài đặt ----------
             var popup = Stretch(root, "Popup");
@@ -578,7 +599,8 @@ namespace Coinpybara.EditorTools
             var rReward = GameplaySkin.Framed(rBox, "RewardBox", 50, 220, 760, 130,
                 GameplaySkin.FlatBox("TutorialReward", 26, "#14203E", 0.65f, "#8FD3FF", 0.6f, 2f));
             var quytRow = GameplaySkin.Box(rReward, "QuytRow", 0, 0, 760, 92);
-            GameplaySkin.IconImage(quytRow, "Icon", 218, 8, 76, 76, GameplaySkin.Icon("Icon_Quyt.png", 256));
+            // Icon + chữ được TutorialOverlay.ShowResult dời vào giữa hàng theo bề rộng chữ thật; số ở đây là vị trí gốc.
+            var quytIcon = GameplaySkin.IconImage(quytRow, "Icon", 218, 8, 76, 76, GameplaySkin.Icon("Icon_Quyt.png", 256));
             var quytText = GameplaySkin.FText(quytRow, "QuytText", 298, 4, 400, 84, 50f, true, GameplaySkin.Gold, TextAlignmentOptions.MidlineLeft, navy);
             var unlock = GameplaySkin.FText(rReward, "UnlockText", 20, 78, 720, 46, 28f, false, Color.white, TextAlignmentOptions.Center, null);
             unlock.enableAutoSizing = true;
@@ -600,6 +622,11 @@ namespace Coinpybara.EditorTools
             so.FindProperty("mask").objectReferenceValue = mask;
             so.FindProperty("holeBlocker").objectReferenceValue = blocker;
             so.FindProperty("bubble").objectReferenceValue = bubble;
+            so.FindProperty("mascot").objectReferenceValue = mascot.rectTransform;
+            so.FindProperty("bodyTop").floatValue = BubbleBodyTop;
+            so.FindProperty("rowGap").floatValue = BubbleRowGap;
+            so.FindProperty("rowBand").floatValue = BubbleRowBand;
+            so.FindProperty("textBottomPad").floatValue = BubbleTextBottomPad;
             so.FindProperty("headerText").objectReferenceValue = header;
             so.FindProperty("bodyText").objectReferenceValue = body;
             so.FindProperty("hintRoot").objectReferenceValue = hintBox.gameObject;
@@ -620,6 +647,7 @@ namespace Coinpybara.EditorTools
             so.FindProperty("resultRewardBox").objectReferenceValue = rReward.gameObject;
             so.FindProperty("resultQuytRow").objectReferenceValue = quytRow.gameObject;
             so.FindProperty("resultQuytText").objectReferenceValue = quytText;
+            so.FindProperty("resultQuytIcon").objectReferenceValue = quytIcon.rectTransform;
             so.FindProperty("resultUnlockText").objectReferenceValue = unlock;
             so.FindProperty("resultNote").objectReferenceValue = note;
             so.FindProperty("resultPrimary").objectReferenceValue = rPrimary;

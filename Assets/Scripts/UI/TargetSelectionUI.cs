@@ -15,8 +15,8 @@ namespace Coinpybara.UI
     ///
     /// Chọn SỐ bảo vật (Máy gắp, Huỷ giao dịch) không còn ở đây: người chơi bấm thẳng lên khay (TraySelectView).
     ///
-    /// CardResolver gọi RequestPlayer() và dừng coroutine lại cho tới khi người chơi bấm.
-    /// Nếu KHÔNG gắn script này vào scene, CardResolver tự động chọn mục tiêu như trước - game vẫn chạy được.
+    /// GameManager gọi RequestPlayer() và dừng coroutine lại cho tới khi người chơi bấm.
+    /// Nếu KHÔNG gắn script này vào scene, GameManager tự chọn mục tiêu như bot (BotBrain.Target) - game vẫn chạy được.
     /// </summary>
     public class TargetSelectionUI : MonoBehaviour
     {

@@ -43,6 +43,9 @@ namespace Coinpybara.Menu
             {
                 settingsPopup.gameObject.SetActive(false);
                 settingsPopup.LeaveRequested += Leave;
+                // Ván online: hộp "Rời bàn giữa chừng?" (HANDOFF Chơi online bản 2 mục 5.7).
+                settingsPopup.LeaveIntercept = () => Coinpybara.Online.OnlineMatchHud.Instance != null
+                                                     && Coinpybara.Online.OnlineMatchHud.Instance.AskLeave();
             }
             if (menuButton != null) menuButton.onClick.AddListener(OpenSettings);
         }

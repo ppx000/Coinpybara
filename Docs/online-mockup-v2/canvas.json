@@ -1,0 +1,276 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "GhepNhanh.dc.html": {
+      "h": 965,
+      "is_interactive": true,
+      "title": "02 · Ghép nhanh",
+      "w": 2145,
+      "x": 2225,
+      "y": 300
+    },
+    "Main.dc.html": {
+      "h": 965,
+      "is_interactive": true,
+      "title": "01 · Chọn cách chơi",
+      "w": 2145,
+      "x": 0,
+      "y": 300
+    },
+    "PhongBanBe.dc.html": {
+      "h": 965,
+      "is_interactive": true,
+      "title": "03 · Nhập mã bạn bè (mở từ Phòng chờ)",
+      "w": 2145,
+      "x": 4450,
+      "y": 300
+    },
+    "PhongCho.dc.html": {
+      "h": 965,
+      "is_interactive": true,
+      "title": "04 · Phòng chờ (bấm Lập đội là vào thẳng đây)",
+      "w": 2145,
+      "x": 6675,
+      "y": 300
+    },
+    "TrongVan.dc.html": {
+      "h": 965,
+      "is_interactive": true,
+      "title": "05 · Trong ván: chỉ báo mạng, rớt mạng, rời ván",
+      "w": 2145,
+      "x": 0,
+      "y": 1685
+    },
+    "VaoLai.dc.html": {
+      "h": 965,
+      "is_interactive": true,
+      "title": "06 · Mở lại game khi ván còn chạy",
+      "w": 2145,
+      "x": 2225,
+      "y": 1685
+    },
+    "HoSo.dc.html": {
+      "x": 8900,
+      "y": 300,
+      "w": 2145,
+      "h": 965,
+      "title": "07 · Thông tin người chơi (bấm capy trong Phòng chờ)",
+      "is_interactive": true
+    },
+    "GhepPhong.dc.html": {
+      "x": 4450,
+      "y": 1685,
+      "w": 2145,
+      "h": 965,
+      "title": "04b · Bấm Xuất phát khi còn ghế trống → ghép bàn",
+      "is_interactive": true
+    },
+    "LoadingVaoTran.dc.html": {
+      "x": 6675,
+      "y": 1685,
+      "w": 2145,
+      "h": 965,
+      "title": "08 · Loading vào trận (màn có sẵn)"
+    },
+    "XN_KhoaGhep.dc.html": {
+      "x": 0,
+      "y": 3070,
+      "w": 2145,
+      "h": 965,
+      "title": "01 · Đang bị khoá, bấm Tìm ván / Lập đội",
+      "is_interactive": true
+    },
+    "XN_PhongTuChoi.dc.html": {
+      "x": 2225,
+      "y": 3070,
+      "w": 2145,
+      "h": 965,
+      "title": "01 · Cả phòng bị đưa về vì bạn cùng phòng từ chối",
+      "is_interactive": true
+    },
+    "XN_MaKhongTonTai.dc.html": {
+      "x": 4450,
+      "y": 3070,
+      "w": 2145,
+      "h": 965,
+      "title": "03 · Mã không tồn tại",
+      "is_interactive": true
+    },
+    "XN_PhongDay.dc.html": {
+      "x": 6675,
+      "y": 3070,
+      "w": 2145,
+      "h": 965,
+      "title": "03 · Phòng đã đủ người",
+      "is_interactive": true
+    },
+    "XN_DaVaoTran.dc.html": {
+      "x": 0,
+      "y": 4155,
+      "w": 2145,
+      "h": 965,
+      "title": "03 · Phòng đã vào trận",
+      "is_interactive": true
+    },
+    "XN_BiMoiRa.dc.html": {
+      "x": 2225,
+      "y": 4155,
+      "w": 2145,
+      "h": 965,
+      "title": "03 · Đã bị mời ra khỏi phòng",
+      "is_interactive": true
+    },
+    "XN_NguoiVaoPhong.dc.html": {
+      "x": 4450,
+      "y": 4155,
+      "w": 2145,
+      "h": 965,
+      "title": "04 · Góc nhìn người vào phòng",
+      "is_interactive": true
+    },
+    "XN_ChuPhongRoi.dc.html": {
+      "x": 6675,
+      "y": 4155,
+      "w": 2145,
+      "h": 965,
+      "title": "04 · Chủ phòng vừa rời, vương miện chuyển sang mình",
+      "is_interactive": true
+    },
+    "XN_PhongDong.dc.html": {
+      "x": 0,
+      "y": 5240,
+      "w": 2145,
+      "h": 965,
+      "title": "04 · Phòng tự đóng do hết giờ chờ",
+      "is_interactive": true
+    },
+    "XN_MangTot.dc.html": {
+      "x": 2225,
+      "y": 5240,
+      "w": 2145,
+      "h": 965,
+      "title": "05 · Mạng tốt",
+      "is_interactive": true
+    },
+    "XN_MangCham.dc.html": {
+      "x": 4450,
+      "y": 5240,
+      "w": 2145,
+      "h": 965,
+      "title": "05 · Mạng chậm",
+      "is_interactive": true
+    },
+    "XN_BanRotMang.dc.html": {
+      "x": 6675,
+      "y": 5240,
+      "w": 2145,
+      "h": 965,
+      "title": "05 · Mình rớt mạng",
+      "is_interactive": true
+    },
+    "XN_RoiVan.dc.html": {
+      "x": 0,
+      "y": 6325,
+      "w": 2145,
+      "h": 965,
+      "title": "05 · Hộp rời ván (online)",
+      "is_interactive": true
+    },
+    "XN_VanKetThuc.dc.html": {
+      "x": 2225,
+      "y": 6325,
+      "w": 2145,
+      "h": 965,
+      "title": "06 · Ván đã kết thúc lúc vắng mặt",
+      "is_interactive": true
+    },
+    "XN_HoSoMinh.dc.html": {
+      "x": 4450,
+      "y": 6325,
+      "w": 2145,
+      "h": 965,
+      "title": "07 · Hồ sơ của chính mình",
+      "is_interactive": true
+    },
+    "XN_GhepBan2.dc.html": {
+      "x": 6675,
+      "y": 6325,
+      "w": 2145,
+      "h": 965,
+      "title": "02 · Ghép nhanh bàn 2 người",
+      "is_interactive": true
+    },
+    "ManHinhChinh.dc.html": {
+      "x": -2225,
+      "y": 300,
+      "w": 2145,
+      "h": 965,
+      "title": "00 · Màn hình chính (bấm Chế độ Thường → 01)",
+      "is_interactive": true
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-25T16:24:35Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "t1": {
+      "kind": "title1",
+      "maxW": 8000,
+      "text": "Vào ván online",
+      "w": 240,
+      "x": 0,
+      "y": 0
+    },
+    "t2": {
+      "kind": "title1",
+      "maxW": 8820,
+      "text": "Trong ván và vào lại",
+      "w": 240,
+      "x": 0,
+      "y": 1385
+    },
+    "t3": {
+      "x": 0,
+      "y": 2770,
+      "text": "Xem nhanh từng trạng thái (bấm Play từng màn để thấy chạy)",
+      "kind": "title1",
+      "maxW": 8820
+    }
+  },
+  "order": [
+    "ManHinhChinh.dc.html",
+    "Main.dc.html",
+    "GhepNhanh.dc.html",
+    "PhongBanBe.dc.html",
+    "PhongCho.dc.html",
+    "TrongVan.dc.html",
+    "VaoLai.dc.html",
+    "HoSo.dc.html",
+    "GhepPhong.dc.html",
+    "LoadingVaoTran.dc.html",
+    "XN_KhoaGhep.dc.html",
+    "XN_PhongTuChoi.dc.html",
+    "XN_MaKhongTonTai.dc.html",
+    "XN_PhongDay.dc.html",
+    "XN_DaVaoTran.dc.html",
+    "XN_BiMoiRa.dc.html",
+    "XN_NguoiVaoPhong.dc.html",
+    "XN_ChuPhongRoi.dc.html",
+    "XN_PhongDong.dc.html",
+    "XN_MangTot.dc.html",
+    "XN_MangCham.dc.html",
+    "XN_BanRotMang.dc.html",
+    "XN_RoiVan.dc.html",
+    "XN_VanKetThuc.dc.html",
+    "XN_HoSoMinh.dc.html",
+    "XN_GhepBan2.dc.html"
+  ],
+  "pages": [],
+  "title": "Coinpybara — Chơi online"
+}

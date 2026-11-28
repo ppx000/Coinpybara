@@ -1,0 +1,116 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "GhepNhanh.dc.html": {
+      "h": 965,
+      "is_interactive": true,
+      "title": "02 · Ghép nhanh",
+      "w": 2145,
+      "x": 2225,
+      "y": 300
+    },
+    "GhepPhong.dc.html": {
+      "h": 965,
+      "is_interactive": true,
+      "title": "04b · Bấm Xuất phát khi còn ghế trống → ghép bàn",
+      "w": 2145,
+      "x": 4450,
+      "y": 1685
+    },
+    "HoSo.dc.html": {
+      "h": 965,
+      "is_interactive": true,
+      "title": "07 · Thông tin người chơi (bấm capy trong Phòng chờ)",
+      "w": 2145,
+      "x": 8900,
+      "y": 300
+    },
+    "LoadingVaoTran.dc.html": {
+      "h": 965,
+      "title": "08 · Loading vào trận (màn có sẵn)",
+      "w": 2145,
+      "x": 6675,
+      "y": 1685
+    },
+    "Main.dc.html": {
+      "h": 965,
+      "is_interactive": true,
+      "title": "01 · Chọn cách chơi",
+      "w": 2145,
+      "x": 0,
+      "y": 300
+    },
+    "PhongBanBe.dc.html": {
+      "h": 965,
+      "is_interactive": true,
+      "title": "03 · Nhập mã bạn bè (mở từ Phòng chờ)",
+      "w": 2145,
+      "x": 4450,
+      "y": 300
+    },
+    "PhongCho.dc.html": {
+      "h": 965,
+      "is_interactive": true,
+      "title": "04 · Phòng chờ (bấm Lập đội là vào thẳng đây)",
+      "w": 2145,
+      "x": 6675,
+      "y": 300
+    },
+    "TrongVan.dc.html": {
+      "h": 965,
+      "is_interactive": true,
+      "title": "05 · Trong ván: chỉ báo mạng, rớt mạng, rời ván",
+      "w": 2145,
+      "x": 0,
+      "y": 1685
+    },
+    "VaoLai.dc.html": {
+      "h": 965,
+      "is_interactive": true,
+      "title": "06 · Mở lại game khi ván còn chạy",
+      "w": 2145,
+      "x": 2225,
+      "y": 1685
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-25T16:24:35Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "t1": {
+      "kind": "title1",
+      "maxW": 8000,
+      "text": "Vào ván online",
+      "w": 240,
+      "x": 0,
+      "y": 0
+    },
+    "t2": {
+      "kind": "title1",
+      "maxW": 8000,
+      "text": "Trong ván và vào lại",
+      "w": 240,
+      "x": 0,
+      "y": 1385
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "GhepNhanh.dc.html",
+    "PhongBanBe.dc.html",
+    "PhongCho.dc.html",
+    "TrongVan.dc.html",
+    "VaoLai.dc.html",
+    "HoSo.dc.html",
+    "GhepPhong.dc.html",
+    "LoadingVaoTran.dc.html"
+  ],
+  "pages": [],
+  "title": "Coinpybara — Chơi online"
+}

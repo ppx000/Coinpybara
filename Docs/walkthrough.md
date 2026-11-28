@@ -2961,3 +2961,344 @@ Không cần chạy lại menu nào: chỉ đổi code chạy lúc chơi.
 4. Thắng màn 3: nút XUẤT PHÁT đếm 12 → 1, tự vào màn hình chính.
 
 **Chưa chạy thử trong Unity.** Đã biên dịch sạch.
+
+> Phụ lục 39 bỏ điều kiện "chỉ tài khoản mới tạo": giờ mọi tài khoản chưa thắng màn 3 đều phải chơi.
+
+
+---
+
+## Phụ lục 39 — Màn Hướng dẫn bắt buộc cho mọi tài khoản + chồng bài hết bài vẫn giữ mặt lưng (25/11/2026)
+
+Người dùng chạy thử bản Phụ lục 38 và báo hai lỗi.
+
+### 1. Tài khoản tạo trước bản 25/11, chưa xong 3 màn đầu, vẫn vào thẳng màn hình chính
+
+- **Nguyên nhân:** code chạy đúng luật cũ. `InOnboarding` cần dấu `coinpybara.tutorial.newAccount` trùng mã người chơi, mà dấu này chỉ ghi lúc tài khoản vừa đặt tên. Tài khoản tạo trước bản 25/11 không có dấu.
+  `Editor.log` cho thấy luồng Loading → `MainMenu.unity` → `Gameplay.unity` (màn 1 do người chơi tự bấm vào).
+- **Người dùng chốt:** áp cho **mọi tài khoản** chưa thắng màn 3.
+- **Sửa (`PlayerProfile`):**
+  - `InOnboarding(playerId)` = đã đăng nhập (`playerId` khác rỗng) **và** chưa thắng màn 3.
+  - Bỏ dấu tài khoản mới: xoá `KeyNewAccountTutorial`, `MarkNewAccountTutorial` và lời gọi trong `LoadingScreenController.Enter`.
+  - Khoá cũ còn nằm trong PlayerPrefs trên máy thử thì không ai đọc nữa, để đó không sao.
+- **Đánh đổi đã biết:** tiến trình chỉ lưu trên máy (chưa có Firestore). Cài lại game hay đổi máy là phải chơi lại màn 1–3. Khi có lưu đám mây thì đọc "đã xong màn 3" từ tài khoản.
+- Phần còn lại giữ nguyên như Phụ lục 38: chọn màn chưa thắng đầu tiên, ẩn RỜI TRẬN, bảng HOÀN THÀNH một nút, đếm ngược XUẤT PHÁT. Chỉ đổi lời chú thích trong `TutorialManager`, `SettingsPopup`, `LoadingScreenController`.
+
+### 2. Mất mặt lưng trên chồng bài (Hướng dẫn màn 1)
+
+- **Nguyên nhân:** bộ bài kịch bản màn 1 chỉ có **1 lá** (`Editor.log`: `[DeckManager] Bo bai kich ban 1 la, khong xao: ART_01`).
+  - Rút xong thì `PeekNext()` trả null. `DeckPileView` có `hideWhenEmpty = 1` (trong scene) nên tắt renderer của `DrawDeckTopFace`.
+  - Thân `DrawDeckPile` (màu mép giấy) vẫn còn, nên chỉ thấy một khối xám trơn.
+  - Màn 2–3 bị y vậy khi hết bài kịch bản. Ván thường cũng bị, trong lúc vừa rút lá cuối và chưa tới lần rút sau (lúc chồng bỏ được xáo lại).
+- **Người dùng chốt:** hết bài vẫn giữ mặt lưng.
+- **Sửa (`DeckPileView`):** bỏ trường `hideWhenEmpty`. Hết bài thì `Refresh` không đổi gì, tấm mặt trên giữ ảnh lưng đang hiện.
+  Giá trị `hideWhenEmpty: 1` còn trong `Gameplay.unity` là trường mồ côi: Unity bỏ qua và tự xoá lần lưu scene sau.
+
+### Menu cần chạy lại
+
+Không có. Chỉ đổi code chạy lúc chơi.
+
+### Thử
+
+1. Play từ scene Loading bằng tài khoản cũ chưa thắng màn 3 → vào thẳng màn chưa thắng đầu tiên. Cài đặt trong ván không có RỜI TRẬN.
+2. Màn 1: rút lá ART_01 xong, chồng bài vẫn hiện mặt lưng.
+3. Thắng màn 3 → XUẤT PHÁT đếm ngược → màn hình chính. Mở lại game → vào thẳng màn hình chính.
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch bằng Roslyn của Unity.
+
+
+---
+
+## Phụ lục 40 — Bong bóng Hướng dẫn: không lọt khỏi mép trên, cao vừa nội dung (25/11/2026)
+
+Người dùng báo (kèm ảnh màn 2, bước "Đang cất bảo vật vào khay…"):
+- khung lời thoại sát mép trên bị tràn ra ngoài màn hình;
+- nội dung ít mà khung vẫn to.
+
+### Nguyên nhân
+
+- Mascot nằm ở `y = −92` so với mép trên bong bóng, tức nhô lên 92 px. `TutorialOverlay` chỉ kẹp **hình chữ nhật của khung**:
+  - bước chờ không có ô sáng: đỉnh khung cách mép trên 40, nên mascot lố ra ngoài 52 px;
+  - `PlaceBubble` bị kẹp vào mép trên: đỉnh khung cách mép 16, nên mascot lố 76 px.
+- Khung cố định 780×270. Lời thoại tự co chữ trong ô cao 130 và luôn chừa hàng nút TIẾP, kể cả ở bước không có nút.
+
+### Sửa
+
+- **Chiều cao theo nội dung** (`TutorialOverlay.FitBubbleHeight`, chạy mỗi lần `Layout`):
+  `cao = bodyTop (50) + cao lời thoại + (có nút TIẾP hoặc ô nhắc ? rowGap 12 + rowBand 78 : textBottomPad 24)`.
+  - Cao lời thoại đo bằng `TMP GetPreferredValues` theo bề ngang 700, mỗi lần đổi bước (`MeasureBody`).
+  - Ô nhắc hiện ra (làm sai) thì khung cao thêm hàng dưới, ô nhắc tắt thì khung thấp lại.
+- **Lời thoại cỡ cố định 32** (Figma): bỏ tự co 20–32, canh trên-trái. Mọi bước cùng cỡ chữ, lời dài thì khung cao hơn.
+- **Nút TIẾP và ô nhắc neo đáy** bong bóng, cách đáy 14 / 18 như bản 270 cũ.
+- **Nền bong bóng 9 mảnh đủ 4 phía** (`Slice.Full`, trước là chỉ giãn ngang) để giãn dọc không méo góc bo và bóng.
+- **Kẹp có tính mascot** (`MascotOverTop`):
+  - bước chờ: đỉnh *mascot* cách mép trên vùng an toàn 40;
+  - `PlaceBubble`: mép trên trừ thêm phần mascot nhô lên.
+- Các số bố cục là hằng `BubbleBodyTop / BubbleRowGap / BubbleRowBand / BubbleTextBottomPad` trong `TutorialBuilder`. Builder vừa dùng chúng để đặt phần tử, vừa ghi vào các trường của `TutorialOverlay`.
+
+Ví dụ: một dòng, không nút ≈ 125 px (trước 270); một dòng, có nút TIẾP ≈ 190 px.
+
+### Menu cần chạy lại
+
+**Coinpybara ▸ Dựng dữ liệu Hướng dẫn**: dựng lại prefab `TutorialOverlay` và ảnh nền `TutorialBubble`. Menu này không ghi đè các bước của màn đã có.
+
+### Thử
+
+1. Màn 2, bước "Đang cất bảo vật vào khay…": mascot nằm trọn trong màn hình, khung thấp chỉ vừa một dòng.
+2. Bước có nút TIẾP: nút sát đáy khung, không còn khoảng trống thừa.
+3. Bước chờ thao tác, cố bấm sai: ô nhắc đỏ hiện, khung cao thêm, 3 giây sau thấp lại.
+4. Bước lời dài (màn 3 "Thẻ Bảo Vật có 5 cấp…"): chữ không bị co, khung cao theo, góc bo không méo.
+
+### Thêm: dòng "+N Quýt" trong ô thưởng bảng HOÀN THÀNH canh giữa
+
+- **Lỗi** (ảnh màn 4): ô thưởng 760×130. Dòng Quýt (`QuytRow`, cao 92) neo sát đỉnh ô để chừa chỗ cho dòng "Mở khoá …" ở dưới. Màn không mở khoá gì thì dư 38 px ở đáy, dòng Quýt lệch lên.
+  - Bản cũ chỉ xử lý ca ngược lại: không có Quýt thì đẩy dòng Mở khoá lên giữa.
+  - Theo bề ngang, icon đứng cố định ở x 218 và chữ canh trái, nên số ngắn ("+50") bị lệch trái.
+- **Sửa** (`TutorialOverlay.LayoutQuytRow`, gọi trong `ShowResult`):
+  - Không có dòng Mở khoá thì hạ dòng Quýt `(130 − 92) / 2 = 19` px, vào giữa ô. Có dòng Mở khoá thì giữ sát đỉnh như cũ.
+  - Đo bề rộng chữ thật (`GetPreferredValues`), rồi đặt cụm icon + khoảng 4 + chữ vào giữa hàng.
+  - Trường mới `resultQuytIcon` do `TutorialBuilder` gán, nên cũng cần chạy lại menu **Dựng dữ liệu Hướng dẫn** như trên.
+
+**Chưa chạy thử trong Unity.** Đã biên dịch sạch.
+
+
+---
+
+## Phụ lục 41 — Đăng nhập Google + Facebook thật (Firebase đợt 2) — 25/11/2026
+
+User chốt 4 điểm:
+1. Đợt này làm **Google + Facebook**. Apple để sau (99 USD/năm, chỉ cần khi có bản iOS).
+2. Google trên Android dùng **Credential Manager** (thư viện Google đang khuyên dùng). Mình tự viết một cầu nối Java nhỏ, không dùng plugin google-signin-unity đã ngừng phát triển.
+3. Trên **máy tính** (Editor + bản Windows), cả hai **đăng nhập thật qua trình duyệt**, thử được toàn bộ luồng mà không phải build APK.
+4. Facebook trên Android dùng **Facebook SDK for Unity** (gói chính thức của Meta, bản 19.0.1).
+
+### Cách chạy
+
+| Nền tảng | Google | Facebook |
+|---|---|---|
+| Editor, bản Windows | Mở trình duyệt → chọn tài khoản → trình duyệt trả mã về `http://127.0.0.1:<cổng ngẫu nhiên>/` → game đổi mã lấy vé (PKCE) | Mở trình duyệt → trình duyệt trả vé về `http://localhost:53682/` |
+| Android | Bảng chọn tài khoản Google của hệ thống (Credential Manager) | Facebook SDK (app Facebook hoặc trang web) |
+| Khác (iOS…) | NotSupported | NotSupported |
+
+Vé lấy được đưa cho Firebase: `GoogleAuthProvider` / `FacebookAuthProvider`.
+
+### File
+
+**Mới:**
+- `Scripts/Account/ProviderLogin.cs`: `ProviderToken` (vé + tên + email) và `ProviderLogin.Get(p)` (chọn cách theo nền tảng).
+- `Scripts/Account/DesktopOAuth.cs`: luồng trình duyệt cho Google và Facebook.
+- `Scripts/Account/AndroidGoogleLogin.cs` + `Plugins/Android/GoogleLoginBridge.java`: Google trên Android. File Java chỉ dùng chữ không dấu, vì javac trên Windows có thể đọc sai bảng mã.
+- `Scripts/Account/FacebookSdkLogin.cs`: Facebook trên Android.
+- `Editor/CoinpybaraLoginDependencies.xml`: EDM4U kéo `androidx.credentials` 1.3.0 và `googleid` 1.1.1.
+
+**Sửa:**
+- `FirebaseAccountService`: `SignIn` / `Link` / `SwitchToTakenAccount` chạy thật với Google, Facebook. `Logout` và `DeleteAccount` thoát luôn Facebook trên điện thoại.
+- `SettingsPopup`: liên kết lỗi thì báo "Có lỗi xảy ra, thử lại sau nhé". CHUYỂN lỗi thì báo "Không chuyển được tài khoản, thử lại sau nhé". Trước đây chỉ ghi log.
+
+### Việc bạn cần làm (theo thứ tự)
+
+**1. Import Facebook SDK trước khi mở Unity lâu.** Chưa có SDK thì Unity báo lỗi CS0246 `Facebook`, vì `DesktopOAuth` và `FacebookSdkLogin` dùng nó.
+- Tải `facebook-unity-sdk-19.0.1.zip` ở github.com/meta/facebook-sdk-for-unity/releases, giải nén, rồi Assets ▸ Import Package ▸ Custom Package.
+- Trong hộp Import, **bỏ tích thư mục `ExternalDependencyManager`**. Dự án đã có bản 1.2.190, mới hơn bản 1.2.188 đi kèm SDK.
+
+**2. Firebase console** (project `coinpybara-a7d66`):
+- Project settings ▸ app Android `com.ppxstudio.coinpybara` ▸ **Add fingerprint**. Keystore debug trên máy này (`%USERPROFILE%\.android\debug.keystore`) có:
+  - SHA-1 `E7:50:D6:31:64:0A:CD:0C:52:B3:2B:34:D6:8B:D7:8B:56:98:E8:33`
+  - SHA-256 `53:0B:92:99:0D:38:52:24:96:CF:BF:AE:D5:3A:54:CF:5F:95:FB:03:8F:04:20:81:0C:A9:AB:B0:55:DB:09:7B`
+  - Khi có keystore phát hành và lên Google Play: thêm cả SHA-1 của upload key và của khoá App Signing của Play.
+- **Tải lại `google-services.json`** rồi chép đè `Assets/google-services.json`. Bản mới có OAuth client. Unity sinh lại `Plugins/Android/FirebaseApp.androidlib/res/values/google-services.xml`, trong đó phải có dòng `default_web_client_id`. Thiếu dòng này thì Google trên Android báo lỗi `config`.
+- Authentication ▸ Sign-in method ▸ **Facebook** ▸ Enable: điền App ID + App Secret (bước 4). Chép **OAuth redirect URI** (`https://coinpybara-a7d66.firebaseapp.com/__/auth/handler`) để dán ở bước 4.
+- Authentication ▸ Sign-in method ▸ **Google** ▸ Web SDK configuration ▸ **Safelist client IDs from external projects**: thêm Client ID loại Desktop của bước 3.
+
+**3. Google Cloud console** (cùng project `coinpybara-a7d66`), dùng cho Editor và bản Windows:
+- APIs & Services ▸ Credentials ▸ Create credentials ▸ OAuth client ID ▸ Application type **Desktop app** ▸ đặt tên "Coinpybara Desktop".
+- **Download JSON** → đổi tên thành `GoogleDesktopOAuth.json` → chép vào `Assets/Resources/`. Game đọc `installed.client_id` và `installed.client_secret`.
+- Google coi secret của client Desktop là không bí mật được (app cài trên máy ai cũng mở ra xem được), nên để trong repo riêng tư là bình thường.
+- Trình duyệt báo "Access blocked / app chưa được xác minh": xem OAuth consent screen. Ở trạng thái Testing thì phải thêm email Google của bạn vào Test users.
+
+**4. Meta for Developers** (developers.facebook.com):
+- Create App ▸ use case **Authenticate and request data from users with Facebook Login**.
+- Use case ▸ Customize ▸ Permissions: thêm **email** (public_profile có sẵn).
+- Facebook Login ▸ Settings:
+  - Client OAuth login = Có; Web OAuth login = Có.
+  - Valid OAuth Redirect URIs: dán URI của Firebase (bước 2) và `http://localhost:53682/`. Facebook không nhận địa chỉ http thì bỏ dòng này: ở chế độ Development, Facebook tự cho phép localhost.
+- App settings ▸ Basic ▸ Add platform ▸ **Android**:
+  - Package name `com.ppxstudio.coinpybara`;
+  - Class name `com.unity3d.player.UnityPlayerActivity`;
+  - Key hash (keystore debug ở trên) `51DWMWQKzQxSsys01ovXi1aY6DM=`.
+- Lấy **App ID**, **App Secret** (Basic) và **Client token** (Settings ▸ Advanced).
+- App ở chế độ **Development** thì chỉ những người có vai trò trong app (bạn, tester) đăng nhập được. Muốn mọi người đăng nhập được thì chuyển **Live**, mà Live cần URL Chính sách bảo mật và cách xoá dữ liệu. Các URL trong `LegalLinks` hiện vẫn trống.
+
+**5. Unity:**
+- Facebook ▸ Edit Settings: App Name, **App Id**, **Client Token**. Phần Android kiểm Package Name và Class Name như trên.
+- Assets ▸ External Dependency Manager ▸ Android Resolver ▸ **Force Resolve**. `mainTemplate.gradle` sẽ có thêm `androidx.credentials`, `googleid`, `facebook-*`.
+- Build APK.
+
+### Menu cần chạy lại
+
+Không có. Không đổi giao diện dựng bằng builder.
+
+### Thử
+
+| Muốn thử | Làm thế nào |
+|---|---|
+| Google trong Editor | Scene Loading ▸ Play ▸ nút Google → trình duyệt → chọn tài khoản → trang "Đăng nhập xong!" → quay lại game → màn Đặt tên **điền sẵn tên Google** → BẮT ĐẦU CHƠI. Firebase ▸ Users có dòng provider Google |
+| Tài khoản đã có | Cài đặt ▸ Đăng xuất → Google lại bằng tài khoản đó → "Chào mừng trở lại, {Tên}!" → màn hình chính |
+| Huỷ trên máy tính | Bấm Google, đóng trình duyệt, quay lại game → sau 3 giây hiện "Đã huỷ đăng nhập bằng Google". Không quay lại thì 3 phút |
+| Facebook trong Editor | Như Google. Trình duyệt mở trang Facebook, trả về `localhost:53682` |
+| Khách liên kết | Khách ▸ Cài đặt ▸ Tài khoản ▸ ô Google → đăng nhập → pop-up QUÀ LIÊN KẾT |
+| Đã có tài khoản khác | Khách liên kết một Google đã là tài khoản Coinpybara → "Đã có tài khoản khác" → CHUYỂN → về Loading → vào tài khoản đó |
+| Không gộp | Tài khoản đã liên kết, liên kết một Google thuộc tài khoản khác → "Không liên kết được" |
+| Email trùng | Có tài khoản Email `x@…`, đăng nhập Facebook có cùng email → hộp EMAIL ĐÃ CÓ TÀI KHOẢN |
+| Android | Build APK → nút Google hiện bảng chọn tài khoản của hệ thống; nút Facebook mở app hoặc trang Facebook |
+
+### Chỗ tự quyết
+
+- **Tài khoản mới tạo bằng Google/Facebook vẫn qua màn Đặt tên.** Firebase tự chép tên Google/Facebook vào `DisplayName`, nên game xoá tên đó đi. Tên đó chỉ dùng để điền sẵn ô tên. Thoát game ở màn Đặt tên thì lần sau vẫn vào màn Đặt tên, như Email.
+  - Nhận biết "tài khoản mới" bằng giờ tạo ≈ giờ đăng nhập (lệch dưới 10 giây), vì bản Unity của Firebase không có `IsNewUser`.
+  - Không đọc được hai mốc giờ đó thì log lỗi và coi là tài khoản cũ, để không bao giờ xoá tên của tài khoản đã có.
+- **Huỷ trên máy tính:** quay lại game mà trình duyệt chưa trả kết quả thì sau 3 giây coi là huỷ. Không quay lại thì sau 3 phút. Trình duyệt trả kết quả ở luồng nền, nên game tạm dừng khi mất focus cũng không bỏ lỡ.
+- **Liên kết bị từ chối vì email** (email của Google/Facebook đã thuộc một tài khoản khác) được coi như "đã có tài khoản khác".
+- **Quà chào mừng** ghi đúng cách tạo tài khoản (trước đây luôn ghi "Email").
+- **CHUYỂN** bỏ lại tài khoản khách ẩn danh trên Firebase, vì Firebase không cho xoá người dùng không đang đăng nhập. Dữ liệu chơi trên máy giữ nguyên, như đăng nhập tài khoản đã có.
+
+### Đã biết, chưa xử lý
+
+- **Lỗi user báo 25/11, chưa sửa:** trong Editor, bấm Google rồi đóng tab trình duyệt mà không đăng nhập, quay lại game thì treo ở "Đang mở Google…", không hiện "Đã huỷ" sau 3 giây. Editor.log không có dòng `[Google]` nào, tức nhánh huỷ khi quay lại game (`Application.focusChanged` trong `DesktopOAuth.Browse`) không chạy. Nghi trong Editor (Simulator view) sự kiện này không báo khi chuyển cửa sổ, chưa kiểm. Đợi đủ 3 phút thì vẫn tự huỷ.
+- Khách liên kết **Facebook** mà email Facebook trùng một tài khoản Email → hộp "Đã có tài khoản khác" → bấm CHUYỂN thì Firebase từ chối, game báo "Không chuyển được tài khoản".
+- Mở lại game khi đang dở màn Đặt tên của tài khoản Google: ô tên không điền sẵn (`ResumeSession` không trả tên gợi ý).
+- Firebase ghi rõ bản SDK cho máy tính chỉ dùng để phát triển. Đăng nhập trên máy tính để thử, không phải để phát hành.
+- Apple: vẫn "sẽ có ở bản sau".
+
+---
+
+## Phụ lục 42 — Giao diện chơi online trên bản giả (HANDOFF_Coinpybara_ChoiOnline_v2) — 27/11/2026
+
+Làm đủ 9 phần của handoff bản 2 (mục 1), chạy trên **bản giả** (chưa có máy chủ). **Chưa chạy thử trong Unity**: code biên dịch sạch bằng Roslyn, builder chưa chạy lần nào.
+
+User chốt thêm 27/11:
+1. Làm hết một lượt, xong cho agent soát lỗi.
+2. Câu khoá ghép: **"Bạn tạm thời bị khóa ghép trận do từ chối ghép trận"** (mockup ghi "đấu giá", đã sửa).
+3. Dòng chat của mình và thẻ của mình ở màn Vào lại: **tên thật** (không phải "Bạn").
+4. Mở Hồ sơ **cả từ avatar màn hình chính** (hồ sơ của mình) **và từ bảng người chơi trong ván online**.
+
+### Menu cần chạy (theo thứ tự)
+
+1. **Coinpybara ▸ Dựng giao diện online** (mới) — tạo các prefab trong `Assets/Resources/Online/` và lần đầu tạo `Assets/Data/OnlineFakeConfig.asset`.
+2. **Coinpybara ▸ Dựng Phòng chờ** (mới) — scene `Assets/Scenes/Lobby.unity`, tự thêm vào Build Settings.
+3. **Coinpybara ▸ Dựng màn hình chính** — avatar + bảng tên trái trên thành nút mở Hồ sơ.
+
+Cần có trước (đã có nếu từng chạy): Dựng sân đấu (mây + mô hình capy), Dựng màn Cửa hàng, Dựng màn Thành tựu, Dựng pop-up Cài đặt, Dựng màn hình chính (ảnh nền + icon). Thiếu ảnh nào thì builder báo lỗi đúng tên file.
+
+### Kiến trúc
+
+- **Dịch vụ** (`Scripts/Online/IRoomService.cs`, đăng ký trong `GameServices`): `Rooms` (phòng chờ), `Matchmaking` (ghép bàn + khoá ghép), `Matches` (ván online đang chơi / dở dang, mạng), `Profiles` (hồ sơ người khác). Bản giả: `LocalRoomService`, `LocalMatchmakingService`, `LocalMatchService`, `LocalProfileService`. Có máy chủ thì thay ở `GameServices`.
+- **Khoá ghép trận** `MatchBanRules`: 5 / 10 / 20 / 30 phút, 6 tiếng không vi phạm thì về 5 phút; bản giả lưu PlayerPrefs `coinpybara.online.ban.*`.
+- **"Người" của bản giả** (`FakePeople`) là bot giấu kín: tên người, nhân vật ngẫu nhiên, có hồ sơ giả sinh từ id.
+- **Chuyển cảnh** (`OnlineSession`): màn hình chính / Phòng chờ → `PendingMatch` → màn **Loading** đã có → Gameplay. `GameManager` thấy `PendingMatch` thì mở ván online: tên + nhân vật từng ghế (`OnlineSeats` thay mô hình, ảnh mặt, capy trên bục), mọi ghế khác do AI đánh.
+- **Capy 3D trong ô UI** (`CapyPortrait`, Phòng chờ + Hồ sơ): mỗi ô tạo một cụm capy-trên-mây (`Resources/Online/CapyRig`) đặt thật xa sân khấu, máy quay riêng chụp vào RenderTexture nền trong suốt. Nhờ vậy capy luôn đúng chỗ ở mọi tỉ lệ màn hình. Capy to / nhỏ / lệch thì chỉnh `distance`, `lookY` trên component `CapyPortrait`.
+
+### Từng màn
+
+| Màn | Ở đâu | Ghi chú |
+|---|---|---|
+| Pop-up CHẾ ĐỘ | prefab `OnlineMenu` (màn hình chính tạo lúc vào) | Nút Chế độ Thường và nút ĐI của nhiệm vụ ván Thường mở pop-up. Mỗi thẻ nhớ số người (PlayerPrefs `coinpybara.mode.*`) |
+| Ghép bàn | `OnlineMenu` ▸ `MatchmakingOverlay` | Dùng chung Ghép nhanh và XUẤT PHÁT khi còn ghế trống |
+| Phòng chờ | scene `Lobby` mở chồng lên màn hình chính (như màn Nhân vật) | Màn hình chính tắt hẳn bên dưới |
+| Nhập mã bạn bè | trong scene `Lobby` | Bàn phím số tự vẽ; trên máy tính gõ phím số, Backspace, Enter cũng được |
+| Hồ sơ | prefab `ProfilePopup`, mỗi scene tạo một bản khi cần | Đổi tên dùng lại hộp ĐỔI TÊN của Cài đặt. ĐỔI ĐỒ chỉ có khi xem chính mình ở màn hình chính / Phòng chờ, mở Kho đồ |
+| Trong ván | prefab `OnlineMatchHud` (GameManager tạo khi mở ván online) | Chỉ báo mạng gắn vào bảng góc của mình lúc chạy, cách mép phải 32 |
+| Vào lại | prefab `ResumeMatch` (màn Loading tạo khi cần) | Chỉ khi rớt mạng / tắt game giữa ván |
+| Chơi với máy 2 / 3 / 4 | `MatchLayout` (dùng chung với Hướng dẫn) | 2 người: ghế 0 + ghế trên; 3 người: ghế 0, trái, phải |
+
+### Thử (bản giả)
+
+Cờ thử ở `Assets/Data/OnlineFakeConfig.asset`, sửa được cả lúc đang Play:
+
+| Muốn thử | Làm thế nào |
+|---|---|
+| Ghép nhanh | Chế độ Thường ▸ TÌM VÁN → người lạ vào giây 3 / 6 / 9 → đếm 15 giây → bấm SẴN SÀNG → VÀO TRẬN THÔI! → Loading → ván N người |
+| Mình không bấm | Để hết 15 giây → về thẳng màn hình chính, bị khoá 5 phút. Bấm TÌM VÁN / Lập đội → thông báo khoá + "Mở lại sau: 4:59" |
+| Mức khoá | `ban` = Lan1…Lan4 (đè mức khoá), KhongKhoa (bỏ khoá) |
+| Người lạ không bấm | `strangerNotReady` → mình bấm, hết giờ → ĐANG GHÉP LẠI… với người mới |
+| Người cùng phòng không bấm | `mateNotReady` + `friendsJoin` ≥ 1 → Lập đội, chờ bạn vào, mở thêm ghế, XUẤT PHÁT → hết giờ → màn hình chính + "Bạn cùng phòng từ chối ghép trận." |
+| Phòng chờ | Lập đội → bạn giả "Minh Anh" vào ở giây 3 (`friendsJoin`). Bấm vòng −/+ để đóng / mở ghế, + THÊM BOT, Mời ra (có hỏi), Bỏ bot (không hỏi), chat |
+| Phòng hết giờ | `roomTimeoutMinutes` = 0,2 → sau 12 giây về màn hình chính + hộp "Phòng đã đóng" |
+| Nhập mã | NHẬP MÃ BẠN BÈ → 6 số → VÀO. `joinResult` = NotFound / Full / Started / Kicked để xem câu lỗi. Ok → vào phòng của Minh Anh (3 ghế). Bấm SẴN SÀNG → 3 giây sau chủ phòng giả xuất phát → Loading |
+| Chủ phòng rời | `hostLeavesAfterSeconds` = 5 rồi nhập mã → 5 giây sau Minh Anh rời, vương miện sang ghế kế tiếp (Tuấn — mình vào sau nên ngồi cuối), chat có dòng hệ thống. Phòng còn ghế trống nên khi mình SẴN SÀNG, Tuấn xuất phát → màn ghép bàn |
+| Mạng chậm | `pingMs` ≥ 150 → chỉ báo vàng |
+| Rớt mạng | Trong ván online: **Coinpybara ▸ Giả lập ▸ Mình rớt mạng** / **Người khác rớt mạng** |
+| Rời ván | Cài đặt trong ván ▸ RỜI TRẬN → "Rời bàn giữa chừng?" → RỜI VÁN → màn hình chính, phong độ ghi hạng chót |
+| Vào lại | Đang ván online thì dừng Play → Play lại từ scene Loading → ĐANG ĐƯA BẠN VỀ BÀN → vào ván. `resumeEnded` = bật → VÁN ĐÃ KHÉP LẠI + VỀ MÀN HÌNH CHÍNH |
+| Hồ sơ | Chạm avatar / bảng tên ở màn hình chính; chạm capy / bảng tên ở Phòng chờ; chạm bảng người chơi trong ván online |
+
+### Chỗ tự quyết (ghi theo mục 7 của handoff)
+
+1. Mốc khoá giữa 10 và 20 phút giữ như handoff đề xuất. Khoá chặn cả Lập đội; Chơi với máy không bị chặn; huỷ ghép chủ động (HUỶ GHÉP) không tính vi phạm, còn bị đẩy ra giữa lúc ghép (đăng nhập máy khác, bị khoá) thì luôn tính (user chốt 27/11).
+2. Bản giả có thêm **bạn giả vào phòng mình** (`friendsJoin`, mặc định 1) — không có thì không thử được "người cùng phòng" và nút Mời ra.
+3. Đồng hồ 10 phút của phòng **dừng khi đang ghép bàn**, huỷ ghép về lại phòng thì đếm lại từ đầu.
+4. Bị mời ra khỏi phòng (máy chủ thật mới có): về màn hình chính + thông báo nhỏ "Bạn đã bị mời ra khỏi phòng này." (dùng lại câu lỗi của màn Nhập mã).
+5. Ván online kể cả ván giả vẫn tính Nhiệm vụ / Thành tựu như ván Thường (cùng là chế độ Thường).
+6. **Phong độ 5 ván** lưu mới từ đợt này (`PlayerProfile.RecentRanks`, ván cũ bên trái). Ván Thường offline cũng ghi. Chưa đủ 5 ván thì hiện ít hơn.
+7. Bot trong Ghép nhanh giấu kín: chỉ bot chủ phòng tự thêm mới có "(bot)".
+8. Hồ sơ người khác: số liệu điền sau ~0,2 giây (giả độ trễ máy chủ); ID của mình là ID tài khoản.
+9. Chỉ báo mạng: dưới 150 ms là "tốt".
+10. Vương miện: tạm vẽ theo hình trong mockup, chờ ảnh của user.
+
+### Đã biết, chưa xử lý
+
+- Bản giả chưa đồng bộ ván: lúc "mình rớt mạng" ván vẫn để mình tự đánh (chưa có bot đánh hộ thật); vào lại ván là mở ván mới với cùng người, không khôi phục bàn cũ.
+- Hạng / thanh lên hạng trong Hồ sơ là chỗ giữ ("Vàng II", 64/100), chờ Xếp hạng.
+- Đổi nhân vật ở Kho đồ khi đang trong Phòng chờ: bản giả đổi ngay ghế của mình trên máy này, máy chủ thật sẽ phải báo cho cả phòng.
+
+### Agent soát lỗi (27/11, đọc code, chưa chạy Unity) — đã sửa
+
+1. Chạm bảng người chơi trong ván không mở Hồ sơ: mỗi bảng góc có Canvas lồng riêng mà không có GraphicRaycaster → `OnlineMatchHud` thêm vào. Cùng chỗ, `GetComponent<Button>() ?? …` hỏng trong Editor (null giả của Unity) → kiểm null rõ ràng.
+2. Thông báo nhỏ đứng im trên màn hình nếu mở Cửa hàng / Phòng chờ… khi nó đang mờ dần → `FadeToast` tự ẩn khi bật lại.
+3. Ghép bàn lần sau vẫn hiện mặt nhân vật cũ của mình sau khi đổi nhân vật; đóng màn lúc avatar đang nảy thì kẹt cỡ → `MatchSeatView` so cả nhân vật, về cỡ thường khi tắt.
+4. Phòng hết giờ khi đang mở Kho đồ từ Hồ sơ → phòng đợi Kho đồ đóng rồi mới đóng.
+5. Màn hình chính bị đóng giữa lúc ghép (đăng nhập ở máy khác / bị khoá tài khoản → Loading): bản giả vẫn ghép tiếp một "bàn ma" không ai thấy → giờ rời hàng chờ ngay (`IMatchmakingService.Abandon`). **User chốt 27/11: trường hợp này luôn tính một lần từ chối ghép trận** (khoá theo mức), dù đang tìm người hay đang đếm 15 giây — đăng nhập chỗ khác giữa lúc ghép coi như bỏ bàn. Ghép từ phòng thì rời phòng luôn.
+6. Đóng pop-up Nhập mã lúc "Đang vào phòng…" → không đóng được cho tới khi có kết quả.
+7. Rời scene ván không qua Rời ván / hết ván → ván coi là dở dang (vào lại được lần mở sau), không còn kẹt "đang chơi".
+8. Hồ sơ người khác về sau khi đã đổi scene → bỏ qua. Đổi tên ở Hồ sơ → bảng tên ở Phòng chờ đổi theo.
+9. Phòng bạn bè giả: mình vào sau cùng nên ngồi cuối; chủ phòng rời thì vương miện sang Tuấn.
+
+### User báo 27/11 — vào game ra trang thử của Facebook — đã sửa
+
+Facebook SDK có scene mẫu `Assets/FacebookSDK/Examples/Mobile/MainMenu.unity` trùng tên màn hình chính. `TutorialBuilder.FindScenePath` tìm theo tên trong cả project nên vớ nhầm, `SceneOrder` xếp nó vào vị trí 1 của Build Settings → `LoadScene("MainMenu")` nạp trang thử của Facebook. Sửa: chỉ tìm scene trong `Assets/Scenes`; `SceneOrder` bỏ mọi scene trong `Assets/FacebookSDK/` khỏi Build Settings. Chạy lại một menu Dựng bất kỳ (vd. Dựng Phòng chờ) để Build Settings đúng lại.
+
+**Chưa chạy thử trong Unity.** C# đã biên dịch sạch bằng Roslyn, có tham chiếu DLL của Facebook SDK 19.0.1, với cả `UNITY_EDITOR` lẫn `UNITY_ANDROID`. File Java chỉ kiểm được khi build APK.
+
+## Phụ lục 43 — Tách lõi luật C# (đợt 1 chơi online) — 28/11/2026
+
+Đợt 1 của phương án online (Firebase Functions + Realtime DB): toàn bộ luật ván đấu chuyển ra một **lõi C# thuần** không dùng UnityEngine, chạy được trên máy chủ và phát lại y hệt từ một hạt giống. **Luật, chữ, nhịp và cách bot chơi giữ nguyên như cũ.** **Chưa chạy thử trong Unity**: code biên dịch sạch bằng Roslyn, lõi đã thử ngoài Unity.
+
+### Menu cần chạy
+
+1. **Coinpybara ▸ Công cụ lẻ ▸ Dọn script cũ ở scene ván đấu** (mới) — gỡ 7 component "Missing Script" còn trên `[GameCore]` của `Gameplay.unity` (chỗ của các manager đã xoá) rồi lưu scene. Chạy một lần sau khi Unity biên dịch xong. Không đụng object hay component nào khác.
+2. **Coinpybara ▸ Công cụ lẻ ▸ Áp dụng nhịp độ ván đấu** — chỉ cần nếu muốn đặt lại số giây: đồng hồ đặt giá 18 s giờ nằm trên **GameManager** (trước nằm trên AuctionManager).
+
+### Kiến trúc
+
+- **Lõi luật** `Assets/Scripts/Rules/` (namespace `Coinpybara.Rules`): `MatchEngine` (+ `.Cards`, `.Minigames`) giữ trạng thái ván (`MatchState`), nhận lệnh (`Command`: đặt giá, bỏ cuộc, tung, chọn đối thủ / bảo vật, mua ở Chợ đen), nhả **sự kiện** (`MatchEvents`) và cho biết đang chờ ai làm gì (`Pending`). `Rng` (mulberry32) có hạt giống; `CardCatalog` giữ 35 mẫu / 88 lá; `BotBrain` là logic bot cũ.
+- **GameManager** (giữ tên để scene không mất liên kết) giờ là bộ điều phối: phát lại từng sự kiện của lõi lên `MatchFeed.OnEvent`, chờ hoạt ảnh xong (xúc xắc nằm phẳng, thẻ lật, đồng xu), cập nhật bản hiển thị (`PlayerController`), mở bảng hỏi cho người thật / cho bot nghĩ rồi gửi lệnh vào lõi.
+- **Đã xoá** 7 manager cũ: TurnManager, AuctionManager, DeckManager, DiceManager, CoinFlipManager, MinigameManager, CardResolver.
+- Mọi view nghe `MatchFeed.OnEvent` (thay cho event của từng manager). Chữ tiếng Việt của bảng tin ở `Core/MatchText.cs`, chép nguyên văn từ code cũ.
+- **Hướng dẫn**: phần kịch bản của màn (bộ bài, xúc xắc, đồng xu, bảo vật có sẵn, bot bỏ lượt, số bảo vật để thắng) đi vào lõi qua `MatchOptions` lúc mở ván; `TutorialManager` nghe `MatchFeed` để chuyển bước.
+
+### Đã kiểm (ngoài Unity)
+
+3000 ván ngẫu nhiên 2–4 người + 200 ván bộ bài kịch bản: 0 lỗi — không treo, bản hiển thị khớp lõi, xu không âm, phát lại cùng hạt giống ra y hệt, lệnh sai bị từ chối.
+
+### Khác biệt nhỏ so với trước
+
+1. Xáo bài lúc mở ván không còn hiện "Hết bài — xáo lại".
+2. Ván bắt đầu phát sự kiện từ frame sau khi mở, để mọi view kịp nghe "VÒNG 1".
+3. TabletopUIManager gắn muộn vẫn theo dõi đúng ra tù / đóng băng / hết buff.
+4. Rút bài thất bại (cả hai chồng đều rỗng, gần như không thể xảy ra) thì dừng ván và báo lỗi, thay vì lặp.
+
+### Cần chơi thử
+
+- Ván với máy 2 / 3 / 4 người: đấu giá, hết 18 s tự Bỏ cuộc, mọi loại thẻ, minigame, tù, Chợ đen, chọn đối thủ / bảo vật, màn thắng.
+- Cả 10 màn Hướng dẫn (bộ bài + xúc xắc kịch bản, bot bỏ lượt, nhắc khi đặt sai giá, Khám phá hoàn tất).
+- Ván online bản giả (tên + nhân vật từng ghế, rớt mạng giả).
+- Âm thanh, rung, Nhiệm vụ / Thành tựu sau ván.

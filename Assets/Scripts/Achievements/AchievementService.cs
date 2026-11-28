@@ -124,6 +124,9 @@ namespace Coinpybara.Achievements
         /// Mỗi lần vào màn hình chính (theo ShopClock.Today): hôm qua đã vào → chuỗi +1; cách hơn 1 ngày → về 1;
         /// cùng ngày → giữ. Tiến độ "Chăm Ghé Hồ" là chuỗi dài nhất từng có.
         /// </summary>
+        /// <summary>Chuỗi ngày vào game liên tiếp hiện tại (pop-up Hồ sơ: "Ngày ghé liên tiếp").</summary>
+        public static int CurrentStreak => ReadInt(FStreak);
+
         public static void RecordVisit()
         {
             var today = ShopClock.Today;

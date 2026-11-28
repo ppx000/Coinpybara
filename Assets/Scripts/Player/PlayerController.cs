@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using Coinpybara.Rules;
 
 namespace Coinpybara.Player
 {
@@ -18,6 +19,14 @@ namespace Coinpybara.Player
         }
     }
 
+    /// <summary>
+    /// BẢN HIỂN THỊ của một người chơi: xu, 6 bảo vật, án tù, đóng băng lương, buff — đúng như đang hiện trên bàn.
+    ///
+    /// Luật không nằm ở đây nữa (lõi Coinpybara.Rules quyết định). GameManager phát lại sự kiện của lõi và gọi
+    /// các hàm Apply… đúng lúc hoạt ảnh tới (vd bảo vật chỉ hiện khi xúc xắc đã nằm yên), nên số trên bàn luôn
+    /// khớp với cái người chơi đang thấy. Các sự kiện bên dưới giữ y như trước để bảng góc, xu bay, tượng bảo vật,
+    /// lồng tù… không phải đổi cách nghe.
+    /// </summary>
     public class PlayerController : MonoBehaviour
     {
         [Header("Player Identification")]
@@ -31,8 +40,8 @@ namespace Coinpybara.Player
         [SerializeField] private bool[] relics = new bool[6]; // Index 0..5 represents Relics 1..6
 
         [Header("Status & Buffs")]
-        public bool willBeInJailNextRound = false; // Flag set during current round
-        public bool isCurrentlyInJail = false;     // Active during the whole round
+        public bool willBeInJailNextRound = false; // có án, ngồi từ vòng sau
+        public bool isCurrentlyInJail = false;     // đang ngồi tù cả vòng này
         public bool isIncomeFrozenNextRound = false;
         public List<IncomeBuff> activeIncomeBuffs = new List<IncomeBuff>();
 
@@ -65,248 +74,102 @@ namespace Coinpybara.Player
         /// <summary>Một buff thu nhập vừa hết hạn (tham số là số xu/vòng của buff đó).</summary>
         public event Action<PlayerController, int> OnIncomeBuffExpired;
 
-        public void Initialize(int id, string name, Color color, bool ai = false, int initialCoins = 0)
+        /// <summary>GameManager gọi lúc tạo ván, theo trạng thái MỞ VÁN của lõi (xu khởi đầu, bảo vật có sẵn).</summary>
+        public void Initialize(int id, string name, Color color, bool ai, PlayerState start)
         {
             playerId = id;
             playerName = name;
             playerColor = color;
             isAI = ai;
-            coins = initialCoins;
+            coins = start.coins;
             relics = new bool[6];
-            willBeInJailNextRound = false;
-            isCurrentlyInJail = false;
-            isIncomeFrozenNextRound = false;
-            pendingJailRounds = 0;
-            jailRoundsLeft = 0;
+            Array.Copy(start.relics, relics, 6);
+            SetStatus(start.Status());
+
+            OnCoinsChanged?.Invoke(coins);
+            OnPlayerStatusChanged?.Invoke(this);
+        }
+
+        // ============================================================
+        //  ÁP SỰ KIỆN CỦA LÕI (chỉ GameManager gọi)
+        // ============================================================
+
+        internal void ApplyCoins(int total)
+        {
+            coins = Mathf.Max(0, total);
+            OnCoinsChanged?.Invoke(coins);
+        }
+
+        internal void ApplyRelic(int relicNumber1To6, bool gained)
+        {
+            int i = relicNumber1To6 - 1;
+            if (i < 0 || i >= 6) return;
+            relics[i] = gained;
+            if (gained) Debug.Log($"<color=green>[Player {playerName}] NHAN Bao vat #{relicNumber1To6} ({RelicCount}/6)</color>");
+            else Debug.Log($"<color=red>[Player {playerName}] MAT Bao vat #{relicNumber1To6} ({RelicCount}/6)</color>");
+            OnRelicChanged?.Invoke(relicNumber1To6, gained);
+        }
+
+        internal void ApplyStatus(PlayerStatus s)
+        {
+            SetStatus(s);
+            OnPlayerStatusChanged?.Invoke(this);
+        }
+
+        internal void ApplyJailReleased(PlayerStatus s)
+        {
+            SetStatus(s);
+            OnJailReleased?.Invoke(this);
+        }
+
+        internal void ApplyIncomeFrozen(PlayerStatus s)
+        {
+            SetStatus(s);
+            OnIncomeFrozenApplied?.Invoke(this);
+        }
+
+        internal void ApplyBuffExpired(PlayerStatus s, int perRound)
+        {
+            SetStatus(s);
+            OnIncomeBuffExpired?.Invoke(this, perRound);
+        }
+
+        private void SetStatus(PlayerStatus s)
+        {
+            isCurrentlyInJail = s.inJail;
+            jailRoundsLeft = s.jailLeft;
+            pendingJailRounds = s.pendingJail;
+            willBeInJailNextRound = s.pendingJail > 0;
+            isIncomeFrozenNextRound = s.frozenNext;
             activeIncomeBuffs.Clear();
-
-            OnCoinsChanged?.Invoke(coins);
-            OnPlayerStatusChanged?.Invoke(this);
+            if (s.buffs != null)
+                foreach (var b in s.buffs) activeIncomeBuffs.Add(new IncomeBuff(b.perRound, b.roundsLeft));
         }
 
-        public void AddCoins(int amount)
-        {
-            if (amount <= 0) return;
-            coins += amount;
-            Debug.Log($"[Player {playerName}] +{amount} coins. Total: {coins}");
-            OnCoinsChanged?.Invoke(coins);
-        }
-
-        public bool TrySpendCoins(int amount)
-        {
-            if (amount < 0) return false;
-            if (coins >= amount)
-            {
-                coins -= amount;
-                Debug.Log($"[Player {playerName}] -{amount} coins. Remaining: {coins}");
-                OnCoinsChanged?.Invoke(coins);
-                return true;
-            }
-            return false;
-        }
-
-        public void SetCoins(int amount)
-        {
-            coins = Mathf.Max(0, amount);
-            Debug.Log($"[Player {playerName}] Coins set to {coins}");
-            OnCoinsChanged?.Invoke(coins);
-        }
-
-        /// <summary>
-        /// Trừ xu của người chơi; nếu không đủ thì vét sạch những gì còn lại.
-        /// Trả về SỐ XU THỰC SỰ lấy được, để bên gọi không tạo ra xu từ hư không.
-        /// Dùng cho mọi hiệu ứng "trừ xu đối thủ" (khác với TrySpendCoins - dùng khi phải trả đủ hoặc không trả gì).
-        /// </summary>
-        public int PayOrDrain(int amount)
-        {
-            if (amount <= 0) return 0;
-
-            int taken = Mathf.Min(amount, coins);
-            if (taken <= 0) return 0;
-
-            coins -= taken;
-            Debug.Log($"[Player {playerName}] -{taken} coins (yeu cau {amount}). Remaining: {coins}");
-            OnCoinsChanged?.Invoke(coins);
-            return taken;
-        }
-
-        /// <summary>
-        /// Bật/tắt trạng thái đóng băng lương vòng sau. Luôn dùng hàm này thay vì gán thẳng field,
-        /// nếu không HUD sẽ không cập nhật badge trạng thái.
-        /// </summary>
-        public void SetIncomeFrozen(bool frozen)
-        {
-            if (isIncomeFrozenNextRound == frozen) return;
-
-            isIncomeFrozenNextRound = frozen;
-            Debug.Log($"[Player {playerName}] Dong bang luong vong sau = {frozen}");
-            OnPlayerStatusChanged?.Invoke(this);
-        }
+        // ============================================================
+        //  ĐỌC
+        // ============================================================
 
         public bool HasRelic(int relicNumber1To6)
         {
             int index = relicNumber1To6 - 1;
-            if (index >= 0 && index < 6)
-            {
-                return relics[index];
-            }
-            return false;
-        }
-
-        public bool AddRelic(int relicNumber1To6)
-        {
-            int index = relicNumber1To6 - 1;
-            if (index >= 0 && index < 6)
-            {
-                if (!relics[index])
-                {
-                    relics[index] = true;
-                    Debug.Log($"<color=green>[Player {playerName}] ACQUIRED Relic #{relicNumber1To6}! Total: {RelicCount}/6</color>");
-                    OnRelicChanged?.Invoke(relicNumber1To6, true);
-                    return true;
-                }
-                else
-                {
-                    Debug.Log($"[Player {playerName}] Already owns Relic #{relicNumber1To6}. (Duplicate roll = No reward)");
-                    return false;
-                }
-            }
-            return false;
-        }
-
-        public bool RemoveRelic(int relicNumber1To6)
-        {
-            int index = relicNumber1To6 - 1;
-            if (index >= 0 && index < 6 && relics[index])
-            {
-                relics[index] = false;
-                Debug.Log($"<color=red>[Player {playerName}] LOST Relic #{relicNumber1To6}! Total: {RelicCount}/6</color>");
-                OnRelicChanged?.Invoke(relicNumber1To6, false);
-                return true;
-            }
-            return false;
-        }
-
-        public bool RemoveRandomRelic(out int removedRelicNumber)
-        {
-            var owned = GetOwnedRelics();
-            if (owned.Count > 0)
-            {
-                int pick = owned[UnityEngine.Random.Range(0, owned.Count)];
-                RemoveRelic(pick);
-                removedRelicNumber = pick;
-                return true;
-            }
-            removedRelicNumber = -1;
-            return false;
+            return index >= 0 && index < 6 && relics[index];
         }
 
         public List<int> GetOwnedRelics()
         {
             var list = new List<int>();
-            for (int i = 0; i < 6; i++)
-            {
-                if (relics[i]) list.Add(i + 1);
-            }
+            for (int i = 0; i < 6; i++) if (relics[i]) list.Add(i + 1);
             return list;
         }
 
         public List<int> GetMissingRelics()
         {
             var list = new List<int>();
-            for (int i = 0; i < 6; i++)
-            {
-                if (!relics[i]) list.Add(i + 1);
-            }
+            for (int i = 0; i < 6; i++) if (!relics[i]) list.Add(i + 1);
             return list;
         }
 
-        public bool HasWon()
-        {
-            return relics.All(r => r);
-        }
-
-        public void AddIncomeBuff(int coinsPerRound, int durationRounds)
-        {
-            activeIncomeBuffs.Add(new IncomeBuff(coinsPerRound, durationRounds));
-            Debug.Log($"[Player {playerName}] Received Income Buff: +{coinsPerRound} coins/round for {durationRounds} rounds.");
-            OnPlayerStatusChanged?.Invoke(this);
-        }
-
-        /// <summary>
-        /// Tuyên án tù <paramref name="rounds"/> vòng, bắt đầu ngồi từ đầu vòng sau.
-        ///
-        /// Trước đây tham số này bị bỏ qua hoàn toàn — thẻ ghi mấy vòng cũng chỉ giam đúng một.
-        /// Đang có án mà bị tuyên tiếp thì lấy án NẶNG hơn chứ không cộng dồn: cộng dồn thì
-        /// hai lá bài đen đủi liên tiếp là loại hẳn một người ra khỏi ván.
-        /// </summary>
-        public void SendToJail(int rounds = 1)
-        {
-            int sentence = Mathf.Max(1, rounds);
-            pendingJailRounds = Mathf.Max(pendingJailRounds, sentence);
-            willBeInJailNextRound = true;
-
-            Debug.Log($"[Player {playerName}] Bi phat vao tu {pendingJailRounds} vong, tinh tu VONG TIEP THEO!");
-            OnPlayerStatusChanged?.Invoke(this);
-        }
-
-        public void ProcessRoundStartIncome(int baseIncome = 2)
-        {
-            // 1. Tính lại án tù cho vòng này: trừ một vòng đã ngồi, rồi nhận án mới (nếu có).
-            bool wasInJail = isCurrentlyInJail;
-            if (jailRoundsLeft > 0) jailRoundsLeft--;
-
-            if (pendingJailRounds > 0)
-            {
-                jailRoundsLeft += pendingJailRounds;
-                pendingJailRounds = 0;
-                willBeInJailNextRound = false;
-                Debug.Log($"<color=red>[Player {playerName}] BAT DAU NGOI TU {jailRoundsLeft} vong: " +
-                          "Khong nhan luong va khong tham gia dau gia!</color>");
-            }
-
-            isCurrentlyInJail = jailRoundsLeft > 0;
-            if (wasInJail && !isCurrentlyInJail) OnJailReleased?.Invoke(this);
-
-            // 2. Base salary & Frozen check.
-            //    Án đóng băng LUÔN bị tiêu thụ ở đây, kể cả khi đang ở tù. Trước đây cờ này chỉ
-            //    được xoá trong nhánh else-if, nên ai vừa bị đóng băng mà vòng đó lại đang ngồi
-            //    tù thì cờ còn nguyên và trôi sang vòng sau — phạt hai lần cho một lá bài.
-            bool frozenThisRound = isIncomeFrozenNextRound;
-            isIncomeFrozenNextRound = false;
-
-            if (isCurrentlyInJail)
-            {
-                // In jail -> No salary!
-                Debug.Log($"[Player {playerName}] Đang ở tù ({jailRoundsLeft} vòng nữa) -> Không nhận 2 xu phát đầu vòng.");
-            }
-            else if (frozenThisRound)
-            {
-                Debug.Log($"[Player {playerName}] Tài khoản bị đóng băng -> Nhận 0 xu lương.");
-                OnIncomeFrozenApplied?.Invoke(this);
-            }
-            else
-            {
-                AddCoins(baseIncome);
-            }
-
-            // 3. Process active income buffs (only if active / not jailed)
-            if (!isCurrentlyInJail)
-            {
-                for (int i = activeIncomeBuffs.Count - 1; i >= 0; i--)
-                {
-                    var buff = activeIncomeBuffs[i];
-                    AddCoins(buff.coinsPerRound);
-                    buff.roundsRemaining--;
-                    if (buff.roundsRemaining <= 0)
-                    {
-                        activeIncomeBuffs.RemoveAt(i);
-                        OnIncomeBuffExpired?.Invoke(this, buff.coinsPerRound);
-                    }
-                }
-            }
-
-            OnPlayerStatusChanged?.Invoke(this);
-        }
+        public bool HasWon() => relics.All(r => r);
     }
 }

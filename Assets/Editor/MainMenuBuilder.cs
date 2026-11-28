@@ -371,6 +371,11 @@ namespace Coinpybara.EditorTools
 
             var namePill = Picture(main, "NamePill", TL, 196, 40, 340, 60, Ref1080, s.pillName);
             var nameText = Label(namePill.rectTransform, "NameText", "Người chơi", 26, 6, 288, 48, 30, TextAlignmentOptions.MidlineLeft, font, outline);
+            // Chạm avatar / bảng tên → Hồ sơ của mình (HANDOFF Chơi online bản 2 mục 7.10, user chốt 27/11/2026).
+            var profileButton = avatarFrame.gameObject.AddComponent<Button>();
+            profileButton.targetGraphic = avatarFrame;
+            var namePillButton = namePill.gameObject.AddComponent<Button>();
+            namePillButton.targetGraphic = namePill;
 
             // Chưa tốt nghiệp: thanh tiến độ. Có danh hiệu: huy hiệu thay vào đúng chỗ đó.
             var progress = Framed(main, "TutorialProgress", TL, 202, 116, 380, 36, Ref1080, s.track, 1f).rectTransform;
@@ -601,6 +606,8 @@ namespace Coinpybara.EditorTools
             so.FindProperty("settingsButton").objectReferenceValue = settings;
             so.FindProperty("settingsPopup").objectReferenceValue = settingsPopup;
             so.FindProperty("playerNameText").objectReferenceValue = nameText;
+            so.FindProperty("profileButton").objectReferenceValue = profileButton;
+            so.FindProperty("namePillButton").objectReferenceValue = namePillButton;
             SetComingSoon(so.FindProperty("comingSoonButtons"));
             so.FindProperty("mailButton").objectReferenceValue = mail;
             so.FindProperty("mailPopup").objectReferenceValue = mailPopup;

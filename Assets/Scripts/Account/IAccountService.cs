@@ -92,5 +92,39 @@ namespace Coinpybara.Account
         /// </summary>
         public static IAccountService Account { get; set; } = new FirebaseAccountService(LocalMail);
         public static IFeedbackService Feedback { get; set; } = new LocalFeedbackService();
+
+        // ---------- Chơi online (HANDOFF Chơi online bản 2 mục 3) — bản giả chạy trên máy, có máy chủ thì thay ở đây ----------
+
+        private static Online.IRoomService rooms;
+        private static Online.IMatchmakingService matchmaking;
+        private static Online.IMatchService matches;
+        private static Online.IProfileService profiles;
+
+        /// <summary>Phòng chờ (Lập đội). Tạo lúc dùng lần đầu (bản giả cần Unity đã chạy).</summary>
+        public static Online.IRoomService Rooms
+        {
+            get => rooms ?? (rooms = new Online.LocalRoomService());
+            set => rooms = value;
+        }
+
+        public static Online.IMatchmakingService Matchmaking
+        {
+            get => matchmaking ?? (matchmaking = new Online.LocalMatchmakingService());
+            set => matchmaking = value;
+        }
+
+        /// <summary>Ván online đang chơi / dở dang, mạng.</summary>
+        public static Online.IMatchService Matches
+        {
+            get => matches ?? (matches = new Online.LocalMatchService());
+            set => matches = value;
+        }
+
+        /// <summary>Hồ sơ người khác.</summary>
+        public static Online.IProfileService Profiles
+        {
+            get => profiles ?? (profiles = new Online.LocalProfileService());
+            set => profiles = value;
+        }
     }
 }

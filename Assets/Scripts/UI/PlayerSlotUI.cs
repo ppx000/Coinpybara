@@ -201,22 +201,8 @@ namespace Coinpybara.UI
         {
             // Tự bắt lượt, không cần TabletopUIManager làm trung gian — giống hệt cách
             // Player3DStation làm sáng mô hình 3D, để hai chỗ luôn sáng cùng nhau.
-            if (TurnManager.Instance != null)
-            {
-                TurnManager.Instance.OnTurnStarted -= HandleTurnStarted;
-                TurnManager.Instance.OnTurnStarted += HandleTurnStarted;
-            }
-            if (Auction.AuctionManager.Instance != null)
-            {
-                Auction.AuctionManager.Instance.OnNextBidderTurn -= HandleBidderTurn;
-                Auction.AuctionManager.Instance.OnNextBidderTurn += HandleBidderTurn;
-
-                Auction.AuctionManager.Instance.OnAuctionEnded -= HandleAuctionEnded;
-                Auction.AuctionManager.Instance.OnAuctionEnded += HandleAuctionEnded;
-
-                Auction.AuctionManager.Instance.OnAuctionCancelled -= HandleAuctionCancelled;
-                Auction.AuctionManager.Instance.OnAuctionCancelled += HandleAuctionCancelled;
-            }
+            MatchFeed.OnEvent -= HandleEvent;
+            MatchFeed.OnEvent += HandleEvent;
 
             TurnSpotlight.OnChanged -= ApplySpotlight;
             TurnSpotlight.OnChanged += ApplySpotlight;
@@ -226,16 +212,24 @@ namespace Coinpybara.UI
             SetActiveTurn(false);
         }
 
-        private void HandleTurnStarted(PlayerController p) { baseTurnId = Id(p); ApplySpotlight(); }
-        private void HandleBidderTurn(PlayerController p) { baseTurnId = Id(p); ApplySpotlight(); }
-        private void HandleAuctionEnded(PlayerController w, Cards.CardData c, int price) => RestoreTurn();
-        private void HandleAuctionCancelled(Cards.CardData c) => RestoreTurn();
+        private void HandleEvent(Coinpybara.Rules.MatchEvent e)
+        {
+            switch (e)
+            {
+                case Coinpybara.Rules.TurnStarted t: baseTurnId = t.player; ApplySpotlight(); break;
+                case Coinpybara.Rules.BidderTurn b: baseTurnId = b.player; ApplySpotlight(); break;
+                case Coinpybara.Rules.AuctionWon _:
+                case Coinpybara.Rules.AuctionCancelled _:
+                    RestoreTurn();
+                    break;
+            }
+        }
 
         private static int Id(PlayerController p) => (p != null) ? p.playerId : -1;
 
         private void RestoreTurn()
         {
-            baseTurnId = Id((TurnManager.Instance != null) ? TurnManager.Instance.CurrentPlayer : null);
+            baseTurnId = Id((GameManager.Instance != null) ? GameManager.Instance.CurrentPlayer : null);
             ApplySpotlight();
         }
 
@@ -243,17 +237,7 @@ namespace Coinpybara.UI
         {
             TurnSpotlight.OnChanged -= ApplySpotlight;
             PanelTimer.OnChanged -= ApplyTimer;
-
-            if (TurnManager.Instance != null)
-            {
-                TurnManager.Instance.OnTurnStarted -= HandleTurnStarted;
-            }
-            if (Auction.AuctionManager.Instance != null)
-            {
-                Auction.AuctionManager.Instance.OnNextBidderTurn -= HandleBidderTurn;
-                Auction.AuctionManager.Instance.OnAuctionEnded -= HandleAuctionEnded;
-                Auction.AuctionManager.Instance.OnAuctionCancelled -= HandleAuctionCancelled;
-            }
+            MatchFeed.OnEvent -= HandleEvent;
 
             if (boundPlayer != null)
             {

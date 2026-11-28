@@ -1,16 +1,14 @@
-using Coinpybara.Cards;
 using Coinpybara.Core;
-using Coinpybara.Dice;
 using Coinpybara.Enums;
-using Coinpybara.Minigames;
 using Coinpybara.Player;
+using Coinpybara.Rules;
 
 namespace Coinpybara.Audio
 {
     /// <summary>
     /// Âm trong ván (HANDOFF Âm thanh đợt 1 mục 3). GameManager.Start gọi <see cref="Attach"/> một lần mỗi ván
-    /// (ván thường lẫn màn Hướng dẫn); manager chết cùng scene nên không gỡ đăng ký.
-    /// Mọi sự kiện dưới đây đã bắn đúng lúc hoạt ảnh xong (xúc xắc / đồng xu chờ ThrowSync.WaitSettled),
+    /// (ván thường lẫn màn Hướng dẫn); MatchFeed tự xoá người nghe khi rời scene ván đấu.
+    /// Mọi sự kiện dưới đây GameManager đã phát đúng lúc hoạt ảnh xong (đồng xu chờ ThrowSync.WaitSettled),
     /// hoặc đúng khung hoạt ảnh bắt đầu (thẻ bay khỏi chồng) — phát ngay, không chờ thêm.
     /// </summary>
     public static class MatchAudio
@@ -36,32 +34,26 @@ namespace Coinpybara.Audio
         public static void Attach()
         {
             AudioService.PlayMusic("mus_game_base", GameMusicFadeIn);   // crossfade từ nhạc menu
+            MatchFeed.OnEvent -= Handle;
+            MatchFeed.OnEvent += Handle;
+        }
 
-            if (DeckManager.Instance != null)
-                DeckManager.Instance.OnCardDrawn += card => AudioService.Play("card_draw");   // cùng khung thẻ bắt đầu bay (Card3DView)
-
-            if (TurnManager.Instance != null)
+        private static void Handle(MatchEvent e)
+        {
+            switch (e)
             {
-                TurnManager.Instance.OnTurnStarted += p =>
-                {
-                    if (p != null && p.playerId == HumanSeat && !Tutorial.TutorialManager.SuppressTurnAudio)
-                        AudioService.Play("turn_you");
-                };
-                TurnManager.Instance.OnGameWon += winner => AudioService.StopMusic(GameMusicFadeOut);   // màn thắng
-            }
-
-            // Đọc số xúc xắc: không nghe sự kiện DiceManager (xúc xắc thẻ Cơ hội / Minigame chỉ có sự kiện lúc BẮT ĐẦU tung)
-            // mà Dice3DView gọi ReadDice ngay khung xúc xắc nằm phẳng — mọi lần tung đều đọc.
-
-            // Đồng xu nằm phẳng (CoinFlipManager.RevealWhenSettled). Heads = Sấp, Tails = Ngửa.
-            if (CoinFlipManager.Instance != null)
-                CoinFlipManager.Instance.OnCoinFlipResult += (p, side) =>
-                    AudioService.Play(side == CoinSide.Heads ? "vo_coin_sap" : "vo_coin_ngua", SeatDb(p), VoiceDelay);
-
-            if (MinigameManager.Instance != null)
-            {
-                MinigameManager.Instance.OnMinigameStarted += (type, name) => AudioService.PushMusic("mus_minigame", MinigameFade);
-                MinigameManager.Instance.OnMinigameFinished += () => AudioService.PopMusic(MinigameFade);
+                case CardDrawn _: AudioService.Play("card_draw"); break;   // cùng khung thẻ bắt đầu bay (Card3DView)
+                case TurnStarted t:
+                    if (t.player == HumanSeat && !Tutorial.TutorialManager.SuppressTurnAudio) AudioService.Play("turn_you");
+                    break;
+                case GameWon _: AudioService.StopMusic(GameMusicFadeOut); break;   // màn thắng
+                // Đọc số xúc xắc: Dice3DView gọi ReadDice ngay khung xúc xắc nằm phẳng — mọi lần tung đều đọc.
+                // Đồng xu nằm phẳng (GameManager phát CoinRevealed). Heads = Sấp, Tails = Ngửa.
+                case CoinRevealed c:
+                    AudioService.Play(c.side == CoinSide.Heads ? "vo_coin_sap" : "vo_coin_ngua", SeatDb(MatchFeed.Player(c.player)), VoiceDelay);
+                    break;
+                case MinigameStarted _: AudioService.PushMusic("mus_minigame", MinigameFade); break;
+                case MinigameFinished _: AudioService.PopMusic(MinigameFade); break;
             }
         }
     }

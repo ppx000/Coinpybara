@@ -3,7 +3,8 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using Coinpybara.Enums;
-using Coinpybara.Auction;
+using Coinpybara.Core;
+using Coinpybara.Rules;
 using Coinpybara.Player;
 
 namespace Coinpybara.Cards
@@ -213,37 +214,21 @@ namespace Coinpybara.Cards
 
         private void SubscribeEvents()
         {
-            if (DeckManager.Instance != null)
-            {
-                DeckManager.Instance.OnCardDrawn -= HandleCardDrawn;
-                DeckManager.Instance.OnCardDrawn += HandleCardDrawn;
-
-                DeckManager.Instance.OnCardDiscarded -= HandleCardDiscarded;
-                DeckManager.Instance.OnCardDiscarded += HandleCardDiscarded;
-            }
-
-            if (AuctionManager.Instance != null)
-            {
-                AuctionManager.Instance.OnAuctionEnded -= HandleAuctionEnded;
-                AuctionManager.Instance.OnAuctionEnded += HandleAuctionEnded;
-
-                AuctionManager.Instance.OnAuctionCancelled -= HandleAuctionCancelled;
-                AuctionManager.Instance.OnAuctionCancelled += HandleAuctionCancelled;
-            }
+            MatchFeed.OnEvent -= HandleEvent;
+            MatchFeed.OnEvent += HandleEvent;
         }
 
-        private void UnsubscribeEvents()
-        {
-            if (DeckManager.Instance != null)
-            {
-                DeckManager.Instance.OnCardDrawn -= HandleCardDrawn;
-                DeckManager.Instance.OnCardDiscarded -= HandleCardDiscarded;
-            }
+        private void UnsubscribeEvents() => MatchFeed.OnEvent -= HandleEvent;
 
-            if (AuctionManager.Instance != null)
+        private void HandleEvent(MatchEvent e)
+        {
+            switch (e)
             {
-                AuctionManager.Instance.OnAuctionEnded -= HandleAuctionEnded;
-                AuctionManager.Instance.OnAuctionCancelled -= HandleAuctionCancelled;
+                case CardDrawn d: HandleCardDrawn(MatchFeed.Card(d.cardId)); break;
+                // Lá Chợ đen bốc thêm trả về chồng bỏ IM LẶNG — không được tắt lá chính đang giải dở.
+                case CardDiscarded d: if (!d.silent) HandleCardDiscarded(MatchFeed.Card(d.cardId)); break;
+                case AuctionWon w: HandleAuctionEnded(MatchFeed.Player(w.player), MatchFeed.Card(w.cardId), w.price); break;
+                case AuctionCancelled c: HandleAuctionCancelled(MatchFeed.Card(c.cardId)); break;
             }
         }
 

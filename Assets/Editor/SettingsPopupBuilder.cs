@@ -796,7 +796,7 @@ namespace Coinpybara.EditorTools
         internal static Baked Red76() => Btn("SetBtnRed76", "#FFB0A8", "#F25C5C", "#D93B3B", "#A82626", 76, 26, 7);
 
         /// <summary>ĐỔI TÊN 760×440, lề 30 / 40, cách 16.</summary>
-        private static RenameDialog BuildRename(RectTransform root)
+        internal static RenameDialog BuildRename(RectTransform root)
         {
             const float w = 760f, h = 440f;
             var panel = Dialog(root, "Hop_DoiTen", w, h, out var host);

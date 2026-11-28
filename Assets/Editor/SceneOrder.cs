@@ -6,7 +6,8 @@ using Coinpybara.Tutorial;
 namespace Coinpybara.EditorTools
 {
     /// <summary>
-    /// Xếp Build Settings theo thứ tự Loading (0) → màn hình chính → ván đấu → Cửa hàng → Nhân vật → Kho đồ → Thành tựu, rồi tới các scene khác giữ nguyên.
+    /// Xếp Build Settings theo thứ tự Loading (0) → màn hình chính → ván đấu → Cửa hàng → Nhân vật → Kho đồ → Thành tựu → Phòng chờ,
+    /// rồi tới các scene khác giữ nguyên (trừ scene mẫu trong Assets/FacebookSDK — bỏ ra).
     /// Không có menu riêng: builder nào dựng scene xong thì gọi <see cref="Apply"/>, scene chưa có thì bỏ qua.
     /// Tên scene màn hình chính và ván đấu đọc từ catalog Hướng dẫn (chưa có catalog thì dùng tên mặc định).
     /// </summary>
@@ -28,10 +29,14 @@ namespace Coinpybara.EditorTools
                 AssetDatabase.LoadAssetAtPath<SceneAsset>(CharacterBuilder.ScenePath) != null ? CharacterBuilder.ScenePath : null,
                 AssetDatabase.LoadAssetAtPath<SceneAsset>(InventoryBuilder.ScenePath) != null ? InventoryBuilder.ScenePath : null,
                 AssetDatabase.LoadAssetAtPath<SceneAsset>(AchievementBuilder.ScenePath) != null ? AchievementBuilder.ScenePath : null,
+                AssetDatabase.LoadAssetAtPath<SceneAsset>(LobbyBuilder.ScenePath) != null ? LobbyBuilder.ScenePath : null,
             }.Where(p => p != null).ToList();
 
             var list = new List<EditorBuildSettingsScene>(ordered.Select(p => new EditorBuildSettingsScene(p, true)));
-            list.AddRange(EditorBuildSettings.scenes.Where(s => !ordered.Contains(s.path)));
+            // Bỏ scene mẫu của SDK (Facebook có scene "MainMenu" trùng tên màn hình chính): không lọt vào bản build,
+            // và SceneManager.LoadScene("MainMenu") không nạp nhầm.
+            list.AddRange(EditorBuildSettings.scenes.Where(s => !ordered.Contains(s.path)
+                                                                && !s.path.StartsWith("Assets/FacebookSDK/")));
             EditorBuildSettings.scenes = list.ToArray();
         }
     }

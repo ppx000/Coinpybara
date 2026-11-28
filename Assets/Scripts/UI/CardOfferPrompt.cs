@@ -102,10 +102,10 @@ namespace Coinpybara.UI
 
         /// <summary>
         /// Hỏi <paramref name="buyer"/> có mua lá bài này với giá <paramref name="price"/> không.
-        /// Người thật bấm nút; bot tự cân nhắc. Không có bảng trong scene thì rơi về quyết định
-        /// kiểu bot cho cả hai, và cảnh báo một lần để biết đường chạy lại trình dựng Canvas.
+        /// Người thật bấm nút; bot trả lời bằng <paramref name="botWants"/> (BotBrain của lõi luật). Không có bảng
+        /// trong scene thì dùng câu trả lời kiểu bot cho cả hai, và cảnh báo một lần để biết đường chạy lại trình dựng Canvas.
         /// </summary>
-        public static IEnumerator Ask(PlayerController buyer, CardData card, int price, Action<bool> onResult)
+        public static IEnumerator Ask(PlayerController buyer, CardData card, int price, Func<bool> botWants, Action<bool> onResult)
         {
             if (Instance == null)
             {
@@ -115,14 +115,14 @@ namespace Coinpybara.UI
                     Debug.LogWarning("[CardOfferPrompt] Khong tim thay bang chao mua trong scene — " +
                                      "chay \"Coinpybara > Dung Canvas UI\" de nguoi choi duoc tu chon.");
                 }
-                onResult?.Invoke(WantsToBuy(buyer, card, price));
+                onResult?.Invoke(buyer != null && buyer.Coins >= price && botWants());
                 yield break;
             }
 
-            yield return Instance.Run(buyer, card, price, onResult);
+            yield return Instance.Run(buyer, card, price, botWants, onResult);
         }
 
-        private IEnumerator Run(PlayerController buyer, CardData card, int price, Action<bool> onResult)
+        private IEnumerator Run(PlayerController buyer, CardData card, int price, Func<bool> botWants, Action<bool> onResult)
         {
             if (panel == null || buyer == null || card == null)
             {
@@ -195,7 +195,7 @@ namespace Coinpybara.UI
                 // nhưng không có gì để chọn, nên không bấm giờ.
                 if (isHuman) yield return new WaitForSeconds(pause);
                 else yield return PanelTimer.BotCountdown(buyer, pause, humanSeconds, urgentThreshold);
-                buy = affordable && WantsToBuy(buyer, card, price);
+                buy = affordable && !isHuman && botWants();
                 if (!buy) yield return new WaitForSeconds(botShowSeconds);
             }
 
@@ -238,19 +238,6 @@ namespace Coinpybara.UI
                 if (fallbackNameText != null) fallbackNameText.text = card.cardName;
                 if (fallbackDescText != null) fallbackDescText.text = card.description;
             }
-        }
-
-        /// <summary>
-        /// Bot cân nhắc mua — cùng khẩu vị với lúc đấu giá trong GameManager.AIBidRoutine:
-        /// thẻ Bảo vật thì vét sạch túi, thẻ khác thì chỉ chi tới nửa số xu và vẫn có lúc bỏ qua.
-        /// </summary>
-        private static bool WantsToBuy(PlayerController buyer, CardData card, int price)
-        {
-            if (buyer == null || card == null || buyer.Coins < price) return false;
-            if (card.cardType == CardType.Artifact) return true;
-
-            int ceiling = Mathf.Max(buyer.Coins / 2 + 1, 0);
-            return price <= ceiling && UnityEngine.Random.value < 0.7f;
         }
     }
 }

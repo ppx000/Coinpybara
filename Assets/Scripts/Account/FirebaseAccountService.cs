@@ -11,15 +11,16 @@ using FB = Firebase.Auth;
 namespace Coinpybara.Account
 {
     /// <summary>
-    /// Tài khoản thật qua Firebase Authentication (đợt 1: khách ẩn danh + Email/mật khẩu). Project Firebase
-    /// coinpybara-a7d66, cấu hình ở Assets/google-services.json (Editor dùng StreamingAssets/google-services-desktop.json).
+    /// Tài khoản thật qua Firebase Authentication. Đợt 1: khách ẩn danh + Email/mật khẩu. Đợt 2: Google + Facebook
+    /// (vé lấy qua <see cref="ProviderLogin"/>, tuỳ nền tảng). Project Firebase coinpybara-a7d66, cấu hình ở
+    /// Assets/google-services.json (Editor dùng StreamingAssets/google-services-desktop.json).
     ///
     /// Firebase xác minh email và đặt lại mật khẩu bằng LINK trong thư (không phải mã 6 số): đăng ký xong gửi thư,
     /// người chơi bấm link rồi về game bấm TÔI ĐÃ XÁC MINH (<see cref="CheckEmailVerified"/>).
     ///
     /// Vẫn là bản giả (cần máy chủ / cơ sở dữ liệu, để đợt sau): kiểm tên trùng (luôn "còn trống"), Hộp thư + quà
     /// (<see cref="LocalMailService"/> trên máy), đẩy máy cũ ra, bảo trì / bắt buộc cập nhật (đọc <see cref="FakeAuthConfig"/>.server),
-    /// dữ liệu chơi (PlayerProfile vẫn trên máy). Google / Facebook / Apple: trả NotSupported (đợt 2).
+    /// dữ liệu chơi (PlayerProfile vẫn trên máy). Apple: trả NotSupported.
     /// </summary>
     public class FirebaseAccountService : IAccountService
     {
@@ -33,6 +34,8 @@ namespace Coinpybara.Account
         private Task<bool> init;
         private FB.FirebaseAuth auth;
         private int loginFails;
+        /// <summary>Lần Link gần nhất bị AccountTakenByOther: vé Google/Facebook đó — khách chọn CHUYỂN thì đăng nhập bằng nó.</summary>
+        private ProviderToken taken;
 
         public FirebaseAccountService(LocalMailService mail) => this.mail = mail;
 
@@ -187,19 +190,80 @@ namespace Coinpybara.Account
 
         public void SignIn(AuthProvider p, Action<AuthResult> done)
         {
-            if (p != AuthProvider.Guest)
+            if (p == AuthProvider.Guest)
             {
-                // Google / Facebook / Apple: đợt 2 (cần plugin đăng nhập + SHA-1 + app Facebook).
-                done?.Invoke(AuthResult.Of(AuthStatus.NotSupported));
+                Run(done, true, () => auth.SignInAnonymouslyAsync().ContinueWithOnMainThread(t =>
+                {
+                    if (t.IsFaulted) return Map(t.Exception);
+                    LinksChanged?.Invoke();
+                    return new AuthResult { status = AuthStatus.Ok, needsProfile = true };
+                }));
                 return;
             }
-            Run(done, true, () => auth.SignInAnonymouslyAsync().ContinueWithOnMainThread(t =>
+            if (!IsSocial(p))
             {
-                if (t.IsFaulted) return Map(t.Exception);
-                LinksChanged?.Invoke();
-                return new AuthResult { status = AuthStatus.Ok, needsProfile = true };
-            }));
+                done?.Invoke(AuthResult.Of(AuthStatus.NotSupported));   // Apple: chưa làm
+                return;
+            }
+            Run(done, true, () => ProviderLogin.Get(p).ContinueWithOnMainThread(tt =>
+            {
+                var tok = tt.Result;
+                return tok.status == AuthStatus.Ok ? SignInWithToken(tok) : Task.FromResult(AuthResult.Of(tok.status));
+            }).Unwrap());
         }
+
+        /// <summary>
+        /// Đăng nhập Firebase bằng vé Google/Facebook. Tài khoản vừa tạo: Firebase tự chép tên Google/Facebook vào DisplayName
+        /// → xoá đi để vẫn qua màn Đặt tên (đồng ý Điều khoản; thoát giữa chừng thì lần sau vẫn vào Đặt tên), tên đó chỉ điền sẵn.
+        /// </summary>
+        private Task<AuthResult> SignInWithToken(ProviderToken tok)
+        {
+            return auth.SignInAndRetrieveDataWithCredentialAsync(tok.ToCredential()).ContinueWithOnMainThread(t =>
+            {
+                if (t.IsFaulted)
+                {
+                    // Email Facebook trùng một tài khoản đã có (Email/Google) — Firebase "một tài khoản mỗi email".
+                    if (ErrorCode(t.Exception) == FB.AuthError.AccountExistsWithDifferentCredentials)
+                        return Task.FromResult(new AuthResult { status = AuthStatus.EmailUsedByOtherMethod, email = tok.email });
+                    return Task.FromResult(ProviderFailure(tok.provider, "SignIn", t.Exception));
+                }
+                loginFails = 0;
+                var user = t.Result.User;
+                if (!JustCreated(user))
+                {
+                    CacheName(user);
+                    LinksChanged?.Invoke();
+                    return Task.FromResult(new AuthResult { status = AuthStatus.Ok, needsProfile = string.IsNullOrEmpty(user.DisplayName) });
+                }
+                string suggested = !string.IsNullOrEmpty(tok.name) ? tok.name : user.DisplayName;
+                return user.UpdateUserProfileAsync(new FB.UserProfile { DisplayName = string.Empty }).ContinueWithOnMainThread(u =>
+                {
+                    if (u.IsFaulted) Debug.LogWarning($"[Firebase] Xoá tên tự chép từ {tok.provider} lỗi: {u.Exception?.GetBaseException().Message}");
+                    else if (!string.IsNullOrEmpty(User?.DisplayName)) Debug.LogWarning($"[Firebase] Đã xoá tên nhưng DisplayName vẫn là \"{User.DisplayName}\".");
+                    LinksChanged?.Invoke();
+                    return new AuthResult { status = AuthStatus.Ok, needsProfile = true, suggestedName = suggested, email = tok.email };
+                });
+            }).Unwrap();
+        }
+
+        /// <summary>
+        /// Tài khoản vừa được tạo trong lần đăng nhập này (bản Unity của Firebase không có IsNewUser): giờ tạo = giờ đăng nhập.
+        /// Thiếu thời điểm thì báo lỗi và coi là tài khoản cũ — không bao giờ xoá tên của tài khoản đã có.
+        /// </summary>
+        private static bool JustCreated(FB.FirebaseUser u)
+        {
+            var m = u?.Metadata;
+            if (m == null || m.CreationTimestamp.Year < 2000 || m.LastSignInTimestamp.Year < 2000)
+            {
+                Debug.LogError($"[Firebase] Không đọc được thời điểm tạo / đăng nhập của tài khoản ({m?.CreationTimestamp} / {m?.LastSignInTimestamp}) — coi là tài khoản cũ.");
+                return false;
+            }
+            return Math.Abs((m.LastSignInTimestamp - m.CreationTimestamp).TotalSeconds) < NewUserSeconds;
+        }
+
+        private const double NewUserSeconds = 10;
+
+        private static bool IsSocial(AuthProvider p) => p == AuthProvider.Google || p == AuthProvider.Facebook;
 
         public void SignInEmail(string email, string password, Action<AuthResult> done)
         {
@@ -305,13 +369,52 @@ namespace Coinpybara.Account
                     PlayerPrefs.Save();
                     NameChanged?.Invoke();
                     // Tạo tài khoản bằng cách thật ngay từ đầu cũng được quà (Hộp thư giả trên máy). Khách thì chưa.
-                    if (!u.IsAnonymous) mail.AddGift(MailKinds.WelcomeGift, AuthProvider.Email);
+                    var links = Links;
+                    if (links.Count > 0) mail.AddGift(MailKinds.WelcomeGift, links[0].provider);
                     return AuthResult.Of(AuthStatus.Ok);
                 });
             });
         }
 
-        public void Link(AuthProvider p, Action<AuthResult> done) => done?.Invoke(AuthResult.Of(AuthStatus.NotSupported));
+        public void Link(AuthProvider p, Action<AuthResult> done)
+        {
+            if (!IsSocial(p))
+            {
+                done?.Invoke(AuthResult.Of(AuthStatus.NotSupported));   // Apple: chưa làm
+                return;
+            }
+            Run(done, false, () =>
+            {
+                if (User == null) return Task.FromResult(AuthResult.Of(AuthStatus.SessionExpired));
+                return ProviderLogin.Get(p).ContinueWithOnMainThread(tt =>
+                {
+                    var tok = tt.Result;
+                    if (tok.status != AuthStatus.Ok) return Task.FromResult(AuthResult.Of(tok.status));
+                    var user = User;
+                    if (user == null) return Task.FromResult(AuthResult.Of(AuthStatus.SessionExpired));
+                    bool wasGuest = IsGuest;
+                    return user.LinkWithCredentialAsync(tok.ToCredential()).ContinueWithOnMainThread(t =>
+                    {
+                        if (t.IsFaulted)
+                        {
+                            var code = ErrorCode(t.Exception);
+                            // Google/Facebook này đã là một tài khoản Coinpybara khác (hoặc email của nó thuộc tài khoản khác).
+                            if (code == FB.AuthError.CredentialAlreadyInUse || code == FB.AuthError.EmailAlreadyInUse
+                                || code == FB.AuthError.AccountExistsWithDifferentCredentials)
+                            {
+                                taken = tok;
+                                return AuthResult.Of(AuthStatus.AccountTakenByOther);
+                            }
+                            return ProviderFailure(p, "Link", t.Exception);
+                        }
+                        // Khách liên kết LẦN ĐẦU → quà (cờ giftSent của Hộp thư chặn lần hai).
+                        if (wasGuest) mail.AddGift(MailKinds.LinkGift, p);
+                        LinksChanged?.Invoke();
+                        return AuthResult.Of(AuthStatus.Ok);
+                    });
+                }).Unwrap();
+            });
+        }
 
         public void LinkEmail(string email, string password, Action<AuthResult> done)
         {
@@ -348,11 +451,27 @@ namespace Coinpybara.Account
             });
         }
 
-        public void SwitchToTakenAccount(Action<AuthResult> done) => done?.Invoke(AuthResult.Of(AuthStatus.NotSupported));
+        /// <summary>
+        /// Khách bấm CHUYỂN: đăng nhập bằng vé Google/Facebook vừa bị từ chối khi liên kết. Tài khoản khách ẩn danh bị bỏ lại
+        /// (Firebase không cho xoá người dùng không đang đăng nhập). Dữ liệu chơi trên máy giữ nguyên, như đăng nhập tài khoản đã có.
+        /// </summary>
+        public void SwitchToTakenAccount(Action<AuthResult> done)
+        {
+            if (taken.status != AuthStatus.Ok)
+            {
+                Debug.LogError("[Firebase] SwitchToTakenAccount khi không có vé nào từ lần liên kết trước.");
+                done?.Invoke(AuthResult.Of(AuthStatus.Failed));
+                return;
+            }
+            var tok = taken;
+            taken = default;
+            Run(done, true, () => SignInWithToken(tok));
+        }
 
         public void Logout()
         {
             auth?.SignOut();
+            ProviderLogin.SignOut();
             loginFails = 0;
         }
 
@@ -370,6 +489,7 @@ namespace Coinpybara.Account
                     PlayerPrefs.Save();
                     mail.ClearAll();
                     auth.SignOut();
+                    ProviderLogin.SignOut();
                     NameChanged?.Invoke();
                     return AuthResult.Of(AuthStatus.Ok);
                 });
@@ -484,6 +604,21 @@ namespace Coinpybara.Account
             if (u == null || string.IsNullOrEmpty(u.DisplayName)) return;
             PlayerPrefs.SetString(KName, u.DisplayName);
             PlayerPrefs.Save();
+        }
+
+        private static FB.AuthError ErrorCode(AggregateException ex) =>
+            ex?.GetBaseException() is FirebaseException fe ? (FB.AuthError)fe.ErrorCode : FB.AuthError.None;
+
+        /// <summary>
+        /// Lỗi khi đăng nhập / liên kết bằng Google/Facebook: mất mạng, bị khoá giữ nguyên; còn lại (vé bị Firebase từ chối,
+        /// chưa bật cách đăng nhập trong console…) log rồi trả Failed → "Có lỗi xảy ra".
+        /// </summary>
+        private static AuthResult ProviderFailure(AuthProvider p, string what, AggregateException ex)
+        {
+            var r = Map(ex);
+            if (r.status == AuthStatus.Offline || r.status == AuthStatus.Banned) return r;
+            Debug.LogError($"[Firebase] {what}({p}) lỗi {ErrorCode(ex)}: {ex?.GetBaseException().Message}");
+            return AuthResult.Of(AuthStatus.Failed);
         }
 
         /// <summary>Lỗi Firebase → trạng thái của game (bảng mục 3.3).</summary>

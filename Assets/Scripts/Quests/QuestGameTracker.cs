@@ -1,19 +1,16 @@
-using Coinpybara.Auction;
-using Coinpybara.Cards;
 using Coinpybara.Core;
-using Coinpybara.Dice;
 using Coinpybara.Enums;
-using Coinpybara.Minigames;
 using Coinpybara.Player;
+using Coinpybara.Rules;
 using Coinpybara.Tutorial;
 
 namespace Coinpybara.Quests
 {
     /// <summary>
-    /// Nghe sự kiện của các manager trong ván và báo QuestEvents (HANDOFF Nhiệm vụ mục 5):
+    /// Nghe dòng sự kiện của ván (MatchFeed) và báo QuestEvents (HANDOFF Nhiệm vụ mục 5):
     /// chỉ người chơi (ghế 0, playerId 0), chỉ chế độ Thường (không có màn Hướng dẫn đang chạy).
     /// GameManager.Start gọi <see cref="Attach"/> một lần mỗi ván, trước khi tạo người chơi.
-    /// Manager chết cùng scene nên không cần gỡ đăng ký.
+    /// MatchFeed tự xoá người nghe khi rời scene ván đấu.
     /// </summary>
     public static class QuestGameTracker
     {
@@ -29,11 +26,16 @@ namespace Coinpybara.Quests
         public static void Attach()
         {
             humanWasJailed = false;
-            if (TurnManager.Instance != null)
+            MatchFeed.OnEvent -= Handle;
+            MatchFeed.OnEvent += Handle;
+        }
+
+        private static void Handle(MatchEvent e)
+        {
+            switch (e)
             {
-                TurnManager.Instance.OnPlayersSetup += players =>
-                {
-                    foreach (var p in players)
+                case PlayersReady r:
+                    foreach (var p in r.players)
                         if (IsHuman(p))
                         {
                             p.OnRelicChanged += (relic, acquired) =>   // tung trúng, Máy gắp, Cướp kho bạc
@@ -50,39 +52,45 @@ namespace Coinpybara.Quests
                                 if (who != null && who.IsInJail) humanWasJailed = true;
                             };
                         }
-                };
-                TurnManager.Instance.OnGameWon += winner =>
+                    break;
+
+                case GameWon w:
                 {
                     if (!Counting) return;
                     QuestEvents.Report(QuestStat.NormalGamePlayed);   // kể cả thua
+                    var winner = MatchFeed.Player(w.player);
+                    // Phong độ 5 ván gần đây (pop-up Hồ sơ): hạng của ghế 0 theo đúng thứ tự bục thắng.
+                    var order = Coinpybara.UI.VictoryPodiumView.Rank(winner, GameManager.Instance.Players);
+                    int rank = order.FindIndex(IsHuman) + 1;
+                    if (rank > 0) PlayerProfile.RecordRecentRank(rank);
                     if (!IsHuman(winner)) return;
                     QuestEvents.Report(QuestStat.NormalGameWon);
                     if (humanWasJailed) QuestEvents.Report(QuestStat.JailWinner);
-                };
-            }
+                    break;
+                }
 
-            if (AuctionManager.Instance != null)
-                AuctionManager.Instance.OnAuctionEnded += (winner, card, price) =>
+                case AuctionWon a:
                 {
-                    if (!Counting || !IsHuman(winner)) return;
+                    if (!Counting || a.player != HumanSeat) return;
                     QuestEvents.Report(QuestStat.AuctionWon);
-                    if (card != null && card.cardType == CardType.Mystery) QuestEvents.Report(QuestStat.MysteryBought);
-                };
+                    var card = CardCatalog.Get(a.cardId);
+                    if (card != null && card.type == CardType.Mystery) QuestEvents.Report(QuestStat.MysteryBought);
+                    break;
+                }
 
-            if (DiceManager.Instance != null)
-                DiceManager.Instance.OnDiceRollStarted += (player, value) =>   // mỗi lần tung tìm bảo vật
-                {
-                    if (Counting && IsHuman(player)) QuestEvents.Report(QuestStat.RelicDiceRolled);
-                };
+                case DiceRolled d:   // mỗi lần tung tìm bảo vật
+                    if (Counting && d.purpose == RollPurpose.Relic && d.player == HumanSeat) QuestEvents.Report(QuestStat.RelicDiceRolled);
+                    break;
 
-            if (MinigameManager.Instance != null)
-                MinigameManager.Instance.OnMinigameStarted += (type, cardName) =>
+                case MinigameStarted _:
                 {
-                    if (!Counting || TurnManager.Instance == null) return;
-                    // Người đang ở tù đứng ngoài minigame (MinigameManager) → không tính.
-                    foreach (var p in TurnManager.Instance.Players)
-                        if (IsHuman(p) && !p.IsInJail) { QuestEvents.Report(QuestStat.MinigamePlayed); break; }
-                };
+                    if (!Counting) return;
+                    // Người đang ở tù đứng ngoài minigame → không tính.
+                    var me = MatchFeed.Player(HumanSeat);
+                    if (me != null && !me.IsInJail) QuestEvents.Report(QuestStat.MinigamePlayed);
+                    break;
+                }
+            }
         }
     }
 }

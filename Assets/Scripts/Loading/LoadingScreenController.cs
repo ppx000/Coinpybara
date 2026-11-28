@@ -4,6 +4,7 @@ using TMPro;
 using UnityEngine;
 using Coinpybara.Account;
 using Coinpybara.Login;
+using Coinpybara.Online;
 using Coinpybara.Tutorial;
 using Coinpybara.UI;
 
@@ -17,7 +18,7 @@ namespace Coinpybara.Loading
     /// Xác thực (HANDOFF Đăng nhập mục 3.1): <see cref="AuthStep"/> hỏi phiên ngay từ đầu, thanh dừng ở
     /// <see cref="authAt"/> cho tới khi có kết quả. Có phiên → nạp màn hình chính (bắt đầu nạp ngay khi biết có phiên).
     /// Không có / hết hạn / chưa đặt tên → thanh chạy hết, ẩn thanh + chữ, logo trượt lên, hiện <see cref="LoginScreen"/>;
-    /// đăng nhập xong mới nạp scene đích (màn hình chính, hoặc Hướng dẫn màn 1 với tài khoản mới).
+    /// đăng nhập xong mới nạp scene đích (màn hình chính, hoặc màn Hướng dẫn 1–3 đầu tiên chưa thắng).
     /// Mất mạng / bảo trì / cập nhật / bị khoá → hộp <see cref="NoticeDialog"/>.
     /// Scene dựng bằng Coinpybara ▸ Dựng màn Loading + Đăng nhập (LoadingBuilder).
     /// </summary>
@@ -98,25 +99,50 @@ namespace Coinpybara.Loading
             bool handled = false, needLogin = false, waitingBox = false, retried = false;
             SceneLoadStep sceneStep = null;
             bool goTutorial = false;
+            // Chơi online (HANDOFF Chơi online bản 2 mục 3.3, 5.8): vào trận từ màn ghép bàn / Phòng chờ, hoặc mở lại game
+            // khi ván còn dở (rớt mạng / tắt game giữa ván) → hỏi máy chủ ván còn chạy hay đã khép lại.
+            bool enteringMatch = OnlineSession.PendingMatch != null;
+            bool resumeAsked = false, resumeKnown = false;
+            ResumeInfo resume = null;
 
             float elapsed = 0f;
             nextStatusTime = Time.unscaledTime + statusIntervalSeconds;
-            while (!(handled && AllDone() && bar.Shown >= 1f))
+            while (!(handled && AllDone() && bar.Shown >= 1f && (needLogin || sceneStep != null)))
             {
                 // Có phiên thì nạp cảnh đích ngay khi biết (song song với thanh).
-                // Tài khoản vừa tạo mà chưa thắng hết các màn Hướng dẫn bắt buộc (thoát giữa chừng)
+                // Chưa thắng hết các màn Hướng dẫn bắt buộc (tài khoản nào cũng vậy)
                 // → vào thẳng màn đầu tiên chưa thắng.
                 if (sceneStep == null && auth.Done && auth.Result.Ok && !auth.Result.needsProfile)
                 {
-                    goTutorial = PlayerProfile.InOnboarding(GameServices.Account.PlayerId);
-                    if (goTutorial)
+                    string target = null;
+                    if (enteringMatch) target = gameplayScene;
+                    else
                     {
-                        TutorialManager.PendingLevelIndex = PlayerProfile.NextOnboardingLevel();
-                        TutorialManager.LaunchedFromMenu = true;
+                        goTutorial = PlayerProfile.InOnboarding(GameServices.Account.PlayerId);
+                        if (goTutorial)
+                        {
+                            TutorialManager.PendingLevelIndex = PlayerProfile.NextOnboardingLevel();
+                            TutorialManager.LaunchedFromMenu = true;
+                            target = gameplayScene;
+                        }
+                        else if (!resumeAsked && GameServices.Matches.HasUnfinished)
+                        {
+                            resumeAsked = true;
+                            GameServices.Matches.CheckUnfinished(r => { resume = r; resumeKnown = true; });
+                        }
+                        else if (!resumeAsked || resumeKnown)
+                        {
+                            bool back = resume != null && !resume.ended;
+                            if (back) OnlineSession.PendingMatch = resume.match;
+                            target = back ? gameplayScene : nextScene;
+                        }
                     }
-                    sceneStep = new SceneLoadStep(goTutorial ? gameplayScene : nextScene, 0f);
-                    steps.Add(sceneStep);
-                    StartCoroutine(sceneStep.Run());
+                    if (target != null)
+                    {
+                        sceneStep = new SceneLoadStep(target, 0f);
+                        steps.Add(sceneStep);
+                        StartCoroutine(sceneStep.Run());
+                    }
                 }
 
                 if (!handled && bar.Shown >= authAt - 0.001f)
@@ -179,6 +205,7 @@ namespace Coinpybara.Loading
 
             if (needLogin)
             {
+                OnlineSession.PendingMatch = null;   // mất phiên: vào trận lại từ đầu sau khi đăng nhập
                 statusLocked = true;
                 statusText.Set(readyLabel);
                 yield return new WaitForSecondsRealtime(readyHoldSeconds);
@@ -190,7 +217,24 @@ namespace Coinpybara.Loading
             }
 
             statusLocked = true;
-            statusText.Set("Chào mừng trở lại, " + GameServices.Account.DisplayName + "!");
+            if (resume != null)
+            {
+                // Ván dở dang: pop-up Vào lại đè lên màn Loading, không có nút khi ván còn chạy.
+                statusText.Set(readyLabel);
+                var view = ResumeMatchView.Create();
+                if (view == null) { Activate(sceneStep); yield break; }
+                if (resume.ended)
+                {
+                    var step = sceneStep;
+                    view.ShowEnded(resume, () => Activate(step));
+                    yield break;
+                }
+                var loading = sceneStep;
+                yield return view.Run(resume, () => loading.Done);
+                Activate(sceneStep);
+                yield break;
+            }
+            statusText.Set(enteringMatch ? readyLabel : "Chào mừng trở lại, " + GameServices.Account.DisplayName + "!");
             yield return new WaitForSecondsRealtime(readyHoldSeconds);
             Activate(sceneStep);
         }
@@ -202,14 +246,13 @@ namespace Coinpybara.Loading
             if (dest == LoginDestination.Tutorial)
             {
                 // Như MainMenuController.PlayTutorial: vào thẳng Hướng dẫn màn 1.
-                PlayerProfile.MarkNewAccountTutorial(GameServices.Account.PlayerId);
                 TutorialManager.PendingLevelIndex = 1;
                 TutorialManager.LaunchedFromMenu = true;
                 scene = gameplayScene;
             }
             else if (PlayerProfile.InOnboarding(GameServices.Account.PlayerId))
             {
-                // Đăng nhập lại (phiên hết hạn…) đúng tài khoản mới chưa xong các màn bắt buộc → về màn chưa thắng.
+                // Đăng nhập (phiên hết hạn, tài khoản cũ…) mà chưa xong các màn bắt buộc → về màn chưa thắng.
                 TutorialManager.PendingLevelIndex = PlayerProfile.NextOnboardingLevel();
                 TutorialManager.LaunchedFromMenu = true;
                 scene = gameplayScene;

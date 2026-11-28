@@ -61,17 +61,19 @@ namespace Coinpybara.UI
                 tapAnywhere.onClick.RemoveAllListeners();
                 tapAnywhere.onClick.AddListener(BackToMenu);
             }
-            if (TurnManager.Instance != null)
-            {
-                TurnManager.Instance.OnGameWon -= Show;
-                TurnManager.Instance.OnGameWon += Show;
-            }
+            MatchFeed.OnEvent -= HandleEvent;
+            MatchFeed.OnEvent += HandleEvent;
         }
 
         private void OnDestroy()
         {
-            if (TurnManager.Instance != null) TurnManager.Instance.OnGameWon -= Show;
+            MatchFeed.OnEvent -= HandleEvent;
             ReleaseTexture();
+        }
+
+        private void HandleEvent(Coinpybara.Rules.MatchEvent e)
+        {
+            if (e is Coinpybara.Rules.GameWon w) Show(MatchFeed.Player(w.player));
         }
 
         /// <summary>
@@ -112,7 +114,7 @@ namespace Coinpybara.UI
                 return;
             }
 
-            var order = Rank(winner, TurnManager.Instance != null ? TurnManager.Instance.Players : new List<PlayerController>());
+            var order = Rank(winner, GameManager.Instance != null ? GameManager.Instance.Players : new List<PlayerController>());
             shownRanks = Mathf.Min(order.Count, 4);
 
             foreach (var c in capyBySeat) if (c != null) c.SetActive(false);
