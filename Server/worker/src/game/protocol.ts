@@ -8,9 +8,18 @@ import { ExpelReason, JoinResult, OnlinePlayer, RoomClosedReason } from './types
 //  CHUNG
 // ============================================================
 
+/**
+ * Ping đo mạng: NÊN gửi chuỗi trần "ping" (không phải JSON) — Cloudflare tự trả "pong" mà không đánh thức Durable Object,
+ * không tính lượt gọi. Máy khách tự đo thời gian khứ hồi. Tin { t: 'ping' } kiểu cũ vẫn được trả lời (kèm giờ máy chủ `s`,
+ * dùng khi cần tính độ lệch đồng hồ — gửi thưa thôi, mỗi tin là một lượt gọi).
+ */
 export type CommonC2S = { t: 'ping'; c: number };
 export type CommonS2C =
   | { t: 'pong'; c: number; s: number }
+  /**
+   * code: 'notFound' (ván không còn — kể cả ván một người đã bỏ / quá 1 giờ), 'notInMatch',
+   * 'outdated' (ván tạo bằng phiên bản luật cũ, máy chủ vừa cập nhật — ván đã bị xoá, về màn hình chính).
+   */
   | { t: 'error'; code: string; message: string };
 
 // ============================================================
@@ -78,7 +87,12 @@ export type MatchC2S =
   | { t: 'loaded' }
   /** Chọn thẻ ở vị trí `slot` lúc bốc thẻ. Máy khách chờ 'drawPick' của chính mình mới nhô thẻ; trùng thì 'reject'. */
   | { t: 'pick'; slot: number }
-  /** Lệnh của lõi luật. `player` bị bỏ qua — máy chủ điền ghế của người gửi. */
+  /**
+   * Lệnh của lõi luật. `player` bị bỏ qua — máy chủ điền ghế của người gửi.
+   * Ván một người (POST /v1/solo): không có hạn chót ở máy chủ — đồng hồ chạy ở Unity, hết giờ thì gửi lệnh có
+   * `timeout: true` (Bỏ cuộc hết giờ). Bot quyết ngay nên mỗi tin 'ev' trả về đủ loạt sự kiện tới lượt kế của mình;
+   * Unity tự chèn nhịp "bot đang nghĩ" khi phát. Ván online thì cờ timeout bị bỏ qua.
+   */
   | { t: 'cmd'; cmd: Command }
   /** Rời ván hẳn: không vào lại được, bị tính về chót. */
   | { t: 'leave' };

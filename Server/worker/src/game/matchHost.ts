@@ -11,11 +11,21 @@
 //      theo vòng bàn: lõi luật tạo SAU khi lật, với seats xoay cho người đó đứng đầu.
 //
 // Lưu trữ: cấu hình + lượt bốc thẻ + chuỗi lệnh (+ trạng thái máy ngẫu nhiên của bot). Thức dậy thì phát lại chuỗi lệnh
-// để dựng ván — lõi luật tất định nên ra đúng y ván cũ.
-import { BotBrain, Command, CommandKind, MatchEngine, MatchEvent, Pending, Rng, matchConfig } from '../rules';
+// để dựng ván — lõi luật tất định nên ra đúng y ván cũ. Ván mang phiên bản luật khác (src/game/version.ts) thì không phát
+// lại được nữa: Durable Object báo "đã kết thúc do cập nhật" và xoá.
+//
+// Ván MỘT NGƯỜI (mode 'solo' — Chơi với máy, Hướng dẫn; HANDOFF_Coinpybara_LuatChayMayChu mục 4.1) chạy theo nhịp máy khách:
+//   • bot quyết NGAY: chạy lõi một mạch tới chỗ đầu tiên cần người thật, gửi cả loạt sự kiện trong một tin 'ev';
+//   • không hạn chót ở máy chủ: đồng hồ đặt giá / tung / Chợ đen chạy ở Unity, hết giờ Unity tự gửi lệnh (được đặt cờ timeout);
+//   • không chờ load; Chơi với máy vẫn bốc thẻ (bot chọn ngay, Unity tự diễn), Hướng dẫn không bốc — người chơi đi trước;
+//   • rớt mạng thì ván đứng chờ; không ghi "ván đang chơi", không khoá ghép; 1 giờ không có lệnh nào thì xoá (user chốt
+//     29/11/2026), ván xong giữ SOLO_KEEP_ENDED_MS.
+import { BotBrain, Command, CommandKind, MatchConfig, MatchEngine, MatchEvent, Pending, Rng, matchConfig } from '../rules';
 import { DECISION_MS, DRAW_PICK_MS, DRAW_REVEAL_MS, botThinkMs, drawBotMs, jailMs, presentationMs } from './pacing';
 import { DrawView, MatchRank, MatchResult, MatchS2C, SeatView, TurnInfo } from './protocol';
+import { tutorialBotBid, tutorialConfig, tutorialLevel } from './tutorial';
 import { OnlinePlayer, Rand, SeatInfo, randInt } from './types';
+import { RULES_VERSION } from './version';
 
 export interface MatchRecord {
   matchId: string;
@@ -23,6 +33,12 @@ export interface MatchRecord {
   /** seats[i].seat = i = id ghế trong lõi luật, theo vòng bàn. */
   seats: SeatInfo[];
   createdAt: number;
+  /** 'online' (mặc định — bản ghi cũ không có trường này) hoặc 'solo' (một người thật, ghế 0). */
+  mode?: 'online' | 'solo';
+  /** Ván Hướng dẫn: số màn (chỉ khi solo). */
+  tutorial?: number | null;
+  /** Phiên bản luật lúc tạo ván (src/game/version.ts). Bản ghi cũ không có = 1. */
+  rulesVersion?: number;
 }
 
 interface Due {
@@ -59,6 +75,10 @@ export interface MatchSaved {
   left: number[];
   due: Due | null;
   endedAt: number | null;
+  /** Ván một người: lệnh gần nhất, lần kiểm bỏ dở kế tiếp, đã bỏ (Rời ván / quá 1 giờ) chờ xoá. */
+  lastActivity?: number;
+  idleCheckAt?: number;
+  abandoned?: boolean;
 }
 
 /** Tin cần gửi: 'all' = mọi người đang kết nối, số = người ở ghế đó. */
@@ -69,6 +89,13 @@ export interface MatchOut {
 
 /** Giữ ván đã xong thêm bấy lâu để người rớt mạng mở lại game còn xem được kết quả (màn Vào lại). */
 export const KEEP_ENDED_MS = 24 * 3600_000;
+
+/** Ván một người: không có lệnh nào trong bấy lâu thì coi như bỏ dở và xoá (user chốt 29/11/2026: 1 giờ). */
+export const SOLO_IDLE_MS = 3600_000;
+/** Ván một người đã xong: giữ thêm bấy lâu (đủ cho người vừa rớt mạng nối lại xem màn thắng) rồi xoá. */
+export const SOLO_KEEP_ENDED_MS = 10 * 60_000;
+/** Chặn vòng lặp bot chạy một mạch (ván bình thường cần vài trăm bước cả ván). */
+const SOLO_MAX_BOT_STEPS = 5_000;
 
 const COMMAND_KINDS: readonly CommandKind[] = ['Bid', 'Pass', 'Roll', 'Flip', 'ChooseOpponent', 'ChooseRelic', 'OfferBuy'];
 
@@ -111,6 +138,9 @@ export class MatchHost {
   private due: Due | null = null;
   private endedAt: number | null = null;
   private result: MatchResult | null = null;
+  private lastActivity = 0;
+  private idleCheckAt = 0;
+  private abandoned = false;
 
   private constructor(rec: MatchRecord, private readonly rand: Rand) {
     this.rec = rec;
@@ -124,9 +154,34 @@ export class MatchHost {
     return this.eng;
   }
 
-  /** Mở ván mới: chờ người thật load xong (tối đa LOAD_WAIT_MS) rồi mới bốc thẻ. */
+  /** Ván một người (Chơi với máy / Hướng dẫn). */
+  get solo(): boolean {
+    return this.rec.mode === 'solo';
+  }
+
+  /** Bản lưu mang phiên bản luật khác bản đang chạy — không phát lại được. */
+  static outdated(saved: MatchSaved): boolean {
+    return (saved.rec.rulesVersion ?? 1) !== RULES_VERSION;
+  }
+
+  /**
+   * Mở ván mới. Online: chờ người thật load xong (tối đa LOAD_WAIT_MS) rồi mới bốc thẻ.
+   * Solo: Chơi với máy bốc thẻ ngay; Hướng dẫn vào thẳng lõi luật, người chơi đi trước.
+   */
   static create(rec: MatchRecord, now: number, rand: Rand): MatchHost {
+    if (rec.rulesVersion == null) rec.rulesVersion = RULES_VERSION;
     const h = new MatchHost(rec, rand);
+    if (h.solo) {
+      h.lastActivity = now;
+      h.idleCheckAt = now + SOLO_IDLE_MS;
+      if (rec.tutorial != null) {
+        h.createEngine(h.rec.seats.map(s => s.seat));
+        h.runBots();
+        h.out.push({ to: 'all', msg: { t: 'ev', from: 0, events: h.events, turn: h.turn(), serverTime: now } });
+        h.checkOver(now);
+      } else h.startDraw(now);
+      return h;
+    }
     h.due = { at: now + LOAD_WAIT_MS, kind: 'load' };
     if (h.allHumansLoaded()) h.startDraw(now);
     return h;
@@ -137,8 +192,9 @@ export class MatchHost {
     const h = new MatchHost(saved.rec, rand);
     for (const s of saved.loaded) h.loaded.add(s);
     h.draw = saved.draw;
-    if (h.draw?.revealedAt != null) {
-      h.createEngine();
+    const tutorial = h.solo && h.rec.tutorial != null;
+    if (tutorial || h.draw?.revealedAt != null) {
+      h.createEngine(tutorial ? h.rec.seats.map(s => s.seat) : turnOrder(h.firstSeat(), h.rec.seats.length));
       for (const c of saved.cmds) {
         const r = h.engine.submit(c);
         if (!r.ok) throw new Error(`Phát lại ván ${saved.rec.matchId} hỏng ở lệnh ${Command.toString(c)}: ${r.error}`);
@@ -151,6 +207,9 @@ export class MatchHost {
     h.left.push(...saved.left);
     h.due = saved.due;
     h.endedAt = saved.endedAt;
+    h.lastActivity = saved.lastActivity ?? saved.rec.createdAt;
+    h.idleCheckAt = saved.idleCheckAt ?? h.lastActivity + SOLO_IDLE_MS;
+    h.abandoned = saved.abandoned ?? false;
     if (h.eng?.Pending?.isOver) h.result = h.computeResult();
     return h;
   }
@@ -159,6 +218,7 @@ export class MatchHost {
     return {
       rec: this.rec, loaded: [...this.loaded], draw: this.draw, cmds: this.cmds, botRng: this.botRng.State,
       left: this.left, due: this.due, endedAt: this.endedAt,
+      ...(this.solo ? { lastActivity: this.lastActivity, idleCheckAt: this.idleCheckAt, abandoned: this.abandoned } : {}),
     };
   }
 
@@ -168,12 +228,17 @@ export class MatchHost {
 
   /** Lúc cần thức dậy kế tiếp (hẹn giờ / dọn ván đã xong). */
   nextWake(): number | null {
+    if (this.solo) {
+      if (this.abandoned) return this.lastActivity;   // xoá ngay ở lần thức kế tiếp
+      return this.endedAt != null ? this.endedAt + SOLO_KEEP_ENDED_MS : this.idleCheckAt;
+    }
     if (this.endedAt != null) return this.endedAt + KEEP_ENDED_MS;
     return this.due?.at ?? null;
   }
 
-  /** Ván đã xong và quá hạn giữ → Durable Object xoá hết. */
+  /** Ván đã xong và quá hạn giữ (hoặc ván một người đã bỏ) → Durable Object xoá hết. */
   expired(now: number): boolean {
+    if (this.solo) return this.abandoned || (this.endedAt != null && now >= this.endedAt + SOLO_KEEP_ENDED_MS);
     return this.endedAt != null && now >= this.endedAt + KEEP_ENDED_MS;
   }
 
@@ -224,6 +289,13 @@ export class MatchHost {
   /** Bấm Rời ván: bot đánh thay tới hết, không vào lại được, bị tính về chót. */
   leave(uid: string, now: number): void {
     const seat = this.seatOf(uid);
+    if (this.solo) {
+      // Ván một người: Rời ván = bỏ ván, xoá luôn (không có bot đánh thay, không xếp hạng).
+      if (seat < 0) return;
+      this.abandoned = true;
+      this.lastActivity = now;
+      return;
+    }
     if (seat < 0 || this.left.includes(seat) || this.ended) return;
     this.left.push(seat);
     this.online.delete(seat);
@@ -253,13 +325,56 @@ export class MatchHost {
     const p = this.eng.Pending;
     if (p == null || p.isOver) return reject('Ván đã kết thúc.');
     if (p.player !== seat) return reject(`Chưa tới lượt ghế ${seat} (đang chờ ghế ${p.player}).`);
-    if (!this.humanControls(seat) || this.due?.kind !== 'deadline') return reject('Lượt này máy chủ đang làm hộ.');
-    const cmd = parseCommand(raw, seat);
+    if (!this.solo && (!this.humanControls(seat) || this.due?.kind !== 'deadline')) return reject('Lượt này máy chủ đang làm hộ.');
+    // Solo: đồng hồ chạy ở Unity, hết giờ Unity gửi lệnh có cờ timeout. Online: chỉ máy chủ được đặt cờ này.
+    const cmd = parseCommand(raw, seat, this.solo);
     if (cmd == null) return reject('Lệnh không đọc được.');
     const r = this.eng.submit(cmd);
     if (!r.ok) return reject(r.error);
     this.cmds.push(cmd);
+    if (this.solo) {
+      this.lastActivity = now;
+      const from = this.events.length;
+      this.events.push(...this.engine.takeEvents());
+      this.runBots();
+      this.out.push({ to: 'all', msg: { t: 'ev', from, events: this.events.slice(from), turn: this.turn(), serverTime: now } });
+      this.checkOver(now);
+      return;
+    }
     this.advanced(now);
+  }
+
+  // ============================================================
+  //  VÁN MỘT NGƯỜI
+  // ============================================================
+
+  /** Bot quyết ngay, chạy lõi một mạch tới chỗ cần người thật (hoặc hết ván). Sự kiện dồn vào this.events. */
+  private runBots(): void {
+    for (let i = 0; i < SOLO_MAX_BOT_STEPS; i++) {
+      const p = this.engine.Pending;
+      if (p == null || p.isOver || this.uidOf(p.player) != null) return;
+      const cmd = this.botCommand(p);
+      const r = this.engine.submit(cmd);
+      if (!r.ok) throw new Error(`Bot gửi lệnh ${Command.toString(cmd)} bị từ chối: ${r.error}`);
+      this.cmds.push(cmd);
+      this.events.push(...this.engine.takeEvents());
+    }
+    throw new Error(`Ván ${this.rec.matchId}: bot chạy quá ${SOLO_MAX_BOT_STEPS} bước liền mà chưa tới lượt người chơi.`);
+  }
+
+  /** Bot quyết định: màn Hướng dẫn dắt tay thì đặt giá theo kịch bản, còn lại BotBrain. */
+  private botCommand(p: Pending): Command {
+    const level = this.rec.tutorial != null ? tutorialLevel(this.rec.tutorial) : null;
+    return (level ? tutorialBotBid(level, this.engine.State, p) : null) ?? BotBrain.decide(this.engine.State, p, this.botRng);
+  }
+
+  private checkOver(now: number): void {
+    const p = this.engine.Pending;
+    if (p == null || !p.isOver || this.result != null) return;
+    this.result = this.computeResult();
+    this.endedAt = now;
+    this.justEnded = true;
+    this.out.push({ to: 'all', msg: { t: 'over', result: this.result } });
   }
 
   // ============================================================
@@ -293,6 +408,10 @@ export class MatchHost {
     };
     this.scheduleDraw();
     this.out.push({ to: 'all', msg: { t: 'draw', draw: this.drawView()!, serverTime: now } });
+    if (this.solo) {
+      // Bot chọn ngay (Unity tự diễn cảnh bot chọn lần lượt); hết 5 s mà người chơi chưa chọn thì Unity gửi lệnh chọn hộ.
+      for (let seat = 0; seat < n; seat++) if (this.uidOf(seat) == null) this.applyPick(seat, this.freeSlot(), now);
+    }
   }
 
   /** Người thật chọn thẻ ở vị trí `slot`. Thẻ đã có người lấy trước → từ chối (máy khách chờ xác nhận mới nhô thẻ). */
@@ -306,6 +425,7 @@ export class MatchHost {
     if (typeof slot !== 'number' || !Number.isInteger(slot) || slot < 0 || slot >= d.picks.length) return reject('Không có thẻ này.');
     if (d.picks[seat] != null) return reject('Bạn đã chọn thẻ rồi.');
     if (d.picks.includes(slot)) return reject('Thẻ này đã có người chọn.');
+    if (this.solo) this.lastActivity = now;
     this.applyPick(seat, slot, now);
   }
 
@@ -326,6 +446,7 @@ export class MatchHost {
 
   /** Hẹn giờ trong lúc bốc: bot kế tiếp chọn, hoặc hết giờ. */
   private scheduleDraw(): void {
+    if (this.solo) { this.due = null; return; }   // không hẹn giờ: bot chọn ngay, người chơi không có hạn chót ở máy chủ
     const d = this.draw!;
     let at = d.deadline;
     for (const b of d.botAt) if (b != null && b < at) at = b;
@@ -353,9 +474,15 @@ export class MatchHost {
     return d.picks.findIndex(slot => slot != null && this.numbers[slot] === 1);
   }
 
-  private createEngine(): void {
-    const order = turnOrder(this.firstSeat(), this.rec.seats.length);
-    this.eng = new MatchEngine(matchConfig({ seed: this.rec.seed, seats: order }));
+  /** Cấu hình lõi luật: Hướng dẫn theo kịch bản màn, còn lại ván thường. */
+  private configFor(order: number[]): MatchConfig {
+    const level = this.rec.tutorial != null ? tutorialLevel(this.rec.tutorial) : null;
+    if (this.rec.tutorial != null && level == null) throw new Error(`Không có màn Hướng dẫn ${this.rec.tutorial} trên máy chủ.`);
+    return level ? tutorialConfig(level, this.rec.seed, order) : matchConfig({ seed: this.rec.seed, seats: order });
+  }
+
+  private createEngine(order: number[]): void {
+    this.eng = new MatchEngine(this.configFor(order));
     this.eng.start();
     this.events.push(...this.eng.takeEvents());
   }
@@ -363,8 +490,14 @@ export class MatchHost {
   /** Lật tất cả thẻ: tạo lõi luật với thứ tự lượt mới; pop-up đóng xong (DRAW_REVEAL_MS) mới phát hoạt ảnh mở ván. */
   private reveal(now: number): void {
     this.draw!.revealedAt = now;
-    this.createEngine();
+    this.createEngine(turnOrder(this.firstSeat(), this.rec.seats.length));
     this.out.push({ to: 'all', msg: { t: 'drawReveal', draw: this.drawView()!, serverTime: now } });
+    if (this.solo) {
+      this.runBots();
+      this.out.push({ to: 'all', msg: { t: 'ev', from: 0, events: this.events, turn: this.turn(), serverTime: now } });
+      this.checkOver(now);
+      return;
+    }
     this.schedule(now + DRAW_REVEAL_MS + presentationMs(this.events));
     this.out.push({ to: 'all', msg: { t: 'ev', from: 0, events: this.events, turn: this.turn(), serverTime: now } });
   }
@@ -389,11 +522,18 @@ export class MatchHost {
 
   /** Gọi khi tới giờ hẹn (alarm). */
   tick(now: number): void {
+    if (this.solo) {
+      // Chỉ có một hẹn giờ: kiểm bỏ dở. Có lệnh trong 1 giờ qua thì hẹn kiểm lại, không thì bỏ ván.
+      if (this.ended || this.abandoned || now < this.idleCheckAt) return;
+      if (now - this.lastActivity >= SOLO_IDLE_MS) this.abandoned = true;
+      else this.idleCheckAt = this.lastActivity + SOLO_IDLE_MS;
+      return;
+    }
     if (this.due == null || now < this.due.at || this.ended) return;
     if (this.due.kind === 'load') { this.startDraw(now); return; }
     if (this.due.kind === 'draw') { this.drawTick(now); return; }
     const p = this.engine.Pending!;
-    const cmd = this.due.kind === 'bot' ? BotBrain.decide(this.engine.State, p, this.botRng) : this.timeoutCommand(p);
+    const cmd = this.due.kind === 'bot' ? this.botCommand(p) : this.timeoutCommand(p);
     const r = this.engine.submit(cmd);
     if (!r.ok) throw new Error(`Máy chủ gửi lệnh ${Command.toString(cmd)} bị từ chối: ${r.error}`);
     this.cmds.push(cmd);
@@ -439,7 +579,9 @@ export class MatchHost {
 
   turn(): TurnInfo | null {
     const p = this.eng?.Pending;
-    if (p == null || p.isOver || this.due == null) return null;
+    if (p == null || p.isOver) return null;
+    if (this.solo) return { pending: p, by: 'human', deadline: null };
+    if (this.due == null) return null;
     return { pending: p, by: this.due.kind === 'deadline' ? 'human' : 'bot', deadline: this.due.kind === 'deadline' ? this.due.at : null };
   }
 
@@ -498,14 +640,17 @@ export class MatchHost {
   }
 }
 
-/** Đọc lệnh từ JSON của máy người chơi; điền ghế của người gửi. Sai kiểu thì null. */
-export function parseCommand(raw: unknown, seat: number): Command | null {
+/**
+ * Đọc lệnh từ JSON của máy người chơi; điền ghế của người gửi. Sai kiểu thì null.
+ * Cờ timeout chỉ nhận khi <paramref name="allowTimeout"/> (ván một người: đồng hồ chạy ở Unity).
+ */
+export function parseCommand(raw: unknown, seat: number, allowTimeout = false): Command | null {
   if (raw == null || typeof raw !== 'object') return null;
   const o = raw as Record<string, unknown>;
   if (typeof o.kind !== 'string' || !COMMAND_KINDS.includes(o.kind as CommandKind)) return null;
   const int = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) ? v : 0);
   return {
     kind: o.kind as CommandKind, player: seat,
-    amount: int(o.amount), timeout: false, target: int(o.target), relic: int(o.relic), buy: o.buy === true,
+    amount: int(o.amount), timeout: allowTimeout && o.timeout === true, target: int(o.target), relic: int(o.relic), buy: o.buy === true,
   };
 }

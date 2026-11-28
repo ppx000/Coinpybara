@@ -1,0 +1,187 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { BotBrain, CardCatalog, Command, Pending, Rng } from '../src/rules';
+import { MatchHost, SOLO_IDLE_MS, SOLO_KEEP_ENDED_MS } from '../src/game/matchHost';
+import { parseSolo, soloRecord } from '../src/game/solo';
+import { TUTORIAL_LEVELS, TutorialLevel } from '../src/game/tutorial';
+import { RULES_VERSION } from '../src/game/version';
+import { T0, seededRand } from './helpers';
+
+const ME = { uid: 'u1', name: 'Bé Thử', characterId: 'char_capy_ca' };
+
+function open(spec: { mode: 'bots'; players: number } | { mode: 'tutorial'; level: number }, seed: number): MatchHost {
+  const h = MatchHost.create(soloRecord('m_solo0000000', seed, ME, spec, T0), T0, seededRand(seed));
+  h.connect(ME.uid, T0);
+  return h;
+}
+
+/** Người chơi (ghế 0) do bot đóng vai. Màn Hướng dẫn: làm đúng vai trò thẻ của màn (phải mua / phải bỏ). */
+function humanCommand(h: MatchHost, p: Pending, brain: Rng, level: TutorialLevel | null): Command {
+  if (level && p.kind === 'Bid') {
+    const cardId = h.engine.State.auction?.cardId;
+    const role = level.cardRoles.find(r => r.cardId === cardId)?.role;
+    const coins = h.engine.State.player(0)!.coins;
+    if (role === 'PlayerMustBuy' && coins >= p.minBid) return Command.bid(0, p.minBid);
+    if (role === 'BotBuys') return Command.pass(0);
+  }
+  return BotBrain.decide(h.engine.State, p, brain);
+}
+
+/** Chơi tới hết (hoặc quá số lệnh). Trả số lệnh người chơi đã gửi. */
+function playOut(h: MatchHost, seed: number, level: TutorialLevel | null, maxCmds = 2_000): number {
+  const brain = new Rng(seed * 31 + 7);
+  let sent = 0, now = T0;
+  // Chơi với máy: chọn thẻ bốc lượt (thẻ trống đầu tiên).
+  const d = h.drawView();
+  if (d && d.revealedAt == null) {
+    const slot = [...Array(d.cards).keys()].find(i => !d.picks.includes(i))!;
+    h.pick(ME.uid, slot, now);
+  }
+  while (!h.ended && sent < maxCmds) {
+    const t = h.turn();
+    assert.ok(t, 'chưa hết ván mà không có lượt nào chờ');
+    assert.equal(t!.pending.player, 0, 'máy chủ dừng ở lượt của bot');
+    assert.equal(t!.by, 'human');
+    assert.equal(t!.deadline, null, 'ván một người không có hạn chót ở máy chủ');
+    h.out = [];
+    now += 1_000;
+    h.submit(ME.uid, humanCommand(h, t!.pending, brain, level), now);
+    const rej = h.out.find(o => o.msg.t === 'reject');
+    assert.equal(rej, undefined, `lệnh bị từ chối: ${JSON.stringify(rej?.msg)}`);
+    sent++;
+  }
+  return sent;
+}
+
+test('đọc yêu cầu mở ván một người: 2–4 người hoặc màn 1–10, sai thì null', () => {
+  assert.deepEqual(parseSolo({ mode: 'bots', players: 3 }), { mode: 'bots', players: 3 });
+  assert.equal(parseSolo({ mode: 'bots', players: 5 }), null);
+  assert.equal(parseSolo({ mode: 'bots', players: 2.5 }), null);
+  assert.deepEqual(parseSolo({ mode: 'tutorial', level: 10 }), { mode: 'tutorial', level: 10 });
+  assert.equal(parseSolo({ mode: 'tutorial', level: 11 }), null);
+  assert.equal(parseSolo({ mode: 'online' }), null);
+  assert.equal(parseSolo('bots'), null);
+  const rec = soloRecord('m_x', 1, ME, { mode: 'bots', players: 2 }, T0);
+  assert.equal(rec.mode, 'solo');
+  assert.equal(rec.rulesVersion, RULES_VERSION);
+  assert.deepEqual(rec.seats.map(s => s.uid), ['u1', null]);
+  assert.equal(rec.seats[1].player.name, 'Capy Quý Phái', 'bot 2 người ngồi ghế TRÊN phía Unity (id 2)');
+});
+
+test('Chơi với máy 2/3/4 người: bot chọn thẻ ngay, bot đánh một mạch, không hẹn giờ nào ngoài kiểm bỏ dở, ván chạy tới hết', () => {
+  for (let seed = 1; seed <= 24; seed++) {
+    const n = 2 + (seed % 3);
+    const h = open({ mode: 'bots', players: n }, seed);
+    // Mở ván: tin draw rồi từng bot chọn ngay.
+    const picks = h.out.filter(o => o.msg.t === 'drawPick');
+    assert.ok(h.out.some(o => o.msg.t === 'draw'));
+    assert.equal(picks.length, n - 1, 'bot phải chọn thẻ ngay lúc mở');
+    assert.equal(h.nextWake(), T0 + SOLO_IDLE_MS, 'chỉ hẹn giờ kiểm bỏ dở');
+    const sent = playOut(h, seed, null);
+    assert.ok(h.ended, `ván ${seed} không xong sau ${sent} lệnh`);
+    assert.ok(h.out.some(o => o.msg.t === 'over'));
+    assert.equal(h.nextWake(), h.getResult() ? h.nextWake() : null);
+    // Thứ tự lượt: người bốc số 1 đi đầu.
+    const first = h.events.find(e => e.type === 'TurnStarted') as { player: number } | undefined;
+    assert.equal(first?.player, h.drawView()!.first);
+  }
+});
+
+test('ván một người: nhận cờ hết giờ do Unity gửi (đồng hồ chạy ở máy khách)', () => {
+  const h = open({ mode: 'bots', players: 2 }, 5);
+  const d = h.drawView()!;
+  h.pick(ME.uid, [...Array(d.cards).keys()].find(i => !d.picks.includes(i))!, T0);
+  const brain = new Rng(9);
+  for (let i = 0; i < 500; i++) {
+    const p = h.turn()!.pending;
+    if (p.kind === 'Bid') {
+      h.submit(ME.uid, { kind: 'Pass', timeout: true }, T0 + i);
+      assert.ok(h.events.some(e => e.type === 'Passed' && e.player === 0 && e.timeout), 'không thấy Bỏ cuộc hết giờ');
+      return;
+    }
+    h.submit(ME.uid, BotBrain.decide(h.engine.State, p, brain), T0 + i);
+  }
+  assert.fail('không gặp lượt đặt giá nào');
+});
+
+test('10 màn Hướng dẫn: kịch bản hợp lệ, người chơi đi trước, bot dắt tay không rút bài, chạy tới đích không lệnh nào bị từ chối', () => {
+  assert.equal(TUTORIAL_LEVELS.length, 10);
+  const ids = new Set(CardCatalog.All.map(c => c.id));
+  for (const level of TUTORIAL_LEVELS) {
+    for (const id of level.deck ?? []) assert.ok(ids.has(id), `màn ${level.level}: mã thẻ ${id} không có trong bộ thẻ TS`);
+    const h = open({ mode: 'tutorial', level: level.level }, 100 + level.level);
+    assert.equal(h.drawView(), null, 'Hướng dẫn không bốc thẻ');
+    const firstTurn = h.events.find(e => e.type === 'TurnStarted') as { player: number } | undefined;
+    if (firstTurn) assert.equal(firstTurn.player, 0, 'người chơi phải đi trước');
+    const sent = playOut(h, level.level, level, 3_000);
+    const exhausted = h.events.some(e => e.type === 'DeckExhausted');
+    const won = h.events.some(e => e.type === 'GameWon');
+    assert.ok(h.ended, `màn ${level.level}: chưa xong sau ${sent} lệnh`);
+    assert.ok(exhausted || won, `màn ${level.level}: hết ván mà không hết bài kịch bản cũng không ai thắng`);
+    if (level.skipBots) {
+      const botTurns = h.events.filter(e => e.type === 'TurnStarted' && (e as { player: number }).player !== 0);
+      assert.equal(botTurns.length, 0, `màn ${level.level}: bot dắt tay mà vẫn tới lượt`);
+    }
+  }
+});
+
+test('màn dắt tay: bot đặt giá đúng kịch bản (BidUpTo chỉ theo tới mức cho phép)', () => {
+  const level = TUTORIAL_LEVELS.find(l => l.type === 'Guided' && l.botScript.some(b => b.action === 'BidUpTo'));
+  assert.ok(level, 'không có màn nào dùng BidUpTo để kiểm');
+  const h = open({ mode: 'tutorial', level: level!.level }, 7);
+  playOut(h, 7, level!, 3_000);
+  for (const e of h.events)
+    if (e.type === 'BidPlaced' && e.player !== 0) {
+      const entry = level!.botScript.find(b => b.action === 'BidUpTo');
+      if (entry) assert.ok(e.amount <= entry.upTo || level!.botScript.some(b => b.action === 'BidMin'), `bot đặt ${e.amount} vượt mức ${entry.upTo}`);
+    }
+});
+
+test('ván một người lưu rồi dựng lại giữa ván: cùng sự kiện, cùng chỗ chờ, đánh tiếp ra y hệt', () => {
+  for (const spec of [{ mode: 'bots' as const, players: 4 }, { mode: 'tutorial' as const, level: 10 }]) {
+    const a = open(spec, 55);
+    const lvl = spec.mode === 'tutorial' ? TUTORIAL_LEVELS.find(l => l.level === spec.level)! : null;
+    playOut(a, 55, lvl, 15);
+    const b = MatchHost.load(JSON.parse(JSON.stringify(a.save())), seededRand(1));
+    assert.deepEqual(JSON.parse(JSON.stringify(b.events)), JSON.parse(JSON.stringify(a.events)));
+    assert.deepEqual(JSON.parse(JSON.stringify(b.turn())), JSON.parse(JSON.stringify(a.turn())));
+    b.connect(ME.uid, T0);
+    playOut(a, 99, lvl);
+    playOut(b, 99, lvl);
+    assert.deepEqual(b.cmds, a.cmds);
+  }
+});
+
+test('bỏ dở: 1 giờ không có lệnh thì xoá; còn chơi thì hẹn kiểm lại; Rời ván thì xoá ngay; ván xong giữ 10 phút', () => {
+  const idle = open({ mode: 'bots', players: 2 }, 3);
+  idle.tick(T0 + SOLO_IDLE_MS - 1);
+  assert.equal(idle.expired(T0 + SOLO_IDLE_MS - 1), false);
+  idle.tick(T0 + SOLO_IDLE_MS);
+  assert.ok(idle.expired(T0 + SOLO_IDLE_MS), 'quá 1 giờ không lệnh nào mà chưa xoá');
+
+  const busy = open({ mode: 'bots', players: 2 }, 4);
+  const d = busy.drawView()!;
+  busy.pick(ME.uid, [...Array(d.cards).keys()].find(i => !d.picks.includes(i))!, T0 + 30 * 60_000);
+  busy.tick(T0 + SOLO_IDLE_MS);
+  assert.equal(busy.expired(T0 + SOLO_IDLE_MS), false, 'mới chọn thẻ 30 phút trước mà đã xoá');
+  assert.equal(busy.nextWake(), T0 + 30 * 60_000 + SOLO_IDLE_MS);
+
+  const left = open({ mode: 'tutorial', level: 4 }, 5);
+  left.leave(ME.uid, T0 + 10);
+  assert.ok(left.expired(T0 + 10));
+
+  const done = open({ mode: 'bots', players: 2 }, 6);
+  playOut(done, 6, null);
+  assert.ok(done.ended);
+  assert.equal(done.nextWake()! - SOLO_KEEP_ENDED_MS > T0, true);
+});
+
+test('phiên bản luật: bản lưu khác phiên bản đang chạy thì không phát lại', () => {
+  const h = open({ mode: 'bots', players: 2 }, 8);
+  const saved = JSON.parse(JSON.stringify(h.save()));
+  assert.equal(MatchHost.outdated(saved), false);
+  saved.rec.rulesVersion = RULES_VERSION + 1;
+  assert.equal(MatchHost.outdated(saved), true);
+  delete saved.rec.rulesVersion;   // bản ghi cũ = phiên bản 1
+  assert.equal(MatchHost.outdated(saved), RULES_VERSION !== 1);
+});

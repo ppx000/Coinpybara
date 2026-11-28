@@ -1,9 +1,14 @@
 // Ghép bàn — một Durable Object chung ("global") bọc Matchmaker (src/game/matchmaker.ts).
 import { DurableObject } from 'cloudflare:workers';
 import { MmEffect, MmMember, MmState, Matchmaker, expelledMsg } from '../game/matchmaker';
-import { Env, accept, hasOtherSocket, identityFrom, newSeed, parse, pong, send, sendTo, setAlarm, upgradeResponse, who } from './common';
+import { Env, accept, hasOtherSocket, identityFrom, newSeed, parse, pong, send, sendTo, setAlarm, upgradeResponse, who, autoPong } from './common';
 
 export class MatchmakerDO extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    autoPong(ctx);
+  }
+
   private mm: Matchmaker | null = null;
 
   private async load(): Promise<Matchmaker> {

@@ -3519,3 +3519,65 @@ Không cần chạy menu nào. Góc giam lấy theo tên các điểm `Spawn_Bot
 
 - Thanh đặt giá: **"ĐẾN LƯỢT BẠN"**, không kèm tên trong ngoặc.
 - Nhật ký / bảng tin: lượt của mình ghi **"[LƯỢT] Tới lượt bạn rút bài."**; lượt người khác vẫn ghi tên họ.
+
+## Phụ lục 49 — Luật chạy trên máy chủ, đợt 1: ván một người trên máy chủ — 29/11/2026
+
+Theo `Docs/HANDOFF_Coinpybara_LuatChayMayChu.md`. **Chỉ phía máy chủ** cùng một menu xuất kịch bản trong Unity. Unity chưa nối vào (đợt 2), chưa deploy.
+
+### Đánh giá khả thi (đo thật)
+
+- **Kết luận: làm được, có điều kiện.**
+- Đo 400 ván mỗi cỡ bàn trên lõi luật TS:
+  - người chơi gửi trung bình khoảng 50 lệnh mỗi ván, tối đa khoảng 150;
+  - bot chạy một mạch tốn tối đa 2,5 ms CPU, phát lại cả ván tối đa 0,9 ms, đều xa mức 10 ms.
+- Gói Free (trang Cloudflare cập nhật 13–25/11/2026): chỗ thắt là **100.000 dòng ghi bộ nhớ mỗi ngày**.
+  - Ván một người chịu được khoảng 1.800 ván/ngày.
+  - Ván online 4 người khoảng 240 ván/ngày, trước khi tối ưu phần ghi hẹn giờ.
+
+### User đã chốt
+
+1. Kịch bản Hướng dẫn: **A**. Unity xuất phần luật của 10 màn ra JSON trong Server, máy khách chỉ gửi số màn. **Lưu một màn là tự xuất.**
+2. Ván một người bỏ dở: **không vào lại, xoá sau 1 giờ**. Rớt mạng ngắn thì nối lại đánh tiếp. Không tính khoá ghép.
+3. **Bỏ hẳn** các bản giả online (làm ở đợt dọn dẹp).
+4. **Giữ ván mẫu**, do bản TS sinh ra (làm ở đợt dọn dẹp).
+5. Chơi thử trong Editor: **menu chọn máy chủ, mặc định bản thật** (làm ở đợt 2).
+
+### Đã làm
+
+- **`POST /v1/solo`:** mở Chơi với máy (2–4 người) hoặc Hướng dẫn (màn 1–10), rồi nối WebSocket như ván online, cùng giao thức.
+- **Ván một người (`MatchHost` chế độ `solo`):**
+  - Bot quyết ngay, chạy một mạch tới lượt người chơi, không dùng hẹn giờ.
+  - Không có hạn chót ở máy chủ: Unity giữ đồng hồ, hết giờ thì gửi lệnh có đánh dấu hết giờ.
+  - Chơi với máy vẫn bốc thẻ: bot chọn ngay, lật khi mình chọn. Hướng dẫn không bốc thẻ, mình đi trước.
+  - Không chờ load. Rớt mạng thì ván đứng chờ.
+  - 1 giờ không có lệnh nào thì xoá. Rời ván thì xoá ngay. Ván xong giữ 10 phút.
+- **Kịch bản Hướng dẫn:**
+  - Menu mới **Coinpybara ▸ Công cụ lẻ ▸ Xuất kịch bản Hướng dẫn cho máy chủ** ghi `Server/worker/src/game/tutorialLevels.json`, theo đúng quy tắc của `TutorialManager.Begin`.
+  - Lưu một Level_xx.asset thì tự xuất lại.
+  - Bot đặt giá theo kịch bản viết lại bằng TS (`tutorial.ts`), chép từ `TryGetScriptedBotBid`.
+- **Phiên bản luật (`version.ts`):** ván dở mang phiên bản luật cũ thì máy chủ báo `outdated` rồi xoá, không cố phát lại. Áp cho cả ván online.
+- **Giảm ghi:**
+  - Hẹn giờ chỉ ghi khi đổi (áp cho mọi Durable Object).
+  - Ván một người rớt mạng thì không ghi gì.
+  - Ping gửi chuỗi trần `ping` thì Cloudflare tự trả `pong`, không đánh thức ván.
+
+### Đã kiểm
+
+- `npm test`: **48/48**, trong đó 8 test mới:
+  - Chơi với máy 2/3/4 người: 24 ván tới hết, không hẹn giờ nào ngoài lịch kiểm bỏ dở.
+  - Đủ 10 màn Hướng dẫn tới đích, không lệnh nào bị từ chối: mình đi trước, bot dắt tay không rút bài.
+  - Bot đặt giá theo kịch bản.
+  - Lưu rồi dựng lại giữa ván ra y hệt.
+  - Bỏ dở / Rời ván / ván xong bị xoá đúng lúc.
+  - Phiên bản luật.
+- `npm run e2e` trên `wrangler dev`: **5 kịch bản qua**. Kịch bản mới:
+  - mở Chơi với máy, bot chọn thẻ ngay, lật thẻ;
+  - tự đánh tới hết ván, gửi được Bỏ cuộc hết giờ;
+  - không ghi "ván đang chơi", ping tự trả lời, Rời ván thì ván bị xoá;
+  - Hướng dẫn màn 2 tới hết.
+
+### Bạn cần biết
+
+- Unity chưa dùng tới phần này. Ván với máy và Hướng dẫn vẫn chạy bằng luật C# cho tới đợt 3.
+- Menu xuất kịch bản có hiệu lực ngay khi Unity biên dịch xong. Lưu một màn là JSON trong `Server/` đổi theo, nhớ commit cùng.
+- **Sửa luật từ giờ:** tăng `RULES_VERSION` trong `Server/worker/src/game/version.ts` trước khi deploy.

@@ -230,7 +230,103 @@ async function scenarioBan() {
   D.close();
 }
 
+/** Lệnh đơn giản cho lượt của mình (ván một người không có hạn chót ở máy chủ). */
+function simpleCmd(p, timeout = false) {
+  return p.kind === 'Bid' ? { kind: 'Pass', timeout }
+    : p.kind === 'ChooseOpponent' ? { kind: 'ChooseOpponent', target: p.options[0] }
+    : p.kind === 'ChooseRelic' ? { kind: 'ChooseRelic', relic: p.options[0] }
+    : p.kind === 'OfferBuy' ? { kind: 'OfferBuy', buy: false }
+    : { kind: p.kind };
+}
+
+/** Tự đánh lượt của mình tới khi hết ván hoặc đủ maxCmds lệnh. Trả { played, over, noDeadline }. */
+async function soloAutoplay(c, firstTurn, maxCmds, ms) {
+  let played = 0, noDeadline = true, over = false, timeoutSent = false;
+  const act = turn => {
+    if (!turn || over || played >= maxCmds) return;
+    if (turn.deadline != null) noDeadline = false;
+    const useTimeout = !timeoutSent && turn.pending.kind === 'Bid';
+    if (useTimeout) timeoutSent = true;
+    c.send({ t: 'cmd', cmd: simpleCmd(turn.pending, useTimeout) });
+    played++;
+  };
+  c.onMessage = m => {
+    if (m.t === 'over') over = true;
+    if (m.t === 'ev') act(m.turn);
+  };
+  act(firstTurn);
+  const end = Date.now() + ms;
+  while (!over && played < maxCmds && Date.now() < end) await new Promise(r => setTimeout(r, 100));
+  c.onMessage = null;
+  return { played, over, noDeadline, timeoutSent };
+}
+
+async function scenarioSolo() {
+  log('5. Ván một người: Chơi với máy 3 người + Hướng dẫn qua POST /v1/solo, ping tự trả lời, Rời ván thì xoá');
+  const S = new Client('Một mình', `s_${run}`);
+  const post = async body => {
+    const res = await fetch(`${BASE}/v1/solo?${qs(S.uid, S.name)}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    });
+    let b = null;
+    try { b = await res.json(); } catch { /* không phải JSON */ }
+    return { status: res.status, body: b };
+  };
+  check((await post({ mode: 'bots', players: 7 })).status === 400, 'sai số người → 400');
+  check((await post({ mode: 'tutorial', level: 99 })).status === 400, 'màn không có → 400');
+
+  const r = await post({ mode: 'bots', players: 3 });
+  check(r.status === 200 && /^m_[a-z0-9]{12}$/.test(r.body?.matchId ?? ''), `mở ván Chơi với máy ${r.body?.matchId}`);
+  await S.open(`/v1/matches/${r.body.matchId}`);
+  const st = await S.wait(m => m.t === 'state', 5000, 'state');
+  check(st.you === 0 && st.seats.length === 3 && st.draw?.picks.filter(p => p != null).length === 2, 'vào ván: 2 bot đã chọn thẻ ngay');
+  const slot = [...Array(st.draw.cards).keys()].find(i => !st.draw.picks.includes(i));
+  S.send({ t: 'pick', slot });
+  const rv = await S.wait(m => m.t === 'drawReveal', 3000, 'drawReveal');
+  check(rv.draw.numbers.length === 3, `lật thẻ ngay khi mình chọn — ghế ${rv.draw.first} đi đầu`);
+  const ev0 = await S.wait(m => m.t === 'ev' && m.from === 0, 3000, 'ev mở ván');
+  const t0 = Date.now();
+  const a = await soloAutoplay(S, ev0.turn, 25, 30_000);
+  check(a.played >= 10 || a.over, `tự đánh ${a.played} lệnh trong ${((Date.now() - t0) / 1000).toFixed(1)} s${a.over ? ' (hết ván)' : ''}`);
+  check(a.noDeadline, 'không có hạn chót ở máy chủ');
+  check(a.timeoutSent, 'gửi được Bỏ cuộc hết giờ (Unity giữ đồng hồ)');
+  check(!S.msgs.some(m => m.t === 'reject'), 'không lệnh nào bị từ chối');
+  check((await http('GET', '/v1/me', S.uid)).body.matchId === null, 'ván một người không ghi "ván đang chơi"');
+
+  // Ping tự trả lời: chuỗi "ping" → "pong" (không đánh thức ván).
+  const raw = new WebSocket(`${WS}/v1/matches/${r.body.matchId}?${qs(S.uid, S.name)}`);
+  const pong = await new Promise(resolve => {
+    raw.onopen = () => raw.send('ping');
+    raw.onmessage = e => { if (e.data === 'pong') resolve(true); };
+    setTimeout(() => resolve(false), 3000);
+  });
+  check(pong, 'ping tự trả lời "pong"');
+  raw.close();
+
+  // Rời ván → xoá; nối lại thì không còn ván.
+  S.send({ t: 'leave' });
+  await new Promise(res => setTimeout(res, 1500));
+  S.close();
+  const S2 = new Client('Một mình', S.uid);
+  await S2.open(`/v1/matches/${r.body.matchId}`);
+  const gone = await S2.wait(m => m.t === 'error', 3000, 'error').catch(() => null);
+  check(gone?.code === 'notFound', 'Rời ván thì ván bị xoá');
+  S2.close();
+
+  // Hướng dẫn màn 2: không bốc thẻ, chạy tới hết bài kịch bản.
+  const tr = await post({ mode: 'tutorial', level: 2 });
+  check(tr.status === 200, `mở Hướng dẫn màn 2 ${tr.body?.matchId}`);
+  const T = new Client('Một mình', S.uid);
+  await T.open(`/v1/matches/${tr.body.matchId}`);
+  const ts = await T.wait(m => m.t === 'state', 5000, 'state');
+  check(ts.draw === null && ts.events.length > 0 && ts.turn?.pending.player === 0, 'Hướng dẫn: không bốc thẻ, mình đi trước');
+  const b = await soloAutoplay(T, ts.turn, 60, 30_000);
+  check(b.over, `màn 2 chạy tới hết (${b.played} lệnh)`);
+  T.close();
+}
+
 try {
+  await scenarioSolo();
   await scenarioBasics();
   await scenarioRoomToMatch();
   // Hai kịch bản chờ lâu chạy song song (khác cỡ bàn nên không ghép chung).

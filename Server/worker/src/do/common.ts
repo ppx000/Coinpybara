@@ -99,7 +99,21 @@ export function newSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0];
 }
 
+/**
+ * Đặt / xoá hẹn giờ — chỉ khi thật sự đổi: mỗi lần setAlarm tính một dòng ghi (hạn mức gói Free 100.000 dòng/ngày).
+ */
 export async function setAlarm(ctx: DurableObjectState, at: number | null): Promise<void> {
-  if (at == null) await ctx.storage.deleteAlarm();
-  else await ctx.storage.setAlarm(at);
+  const cur = await ctx.storage.getAlarm();
+  if (at == null) { if (cur != null) await ctx.storage.deleteAlarm(); }
+  else if (cur !== at) await ctx.storage.setAlarm(at);
+}
+
+/**
+ * Ping tự trả lời: máy khách gửi đúng chuỗi "ping", Cloudflare trả "pong" mà KHÔNG đánh thức Durable Object (không tính
+ * lượt gọi, không tốn CPU). Tin { t: "ping" } kiểu cũ vẫn trả lời như trước.
+ */
+export const AUTO_PING = "ping";
+export const AUTO_PONG = "pong";
+export function autoPong(ctx: DurableObjectState): void {
+  ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(AUTO_PING, AUTO_PONG));
 }

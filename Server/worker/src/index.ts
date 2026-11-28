@@ -3,6 +3,8 @@
 //   GET  /v1/health                    → { ok, time }
 //   GET  /v1/me                        → { uid, ban, matchId }        khoá ghép + ván đang chơi (để vào lại)
 //   POST /v1/rooms                     → { code }                     mở phòng chờ, mình là chủ
+//   POST /v1/solo                      → { matchId }                  ván một người: body { mode: "bots", players: 2–4 }
+//                                                                     hoặc { mode: "tutorial", level: 1–10 }; rồi nối /v1/matches/{id}
 //   GET  /v1/rooms/{mã 6 số}   (WS)    phòng chờ
 //   GET  /v1/mm                (WS)    ghép bàn
 //   GET  /v1/matches/{id}      (WS)    ván đấu
@@ -11,8 +13,9 @@
 // Vé: header "Authorization: Bearer <Firebase ID token>" hoặc ?token=…  Tên + nhân vật: ?name=…&char=…
 // Tin nhắn WebSocket: src/game/protocol.ts.
 import { verifyIdToken } from './game/auth';
-import { Identity, cleanCharacter, cleanName } from './game/types';
-import { Env, H_CHAR, H_NAME, H_UID } from './do/common';
+import { parseSolo, soloRecord } from './game/solo';
+import { Identity, cleanCharacter, cleanName, newId } from './game/types';
+import { Env, H_CHAR, H_NAME, H_UID, newSeed } from './do/common';
 
 export { PlayerDO } from './do/playerDO';
 export { RoomDO } from './do/roomDO';
@@ -65,6 +68,16 @@ export default {
         if (await env.ROOM.get(env.ROOM.idFromName(code)).create(code, who)) return json({ code });
       }
       return json({ error: 'busy' }, 503);
+    }
+
+    if (path === '/v1/solo' && req.method === 'POST') {
+      let body: unknown = null;
+      try { body = await req.json(); } catch { /* không phải JSON */ }
+      const spec = parseSolo(body);
+      if (spec == null) return json({ error: 'badRequest' }, 400);
+      const matchId = newId(Math.random, 'm_');
+      await env.MATCH.get(env.MATCH.idFromName(matchId)).init(soloRecord(matchId, newSeed(), who, spec, Date.now()));
+      return json({ matchId });
     }
 
     let m = /^\/v1\/rooms\/(\d{6})$/.exec(path);

@@ -48,6 +48,7 @@ Kết nối WebSocket dùng kiểu "ngủ đông" (hibernation): lúc không ai 
 | | `GET /v1/health` | `{ ok, time }` |
 | | `GET /v1/me` | `{ uid, ban, matchId }` |
 | | `POST /v1/rooms` | `{ code }`: mở phòng, mình là chủ |
+| | `POST /v1/solo` | `{ matchId }`: ván một người (Chơi với máy / Hướng dẫn), xem mục dưới |
 | WS | `/v1/rooms/{mã}` | phòng chờ |
 | WS | `/v1/mm` | ghép bàn |
 | WS | `/v1/matches/{id}` | ván đấu |
@@ -83,6 +84,27 @@ Kết nối WebSocket dùng kiểu "ngủ đông" (hibernation): lúc không ai 
   - người cùng nhóm với họ thì về (không bị khoá);
   - các nhóm khác ghép tiếp.
 - **Huỷ ghép** chủ động không tính vi phạm. Bị đẩy ra ngoài ý muốn (`abandon`) thì luôn tính. Đang bị khoá thì không Ghép nhanh, không xuất phát từ phòng được.
+
+## Ván một người: Chơi với máy, Hướng dẫn (đợt 1 chuyển luật lên máy chủ, 29/11/2026)
+
+Theo Docs/HANDOFF_Coinpybara_LuatChayMayChu.md. Mở bằng `POST /v1/solo` với `{ "mode": "bots", "players": 2–4 }` hoặc `{ "mode": "tutorial", "level": 1–10 }`, nhận `{ matchId }`, rồi nối `/v1/matches/{id}` như ván online (cùng giao thức).
+
+- **Bot quyết ngay:** máy chủ chạy lõi luật một mạch tới chỗ đầu tiên cần người chơi, gửi cả loạt sự kiện trong một tin `ev`. Không có hẹn giờ cho lượt bot.
+- **Không hạn chót ở máy chủ:** đồng hồ đặt giá / tung / Chợ đen chạy ở Unity; hết giờ Unity gửi lệnh có `timeout: true`. Máy chủ cứ chờ, nên các chốt Hướng dẫn phía Unity giữ nguyên được.
+- **Chơi với máy** vẫn bốc thẻ: bot chọn ngay lúc mở (Unity tự diễn cảnh bot chọn 0,5–2,5 s); hết 5 s mà mình chưa chọn thì Unity gửi lệnh chọn hộ. **Hướng dẫn** không bốc thẻ — mình đi trước. Không có bước chờ load 60 s.
+- **Rớt mạng:** ván đứng chờ, nối lại thì nhận đủ sự kiện. Không ghi "ván đang chơi" (không có màn Vào lại), không tính khoá ghép.
+- **Bỏ dở:** 1 giờ không có lệnh nào thì xoá (một hẹn giờ duy nhất, kiểm lại theo lệnh gần nhất). Rời ván = xoá ngay. Ván xong giữ 10 phút.
+- **Kịch bản Hướng dẫn:** `worker/src/game/tutorialLevels.json`, do Unity xuất từ `Assets/Tutorial/Levels/Level_xx.asset` (Coinpybara ▸ Công cụ lẻ ▸ Xuất kịch bản Hướng dẫn cho máy chủ; **lưu một màn là tự xuất**). Đừng sửa tay. Bot đặt giá theo kịch bản ở `worker/src/game/tutorial.ts` (chép từ `TutorialManager.TryGetScriptedBotBid`). Sửa màn xong phải deploy máy chủ.
+
+## Phiên bản luật
+
+`worker/src/game/version.ts` — `RULES_VERSION`. Mỗi ván ghi số này lúc tạo. Máy chủ dựng lại ván bằng cách phát lại chuỗi lệnh, nên ván dở mang phiên bản khác thì không phát lại được: máy khách nhận `{ t: "error", code: "outdated" }`, ván bị xoá. **Tăng số này** mỗi lần đổi luật làm khác kết quả (lõi luật, bot, kịch bản Hướng dẫn, chia số bốc thẻ), trước khi deploy.
+
+## Hạn mức gói Free (đo 29/11/2026)
+
+- Chỗ thắt: **100.000 dòng ghi bộ nhớ / ngày**. Ván một người ghi một dòng sau mỗi lệnh của mình (~50/ván) → ~1.800 ván/ngày. Ván online 4 người ~200 dòng/ván (hẹn giờ chỉ ghi khi đổi).
+- CPU: bot chạy một mạch ≤ 2,5 ms, phát lại cả ván ≤ 1 ms — xa mức 10 ms.
+- Ping: gửi chuỗi trần "ping" để Cloudflare tự trả "pong" (không tính lượt gọi).
 
 ## Chạy
 
@@ -122,6 +144,7 @@ Trong JSON, trường `type` (loại minigame) của sự kiện `MinigameStarte
 
 ## Sửa luật thì làm gì
 
+0. Tăng `RULES_VERSION` (`worker/src/game/version.ts`).
 1. Sửa bản C# (`Assets/Scripts/Rules/`).
 2. Sửa **đúng chỗ đó** trong bản TS (`Server/worker/src/rules/`).
 3. Sinh lại ván mẫu: `powershell -ExecutionPolicy Bypass -File Tools\RulesGolden\run.ps1 golden`.

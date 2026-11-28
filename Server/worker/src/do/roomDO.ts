@@ -2,9 +2,14 @@
 import { DurableObject } from 'cloudflare:workers';
 import { RoomEffect, RoomLogic, RoomState } from '../game/room';
 import { Identity } from '../game/types';
-import { Env, accept, closeAll, hasOtherSocket, identityFrom, newSeed, parse, pong, send, sendTo, setAlarm, upgradeResponse, who } from './common';
+import { Env, accept, closeAll, hasOtherSocket, identityFrom, newSeed, parse, pong, send, sendTo, setAlarm, upgradeResponse, who, autoPong } from './common';
 
 export class RoomDO extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    autoPong(ctx);
+  }
+
   private room: RoomLogic | null = null;
   private loaded = false;
 
