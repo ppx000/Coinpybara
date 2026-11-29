@@ -39,6 +39,32 @@ namespace Coinpybara.Net
             return Session;
         }
 
+        /// <summary>
+        /// Dựng lại bàn (GameManager, quay lại sau khi lỡ quá nhiều): mở phiên MỚI cho cùng ván — máy chủ gửi ảnh chụp hiện
+        /// trạng mới — rồi mới đóng phiên cũ khi phiên mới đã có tin 'state'. Mở trước đóng sau nên máy chủ không báo
+        /// "mất kết nối" cho người khác.
+        /// </summary>
+        public MatchSession Reopen(MatchInfo match)
+        {
+            var old = Session;
+            Session = null;
+            var s = Open(match);
+            if (old != null)
+            {
+                bool dropped = false;
+                void Drop()
+                {
+                    if (dropped) return;
+                    dropped = true;
+                    s.StateReceived -= Drop;
+                    old.Dispose();
+                }
+                s.StateReceived += Drop;
+                OnlineRunner.After(15f, Drop);   // phiên mới mãi không nối được thì cũng thôi giữ phiên cũ
+            }
+            return s;
+        }
+
         public void CheckUnfinished(Action<ResumeInfo> done)
         {
             ServerHttp.Get("/v1/me", (code, text) =>

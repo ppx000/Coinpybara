@@ -31,6 +31,12 @@ namespace Coinpybara.Audio
             if (value >= 1 && value <= 6) AudioService.Play("vo_dice_" + value, SeatDb(player), VoiceDelay);
         }
 
+        /// <summary>
+        /// "Tới lượt bạn" — TabletopUIManager gọi mỗi lần bảng đặt giá của bạn hiện ra (mỗi lượt trả giá của bạn), không phải
+        /// lúc bắt đầu lượt rút bài (user chốt 29/11/2026).
+        /// </summary>
+        public static void YourBidTurn() => AudioService.Play("turn_you");
+
         public static void Attach()
         {
             AudioService.PlayMusic("mus_game_base", GameMusicFadeIn);   // crossfade từ nhạc menu
@@ -43,9 +49,7 @@ namespace Coinpybara.Audio
             switch (e)
             {
                 case CardDrawn _: AudioService.Play("card_draw"); break;   // cùng khung thẻ bắt đầu bay (Card3DView)
-                case TurnStarted t:
-                    if (t.player == HumanSeat && !Tutorial.TutorialManager.SuppressTurnAudio) AudioService.Play("turn_you");
-                    break;
+                // "Tới lượt bạn": không phát ở TurnStarted nữa — xem YourBidTurn.
                 case GameWon _: AudioService.StopMusic(GameMusicFadeOut); break;   // màn thắng
                 // Đọc số xúc xắc: Dice3DView gọi ReadDice ngay khung xúc xắc nằm phẳng — mọi lần tung đều đọc.
                 // Đồng xu nằm phẳng (GameManager phát CoinRevealed). Heads = Sấp, Tails = Ngửa.

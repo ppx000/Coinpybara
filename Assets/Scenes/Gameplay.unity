@@ -15383,7 +15383,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   playerCount: 4
   autoStartGame: 1
-  autoPlayBots: 1
   drawDelay: 0.8
   revealDelay: 2.2
   botThinkMin: 3
@@ -15411,6 +15410,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fc3c1f62b6651d545a1a68d8e83307ec, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  loadingScene: Loading
   catalog: {fileID: 11400000, guid: 56221082deb206243afbf70ae9a4d544, type: 2}
   testLevel: {fileID: 11400000, guid: f0c11f764ec251d48b102990f959fb35, type: 2}
   resultDelay: 1.2

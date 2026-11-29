@@ -422,6 +422,9 @@ namespace Coinpybara.UI
             // Hai nút + thanh kéo chỉ hiện khi tới lượt BẠN. Lượt bot (hay khi bạn ở tù, vốn không
             // được vào phiên) thì ẩn cả cụm — dòng thông tin phía trên vẫn hiện để theo dõi.
             if (bidControls != null) bidControls.SetActive(isHumanTurn);
+            // Âm "Tới lượt bạn" mỗi lần bảng đặt giá của bạn hiện ra (bảng được vẽ lại nhiều lần trong một lượt — chỉ kêu lần đầu).
+            if (isHumanTurn && !yourBidTurnSounded) Coinpybara.Audio.MatchAudio.YourBidTurn();
+            yourBidTurnSounded = isHumanTurn;
             if (!isHumanTurn)
             {
                 // Canvas cũ chưa có cụm bidControls thì nút vẫn nằm đó — ít nhất phải khoá lại.
@@ -442,24 +445,27 @@ namespace Coinpybara.UI
             if (passButton != null) passButton.interactable = true;
             if (!canAfford) return;
 
-            // Thanh vẽ theo CẢ TÚI TIỀN (0 → số xu đang có): đoạn tới giá hiện tại tô xám,
-            // núm đứng sẵn ở mức tối thiểu và OnBidSliderChanged chặn không cho kéo xuống dưới.
+            // Thanh vẽ theo CẢ TÚI TIỀN (1 xu → số xu đang có — không ai đặt được 0 xu): đoạn dưới mức
+            // tối thiểu tô xám, núm đứng sẵn ở mức tối thiểu và OnBidSliderChanged chặn không cho kéo xuống dưới.
             // Người thắng trả nguyên giá nên không đặt quá số xu đang có. Mỗi lượt về lại mức
             // tối thiểu, để bấm vội thì vẫn chỉ nâng 1 xu như trước.
             if (bidSlider != null)
             {
                 int coins = currentBidder.Coins;
-                bidSlider.minValue = 0;
+                bidSlider.minValue = MinPossibleBid;
                 bidSlider.maxValue = coins;
                 bidSlider.SetValueWithoutNotify(minBid);
                 // Chỉ có đúng một mức giá thì khoá lại, nhưng vẫn hiện.
                 bidSlider.interactable = coins > minBid;
 
-                // Figma YourBid: đoạn xám luôn từ 0 tới GIÁ HIỆN TẠI. Chưa ai đặt thì núm đứng ngay
-                // cuối đoạn xám (được đặt đúng giá sàn); có người đặt rồi thì núm cách đó 1 xu.
-                bidLockedTo = Mathf.Clamp01(GameManager.Instance.CurrentBid / (float)coins);
+                // Đoạn xám chạy tới MỨC TỐI THIỂU (không phải giá hiện tại như Figma YourBid — user chốt 29/11/2026):
+                // núm luôn nằm sát cuối đoạn xám, không còn khúc cam thấy được mà kéo không được. Mức tối thiểu
+                // là 1 xu thì không có gì để khoá → ẩn hẳn đoạn xám cùng ổ khoá.
+                bidLockedTo = coins > MinPossibleBid
+                    ? Mathf.Clamp01((minBid - MinPossibleBid) / (float)(coins - MinPossibleBid)) : 0f;
                 if (bidSliderLockedZone != null)
                 {
+                    bidSliderLockedZone.gameObject.SetActive(minBid > MinPossibleBid);
                     bidSliderLockedZone.anchorMin = new Vector2(0f, 0f);
                     bidSliderLockedZone.anchorMax = new Vector2(bidLockedTo, 1f);
                 }
@@ -521,7 +527,7 @@ namespace Coinpybara.UI
 
         private void OnBidSliderChanged(float value)
         {
-            // Slider của Unity chỉ có một cận dưới là minValue — mà minValue = 0 để thanh vẽ được
+            // Slider của Unity chỉ có một cận dưới là minValue — mà minValue = 1 xu để thanh vẽ được
             // cả túi tiền. Nên tự chặn ở đây: kéo xuống dưới mức tối thiểu là núm dội lại.
             var auction = GameManager.Instance;
             if (bidSlider != null && auction != null && auction.IsAuctionActive && value < auction.MinNextBid)
@@ -531,7 +537,10 @@ namespace Coinpybara.UI
             RefreshBidLabels();
         }
 
-        /// <summary>Tỉ lệ (0..1) trên thanh tại giá hiện tại — mép phải đoạn xám, mép trái đoạn cam.</summary>
+        /// <summary>Mức đặt giá nhỏ nhất có thể — đầu trái thanh kéo.</summary>
+        private const int MinPossibleBid = 1;
+
+        /// <summary>Tỉ lệ (0..1) trên thanh tại mức tối thiểu — mép phải đoạn xám, mép trái đoạn cam.</summary>
         private float bidLockedTo;
 
         /// <summary>Đoạn cam chạy từ cuối đoạn xám tới tâm núm, hai viên chạm đầu nhau như Figma.</summary>
@@ -572,8 +581,12 @@ namespace Coinpybara.UI
                 bidSliderValueText.text = !canAfford ? "—" : (raise > 0 ? $"+{raise} xu" : "Giá sàn");
         }
 
+        /// <summary>Bảng đặt giá của bạn đang hiện và đã kêu "Tới lượt bạn" — hết lượt bạn / hết phiên thì về false.</summary>
+        private bool yourBidTurnSounded;
+
         private void HideAuctionPanel()
         {
+            yourBidTurnSounded = false;
             if (auctionPanel != null) auctionPanel.SetActive(false);
         }
 
@@ -597,12 +610,13 @@ namespace Coinpybara.UI
         /// Đổi lại, mấy dòng gần nhất cùng nằm trên màn hình, dòng cũ mờ dần rồi tự rụng, nên
         /// không mất dòng nào mà cũng không dòng nào bị trễ.
         /// </summary>
-        public void ShowAnnouncement(string message)
+        /// <param name="logAtTop">Chép vào Nhật ký ở dòng ĐẦU thay vì cuối (dòng mẫu của Hướng dẫn, không phải sự kiện).</param>
+        public void ShowAnnouncement(string message, bool logAtTop = false)
         {
             if (string.IsNullOrEmpty(message)) return;
 
             // Bảng tin trên đầu chỉ giữ vài dòng rồi cho rụng; ô thoại bên phải giữ tất.
-            ChatLogView.Log(message);
+            ChatLogView.Log(message, logAtTop);
 
             announceLines.Add(new AnnounceLine { text = message, born = Time.time });
             while (announceLines.Count > Mathf.Max(1, announcementPills.Count)) announceLines.RemoveAt(0);

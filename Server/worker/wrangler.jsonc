@@ -16,12 +16,15 @@
       { "name": "PLAYER", "class_name": "PlayerDO" },
       { "name": "ROOM", "class_name": "RoomDO" },
       { "name": "MATCHMAKER", "class_name": "MatchmakerDO" },
-      { "name": "MATCH", "class_name": "MatchDO" }
+      { "name": "MATCH", "class_name": "MatchDO" },
+      { "name": "CHAT", "class_name": "ChatDO" }
     ]
   },
   // Gói Free chỉ tạo được Durable Object loại SQLite.
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["PlayerDO", "RoomDO", "MatchmakerDO", "MatchDO"] }
+    { "tag": "v1", "new_sqlite_classes": ["PlayerDO", "RoomDO", "MatchmakerDO", "MatchDO"] },
+    // 29/11/2026: chat Thế giới.
+    { "tag": "v2", "new_sqlite_classes": ["ChatDO"] }
   ],
   "observability": { "enabled": true }
 }

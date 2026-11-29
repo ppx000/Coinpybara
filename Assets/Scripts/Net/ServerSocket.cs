@@ -15,11 +15,14 @@ namespace Coinpybara.Net
     /// Nhận ở luồng nền, mọi sự kiện (<see cref="Opened"/>, <see cref="Message"/>, <see cref="Closed"/>,
     /// <see cref="PingChanged"/>) bắn ở LUỒNG CHÍNH của Unity qua <see cref="OnlineRunner"/>.
     /// Ping: cứ <see cref="PingSeconds"/> gửi chuỗi trần "ping" — Cloudflare tự trả "pong" không đánh thức máy chủ.
+    /// Quá <see cref="StallSeconds"/> không có pong (mạng lag làm kết nối "chết" mà không báo) → tự đóng và báo
+    /// <see cref="Closed"/> như rớt mạng, để bên dùng nối lại thay vì chờ mãi.
     /// Không tự nối lại: dịch vụ dùng nó (ván, phòng, ghép bàn) tự quyết vì mỗi nơi xử lý khác nhau.
     /// </summary>
     public sealed class ServerSocket : IDisposable
     {
         public const float PingSeconds = 4f;
+        public const float StallSeconds = 10f;
 
         public event Action Opened;
         public event Action<string> Message;
@@ -37,6 +40,8 @@ namespace Coinpybara.Net
         private Task sendChain = Task.CompletedTask;
         private readonly Stopwatch pingWatch = new Stopwatch();
         private float nextPingAt;
+        /// <summary>Lúc gửi ping đầu tiên chưa có pong (OnlineRunner.Now); &lt; 0 = không có ping nào đang chờ.</summary>
+        private float pingOutAt = -1f;
         private bool disposed;
 
         public ServerSocket()
@@ -67,7 +72,7 @@ namespace Coinpybara.Net
             try
             {
                 await s.ConnectAsync(new Uri(url), ct);
-                inbox.Enqueue(() => { if (s == ws) { nextPingAt = 0f; Opened?.Invoke(); } });
+                inbox.Enqueue(() => { if (s == ws) { nextPingAt = 0f; pingOutAt = -1f; Opened?.Invoke(); } });
                 var buf = new byte[32 * 1024];
                 var acc = new MemoryStream();
                 while (s.State == WebSocketState.Open && !ct.IsCancellationRequested)
@@ -81,7 +86,7 @@ namespace Coinpybara.Net
                     if (text == "pong")
                     {
                         int ms = (int)pingWatch.ElapsedMilliseconds;
-                        inbox.Enqueue(() => { if (s != ws) return; PingMs = ms; PingChanged?.Invoke(ms); });
+                        inbox.Enqueue(() => { if (s != ws) return; pingOutAt = -1f; PingMs = ms; PingChanged?.Invoke(ms); });
                     }
                     else inbox.Enqueue(() => { if (s == ws) Message?.Invoke(text); });
                 }
@@ -115,12 +120,34 @@ namespace Coinpybara.Net
                 try { a(); }
                 catch (Exception e) { UnityEngine.Debug.LogException(e); }
             }
-            if (IsOpen && OnlineRunner.Now >= nextPingAt)
+            if (!IsOpen) return;
+            // Pong đã về (kể cả lúc app bị dừng) thì nằm trong hộp thư, được xử lý ở trên trước khi kiểm.
+            if (pingOutAt >= 0f && OnlineRunner.Now - pingOutAt > StallSeconds)
+            {
+                Stall();
+                return;
+            }
+            if (OnlineRunner.Now >= nextPingAt)
             {
                 nextPingAt = OnlineRunner.Now + PingSeconds;
-                pingWatch.Restart();
+                // Đo ping từ lần gửi đầu tiên chưa có pong.
+                if (pingOutAt < 0f) { pingOutAt = OnlineRunner.Now; pingWatch.Restart(); }
                 SendText("ping");
             }
+        }
+
+        /// <summary>Kết nối không còn trả lời: đóng hẳn rồi báo Closed như rớt mạng.</summary>
+        private void Stall()
+        {
+            UnityEngine.Debug.LogWarning($"[Mạng] {StallSeconds:0} s không nhận được pong — coi như rớt mạng, đóng kết nối.");
+            // ws = null trước: Run có báo gì thêm cũng bị bỏ qua. Bỏ ngang (Abort), không chờ bắt tay đóng trên đường đã chết.
+            var s = ws;
+            ws = null;
+            try { cts?.Cancel(); } catch { /* đã huỷ */ }
+            cts = null;
+            try { s?.Abort(); } catch { /* bỏ qua */ }
+            pingOutAt = -1f;
+            Closed?.Invoke(1006, "không có phản hồi");
         }
 
         public void Close()

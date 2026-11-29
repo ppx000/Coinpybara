@@ -44,7 +44,9 @@ namespace Coinpybara.Tutorial
         Arena, MyCapybara, MyRelicTray, DrawPile, CurrentCard, BotCapybara, BotRelicTray,
         MyPlayerPanel, MyCoins, BotPlayerPanel, Announcements, ChatLog,
         BidTimer, AuctionBar, BidControls, BidSlider, BidButton, PassButton, RollButton,
-        Anchor   // tìm TutorialAnchor có id = anchorId
+        Anchor,  // tìm TutorialAnchor có id = anchorId
+        // Thêm mới luôn đặt SAU CÙNG: asset màn lưu số thứ tự, chèn giữa là lệch hết các màn đã lưu.
+        BotCoins // ô số xu trên bảng người chơi của bot
     }
 
     public enum BotAction { Pass, BidMin, BidUpTo }
@@ -81,6 +83,10 @@ namespace Coinpybara.Tutorial
 
         [Tooltip("Đẩy dòng này vào Bảng tin đúng lúc hiện bước (vd màn 1 khoanh Bảng tin khi chưa có tin nào). Để trống = không đẩy.")]
         public string announcement;
+
+        [Tooltip("Bước chờ không khoanh gì: bong bóng nằm DƯỚI màn hình (trên bảng tung / thanh đấu giá) thay vì sát mép trên — " +
+                 "dùng khi chuyện cần xem xảy ra ở nửa trên (vd bot tung xúc xắc, khay bảo vật của bot).")]
+        public bool bubbleAtBottom;
     }
 
     [Serializable]

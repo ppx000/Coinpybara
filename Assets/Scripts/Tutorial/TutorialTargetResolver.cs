@@ -65,6 +65,11 @@ namespace Coinpybara.Tutorial
                     var slot = (ui != null) ? ui.GetSlotFor(HumanId()) : null;
                     return (slot != null && slot.CoinTextRect != null) ? slot.CoinTextRect.gameObject : null;
                 }
+                case TutorialTarget.BotCoins:
+                {
+                    var slot = (ui != null) ? ui.GetSlotFor(BotId()) : null;
+                    return (slot != null && slot.CoinTextRect != null) ? slot.CoinTextRect.gameObject : null;
+                }
 
                 case TutorialTarget.Announcements:
                     return (ui != null && ui.AnnouncementRoot != null) ? ui.AnnouncementRoot.gameObject : null;

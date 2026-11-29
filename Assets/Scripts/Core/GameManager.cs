@@ -168,7 +168,8 @@ namespace Coinpybara.Core
             ResetForNewMatch();
             var seats = MatchLayout.Seats(players);
             MatchLayout.HideUnusedSeats(seats);
-            Coinpybara.Net.SoloMatch.Open(players, tutorialLevel, (session, error) =>
+            // Màn Hướng dẫn: thường đã mở sẵn ở màn Loading (SoloMatch.PrepareTutorial) — nhận luôn.
+            Coinpybara.Net.SoloMatch.OpenOrTake(players, tutorialLevel, (session, error) =>
             {
                 if (this == null) { if (session != null) { session.Leave(); session.Dispose(); } return; }   // đã rời scene
                 if (session == null)
@@ -179,6 +180,9 @@ namespace Coinpybara.Core
                     return;
                 }
                 StartServerMatch(session, session.info, seats, solo: true);
+                Coinpybara.Online.OnlineMatchHud.SpawnSolo(session);   // "Đang kết nối lại…" lúc rớt mạng
+                // Ván mở sẵn ở màn Loading đã bị máy chủ báo không còn trước lúc GameManager kịp nghe.
+                if (session.GoneCode != null) OnServerMatchGone(session.GoneCode);
             });
         }
 
@@ -275,6 +279,7 @@ namespace Coinpybara.Core
             ResetForNewMatch();
             net = session;
             netSolo = solo;
+            netMatch = solo ? null : match;
             cards = CardDatabase.CreateMatchCards();
             session.Gone += OnServerMatchGone;
             Debug.Log($"<color=cyan>[GameManager] Van may chu {match.matchId}, {seats.Count} nguoi, minh ghe may chu {match.serverYou}</color>");
@@ -371,6 +376,87 @@ namespace Coinpybara.Core
                 netNext = 0;
             }
             StartCoroutine(RunServerMatch());
+            // Scene này nạp lại để dựng bàn theo ảnh chụp (MatchRebuild): bàn đã bày — gỡ lớp mờ.
+            if (Coinpybara.Online.MatchRebuild.InProgress) Coinpybara.Online.MatchRebuild.End();
+        }
+
+        // ============================================================
+        //  BÀY LẠI BÀN (ván online — user chốt 29/11/2026)
+        // ============================================================
+        // Game bị dừng (chuyển app / mất focus) thì máy chủ vẫn chạy; quay lại máy này phải phát dần từng sự kiện cũ, tụt
+        // xa ván thật. Giờ DỰNG LẠI BÀN từ ảnh chụp máy chủ (MatchRebuild: nạp lại scene ván theo đường "vào lại ván", lớp mờ
+        // + vòng xoay chặn bấm, không chữ) khi:
+        //   • rời game ≥ RebuildAwaySeconds rồi quay lại mà có sự kiện chưa phát;
+        //   • đang chơi mà trễ máy chủ quá RebuildLagSeconds: các sự kiện chưa phát cộng lại quá ngần đó giây hoạt ảnh, hoặc
+        //     sự kiện kế tiếp đã về quá ngần đó giây mà chưa phát được. Trễ ít thì để tự bắt kịp (máy chủ còn chờ người nghĩ).
+        // Bỏ cách tua nhanh (user chốt: làm cách ít rủi ro trước). Nhật ký không có các việc đã lỡ.
+        // Ván một người không áp dụng (không có hạn chót, ván đứng chờ).
+
+        private const float RebuildAwaySeconds = 3f;
+        private const float RebuildLagSeconds = 10f;
+
+        /// <summary>Ván online đang chơi (để dựng lại bàn).</summary>
+        private Coinpybara.Online.MatchInfo netMatch;
+        private float awaySince = -1f;
+
+        private void OnApplicationPause(bool paused) => NoteAway(paused);
+        private void OnApplicationFocus(bool focus) => NoteAway(!focus);
+
+        private void NoteAway(bool away)
+        {
+            float now = Time.realtimeSinceStartup;
+            if (away) { if (awaySince < 0f) awaySince = now; return; }
+            float gone = awaySince < 0f ? 0f : now - awaySince;
+            awaySince = -1f;
+            if (net != null && !netSolo && gone >= RebuildAwaySeconds && netNext < net.events.Count)
+                Rebuild($"quay lại sau {gone:0.0} s");
+        }
+
+        /// <summary>
+        /// Số giây hoạt ảnh của các sự kiện chưa phát — cùng nhịp với máy chủ (Server/worker/src/game/pacing.ts eventMs).
+        /// </summary>
+        private float BacklogSeconds()
+        {
+            float sec = 0f;
+            for (int i = netNext; i < net.events.Count; i++)
+            {
+                switch (net.events[i])
+                {
+                    case TurnStarted _: sec += 0.8f; break;
+                    case CardDrawn _: sec += 2.2f; break;
+                    case AuctionWon _: sec += 2.5f; break;
+                    case DiceRolled _: sec += 2.45f; break;
+                    case CoinFlipped _: sec += 2.7f; break;
+                    case TurnEnded _: sec += 0.3f; break;
+                    case Beat b: sec += b.seconds; break;
+                }
+            }
+            return sec;
+        }
+
+        /// <summary>Đang chơi mà trễ máy chủ quá RebuildLagSeconds (theo hoạt ảnh tồn, hoặc sự kiện kế tiếp chờ quá lâu).</summary>
+        private bool TooFarBehind(Coinpybara.Net.MatchSession s)
+        {
+            if (netSolo || netNext >= s.events.Count) return false;
+            if (netNext < s.eventArrivedAt.Count && Coinpybara.Online.OnlineRunner.Now - s.eventArrivedAt[netNext] > RebuildLagSeconds) return true;
+            return BacklogSeconds() > RebuildLagSeconds;
+        }
+
+        /// <summary>Nạp lại scene ván, bày bàn theo ảnh chụp máy chủ như lúc mở lại game giữa ván.</summary>
+        private void Rebuild(string why)
+        {
+            if (Coinpybara.Online.MatchRebuild.InProgress || netMatch == null) return;
+            if (!(Coinpybara.Account.GameServices.Matches is Coinpybara.Net.NetMatchService service))
+            {
+                Debug.LogError("[GameManager] Không phải ván máy chủ — không dựng lại bàn được.");
+                return;
+            }
+            Debug.Log($"[GameManager] Dựng lại bàn ({why}): {net.events.Count - netNext} sự kiện chưa phát (~{BacklogSeconds():0} s hoạt ảnh).");
+            StopAllCoroutines();
+            Coinpybara.Online.MatchRebuild.Begin(Coinpybara.Online.OnlineMatchHud.Instance);
+            service.Reopen(netMatch);
+            Coinpybara.Online.OnlineSession.PendingMatch = netMatch;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
         }
 
         /// <summary>Số lần máy chủ từ chối lệnh của mình (đổi số = hỏi lại chỗ đang chờ).</summary>
@@ -399,6 +485,8 @@ namespace Coinpybara.Core
                 // Danh sách có thể dài thêm (hoặc được thay cả bằng tin 'state' lúc nối lại) ngay trong lúc phát.
                 while (netNext < s.events.Count)
                 {
+                    // Ván online: trễ máy chủ quá xa → dựng lại bàn theo ảnh chụp (nạp lại scene, vòng này dừng).
+                    if (TooFarBehind(s)) { Rebuild($"phát trễ máy chủ hơn {RebuildLagSeconds:0} s"); yield break; }
                     // Ván một người: bot đã quyết ngay bên máy chủ — diễn lại lúc bot nghĩ trước sự kiện đầu tiên của nó.
                     while (netSolo && netAsk < s.asks.Count && s.asks[netAsk].at <= netNext)
                     {
@@ -434,6 +522,8 @@ namespace Coinpybara.Core
         {
             var p = a.pending;
             var who = P(p.player);
+            // Hướng dẫn còn mở bảng BẮT ĐẦU: bot chưa "nghĩ", đồng hồ của bot chưa chạy — đóng rồi mới diễn đủ nhịp nghĩ.
+            if (TutorialManager.IsActive) yield return TutorialManager.WaitWhilePopupOpen();
             switch (p.kind)
             {
                 case PendingKind.Bid:
@@ -466,6 +556,11 @@ namespace Coinpybara.Core
         /// </summary>
         private IEnumerator DecideServer(Coinpybara.Net.MatchSession s, Coinpybara.Net.NetTurn t, Func<bool> moved)
         {
+            // Màn Hướng dẫn còn mở bảng BẮT ĐẦU: chưa mở bảng hỏi, chưa chạy đồng hồ — trước đây thanh thời gian của mình
+            // bị trừ dần dưới bảng BẮT ĐẦU (29/11/2026). Bước chờ bấm Tiếp thì không giữ (màn 1 khoanh đồng hồ đang hiện).
+            if (TutorialManager.IsActive) yield return TutorialManager.WaitWhilePopupOpen();
+            if (moved()) yield break;
+
             var p = t.pending;
             var who = P(p.player);
             bool mine = t.mine;
@@ -578,6 +673,7 @@ namespace Coinpybara.Core
         private void OnServerMatchGone(string code)
         {
             StopAllCoroutines();
+            Coinpybara.Online.MatchRebuild.End();   // đang dựng lại bàn thì gỡ lớp mờ, kẻo đè hộp báo
             StopBidTimer();
             string text = code == "outdated" ? "Ván đã kết thúc do máy chủ vừa cập nhật." : "Ván này không còn trên máy chủ.";
             Debug.LogWarning($"[GameManager] {text} ({code})");

@@ -6,7 +6,7 @@ using Coinpybara.Online;
 namespace Coinpybara.Net
 {
     /// <summary>
-    /// Phòng chờ thật (máy chủ: POST /v1/rooms + WebSocket /v1/rooms/{mã}, Server/worker/src/game/room.ts).
+    /// Phòng chờ thật (máy chủ: WebSocket /v1/rooms/new để lập đội, /v1/rooms/{mã} để vào phòng — Server/worker/src/game/room.ts).
     /// Có từ đợt 2 (29/11/2026). Mất kết nối giữa chừng thì tự vào lại phòng bằng mã.
     /// </summary>
     public sealed class NetRoomService : IRoomService
@@ -26,20 +26,15 @@ namespace Coinpybara.Net
         public event Action<MatchTicket> GoToMatchmaking;
         public event Action<MatchInfo> GoToMatch;
 
+        /// <summary>
+        /// Lập đội: một lần nối WebSocket /v1/rooms/new — máy chủ tạo phòng và cho mình vào luôn, mã phòng về trong tin 'room'
+        /// (user chốt 29/11/2026; trước là POST /v1/rooms rồi mới nối, hai lượt đi-về ~1,6–1,9 s). Rớt mạng sau đó thì vào
+        /// lại bằng mã như cũ.
+        /// </summary>
         public void Create(Action<Room> done)
         {
-            ServerHttp.Post("/v1/rooms", null, (code, text) =>
-            {
-                string roomCode = code == 200 ? (string)NetJson.Parse(text)?["code"] : null;
-                if (string.IsNullOrEmpty(roomCode))
-                {
-                    Debug.LogError($"[Phòng] Không mở được phòng ({code}) — {ServerConfig.Label}");
-                    done?.Invoke(null);
-                    return;
-                }
-                pendingCreate = done;
-                Connect(roomCode);
-            });
+            pendingCreate = done;
+            Connect("new");
         }
 
         public void JoinByCode(string code, Action<JoinResult> done)

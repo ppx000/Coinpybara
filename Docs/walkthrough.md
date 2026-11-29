@@ -3742,3 +3742,92 @@ Máy chủ đã chạy thật tại **https://coinpybara.coinpybara.workers.dev*
   - **Máy chủ ▸ Thật** (mặc định): không cần làm gì thêm.
   - **Máy chủ ▸ Trên máy**: dùng khi đang sửa máy chủ mà chưa muốn deploy.
 - Xem nhật ký máy chủ: trang Cloudflare ▸ Workers ▸ coinpybara ▸ Logs.
+
+## Phụ lục 54 — Ván đứng khi mạng lag + âm "Tới lượt bạn" phát 2 lần — 29/11/2026
+
+### Đã kiểm
+
+- **Máy chủ thật chạy đúng màn Hướng dẫn 2.** Script Node chơi theo kịch bản bằng tài khoản khách tạm (đã xoá), nghỉ 20 s và 70 s trước hai lần tung: mọi lệnh được trả lời trong 0,12–0,8 s, hết màn đúng, nhật ký Cloudflare không có lỗi.
+- **Trên BlueStacks màn 2 qua bình thường 2 lần** (nhật ký qua adb). User nhận định lần bị đứng trước đó là lúc mạng lag.
+
+### Nguyên nhân (suy ra, chưa bắt tận mắt)
+
+Mạng lag có thể làm kết nối WebSocket "chết" mà không báo: máy vẫn tưởng còn nối, lệnh Tung gửi đi không tới, sự kiện không về. Ping cứ 4 s vẫn gửi nhưng trước đây không ai kiểm có pong về không ⇒ game chờ mãi, không báo gì.
+
+### Đã sửa
+
+- `Net/ServerSocket.cs`: quá **10 s** (`StallSeconds`) không có pong → tự đóng kết nối và báo như rớt mạng. Ván (MatchSession) tự nối lại; máy chủ gửi lại toàn bộ ván ('state') nên bảng hỏi đang chờ (Tung, Đặt giá…) hiện lại để bấm. Phòng chờ / Ghép bàn cũng nhận ra rớt mạng như trước giờ.
+- `Net/MatchSession.cs` `Submit`: đang rớt mạng thì ghi nhật ký `[Ván] Mất kết nối — lệnh … chưa gửi được` (trước đây bỏ im lặng).
+- Ván một người (Hướng dẫn, Chơi với máy): rớt mạng thì viên giữa trên hiện **"Đang kết nối lại…"**, nối được thì tắt (user chốt). Dùng lại prefab `OnlineMatchHud` (`SpawnSolo`, chỉ dùng viên chữ; không chỉ báo mạng, không hộp Rời ván). `OnlineMatchHud.Instance` giờ đặt ở Start và chỉ cho ván online.
+- `TutorialManager`: bấm BẮT ĐẦU **trước khi** máy chủ trả ván (máy chậm, BlueStacks) thì code so "chưa có người chơi" với "chưa ai tới lượt" — bằng nhau — nên phát bù âm "Tới lượt bạn", rồi lượt thật bắt đầu phát lần nữa. Giờ chỉ phát bù khi đã có người chơi và đúng lượt mình.
+
+### Chưa làm / còn treo
+
+- Chưa chạy trong Unity / APK mới (đã biên dịch kiểm: 0 lỗi). Không cần chạy lại menu dựng nào.
+- Thanh thời gian bị trừ trong lúc bảng BẮT ĐẦU còn mở: khác gốc (đồng hồ đặt giá chạy trước khi bảng giới thiệu đóng) — chưa sửa.
+
+### Bổ sung: màn Hướng dẫn mở ván ở màn Loading (user chốt 29/11/2026)
+
+Lỗi: bấm MÀN TIẾP thì game nạp thẳng sân đấu rồi mới hỏi máy chủ mở ván; mạng chậm thì sân hiện 4 bảng mặc định (0 xu, mặt trống) một lúc, trông như treo (vẫn di chuyển capy được).
+
+Đã sửa:
+- **MÀN TIẾP, THỬ LẠI** (`TutorialManager.LoadLevel`) và **chọn màn ở danh sách** (`MainMenuController.PlayTutorial`) giờ đi qua màn Loading. Lần đầu vào Hướng dẫn (tài khoản chưa xong màn 1–3, sau đăng nhập) vốn đã qua Loading.
+- Màn Loading mở sẵn ván trên máy chủ (`SoloMatch.PrepareTutorial`) song song với nạp scene; thanh dừng ở **80%** tới khi máy chủ trả ván (tin 'state' đầu tiên). Quá **20 s** (`tutorialWaitSeconds`) thì vẫn vào sân, sân chờ tiếp và báo lỗi như cũ nếu mở hỏng.
+- GameManager nhận ván mở sẵn qua `SoloMatch.OpenOrTake`; không có thì mở mới như trước.
+- Ván Hướng dẫn không còn đoán số người trước: danh sách người lấy từ tin 'state' (`MatchSession.AdoptSeats`).
+- **Chơi với máy không mở sẵn**: ván có bốc thẻ 5 s chạy giờ ngay lúc mở, mở sớm thì mất giờ chọn thẻ.
+
+Không cần chạy lại menu dựng nào.
+
+### Bổ sung: thanh kéo đặt giá + chạm lá bài xuyên qua (29/11/2026)
+
+- **Thanh kéo đặt giá** (`TabletopUIManager`): trước đây đoạn khoá (xám, có ổ khoá) chạy từ 0 tới giá hiện tại theo Figma YourBid, nên khi đã có người đặt giá thì giữa đoạn khoá và núm có một khúc cam 1 xu kéo ngược vào không được, còn khi chưa ai đặt thì núm sát đoạn khoá — lúc thế này lúc thế kia. User chốt: thanh tính từ **1 xu** (không ai đặt được 0 xu) tới số xu đang có; đoạn khoá chạy tới **mức tối thiểu được đặt**, núm luôn sát cuối đoạn khoá; mức tối thiểu là 1 xu thì **ẩn hẳn** đoạn khoá và ổ khoá. Chữ "+N xu" / "Giá sàn" và nút "Đặt N xu" giữ nguyên.
+- **Chạm lá bài xuyên qua** (`CardZoomView.IsPointerOverCard`): trên điện thoại / BlueStacks, chạm vùng tối của Hướng dẫn hoặc bấm nút Đặt giá / Bỏ cuộc đè lên lá bài vẫn mở thẻ phóng to, che kín thanh đấu giá → phải bấm thêm để đóng mới bấm được nút ("Bỏ cuộc bấm vài lần mới ăn"). Do hỏi "đang trên giao diện?" theo con trỏ chuột chứ không theo ngón tay. Giờ hỏi theo ngón đang chạm như `TapToMove`. Editor dùng chuột nên trước giờ không gặp.
+
+### Bổ sung: âm "Tới lượt bạn" theo bảng đặt giá (user chốt 29/11/2026)
+
+- Trước: âm `turn_you` phát lúc bắt đầu **lượt rút bài** của mình (`MatchAudio`, sự kiện TurnStarted), có cờ chặn lúc bảng BẮT ĐẦU của Hướng dẫn còn mở + phát bù khi bấm BẮT ĐẦU.
+- Giờ: phát **mỗi lần bảng đặt giá của mình hiện ra** (mỗi lượt trả giá của mình, kể cả khi không đủ xu chỉ còn nút Bỏ cuộc) — `TabletopUIManager.UpdateAuctionUI` gọi `MatchAudio.YourBidTurn()`, một lần cho mỗi lượt. Lượt rút bài không còn âm này.
+- Bỏ cờ chặn / phát bù ở `TutorialManager` (không còn cần: bảng đặt giá không thể hiện khi bảng BẮT ĐẦU còn mở, vì ván đứng chờ từ lúc bắt đầu lượt). Lỗi "phát 2 lần" ở trên vì thế cũng hết gốc.
+
+### Bổ sung: bot rút bài trong màn Hướng dẫn 1–3 (user chốt 29/11/2026)
+
+Trước: ba màn dắt tay bật "Skip Bot Turns" — bot ngồi yên, không rút bài. Giờ tắt cho cả ba (`TutorialBuilder.Guided`), bộ bài kịch bản có lá cho lượt bot:
+
+- **Màn 1:** không đổi gì khác (màn xong ở bước chạm phóng to lá đầu, chưa tới lượt bot).
+- **Màn 2** (0 xu, +2/vòng, **chỉ một vòng** — user bỏ vòng 2): bộ bài Đi làm → **Mầm non (lượt bot)**; xúc xắc 3. Cả hai bỏ Đi làm; bot rút Mầm non, đặt 1 xu, bạn đặt 2 xu giành lấy (bài học "trả cao hơn"), tung ra 3 → xong màn. Bảng tin giới thiệu ngay sau lúc đặt 2 xu.
+- **Màn 3** (mỗi bên 0 xu sẵn): bộ bài Tiểu học → **Tiểu học (lượt bot)** → Mầm non; xúc xắc 2, 5, 3, 6, 2. Bạn mua Tiểu học 2 xu, tung 2 và 5; bot rút Tiểu học, bạn hết xu chỉ còn Bỏ cuộc, bot mua 2 xu và tung 3, 6 (thoại: bot cũng đi săn bảo vật); vòng 2 bạn mua Mầm non, tung trùng số 2.
+- Đã mô phỏng cả ba màn bằng lõi máy chủ: diễn biến đúng kịch bản.
+- Máy chủ: `RULES_VERSION` 1 → 2 (đổi kịch bản Hướng dẫn = đổi kết quả).
+
+**Để áp dụng:** Unity ▸ **Coinpybara ▸ Công cụ lẻ ▸ Đặt lại dữ liệu Hướng dẫn về mặc định** (ghi đè 10 màn — màn 4–10 đã soát khớp mặc định, không mất gì; menu tự xuất `tutorialLevels.json` cho máy chủ) → `npm test` → deploy máy chủ.
+- **Đã deploy 29/11/2026** (bản `b90a9e00`, RULES_VERSION 2, kiểm thử 51/51). Chạy thử màn 2 trên máy chủ thật: bỏ Đi làm → bot rút Mầm non, đặt 1 → mình đặt 2 → bot bỏ → tung 3 → hết màn, đúng kịch bản.
+
+### Bổ sung: sửa sau buổi review Hướng dẫn 1–3 (29/11/2026)
+
+- **Màn 2**, bước "{bot} cũng chỉ có 2 xu nên sẽ bỏ cuộc theo…": khoanh **ô xu của bot**. Thêm đối tượng khoanh mới `TutorialTarget.BotCoins` (đặt cuối enum — asset màn lưu số thứ tự).
+- **Bong bóng đè lên chính khung đang khoanh** (màn 1, Nhật ký ván đấu cao gần hết màn hình): `TutorialOverlay.PlaceBubble` trước chỉ đặt trên/dưới đối tượng; giờ trên lẫn dưới đều không đủ chỗ thì đặt **sang bên** rộng hơn, giữa theo chiều dọc đối tượng.
+- **Nút cài đặt (bánh răng) lòi lên trên bong bóng**: bánh răng (Canvas 600) trước nằm trên lớp phủ Hướng dẫn (500). User chốt: **cả nền tối lẫn bong bóng** nằm trên bánh răng → lớp phủ Hướng dẫn nâng lên **640** (TutorialBuilder.BuildOverlayPrefab), popup / kết quả vẫn 650. Hệ quả: bước có nền tối thì bánh răng bị phủ, không bấm được; bước chờ không phủ tối thì vẫn bấm được. (Cách gắn Canvas lồng cho riêng bong bóng lúc chạy đã thử, không ăn vì bong bóng đang ẩn lúc gắn — bỏ.)
+- **Màn 3**, bước "…xem {bot} tung xúc xắc…": bong bóng **nằm dưới** (ngay trên bảng "Lượt tung của …"), không che khay bảo vật của bot và cảnh ném. Thêm tuỳ chọn theo bước `TutorialStep.bubbleAtBottom`.
+- **Để áp dụng:** chạy lại **Coinpybara ▸ Công cụ lẻ ▸ Đặt lại dữ liệu Hướng dẫn về mặc định** (ghi lại 3 màn đầu). Không đổi gì phía máy chủ — không cần deploy.
+- **Dòng mẫu "Chào mừng đến với Coinpybara! Đây là Bảng tin đấu giá nha!"** (màn 1, bước khoanh Bảng tin): vẫn hiện ở Bảng tin như cũ, nhưng trong **Nhật ký ván đấu được chèn lên dòng đầu** thay vì cuối — trước đây nó nằm sau "[VÒNG 1]…" và "[LƯỢT] Tới lượt bạn rút bài." trông như lạc chỗ. `ChatLogView.Log(message, atTop)`, `TabletopUIManager.ShowAnnouncement(message, logAtTop)`; mọi `TutorialStep.announcement` đều đi đường này. Không cần chạy menu.
+
+### Bổ sung: cụm Hướng dẫn / online (29/11/2026)
+
+- **Đồng hồ Hướng dẫn chạy dưới bảng BẮT ĐẦU:** `GameManager.DecideServer` và `BotThinks` chờ `TutorialManager.WaitWhilePopupOpen()` trước khi mở bảng hỏi / chạy đồng hồ (chỉ chờ popup, không chờ bước Tiếp — màn 1 cần bảng đặt giá + đồng hồ đang hiện để khoanh). Chưa tìm ra vì sao ván tới được chỗ hỏi khi popup còn mở; đây là chặn thẳng.
+- **"<tên> mất kết nối…" không tự ẩn:** viên giữa trên hiện **3 giây** rồi ẩn; nối lại thì "<tên> đã vào lại" 3 giây (chỉ khi trước đó đã báo rớt). `OnlineMatchHud.otherPillSeconds`.
+- **Lập đội chậm:**
+  - Làm ấm: vào màn hình chính là gọi nhẹ `GET /v1/health` (`ServerHttp.WarmUp`) — lấy sẵn vé, bắt tay, đánh thức máy chủ.
+  - Gộp 2 cuộc gọi: máy chủ thêm WebSocket **`/v1/rooms/new`** (tạo phòng + vào luôn, mã phòng trong tin 'room'); `NetRoomService.Create` dùng đường này. `POST /v1/rooms` giữ cho app cũ. **Đã deploy** (bản `d143c823`). Đo trên máy chủ thật (đã làm ấm): cũ 0,87–1,13 s → mới **0,56–0,71 s**.
+
+### Bổ sung: chat Thế giới + bày lại bàn khi quay lại game (29/11/2026)
+
+**Chat Thế giới ở màn hình chính** (user chốt): ai đang mở màn hình chính đều thấy và gõ được (đang trong ván thì không); vào là nhận **20 tin** gần nhất; mỗi người **1 tin / 3 giây**, tối đa **100 ký tự**; từ cấm đổi thành `***` (áp cả chat Phòng chờ); thanh "Thế giới" giữa trên hiện tin mới nhất "Tên: nội dung".
+- Máy chủ: Durable Object mới `ChatDO` (tên "world", migration `v2`), WebSocket `/v1/chat`; logic `src/game/worldChat.ts`, lọc `src/game/chatFilter.ts` (**danh sách từ cấm sửa ở đầu file** rồi `npm test` + deploy). Kiểm thử 55/55; thử trên máy chủ tại máy với 2–3 người giả: đúng.
+- Unity: `Net/NetWorldChat.cs` (tự nối lại), `Menu/MenuChatView.cs` viết lại (gõ nhanh quá thì giữ chữ trong ô, báo "Gửi chậm lại chút nhé."). Hộp chat trái dưới vẫn là khung nhỏ không cuộn.
+
+**Bày lại bàn** (ván online — user chốt): rời game ≥ **3 s** rồi quay lại, hoặc sự kiện kế tiếp đã về quá **10 s** mà chưa phát được, hoặc nối lại máy chủ mà có việc bị lỡ → **tua nhanh ×30**, tắt tiếng, dưới **lớp mờ + vòng xoay, chặn bấm, không chữ**; phát kịp thì trả nhịp thường (tối đa 20 s). Đi đúng đường phát thường nên bàn, xu, bảo vật, Nhật ký đều khớp máy chủ (Nhật ký vẫn ghi đủ việc đã lỡ). `GameManager` (BeginResync / EndResync), `MatchSession.eventArrivedAt`, `OnlineMatchHud.SetResyncing` (dựng lúc chạy từ hộp "Đang kết nối lại…", không cần dựng lại prefab). Ván một người không áp dụng.
+- **Tua quá lâu → dựng lại bàn** (user chốt): trước khi tua, game ước thời gian tua (nhịp hoạt ảnh như `pacing.ts`, tốc độ tua thật ~×20 vì Unity giới hạn mỗi khung hình ~0,33 s). Ước **> 10 s** thì không tua mà **dựng lại bàn từ ảnh chụp máy chủ**: `MatchRebuild` giữ lớp mờ + vòng xoay qua lúc nạp lại scene ván (Canvas 890, dưới hộp báo lỗi 900), `NetMatchService.Reopen` mở phiên mới trước rồi mới đóng phiên cũ (người khác không thấy "mất kết nối"), scene mới vào theo đường "vào lại ván" (bày bàn theo ảnh chụp). Lỡ quá nhiều thì Nhật ký không có các việc đã lỡ. An toàn: ván không còn → gỡ lớp mờ; quá 20 s → gỡ.
+- **Lọc từ cấm:** mỗi chữ của từ bị chặn thành một dấu `*`, dấu cách giữ nguyên ("dit me" → `*** **`).
+- **Chốt lại (user, 29/11/2026): BỎ TUA, chỉ dựng lại bàn** — cách ít rủi ro trước, test không ổn thì sửa sau. Dựng lại khi: rời game ≥ 3 s rồi quay lại mà có việc chưa phát; hoặc đang chơi mà trễ máy chủ > 10 s (hoạt ảnh tồn > 10 s, hoặc sự kiện kế tiếp chờ > 10 s chưa phát). Trễ ít thì để tự bắt kịp (máy chủ còn chờ người nghĩ). Các mục "tua nhanh ×30" ở trên KHÔNG còn.
+- **Chat Thế giới đã deploy 29/11/2026** (bản `5448fb28`, kiểm thử 55/55). Thử trên máy chủ thật với 2 khách tạm (đã xoá): tin tới cả hai, "dit me" → `*** **`, gửi nhanh bị chặn. Lịch sử kênh còn 1 tin thử của "ThuA" — trôi đi khi đủ 20 tin mới.

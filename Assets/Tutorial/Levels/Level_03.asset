@@ -22,18 +22,20 @@ MonoBehaviour:
     Mua 2 l\xE1, tung x\xFAc x\u1EAFc, v\xE0 xem chuy\u1EC7n g\xEC x\u1EA3y ra khi
     tung <b>tr\xF9ng</b> s\u1ED1 \u0111\xE3 c\xF3."
   botCount: 1
-  startCoins: 4
+  startCoins: 0
   startRelics: 
   scriptedDeck:
   - ART_02
+  - ART_02
   - ART_01
-  skipBotTurns: 1
-  scriptedDice: 020000000500000002000000
+  skipBotTurns: 0
+  scriptedDice: 0200000005000000030000000600000002000000
   scriptedCoins: 
-  botScript: []
-  cardRoles:
+  botScript:
   - cardId: ART_02
-    role: 0
+    action: 2
+    upTo: 2
+  cardRoles:
   - cardId: ART_01
     role: 0
   steps:
@@ -50,8 +52,9 @@ MonoBehaviour:
     cardId: 
     showAfter: 0
     announcement: 
-  - text: "B\u1EA1n c\xF3 s\u1EB5n 4 xu, c\u1ED9ng 2 xu \u0111\u1EA7u v\xF2ng l\xE0
-      <b>6 xu</b>."
+    bubbleAtBottom: 0
+  - text: "M\u1ED7i b\xEAn b\u1EAFt \u0111\u1EA7u v\u1EDBi 0 xu. \u0110\u1EA7u v\xF2ng
+      \u0111\u01B0\u1EE3c ph\xE1t 2 xu \u2014 b\u1EA1n c\xF3 <b>2 xu</b>."
     highlightTarget: 9
     anchorId: 
     showHandPointer: 0
@@ -60,6 +63,7 @@ MonoBehaviour:
     cardId: 
     showAfter: 0
     announcement: 
+    bubbleAtBottom: 0
   - text: "B\u1EA5m <b>Ti\u1EBFp</b> \u0111\u1EC3 r\xFAt b\xE0i."
     highlightTarget: 4
     anchorId: 
@@ -69,6 +73,7 @@ MonoBehaviour:
     cardId: 
     showAfter: 0
     announcement: 
+    bubbleAtBottom: 0
   - text: "<b>B\u1EA3o v\u1EADt Ti\u1EC3u h\u1ECDc</b>, gi\xE1 s\xE0n 2 xu. B\u1EA5m
       <b>\u0110\u1EB7t 2 xu</b> \u0111\u1EC3 mua."
     highlightTarget: 15
@@ -79,6 +84,7 @@ MonoBehaviour:
     cardId: 
     showAfter: 0
     announcement: 
+    bubbleAtBottom: 0
   - text: "\u0110\u1EE3i {bot} quy\u1EBFt \u0111\u1ECBnh\u2026"
     highlightTarget: 0
     anchorId: 
@@ -88,6 +94,7 @@ MonoBehaviour:
     cardId: ART_02
     showAfter: 0
     announcement: 
+    bubbleAtBottom: 0
   - text: "B\u1EA5m <b>TUNG X\xDAC X\u1EAEC</b> \u2014 l\u01B0\u1EE3t 1/2."
     highlightTarget: 19
     anchorId: 
@@ -97,6 +104,7 @@ MonoBehaviour:
     cardId: 
     showAfter: 0
     announcement: 
+    bubbleAtBottom: 0
   - text: "S\u1ED1 2 \u2192 t\u01B0\u1EE3ng <b>b\u1EA3o v\u1EADt s\u1ED1 2</b> hi\u1EC7n
       l\xEAn khay!"
     highlightTarget: 3
@@ -107,6 +115,7 @@ MonoBehaviour:
     cardId: 
     showAfter: 0
     announcement: 
+    bubbleAtBottom: 0
   - text: "L\u01B0\u1EE3t 2/2. B\u1EA5m <b>TUNG X\xDAC X\u1EAEC</b>."
     highlightTarget: 19
     anchorId: 
@@ -116,6 +125,7 @@ MonoBehaviour:
     cardId: 
     showAfter: 0
     announcement: 
+    bubbleAtBottom: 0
   - text: "S\u1ED1 5 \u2192 th\xEAm <b>b\u1EA3o v\u1EADt s\u1ED1 5</b>. B\u1EA1n
       \u0111\xE3 c\xF3 2 b\u1EA3o v\u1EADt!"
     highlightTarget: 3
@@ -126,7 +136,53 @@ MonoBehaviour:
     cardId: 
     showAfter: 0
     announcement: 
-  - text: "<b>V\xF2ng 2</b> \u2014 th\xEAm 2 xu."
+    bubbleAtBottom: 0
+  - text: "Gi\u1EDD t\u1EDBi l\u01B0\u1EE3t <b>{bot}</b> r\xFAt b\xE0i \u2014 c\u0169ng
+      l\xE0 m\u1ED9t l\xE1 <b>B\u1EA3o v\u1EADt Ti\u1EC3u h\u1ECDc</b>."
+    highlightTarget: 5
+    anchorId: 
+    showHandPointer: 0
+    waitFor: 0
+    amount: 0
+    cardId: 
+    showAfter: 2
+    announcement: 
+    bubbleAtBottom: 0
+  - text: "B\u1EA1n v\u1EEBa ti\xEAu h\u1EBFt xu n\xEAn ch\u1EC9 c\xF2n n\xFAt <b>B\u1ECF
+      cu\u1ED9c</b>. B\u1EA5m B\u1ECF cu\u1ED9c."
+    highlightTarget: 18
+    anchorId: 
+    showHandPointer: 1
+    waitFor: 3
+    amount: 0
+    cardId: 
+    showAfter: 0
+    announcement: 
+    bubbleAtBottom: 0
+  - text: "{bot} mua \u0111\u01B0\u1EE3c v\u1EDBi gi\xE1 2 xu v\xE0 c\u0169ng \u0111i
+      s\u0103n b\u1EA3o v\u1EADt \u2014 xem {bot} tung x\xFAc x\u1EAFc\u2026"
+    highlightTarget: 0
+    anchorId: 
+    showHandPointer: 0
+    waitFor: 7
+    amount: 0
+    cardId: ART_02
+    showAfter: 0
+    announcement: 
+    bubbleAtBottom: 1
+  - text: "{bot} ra s\u1ED1 3 v\xE0 6 \u2192 c\xF3 2 b\u1EA3o v\u1EADt. \u0110\u1ED1i
+      th\u1EE7 c\u0169ng \u0111ang s\u0103n b\u1EA3o v\u1EADt nh\u01B0 b\u1EA1n!"
+    highlightTarget: 7
+    anchorId: 
+    showHandPointer: 0
+    waitFor: 0
+    amount: 0
+    cardId: 
+    showAfter: 0
+    announcement: 
+    bubbleAtBottom: 0
+  - text: "<b>V\xF2ng 2</b> \u2014 m\u1ED7i ng\u01B0\u1EDDi th\xEAm 2 xu. B\u1EA1n
+      c\xF3 <b>2 xu</b>."
     highlightTarget: 9
     anchorId: 
     showHandPointer: 0
@@ -135,6 +191,7 @@ MonoBehaviour:
     cardId: 
     showAfter: 1
     announcement: 
+    bubbleAtBottom: 0
   - text: "<b>B\u1EA3o v\u1EADt M\u1EA7m non</b>, gi\xE1 1 xu, 1 l\u01B0\u1EE3t tung.
       B\u1EA5m <b>\u0110\u1EB7t 1 xu</b>."
     highlightTarget: 15
@@ -145,6 +202,7 @@ MonoBehaviour:
     cardId: 
     showAfter: 0
     announcement: 
+    bubbleAtBottom: 0
   - text: "\u0110\u1EE3i {bot} quy\u1EBFt \u0111\u1ECBnh\u2026"
     highlightTarget: 0
     anchorId: 
@@ -154,6 +212,7 @@ MonoBehaviour:
     cardId: ART_01
     showAfter: 0
     announcement: 
+    bubbleAtBottom: 0
   - text: "B\u1EA5m <b>TUNG X\xDAC X\u1EAEC</b>."
     highlightTarget: 19
     anchorId: 
@@ -163,6 +222,7 @@ MonoBehaviour:
     cardId: 
     showAfter: 0
     announcement: 
+    bubbleAtBottom: 0
   - text: "Ra s\u1ED1 2 \u2014 nh\u01B0ng b\u1EA1n <b>\u0111\xE3 c\xF3</b> b\u1EA3o
       v\u1EADt s\u1ED1 2 r\u1ED3i! Tung tr\xF9ng s\u1ED1 \u0111\xE3 c\xF3 th\xEC
       l\u01B0\u1EE3t tung \u0111\xF3 m\u1EA5t tr\u1EAFng, kh\xF4ng \u0111\u01B0\u1EE3c
@@ -175,6 +235,7 @@ MonoBehaviour:
     cardId: 
     showAfter: 0
     announcement: 
+    bubbleAtBottom: 0
   winCondition: 0
   winRelicCount: 6
   disableBidTimer: 1

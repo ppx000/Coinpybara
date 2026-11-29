@@ -56,6 +56,9 @@ namespace Coinpybara.Loading
         [Tooltip("Vào ván online: load xong thì thanh dừng ở mốc này chờ những người khác load xong (máy chủ chờ tối đa 60 s).")]
         [Range(0f, 1f)]
         [SerializeField] private float waitOthersAt = 0.8f;
+        [Tooltip("Vào màn Hướng dẫn: thanh dừng ở mốc waitOthersAt chờ máy chủ mở ván tối đa ngần này giây — quá thì vào sân luôn, " +
+                 "sân tự chờ tiếp (và báo lỗi nếu mở hỏng).")]
+        [SerializeField] private float tutorialWaitSeconds = 20f;
         [Tooltip("Giữ chữ \"Sẵn sàng!\" và 100% ngần này giây rồi mới chuyển scene.")]
         [SerializeField] private float readyHoldSeconds = 0.3f;
 
@@ -114,12 +117,16 @@ namespace Coinpybara.Loading
             // Chơi với máy: không chờ ai, thanh chạy thẳng 100%.
             bool enteringOffline = MatchSetup.OfflinePending;
             MatchSetup.OfflinePending = false;
+            // Vào một màn Hướng dẫn đã chọn sẵn (MÀN TIẾP / THỬ LẠI / danh sách màn — TutorialManager.LoadLevel,
+            // MainMenuController.PlayTutorial): ván mở sẵn trên máy chủ trong lúc nạp scene (StartTutorialPrep).
+            bool enteringTutorial = !enteringMatch && !enteringOffline && TutorialManager.PendingLevelIndex > 0;
+            tutorialReady = true;
             bool resumeAsked = false, resumeKnown = false;
             ResumeInfo resume = null;
 
             float elapsed = 0f;
             nextStatusTime = Time.unscaledTime + statusIntervalSeconds;
-            while (!(handled && AllDone() && bar.Shown >= 1f && (needLogin || (sceneStep != null && othersReady))))
+            while (!(handled && AllDone() && bar.Shown >= 1f && (needLogin || (sceneStep != null && othersReady && TutorialReady()))))
             {
                 // Có phiên thì nạp cảnh đích ngay khi biết (song song với thanh).
                 // Chưa thắng hết các màn Hướng dẫn bắt buộc (tài khoản nào cũng vậy)
@@ -128,6 +135,12 @@ namespace Coinpybara.Loading
                 {
                     string target = null;
                     if (enteringMatch || enteringOffline) target = gameplayScene;
+                    else if (enteringTutorial)
+                    {
+                        TutorialManager.LaunchedFromMenu = true;
+                        target = gameplayScene;
+                        StartTutorialPrep(TutorialManager.PendingLevelIndex);
+                    }
                     else
                     {
                         goTutorial = PlayerProfile.InOnboarding(GameServices.Account.PlayerId);
@@ -136,6 +149,7 @@ namespace Coinpybara.Loading
                             TutorialManager.PendingLevelIndex = PlayerProfile.NextOnboardingLevel();
                             TutorialManager.LaunchedFromMenu = true;
                             target = gameplayScene;
+                            StartTutorialPrep(TutorialManager.PendingLevelIndex);
                         }
                         else if (!resumeAsked && GameServices.Matches.HasUnfinished)
                         {
@@ -216,7 +230,7 @@ namespace Coinpybara.Loading
 
                 float timed = fillSeconds > 0f ? elapsed / fillSeconds : 1f;
                 float cap = !handled ? authAt : AllDone() ? 1f : holdAt;
-                if (!othersReady && !needLogin) cap = Mathf.Min(cap, waitOthersAt);
+                if ((!othersReady || !TutorialReady()) && !needLogin) cap = Mathf.Min(cap, waitOthersAt);
                 bar.SetTarget(Mathf.Min(timed, cap));
                 yield return null;
                 if (!waitingBox) elapsed += LoadingClock.Delta;
@@ -225,6 +239,7 @@ namespace Coinpybara.Loading
             if (needLogin)
             {
                 OnlineSession.PendingMatch = null;   // mất phiên: vào trận lại từ đầu sau khi đăng nhập
+                if (enteringTutorial) TutorialManager.PendingLevelIndex = -1;   // ... sau đăng nhập đi theo LoginDestination
                 statusLocked = true;
                 statusText.Set(readyLabel);
                 yield return new WaitForSecondsRealtime(readyHoldSeconds);
@@ -253,7 +268,7 @@ namespace Coinpybara.Loading
                 Activate(sceneStep);
                 yield break;
             }
-            statusText.Set(enteringMatch || enteringOffline ? readyLabel : "Chào mừng trở lại, " + GameServices.Account.DisplayName + "!");
+            statusText.Set(enteringMatch || enteringOffline || enteringTutorial ? readyLabel : "Chào mừng trở lại, " + GameServices.Account.DisplayName + "!");
             yield return new WaitForSecondsRealtime(readyHoldSeconds);
             Activate(sceneStep);
         }
@@ -285,17 +300,50 @@ namespace Coinpybara.Loading
             steps.Clear();
             steps.Add(sceneStep);
             StartCoroutine(sceneStep.Run());
+            tutorialReady = true;
+            if (scene == gameplayScene && TutorialManager.PendingLevelIndex > 0) StartTutorialPrep(TutorialManager.PendingLevelIndex);
 
             float elapsed = 0f;
-            while (!(AllDone() && bar.Shown >= 1f))
+            while (!(AllDone() && bar.Shown >= 1f && TutorialReady()))
             {
                 float timed = fillSeconds > 0f ? elapsed / fillSeconds : 1f;
-                bar.SetTarget(AllDone() ? timed : Mathf.Min(timed, holdAt));
+                float cap = AllDone() ? 1f : holdAt;
+                if (!TutorialReady()) cap = Mathf.Min(cap, waitOthersAt);
+                bar.SetTarget(Mathf.Min(timed, cap));
                 yield return null;
                 elapsed += LoadingClock.Delta;
             }
             yield return new WaitForSecondsRealtime(readyHoldSeconds);
             Activate(sceneStep);
+        }
+
+        // ---------- Mở sẵn ván Hướng dẫn (user chốt 29/11/2026) ----------
+
+        private bool tutorialReady = true;
+        private float tutorialSince;
+
+        /// <summary>
+        /// Vào màn Hướng dẫn: mở sẵn ván trên máy chủ (SoloMatch.PrepareTutorial) song song với nạp scene. Thanh dừng ở
+        /// <see cref="waitOthersAt"/> tới khi máy chủ trả ván — vào sân là chơi ngay, không lộ bàn trống lúc mạng chậm.
+        /// </summary>
+        private void StartTutorialPrep(int level)
+        {
+            Coinpybara.Net.SoloMatch.PrepareTutorial(level);
+            tutorialReady = false;
+            tutorialSince = Time.realtimeSinceStartup;
+        }
+
+        /// <summary>Ván mở sẵn đã xong (có ván / mở hỏng) hoặc đã chờ quá <see cref="tutorialWaitSeconds"/>.</summary>
+        private bool TutorialReady()
+        {
+            if (tutorialReady) return true;
+            if (Coinpybara.Net.SoloMatch.PreparedReady) tutorialReady = true;
+            else if (Time.realtimeSinceStartup - tutorialSince >= tutorialWaitSeconds)
+            {
+                Debug.LogWarning($"[Loading] Máy chủ chưa trả ván Hướng dẫn sau {tutorialWaitSeconds:0} s — vào sân, sân chờ tiếp.");
+                tutorialReady = true;
+            }
+            return tutorialReady;
         }
 
         private void Activate(SceneLoadStep sceneStep)

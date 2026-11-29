@@ -21071,6 +21071,7 @@ MonoBehaviour:
   holdAt: 0.99
   authAt: 0.55
   waitOthersAt: 0.8
+  tutorialWaitSeconds: 20
   readyHoldSeconds: 0.3
   statusIntervalSeconds: 1.2
   readyLabel: "S\u1EB5n s\xE0ng!"

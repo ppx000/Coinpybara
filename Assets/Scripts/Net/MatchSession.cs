@@ -33,10 +33,17 @@ namespace Coinpybara.Net
     public sealed class MatchSession : IDisposable
     {
         public readonly MatchInfo info;
-        public readonly SeatMap map;
+        /// <summary>Đổi ghế máy chủ ↔ ghế Unity. Mở ván chưa biết danh sách người (màn Hướng dẫn mở từ màn Loading) thì
+        /// dựng lúc nhận tin 'state' đầu tiên, cùng lúc điền <see cref="MatchInfo.players"/>.</summary>
+        public SeatMap map { get; private set; }
 
         /// <summary>Mọi sự kiện từ đầu ván (đã đổi ghế), vị trí = số thứ tự bên máy chủ.</summary>
         public readonly List<MatchEvent> events = new List<MatchEvent>();
+        /// <summary>
+        /// Lúc từng sự kiện về tới máy (OnlineRunner.Now), cùng vị trí với <see cref="events"/> — GameManager so để biết đang phát
+        /// trễ máy chủ bao lâu (dựng lại bàn khi trễ quá xa).
+        /// </summary>
+        public readonly List<float> eventArrivedAt = new List<float>();
         public NetTurn turn;
         /// <summary>Bốc thẻ (DrawView của máy chủ, picks/first/order đã đổi sang vị trí vòng bàn: 0 = mình).</summary>
         public JObject draw;
@@ -77,7 +84,7 @@ namespace Coinpybara.Net
         public MatchSession(MatchInfo info)
         {
             this.info = info;
-            map = new SeatMap(info.players.Count, info.serverYou);
+            if (info.players.Count > 0) map = new SeatMap(info.players.Count, info.serverYou);
             Connect();
         }
 
@@ -111,11 +118,21 @@ namespace Coinpybara.Net
         {
             var m = NetJson.Parse(text);
             if (m == null) return;
-            switch ((string)m["t"])
+            string kind = (string)m["t"];
+            if (map == null)
+            {
+                // Máy chủ luôn gửi 'state' đầu tiên khi nối; chưa có thì chưa đổi ghế được.
+                if (kind == "state") AdoptSeats(m);
+                else if (kind != "error") return;
+            }
+            switch (kind)
             {
                 case "state":
+                {
                     events.Clear();
                     events.AddRange(NetJson.Events(m["events"], map));
+                    eventArrivedAt.Clear();
+                    for (int i = 0; i < events.Count; i++) eventArrivedAt.Add(OnlineRunner.Now);
                     draw = MapDraw(m["draw"] as JObject, m["serverTime"]);
                     snapshot = MapSnapshot(m["snapshot"] as JObject);
                     start = MapPlayers(m["start"] as JArray);
@@ -127,6 +144,7 @@ namespace Coinpybara.Net
                     StateReceived?.Invoke();
                     if (result != null) Ended?.Invoke();
                     return;
+                }
                 case "ev":
                 {
                     int from = NetJson.Int(m["from"]);
@@ -135,7 +153,7 @@ namespace Coinpybara.Net
                     int skip = Math.Max(0, events.Count - from);
                     if (from > events.Count) Debug.LogWarning($"[Ván] Hụt sự kiện {events.Count}..{from - 1} — chờ máy chủ gửi lại khi nối lại.");
                     int first = events.Count;
-                    for (int i = skip; i < list.Count; i++) events.Add(list[i]);
+                    for (int i = skip; i < list.Count; i++) { events.Add(list[i]); eventArrivedAt.Add(OnlineRunner.Now); }
                     AddAsks(m["asks"]);
                     turn = Turn(m["turn"], m["serverTime"]);
                     EventsReceived?.Invoke(first);
@@ -174,6 +192,25 @@ namespace Coinpybara.Net
                     Gone?.Invoke(GoneCode);
                     return;
             }
+        }
+
+        /// <summary>
+        /// Danh sách người lấy từ tin 'state' (trường seats, you): theo vòng bàn từ mình như MatchInfo.players. Chỉ id + bot —
+        /// như SoloMatch dựng trước đây (tên bot GameManager tự đặt như ván offline).
+        /// </summary>
+        private void AdoptSeats(JObject m)
+        {
+            var seats = m["seats"] as JArray;
+            int n = seats?.Count ?? 0;
+            int you = NetJson.Int(m["you"]);
+            info.serverYou = you;
+            info.players.Clear();
+            for (int k = 0; k < n; k++)
+            {
+                var p = seats[(you + k) % n]?["player"];
+                info.players.Add(new OnlinePlayer { id = (string)p?["id"], isBot = (bool?)p?["isBot"] ?? false, ready = true });
+            }
+            map = new SeatMap(n, you);
         }
 
         private NetTurn Turn(JToken t, JToken serverTime)
@@ -258,7 +295,16 @@ namespace Coinpybara.Net
 
         public void Pick(int slot) => socket?.Send(new { t = "pick", slot });
 
-        public void Submit(Command cmd) => socket?.Send(new JObject { ["t"] = "cmd", ["cmd"] = NetJson.Command(cmd, map) });
+        public void Submit(Command cmd)
+        {
+            // Đang rớt mạng: lệnh không đi được. Nối lại xong máy chủ gửi 'state' → GameManager hỏi lại chỗ đang chờ.
+            if (!Connected)
+            {
+                Debug.LogWarning($"[Ván] Mất kết nối — lệnh {cmd.kind} chưa gửi được, nối lại xong sẽ hỏi lại.");
+                return;
+            }
+            socket.Send(new JObject { ["t"] = "cmd", ["cmd"] = NetJson.Command(cmd, map) });
+        }
 
         public void Leave() => socket?.Send(new { t = "leave" });
 

@@ -242,8 +242,12 @@ namespace Coinpybara.UI
         {
             if (currentCard == null) return false;
 
-            // Con tro dang o tren mot phan tu UI khac (nut Dat gia, Bo cuoc...) -> khong tinh
-            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return false;
+            // Con tro dang o tren mot phan tu UI khac (nut Dat gia, Bo cuoc, lop toi Huong dan...) -> khong tinh.
+            // Cu cham phai hoi dung ngon do: khong truyen id thi Unity chi kiem con tro chuot, cham luon ra
+            // "khong tren UI" -> bam nut Dat gia de len la bai la the phong to che mat thanh (29/11/2026).
+            var es = EventSystem.current;
+            if (es != null && (Input.touchCount > 0 ? es.IsPointerOverGameObject(Input.GetTouch(0).fingerId)
+                                                    : es.IsPointerOverGameObject())) return false;
 
             var view = Card3DView.Instance;
             if (view == null || !view.IsInteractable) return false;

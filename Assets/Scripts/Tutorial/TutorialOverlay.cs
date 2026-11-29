@@ -15,8 +15,9 @@ namespace Coinpybara.Tutorial
     /// Nền tối chặn mọi chạm trừ ô sáng, nên đang chờ thao tác thì chỉ chỗ được chỉ là bấm được — kể cả khi chỗ
     /// đó là vật 3D (lá bài), vì ô trống không có UI nào đè lên nên CardZoomView vẫn bắn tia trúng thẻ.
     ///
-    /// Canvas sort 500 (trên mọi UI ván đấu, dưới nút cài đặt 600). Popup và bảng kết quả có Canvas riêng
-    /// sort 650 nên phủ lên cả nút cài đặt — Figma: ở các màn này nút nằm dưới lớp phủ.
+    /// Canvas sort 640: trên mọi UI ván đấu VÀ trên nút cài đặt (600) — nền tối lẫn bong bóng phủ lên bánh răng
+    /// (user chốt 29/11/2026; trước là 500, bánh răng lòi lên trên bong bóng). Popup và bảng kết quả có Canvas
+    /// riêng sort 650.
     ///
     /// Prefab dựng bằng menu Coinpybara ▸ Dựng dữ liệu Hướng dẫn — đừng kéo thả tay.
     /// </summary>
@@ -261,8 +262,11 @@ namespace Coinpybara.Tutorial
 
                 if (bubble != null)
                 {
-                    // Bước chờ: nằm trên cùng, đỉnh MASCOT (không phải đỉnh khung) cách mép trên 40.
-                    float y = waitingNext ? 0f : (SafeRect(c).yMax - MascotOverTop() - bubble.rect.height * 0.5f - 40f);
+                    // Bước chờ: nằm trên cùng, đỉnh MASCOT (không phải đỉnh khung) cách mép trên 40 — hoặc dưới cùng nếu
+                    // chuyện cần xem ở nửa trên (bubbleAtBottom), ngay trên bảng tung / thanh đấu giá.
+                    float y = waitingNext ? 0f
+                        : step.bubbleAtBottom ? BottomBubbleY(SafeRect(c))
+                        : (SafeRect(c).yMax - MascotOverTop() - bubble.rect.height * 0.5f - 40f);
                     bubble.anchoredPosition = new Vector2(shakeOffset, y);
                 }
             }
@@ -352,6 +356,20 @@ namespace Coinpybara.Tutorial
             if (bubble == null) return;
             float bw = bubble.rect.width, bh = bubble.rect.height;
 
+            // Trên lẫn dưới đều không đủ chỗ (đối tượng cao gần hết màn hình, vd Nhật ký ván đấu) → đặt sang bên rộng hơn,
+            // giữa theo chiều dọc của đối tượng. Trước đây bị kẹp đè lên chính đối tượng (29/11/2026).
+            float roomBelow = h.yMin - c.yMin, roomAbove = c.yMax - h.yMax - MascotOverTop();
+            float needV = bubbleGap + bh + 16f;
+            if (roomBelow < needV && roomAbove < needV)
+            {
+                bool left = (h.xMin - c.xMin) >= (c.xMax - h.xMax);
+                float sx = left ? h.xMin - bubbleGap - bw * 0.5f : h.xMax + bubbleGap + bw * 0.5f;
+                sx = Mathf.Clamp(sx, c.xMin + bw * 0.5f + 16f, c.xMax - bw * 0.5f - 16f);
+                float sy = Mathf.Clamp(h.center.y, c.yMin + bh * 0.5f + 16f, c.yMax - MascotOverTop() - bh * 0.5f - 16f);
+                bubble.anchoredPosition = new Vector2(sx + shakeOffset, sy);
+                return;
+            }
+
             // Bong bóng nằm về phía còn nhiều chỗ trống hơn.
             bool below = (h.yMin - c.yMin) >= (c.yMax - h.yMax);
             float y = below ? h.yMin - bubbleGap - bh * 0.5f : h.yMax + bubbleGap + bh * 0.5f;
@@ -361,6 +379,33 @@ namespace Coinpybara.Tutorial
             float x = Mathf.Clamp(h.center.x, c.xMin + bw * 0.5f + 16f, c.xMax - bw * 0.5f - 16f);
 
             bubble.anchoredPosition = new Vector2(x + shakeOffset, y);
+        }
+
+        private readonly Vector3[] barCorners = new Vector3[4];
+
+        /// <summary>
+        /// Tâm bong bóng khi nằm dưới cùng: ngay trên bảng mời tung / thanh đấu giá (lấy khung của chúng kể cả lúc đang ẩn,
+        /// để bong bóng không nhảy lên xuống giữa các lần tung), không có thì sát mép dưới.
+        /// </summary>
+        private float BottomBubbleY(Rect c)
+        {
+            float bh = bubble.rect.height;
+            float floor = c.yMin + 16f;
+            var roll = DiceRollPrompt.Instance;
+            var rollPanel = (roll != null && roll.RollButton != null) ? roll.RollButton.transform.parent as RectTransform : null;
+            var ui = TabletopUIManager.Instance;
+            var bar = (ui != null && ui.AuctionPanel != null) ? ui.AuctionPanel.transform as RectTransform : null;
+            foreach (var rt in new[] { rollPanel, bar })
+            {
+                if (rt == null) continue;
+                // Thanh đấu giá đổi cao thấp theo lượt — chỉ tính lúc đang hiện. Bảng mời tung tính cả lúc ẩn.
+                if (rt == bar && !rt.gameObject.activeInHierarchy) continue;
+                rt.GetWorldCorners(barCorners);
+                Vector2 top = RectTransformUtility.WorldToScreenPoint(null, barCorners[1]);
+                Rect r = mask.ScreenToCanvas(new Rect(top.x, top.y, 0f, 0f));
+                floor = Mathf.Max(floor, r.yMin + bubbleGap);
+            }
+            return Mathf.Min(floor + bh * 0.5f, c.yMax - MascotOverTop() - bh * 0.5f - 16f);
         }
 
         /// <summary>Mọi mảnh đều neo giữa Canvas, pivot góc dưới-trái — đặt thẳng bằng toạ độ local.</summary>

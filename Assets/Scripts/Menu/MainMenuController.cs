@@ -149,6 +149,8 @@ namespace Coinpybara.Menu
         {
             // Pop-up CHẾ ĐỘ, ghép bàn, thông báo online (HANDOFF Chơi online bản 2 mục 3.3).
             onlineMenu = Coinpybara.Online.OnlineMenu.Create(this);
+            // Làm ấm kết nối máy chủ để lần bấm Lập đội đầu tiên khỏi chờ bắt tay (user chốt 29/11/2026).
+            Coinpybara.Net.ServerHttp.WarmUp();
             if (normalButton != null) normalButton.onClick.AddListener(PlayNormal);
             if (profileButton != null) profileButton.onClick.AddListener(OpenOwnProfile);
             if (namePillButton != null) namePillButton.onClick.AddListener(OpenOwnProfile);
@@ -410,7 +412,8 @@ namespace Coinpybara.Menu
         {
             if (!PlayerProfile.IsLevelUnlocked(level.levelIndex)) return;
             TutorialManager.PendingLevelIndex = level.levelIndex;
-            SceneManager.LoadScene(GameplayScene());
+            // Qua màn Loading: ván mở sẵn trên máy chủ trong lúc nạp scene (như MÀN TIẾP).
+            SceneManager.LoadScene(loadingScene);
         }
 
         // ============================================================
@@ -556,9 +559,6 @@ namespace Coinpybara.Menu
             var raycaster = GetComponent<GraphicRaycaster>();
             if (raycaster != null) raycaster.enabled = on;
         }
-
-        private string GameplayScene()
-            => (catalog != null && !string.IsNullOrEmpty(catalog.gameplayScene)) ? catalog.gameplayScene : "Gameplay";
 
         private void Toast(string message)
         {

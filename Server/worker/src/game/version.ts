@@ -3,4 +3,4 @@
 //
 // TĂNG số này mỗi lần đổi luật làm khác kết quả (sửa src/rules, đổi bot, đổi kịch bản Hướng dẫn, đổi cách chia số bốc
 // thẻ…), rồi mới deploy. Đổi giao diện / nhịp / tin nhắn không đụng luật thì không cần tăng.
-export const RULES_VERSION = 1;
+export const RULES_VERSION = 2;

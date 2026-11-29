@@ -220,7 +220,7 @@ test('phiên bản luật: bản lưu khác phiên bản đang chạy thì khôn
   saved.rec.rulesVersion = RULES_VERSION + 1;
   assert.equal(MatchHost.outdated(saved), true);
   delete saved.rec.rulesVersion;   // bản ghi cũ = phiên bản 1
-  assert.equal(MatchHost.outdated(saved), RULES_VERSION !== 1);
+  assert.equal(MatchHost.outdated(saved), (RULES_VERSION as number) !== 1);
 });
 
 test('ảnh chụp hiện trạng: khớp với chuỗi sự kiện ở nhiều thời điểm giữa ván (xu, bảo vật, tù, lượt, chồng bài)', () => {

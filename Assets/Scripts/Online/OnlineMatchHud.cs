@@ -14,12 +14,15 @@ namespace Coinpybara.Online
     /// Lớp giao diện riêng của ván online (HANDOFF Chơi online bản 2 mục 5.7, mockup TrongVan). Ván offline không có lớp này.
     ///   • Chỉ báo mạng của mình: gắn sát bên phải, đáy thẳng đáy bảng góc của mình (cách <see cref="netGap"/>, không che viền
     ///     sáng đếm giờ).
-    ///   • Người khác rớt mạng: viên xanh đậm giữa trên "Capy Xù mất kết nối..." (tên vàng). Bảng người đó không đổi gì.
+    ///   • Người khác rớt mạng / vào lại: viên xanh đậm giữa trên "Capy Xù mất kết nối..." / "Capy Xù đã vào lại" (tên vàng),
+    ///     hiện 3 giây rồi tự ẩn. Bảng người đó không đổi gì.
     ///   • Mình rớt mạng: lớp tối + hộp "Đang kết nối lại…" có vòng xoay, không nút.
     ///   • Rời ván: hộp "Rời bàn giữa chừng?" (Ở LẠI · RỜI VÁN) thay hộp hỏi của pop-up Cài đặt. Rời là rời hẳn, bị tính về chót.
     ///   • Chạm bảng người chơi → Hồ sơ người đó (của mình: hồ sơ của mình, không có ĐỔI ĐỒ).
     /// Prefab Resources/Online/OnlineMatchHud (Canvas riêng), dựng bằng Coinpybara ▸ Dựng giao diện online. GameManager tạo lúc
     /// mở ván online.
+    /// Ván một người (Hướng dẫn, Chơi với máy — <see cref="SpawnSolo"/>): chỉ dùng viên giữa trên để báo "Đang kết nối lại…"
+    /// lúc mình rớt mạng (user chốt 29/11/2026), nối được thì tắt. Không chỉ báo mạng, không hộp Rời ván, không Hồ sơ.
     /// </summary>
     public class OnlineMatchHud : MonoBehaviour
     {
@@ -39,24 +42,39 @@ namespace Coinpybara.Online
         private List<int> seats;
         private readonly List<string> offline = new List<string>();
         private IMatchService service;
+        /// <summary>Ván một người: phiên ván để nghe rớt mạng (null = ván online).</summary>
+        private Coinpybara.Net.MatchSession solo;
 
         public static void Spawn(MatchInfo match, List<int> seats)
+        {
+            var hud = Create();
+            if (hud == null) return;
+            hud.match = match;
+            hud.seats = seats;
+        }
+
+        /// <summary>Ván một người: chỉ báo "Đang kết nối lại…" lúc phiên ván rớt mạng.</summary>
+        public static void SpawnSolo(Coinpybara.Net.MatchSession session)
+        {
+            var hud = Create();
+            if (hud != null) hud.solo = session;
+        }
+
+        private static OnlineMatchHud Create()
         {
             var prefab = Resources.Load<OnlineMatchHud>(ResourcePath);
             if (prefab == null)
             {
                 Debug.LogError($"[OnlineMatchHud] Thiếu Resources/{ResourcePath}.prefab — chạy Coinpybara ▸ Dựng giao diện online.");
-                return;
+                return null;
             }
             var hud = Instantiate(prefab);
             hud.name = prefab.name;
-            hud.match = match;
-            hud.seats = seats;
+            return hud;
         }
 
         private void Awake()
         {
-            Instance = this;
             otherPill.SetActive(false);
             reconnect.Hide();
             leaveDialog.Hide();
@@ -64,6 +82,15 @@ namespace Coinpybara.Online
 
         private void Start()
         {
+            if (solo != null)
+            {
+                net.gameObject.SetActive(false);
+                solo.ConnectionChanged += OnSoloConnection;
+                return;
+            }
+            // Đặt ở Start (không phải Awake): lúc Awake chưa biết là ván online hay ván một người. Pop-up Cài đặt hỏi
+            // Instance để mở hộp Rời ván online — ván một người không được có.
+            Instance = this;
             service = GameServices.Matches;
             service.ConnectionChanged += OnConnection;
             service.PingChanged += OnPing;
@@ -75,9 +102,15 @@ namespace Coinpybara.Online
 
         private void OnDestroy()
         {
+            if (solo != null)
+            {
+                solo.ConnectionChanged -= OnSoloConnection;
+                return;
+            }
             if (Instance == this) Instance = null;
             // Rời scene ván mà không qua Rời ván / hết ván (mất phiên, đổi tài khoản…): ván vẫn dở dang, giữ bản ghi để vào lại.
-            if (service is Coinpybara.Net.NetMatchService netService) netService.Suspend();
+            // Đang dựng lại bàn (nạp lại scene ván) thì giữ phiên — scene mới dùng tiếp.
+            if (service is Coinpybara.Net.NetMatchService netService && !MatchRebuild.InProgress) netService.Suspend();
             if (service != null)
             {
                 service.ConnectionChanged -= OnConnection;
@@ -145,14 +178,94 @@ namespace Coinpybara.Online
             else reconnect.Show();
         }
 
+        private GameObject resyncCover;
+
+        /// <summary>
+        /// Lớp "đang bày lại bàn" (user chốt 29/11/2026): làm mờ cả màn hình, chặn bấm, vòng xoay giữa màn hình, KHÔNG chữ.
+        /// Dựng lúc chạy từ hộp "Đang kết nối lại…" (lấy lớp mờ + vòng xoay, bỏ khung chữ) nên không phải dựng lại prefab.
+        /// MatchRebuild lấy bản sao qua <see cref="CloneResyncCover"/> để giữ qua lúc nạp lại scene.
+        /// </summary>
+        private void SetResyncing(bool on)
+        {
+            if (resyncCover == null)
+            {
+                if (!on || reconnect == null || reconnect.root == null) return;
+                var src = reconnect.root;
+                resyncCover = Instantiate(src, src.transform.parent);
+                resyncCover.name = "BayLaiBan";
+                var dialog = resyncCover.GetComponent<NavyDialog>();
+                if (dialog != null) Destroy(dialog);
+                var spin = resyncCover.GetComponentInChildren<SpinIcon>(true);
+                if (spin != null)
+                {
+                    var rt = (RectTransform)spin.transform;
+                    rt.SetParent(resyncCover.transform, false);
+                    rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+                    rt.anchoredPosition = Vector2.zero;
+                    spin.gameObject.SetActive(true);
+                }
+                var panel = resyncCover.transform.Find("Panel");
+                if (panel != null) Destroy(panel.gameObject);
+                // Chặn mọi cú bấm xuống bàn: tấm trong suốt phủ kín (lớp mờ có thể không nhận chạm).
+                var block = resyncCover.GetComponent<Image>();
+                if (block == null) { block = resyncCover.AddComponent<Image>(); block.color = Color.clear; }
+                block.raycastTarget = true;
+            }
+            if (on) resyncCover.transform.SetAsLastSibling();
+            resyncCover.SetActive(on);
+        }
+
+        /// <summary>Bản sao lớp mờ + vòng xoay đặt dưới <paramref name="parent"/>, phủ kín (MatchRebuild giữ qua lúc nạp scene).</summary>
+        public GameObject CloneResyncCover(Transform parent)
+        {
+            bool wasOn = resyncCover != null && resyncCover.activeSelf;
+            SetResyncing(true);
+            if (resyncCover == null) return null;
+            var copy = Instantiate(resyncCover, parent);
+            var rt = (RectTransform)copy.transform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
+            copy.SetActive(true);
+            SetResyncing(wasOn);
+            return copy;
+        }
+
+        private void OnSoloConnection(bool connected)
+        {
+            otherPill.SetActive(!connected);
+            if (!connected) otherText.text = "Đang kết nối lại…";
+        }
+
+        /// <summary>
+        /// Người khác rớt mạng / vào lại: viên giữa trên hiện <see cref="otherPillSeconds"/> giây rồi tự ẩn, như một thông báo
+        /// nhỏ (user chốt 29/11/2026 — trước đây hiện suốt tới khi người đó vào lại). "đã vào lại" chỉ báo cho người
+        /// trước đó đã báo rớt (lúc mở ván ai cũng "vào" — không báo).
+        /// </summary>
         private void OnOtherConnection(string who, bool connected)
         {
-            offline.Remove(who);
+            bool wasOffline = offline.Remove(who);
             if (!connected) offline.Add(who);
-            otherPill.SetActive(offline.Count > 0);
-            if (offline.Count == 0) return;
-            string name = offline[offline.Count - 1].Replace("<", string.Empty).Replace(">", string.Empty);
-            otherText.text = $"<color=#FFD54A><b>{name}</b></color> mất kết nối...";
+            else if (!wasOffline) return;
+            string name = who.Replace("<", string.Empty).Replace(">", string.Empty);
+            otherText.text = connected
+                ? $"<color=#FFD54A><b>{name}</b></color> đã vào lại"
+                : $"<color=#FFD54A><b>{name}</b></color> mất kết nối...";
+            if (pillRoutine != null) StopCoroutine(pillRoutine);
+            pillRoutine = StartCoroutine(ShowPillBriefly());
+        }
+
+        [Tooltip("Viên \"… mất kết nối\" / \"… đã vào lại\" hiện bao nhiêu giây rồi tự ẩn")]
+        public float otherPillSeconds = 3f;
+
+        private Coroutine pillRoutine;
+
+        private System.Collections.IEnumerator ShowPillBriefly()
+        {
+            otherPill.SetActive(true);
+            yield return new WaitForSecondsRealtime(otherPillSeconds);
+            otherPill.SetActive(false);
+            pillRoutine = null;
         }
 
         private void OnMatchEvent(Coinpybara.Rules.MatchEvent e)

@@ -159,7 +159,7 @@ namespace Coinpybara.EditorTools
                            "Cứ bấm <b>Tiếp</b> và làm theo bàn tay chỉ.";
                 case 2:
                     return "<b>Mục tiêu màn này:</b> hiểu cách đấu giá.\n\n" +
-                           "Bạn sẽ gặp một lá quá đắt — học cách <b>Bỏ cuộc</b>. Sau đó là một lá vừa túi tiền — " +
+                           "Bạn sẽ gặp một lá quá đắt — học cách <b>Bỏ cuộc</b>. Sau đó {bot} rút một lá vừa túi tiền — " +
                            "học cách <b>trả cao hơn</b> {bot} để giành lấy nó.";
                 case 3:
                     return "<b>Mục tiêu màn này:</b> hiểu Thẻ Bảo Vật.\n\n" +
@@ -237,7 +237,8 @@ namespace Coinpybara.EditorTools
         private static TutorialLevelData Guided(int index, string title)
         {
             var l = NewLevel(index, "Đấu giá", title, TutorialLevelType.Guided);
-            l.skipBotTurns = true;
+            // Bot rút bài như ván thật (user chốt 29/11/2026) — bộ bài kịch bản có sẵn lá cho lượt bot.
+            l.skipBotTurns = false;
             l.disableBidTimer = true;
             l.winCondition = TutorialWinCondition.AllStepsDone;
             return l;
@@ -247,11 +248,12 @@ namespace Coinpybara.EditorTools
                                          TutorialWaitFor waitFor = TutorialWaitFor.NextButton,
                                          bool hand = false, int amount = 0, string cardId = null,
                                          TutorialTrigger showAfter = TutorialTrigger.None,
-                                         string announcement = null)
+                                         string announcement = null, bool bubbleAtBottom = false)
             => new TutorialStep
             {
                 text = text, highlightTarget = target, waitFor = waitFor, showHandPointer = hand,
-                amount = amount, cardId = cardId, showAfter = showAfter, announcement = announcement
+                amount = amount, cardId = cardId, showAfter = showAfter, announcement = announcement,
+                bubbleAtBottom = bubbleAtBottom
             };
 
         private static TutorialLevelData Level01()
@@ -300,14 +302,20 @@ namespace Coinpybara.EditorTools
         {
             var l = Guided(2, "Cơ chế đấu giá");
             l.startCoins = 0;
-            l.scriptedDeck = new List<string> { "ART_05", "ART_02" };
-            l.scriptedDice = new List<int> { 1, 4 };
+            // Chỉ một vòng (user chốt 29/11/2026): bạn rút Đi làm (quá đắt, cả hai bỏ) → bot rút Mầm non
+            // (bot đặt 1, bạn trả 2 giành lấy, tung ra 3) → xong màn.
+            l.scriptedDeck = new List<string> { "ART_05", "ART_01" };
+            l.scriptedDice = new List<int> { 3 };
             l.botScript = new List<BotScriptEntry>
             {
                 new BotScriptEntry { cardId = "ART_05", action = BotAction.Pass },
-                new BotScriptEntry { cardId = "ART_02", action = BotAction.BidUpTo, upTo = 2 },
+                // Lá của bot: bot đặt 1 xu trước; bạn trả 2 thì bot (cũng chỉ còn 2 xu, chịu tới 1) bỏ.
+                new BotScriptEntry { cardId = "ART_01", action = BotAction.BidUpTo, upTo = 1 },
             };
-            l.cardRoles = new List<CardRoleEntry> { new CardRoleEntry { cardId = "ART_02", role = CardRole.PlayerMustBuy } };
+            l.cardRoles = new List<CardRoleEntry>
+            {
+                new CardRoleEntry { cardId = "ART_01", role = CardRole.PlayerMustBuy },
+            };
             l.reward = new TutorialReward { quyt = 100 };
             l.steps = new List<TutorialStep>
             {
@@ -318,26 +326,23 @@ namespace Coinpybara.EditorTools
                      TutorialTarget.CurrentCard, showAfter: TutorialTrigger.CardDrawn),
                 Step("Không đủ xu thì nút Đặt giá biến mất, chỉ còn <b>Bỏ cuộc</b>. Bấm Bỏ cuộc để nhường lượt.",
                      TutorialTarget.PassButton, TutorialWaitFor.Passed, hand: true),
-                Step("{bot} cũng chỉ có 2 xu nên sẽ bỏ cuộc theo. Không ai trả giá thì lá bài bị bỏ đi."),
-                Step("Sang <b>vòng 2</b> — mỗi người nhận thêm 2 xu. Bạn có <b>4 xu</b>.",
-                     TutorialTarget.MyCoins, showAfter: TutorialTrigger.RoundStarted),
-                Step("<b>Bảo vật Tiểu học</b> — giá sàn 2 xu. Mua được thì tung xúc xắc 2 lần.",
+                // Khoanh ô xu của bot cho thấy bot cũng chỉ có 2 xu (user góp ý 29/11/2026).
+                Step("{bot} cũng chỉ có 2 xu nên sẽ bỏ cuộc theo. Không ai trả giá thì lá bài bị bỏ đi.",
+                     TutorialTarget.BotCoins),
+                Step("Giờ tới lượt <b>{bot}</b> rút bài: <b>Bảo vật Mầm non</b>, giá sàn 1 xu. " +
+                     "Lá đối thủ rút ra thì bạn vẫn được tham gia đấu giá!",
                      TutorialTarget.CurrentCard, showAfter: TutorialTrigger.CardDrawn),
-                Step("{bot} chịu trả tới 2 xu. Trả hơn một chút cho chắc: <b>kéo thanh lên 3</b> rồi bấm <b>Đặt 3 xu</b>.",
-                     TutorialTarget.BidControls, TutorialWaitFor.BidPlaced, hand: true, amount: 3),
-                // Khoanh lại Bảng tin lúc vừa hiện tin thật "[ĐẤU GIÁ] … nâng giá lên 3 xu!".
+                Step("{bot} đặt 1 xu. Trả cao hơn để giành lấy lá này: bấm <b>Đặt 2 xu</b>.",
+                     TutorialTarget.BidControls, TutorialWaitFor.BidPlaced, hand: true, amount: 2),
+                // Khoanh lại Bảng tin lúc vừa hiện tin thật "[ĐẤU GIÁ] … nâng giá lên 2 xu!".
                 Step("<b>Bảng tin</b> báo ngay chuyện vừa xảy ra: ai đặt giá, ai nhận bảo vật…",
                      TutorialTarget.Announcements),
-                Step("Đợi {bot} quyết định…", waitFor: TutorialWaitFor.AuctionWon, cardId: "ART_02"),
+                Step("Đợi {bot} quyết định…", waitFor: TutorialWaitFor.AuctionWon, cardId: "ART_01"),
                 Step("Bạn mua được rồi! Thẻ Bảo Vật cho bạn tung xúc xắc tìm bảo vật. Bấm <b>TUNG XÚC XẮC</b>.",
                      TutorialTarget.RollButton, TutorialWaitFor.DiceRolled, hand: true, amount: 1),
-                Step("Ra số 1 → nhận <b>bảo vật số 1</b>. Tượng đã hiện trên khay của bạn!",
-                     TutorialTarget.MyRelicTray),
-                Step("Còn một lượt nữa. Bấm <b>TUNG XÚC XẮC</b>.",
-                     TutorialTarget.RollButton, TutorialWaitFor.DiceRolled, hand: true, amount: 1),
-                Step("Đang cất bảo vật vào khay…", waitFor: TutorialWaitFor.CardResolved, cardId: "ART_02"),
-                Step("Ra số 4 → thêm <b>bảo vật số 4</b>. Bạn đã nắm được cách đấu giá!",
-                     TutorialTarget.MyRelicTray),
+                Step("Đang cất bảo vật vào khay…", waitFor: TutorialWaitFor.CardResolved, cardId: "ART_01"),
+                Step("Ra số 3 → nhận <b>bảo vật số 3</b>. Tượng đã hiện trên khay của bạn — " +
+                     "bạn đã nắm được cách đấu giá!", TutorialTarget.MyRelicTray),
             };
             return l;
         }
@@ -346,12 +351,19 @@ namespace Coinpybara.EditorTools
         {
             var l = Guided(3, "Thẻ Bảo Vật và cách nhận bảo vật");
             l.clusterName = "Thẻ Bảo Vật";
-            l.startCoins = 4;
-            l.scriptedDeck = new List<string> { "ART_02", "ART_01" };
-            l.scriptedDice = new List<int> { 2, 5, 2 };
+            // Mỗi bên 0 xu sẵn (user chốt 29/11/2026). Vòng 1: bạn mua Tiểu học (2 xu, tung 2 · 5) → bot rút
+            // Tiểu học, bạn hết xu nên bỏ, bot mua 2 xu và tung 3 · 6. Vòng 2: bạn mua Mầm non, tung trùng số 2.
+            l.startCoins = 0;
+            l.scriptedDeck = new List<string> { "ART_02", "ART_02", "ART_01" };
+            l.scriptedDice = new List<int> { 2, 5, 3, 6, 2 };
+            // Tiểu học: lá của bạn thì bạn đặt 2 trước, mức tiếp 3 vượt mức bot chịu → bot bỏ; lá của bot thì bot
+            // đặt 2 trước và mua. Không gắn vai "bạn phải mua" cho Tiểu học — lá của bot bạn phải Bỏ cuộc được.
+            l.botScript = new List<BotScriptEntry>
+            {
+                new BotScriptEntry { cardId = "ART_02", action = BotAction.BidUpTo, upTo = 2 },
+            };
             l.cardRoles = new List<CardRoleEntry>
             {
-                new CardRoleEntry { cardId = "ART_02", role = CardRole.PlayerMustBuy },
                 new CardRoleEntry { cardId = "ART_01", role = CardRole.PlayerMustBuy },
             };
             l.reward = new TutorialReward { quyt = 0, unlockItemId = "dice_wood" };
@@ -360,7 +372,7 @@ namespace Coinpybara.EditorTools
                 Step("<b>Thẻ Bảo Vật</b> có 5 cấp — cấp càng cao càng được tung nhiều lần:\n" +
                      "Mầm non 1 · Tiểu học 2 · Trung học 3 · Đại học 4 · Đi làm 5 lượt.\n" +
                      "Tung ra số nào thì nhận bảo vật số đó."),
-                Step("Bạn có sẵn 4 xu, cộng 2 xu đầu vòng là <b>6 xu</b>.", TutorialTarget.MyCoins),
+                Step("Mỗi bên bắt đầu với 0 xu. Đầu vòng được phát 2 xu — bạn có <b>2 xu</b>.", TutorialTarget.MyCoins),
                 Step("Bấm <b>Tiếp</b> để rút bài.", TutorialTarget.DrawPile),
                 Step("<b>Bảo vật Tiểu học</b>, giá sàn 2 xu. Bấm <b>Đặt 2 xu</b> để mua.",
                      TutorialTarget.BidControls, TutorialWaitFor.BidPlaced, hand: true, amount: 2),
@@ -371,7 +383,18 @@ namespace Coinpybara.EditorTools
                 Step("Lượt 2/2. Bấm <b>TUNG XÚC XẮC</b>.",
                      TutorialTarget.RollButton, TutorialWaitFor.DiceRolled, hand: true, amount: 1),
                 Step("Số 5 → thêm <b>bảo vật số 5</b>. Bạn đã có 2 bảo vật!", TutorialTarget.MyRelicTray),
-                Step("<b>Vòng 2</b> — thêm 2 xu.", TutorialTarget.MyCoins, showAfter: TutorialTrigger.RoundStarted),
+                Step("Giờ tới lượt <b>{bot}</b> rút bài — cũng là một lá <b>Bảo vật Tiểu học</b>.",
+                     TutorialTarget.CurrentCard, showAfter: TutorialTrigger.CardDrawn),
+                Step("Bạn vừa tiêu hết xu nên chỉ còn nút <b>Bỏ cuộc</b>. Bấm Bỏ cuộc.",
+                     TutorialTarget.PassButton, TutorialWaitFor.Passed, hand: true),
+                // Không khoanh gì: để nguyên sân sáng cho người chơi xem bot tung xúc xắc. Bong bóng nằm dưới — nằm trên
+                // thì che khay bảo vật của bot và cảnh ném (user góp ý 29/11/2026).
+                Step("{bot} mua được với giá 2 xu và cũng đi săn bảo vật — xem {bot} tung xúc xắc…",
+                     waitFor: TutorialWaitFor.CardResolved, cardId: "ART_02", bubbleAtBottom: true),
+                Step("{bot} ra số 3 và 6 → có 2 bảo vật. Đối thủ cũng đang săn bảo vật như bạn!",
+                     TutorialTarget.BotRelicTray),
+                Step("<b>Vòng 2</b> — mỗi người thêm 2 xu. Bạn có <b>2 xu</b>.", TutorialTarget.MyCoins,
+                     showAfter: TutorialTrigger.RoundStarted),
                 Step("<b>Bảo vật Mầm non</b>, giá 1 xu, 1 lượt tung. Bấm <b>Đặt 1 xu</b>.",
                      TutorialTarget.BidControls, TutorialWaitFor.BidPlaced, hand: true, amount: 1),
                 Step("Đợi {bot} quyết định…", waitFor: TutorialWaitFor.AuctionWon, cardId: "ART_01"),
@@ -517,7 +540,9 @@ namespace Coinpybara.EditorTools
 
         private static TutorialOverlay BuildOverlayPrefab()
         {
-            var root = MakeCanvasRoot("TutorialOverlay", 500);   // trên mọi UI của ván đấu
+            // 640: trên mọi UI của ván đấu và trên nút cài đặt (InGameMenu 600) — nền tối + bong bóng phủ lên bánh răng
+            // (user chốt 29/11/2026). Popup / kết quả lồng Canvas 650 (AboveSettings).
+            var root = MakeCanvasRoot("TutorialOverlay", 640);
             var go = root.gameObject;
             var navy = GameplaySkin.NavyOutline;
 

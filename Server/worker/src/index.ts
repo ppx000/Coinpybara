@@ -2,11 +2,13 @@
 //
 //   GET  /v1/health                    → { ok, time }
 //   GET  /v1/me                        → { uid, ban, matchId }        khoá ghép + ván đang chơi (để vào lại)
-//   POST /v1/rooms                     → { code }                     mở phòng chờ, mình là chủ
+//   POST /v1/rooms                     → { code }                     mở phòng chờ, mình là chủ (bản app cũ — app mới dùng /v1/rooms/new)
+//   GET  /v1/rooms/new         (WS)    mở phòng chờ + vào luôn trong MỘT lần nối (đỡ một lượt đi-về); mã phòng có trong tin 'room'
 //   POST /v1/solo                      → { matchId }                  ván một người: body { mode: "bots", players: 2–4 }
 //                                                                     hoặc { mode: "tutorial", level: 1–10 }; rồi nối /v1/matches/{id}
 //   GET  /v1/rooms/{mã 6 số}   (WS)    phòng chờ
 //   GET  /v1/mm                (WS)    ghép bàn
+//   GET  /v1/chat              (WS)    chat Thế giới ở màn hình chính (src/do/chatDO.ts)
 //   GET  /v1/matches/{id}      (WS)    ván đấu
 //   GET  /v1/matches/{id}/resume       → thông tin màn Vào lại
 //
@@ -21,6 +23,7 @@ export { PlayerDO } from './do/playerDO';
 export { RoomDO } from './do/roomDO';
 export { MatchmakerDO } from './do/matchmakerDO';
 export { MatchDO } from './do/matchDO';
+export { ChatDO } from './do/chatDO';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
@@ -80,8 +83,21 @@ export default {
       return json({ matchId });
     }
 
+    // Lập đội: tạo phòng rồi chuyển luôn kết nối vào phòng đó (user chốt 29/11/2026 — trước là POST rồi mới nối, 2 lượt đi-về).
+    if (path === '/v1/rooms/new') {
+      if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+      for (let i = 0; i < 8; i++) {
+        const code = newRoomCode();
+        const stub = env.ROOM.get(env.ROOM.idFromName(code));
+        if (await stub.create(code, who)) return forward(req, stub, who);
+      }
+      return json({ error: 'busy' }, 503);
+    }
+
     let m = /^\/v1\/rooms\/(\d{6})$/.exec(path);
     if (m) return forward(req, env.ROOM.get(env.ROOM.idFromName(m[1])), who);
+
+    if (path === '/v1/chat') return forward(req, env.CHAT.get(env.CHAT.idFromName('world')), who);
 
     if (path === '/v1/mm') return forward(req, env.MATCHMAKER.get(env.MATCHMAKER.idFromName('global')), who);
 

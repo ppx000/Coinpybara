@@ -64,13 +64,16 @@ namespace Coinpybara.UI
             if (Instance == this) Instance = null;
         }
 
-        /// <summary>Thêm một dòng vào cuối lịch sử.</summary>
-        public static void Log(string message)
+        /// <summary>
+        /// Thêm một dòng vào cuối lịch sử. <paramref name="atTop"/> = chèn lên ĐẦU thay vì cuối — cho dòng không phải sự
+        /// kiện của ván (vd dòng chào mừng mẫu của Hướng dẫn màn 1), để nó không nằm lẫn giữa các sự kiện thật.
+        /// </summary>
+        public static void Log(string message, bool atTop = false)
         {
-            if (Instance != null) Instance.Append(message);
+            if (Instance != null) Instance.Append(message, atTop);
         }
 
-        public void Append(string message)
+        public void Append(string message, bool atTop = false)
         {
             if (string.IsNullOrEmpty(message) || logText == null) return;
 
@@ -78,7 +81,8 @@ namespace Coinpybara.UI
             // verticalNormalizedPosition không còn nói lên người chơi đang đứng ở đâu nữa.
             bool wasAtBottom = IsAtBottom();
 
-            lines.Add(Decorate(message));
+            if (atTop) lines.Insert(0, Decorate(message));
+            else lines.Add(Decorate(message));
             while (lines.Count > Mathf.Max(1, maxLines)) lines.RemoveAt(0);
 
             sb.Clear();

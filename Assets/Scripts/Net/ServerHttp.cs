@@ -35,6 +35,14 @@ namespace Coinpybara.Net
         }
 
         public static void Get(string path, Action<long, string> done) => Send("GET", path, null, done);
+
+        /// <summary>
+        /// "Làm ấm": gọi nhẹ GET /v1/health lúc vào màn hình chính (user chốt 29/11/2026) — lấy sẵn vé đăng nhập, phân giải
+        /// tên miền, bắt tay mã hoá và đánh thức máy chủ, để lần bấm Lập đội / Ghép bàn đầu tiên khỏi chờ thêm ~1 giây.
+        /// Không báo gì cho người chơi; hỏng thì thôi (lần gọi thật sẽ tự báo lỗi như cũ).
+        /// </summary>
+        public static void WarmUp() => Get("/v1/health", (code, _) =>
+            UnityEngine.Debug.Log($"[Máy chủ] Làm ấm: {(code == 200 ? "ok" : $"mã {code}")}"));
         public static void Post(string path, string jsonBody, Action<long, string> done) => Send("POST", path, jsonBody ?? "{}", done);
     }
 }

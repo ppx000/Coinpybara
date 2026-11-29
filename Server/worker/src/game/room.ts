@@ -5,6 +5,7 @@
 //   • chủ phòng rời → vương miện sang người thật ngồi kế tiếp, có dòng chat hệ thống; không còn người thật → phòng giải tán;
 //   • XUẤT PHÁT khi mọi người (trừ chủ) đã sẵn sàng: còn ghế trống → cả phòng sang ghép bàn; đủ ghế → vào ván luôn;
 //   • quá ROOM_TIMEOUT_MS chưa xuất phát thì tự đóng (đang ghép bàn không tính; ghép không thành về lại phòng thì đếm lại).
+import { cleanChat } from './chatFilter';
 import { ChatLine, RoomS2C, RoomView } from './protocol';
 import { roomBot } from './people';
 import { Identity, JoinResult, MAX_SEATS, MIN_SEATS, OnlinePlayer, Rand, SeatInfo, newId } from './types';
@@ -189,9 +190,10 @@ export class RoomLogic {
 
   chat(uid: string, text: unknown): void {
     const p = this.find(uid);
-    if (p == null || typeof text !== 'string') return;
-    const t = Array.from(text.replace(/[\u0000-\u001f]/g, ' ').trim()).slice(0, MAX_CHAT).join('');
-    if (t.length === 0) return;
+    if (p == null) return;
+    // Làm sạch + lọc từ cấm như chat Thế giới (user chốt 29/11/2026).
+    const t = cleanChat(text, MAX_CHAT);
+    if (t == null) return;
     this.chatAll({ whoId: p.id, who: p.name, text: t, system: false });
   }
 

@@ -33,6 +33,9 @@ namespace Coinpybara.Tutorial
         /// </summary>
         public static int PendingLevelIndex = -1;
 
+        [Tooltip("Màn Loading — vào màn kế / chơi lại một màn đều qua đây (mở sẵn ván trên máy chủ).")]
+        [SerializeField] private string loadingScene = "Loading";
+
         /// <summary>Đã đi qua màn hình chính → bỏ qua "Test Level" (chỉ dùng khi Play thẳng scene ván đấu).</summary>
         public static bool LaunchedFromMenu;
 
@@ -67,7 +70,6 @@ namespace Coinpybara.Tutorial
         private TutorialTrigger pendingTrigger;
         private bool triggerFired;
         private bool levelOver;
-        private bool suppressingTurnAudio;
 
         // ============================================================
         //  CỔNG STATIC CHO CODE VÁN THƯỜNG
@@ -76,8 +78,6 @@ namespace Coinpybara.Tutorial
         public static bool IsActive => Instance != null && Instance.level != null;
         public static TutorialLevelData Level => IsActive ? Instance.level : null;
         public static bool IsGuided => IsActive && Instance.level.IsGuided;
-        /// <summary>Đang mở popup giới thiệu đầu màn → chưa phát âm "Tới lượt bạn".</summary>
-        public static bool SuppressTurnAudio => IsActive && Instance.suppressingTurnAudio;
 
         /// <summary>Đang ở màn Hướng dẫn bắt buộc, chưa thắng hết → Cài đặt trong ván ẩn nút RỜI TRẬN.</summary>
         public static bool LeaveLocked => IsActive && Instance.onboarding;
@@ -108,6 +108,15 @@ namespace Coinpybara.Tutorial
 
         /// <summary>Nút Bỏ cuộc của người chơi. false = thao tác sai, đã nhắc làm lại.</summary>
         public static bool AllowHumanPass() => !IsGuided || Instance.CheckPass();
+
+        /// <summary>
+        /// Chờ tới khi bảng giới thiệu đầu màn (BẮT ĐẦU) / popup đóng. Hẹp hơn <see cref="WaitIfHeld"/>: bước chờ bấm Tiếp
+        /// KHÔNG giữ — có bước cần bảng đặt giá + đồng hồ đang hiện để khoanh (màn 1 giới thiệu đồng hồ).
+        /// </summary>
+        public static IEnumerator WaitWhilePopupOpen()
+        {
+            while (IsActive && Instance.overlay != null && Instance.overlay.IsPopupOpen) yield return null;
+        }
 
         private bool IsHolding =>
             levelOver
@@ -182,9 +191,7 @@ namespace Coinpybara.Tutorial
             var seats = SeatsFor(lvl.botCount);
 
             Subscribe();
-            // Chặn âm "Tới lượt bạn" phát khi popup mở đầu chưa bấm BẮT ĐẦU.
             bool hasIntro = overlay != null && !string.IsNullOrWhiteSpace(lvl.introText);
-            suppressingTurnAudio = hasIntro;
             // Luật chạy trên máy chủ (đợt 3, 29/11/2026): máy chủ giữ phần luật của màn (bộ bài, xúc xắc, đồng xu, bảo vật
             // có sẵn, bot bỏ lượt, mức thắng, bot đặt giá theo kịch bản — xuất từ asset này bằng TutorialServerExport).
             // Máy này chỉ gửi số màn; lời thoại, bước dắt tay, chốt chờ vẫn chạy ở đây.
@@ -195,16 +202,11 @@ namespace Coinpybara.Tutorial
             HideUnusedSeats(seats);
 
             // Popup mở đầu: màn này dạy gì, cần làm gì. Popup đang mở thì ván đấu đứng yên
-            // (IsHolding), nên lá đầu tiên chỉ được rút sau khi bấm BẮT ĐẦU.
+            // (IsHolding), nên lá đầu tiên chỉ được rút sau khi bấm BẮT ĐẦU — bảng đặt giá (và âm "Tới lượt bạn"
+            // đi kèm nó) không thể hiện dưới popup.
             if (hasIntro)
                 overlay.ShowPopup($"MÀN {lvl.levelIndex} · {(lvl.title ?? string.Empty).ToUpper()}",
-                                  Format(lvl.introText), "BẮT ĐẦU", () =>
-                                  {
-                                      suppressingTurnAudio = false;
-                                      if (GameManager.Instance != null && GameManager.Instance.CurrentPlayer == human)
-                                          Coinpybara.Audio.AudioService.Play("turn_you");
-                                  });
-            else suppressingTurnAudio = false;
+                                  Format(lvl.introText), "BẮT ĐẦU", null);
 
             if (lvl.IsGuided && overlay != null) StartCoroutine(RunSteps());
         }
@@ -263,7 +265,8 @@ namespace Coinpybara.Tutorial
                 // Bước có dòng tin mẫu (màn 1 khoanh Bảng tin khi chưa có tin nào): đẩy vào đúng lúc khoanh.
                 if (!stepDone && !string.IsNullOrEmpty(s.announcement))
                 {
-                    if (TabletopUIManager.Instance != null) TabletopUIManager.Instance.ShowAnnouncement(Format(s.announcement));
+                    // Dòng mẫu không phải sự kiện của ván → trong Nhật ký nằm trên cùng, không lẫn sau "[LƯỢT] …" (user chốt 29/11/2026).
+                    if (TabletopUIManager.Instance != null) TabletopUIManager.Instance.ShowAnnouncement(Format(s.announcement), logAtTop: true);
                     else Debug.LogError("[Tutorial] Buoc co dong tin mau nhung khong thay TabletopUIManager.");
                 }
 
@@ -519,14 +522,15 @@ namespace Coinpybara.Tutorial
             }
         }
 
-        /// <summary>Vào một màn: đặt màn chờ rồi tải lại scene ván đấu cho sạch trạng thái.</summary>
+        /// <summary>
+        /// Vào một màn (MÀN TIẾP / THỬ LẠI): đặt màn chờ rồi qua màn Loading — màn Loading mở sẵn ván trên máy chủ trong lúc nạp
+        /// lại scene ván đấu, vào sân là chơi ngay (user chốt 29/11/2026: trước đây nạp thẳng, mạng chậm thì lộ bàn trống như treo).
+        /// </summary>
         public void LoadLevel(int levelIndex)
         {
             Time.timeScale = 1f;
             PendingLevelIndex = levelIndex;
-            string scene = (catalog != null && !string.IsNullOrEmpty(catalog.gameplayScene))
-                ? catalog.gameplayScene : SceneManager.GetActiveScene().name;
-            SceneManager.LoadScene(scene);
+            SceneManager.LoadScene(loadingScene);
         }
 
         /// <summary>Đếm ngược trên nút của bảng HOÀN THÀNH màn bắt buộc cuối, hết giờ thì tự vào màn hình chính.</summary>

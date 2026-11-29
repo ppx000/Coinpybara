@@ -1084,7 +1084,7 @@ namespace Coinpybara.EditorTools
         /// </summary>
         internal static InGameMenu BuildInGameMenuPrefab(string folder)
         {
-            // 600: trên cả lớp phủ hướng dẫn (500); màn kết quả có Canvas 650 nên phủ lên nút này.
+            // 600: trên UI ván đấu; lớp phủ hướng dẫn (640) và màn kết quả (650) phủ lên nút này.
             var root = MakeCanvasRoot("InGameMenu", 600);
 
             // ---------- Nút cài đặt cố định (HANDOFF_Coinpybara_NhatKyThuGon, bản B, 23/11/2026) ----------

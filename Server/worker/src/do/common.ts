@@ -1,4 +1,5 @@
 // Dùng chung cho các Durable Object: môi trường, kết nối WebSocket (kiểu "ngủ đông" — không tốn tiền khi không ai gửi gì).
+import type { ChatDO } from './chatDO';
 import type { MatchDO } from './matchDO';
 import type { MatchmakerDO } from './matchmakerDO';
 import type { PlayerDO } from './playerDO';
@@ -10,6 +11,7 @@ export interface Env {
   ROOM: DurableObjectNamespace<RoomDO>;
   MATCHMAKER: DurableObjectNamespace<MatchmakerDO>;
   MATCH: DurableObjectNamespace<MatchDO>;
+  CHAT: DurableObjectNamespace<ChatDO>;
   FIREBASE_PROJECT_ID: string;
   /** "1" chỉ khi chạy thử trên máy (.dev.vars). */
   DEV_AUTH?: string;

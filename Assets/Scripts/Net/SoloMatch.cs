@@ -29,11 +29,91 @@ namespace Coinpybara.Net
                     return;
                 }
                 // Tên bot: GameManager tự đặt như ván offline (máy chủ cũng dùng đúng bảng tên đó).
+                // Màn Hướng dẫn: số người do kịch bản màn bên máy chủ quyết — danh sách lấy từ tin 'state' đầu tiên.
                 var info = new MatchInfo { matchId = id, serverYou = 0 };
-                for (int k = 0; k < players; k++)
-                    info.players.Add(new OnlinePlayer { id = k == 0 ? ServerConfig.MyUid : $"bot_{k}", isBot = k > 0, ready = true });
+                if (tutorialLevel <= 0)
+                    for (int k = 0; k < players; k++)
+                        info.players.Add(new OnlinePlayer { id = k == 0 ? ServerConfig.MyUid : $"bot_{k}", isBot = k > 0, ready = true });
                 done?.Invoke(new MatchSession(info), null);
             });
+        }
+
+        // ---------- Mở sẵn ván Hướng dẫn ở màn Loading (user chốt 29/11/2026) ----------
+
+        private sealed class Prepared
+        {
+            public int level;
+            public MatchSession session;
+            public string error;
+            public bool done, dropped;
+            public Action<MatchSession, string> waiter;
+        }
+
+        private static Prepared prepared;
+
+        /// <summary>
+        /// Màn Loading: mở sẵn ván màn Hướng dẫn <paramref name="level"/> (POST + WebSocket) trong lúc nạp scene ván đấu, để vào
+        /// sân là có ván ngay — không lộ bàn trống lúc chờ máy chủ. GameManager nhận ván này qua <see cref="OpenOrTake"/>.
+        /// </summary>
+        public static void PrepareTutorial(int level)
+        {
+            Drop();
+            var p = new Prepared { level = level };
+            prepared = p;
+            Open(0, level, (session, error) =>
+            {
+                if (p.dropped)
+                {
+                    if (session != null) { session.Leave(); session.Dispose(); }
+                    return;
+                }
+                p.session = session;
+                p.error = error;
+                p.done = true;
+                var w = p.waiter;
+                p.waiter = null;
+                w?.Invoke(session, error);
+            });
+        }
+
+        /// <summary>Ván mở sẵn đã có tin 'state' đầu tiên, hoặc mở hỏng / ván không còn — màn Loading thôi chờ.</summary>
+        public static bool PreparedReady
+        {
+            get
+            {
+                var p = prepared;
+                if (p == null) return true;
+                if (!p.done) return false;
+                return p.session == null || p.session.HasState || p.session.GoneCode != null;
+            }
+        }
+
+        /// <summary>Bỏ ván mở sẵn chưa ai nhận (báo Rời ván để máy chủ xoá ngay).</summary>
+        public static void Drop()
+        {
+            var p = prepared;
+            prepared = null;
+            if (p == null) return;
+            p.dropped = true;
+            p.waiter = null;
+            if (p.session != null) { p.session.Leave(); p.session.Dispose(); }
+        }
+
+        /// <summary>
+        /// GameManager mở ván một người: có ván Hướng dẫn mở sẵn đúng màn này thì nhận nó (chưa mở xong thì chờ), không thì mở mới.
+        /// </summary>
+        public static void OpenOrTake(int players, int tutorialLevel, Action<MatchSession, string> done)
+        {
+            var p = prepared;
+            if (p != null && tutorialLevel > 0 && p.level == tutorialLevel)
+            {
+                prepared = null;
+                if (p.done) done?.Invoke(p.session, p.error);
+                else p.waiter = done;
+                return;
+            }
+            Drop();
+            Open(players, tutorialLevel, done);
         }
 
         private static string Reason(long code, int tutorialLevel)
