@@ -17,7 +17,8 @@
 // Ván MỘT NGƯỜI (mode 'solo' — Chơi với máy, Hướng dẫn; HANDOFF_Coinpybara_LuatChayMayChu mục 4.1) chạy theo nhịp máy khách:
 //   • bot quyết NGAY: chạy lõi một mạch tới chỗ đầu tiên cần người thật, gửi cả loạt sự kiện trong một tin 'ev';
 //   • không hạn chót ở máy chủ: đồng hồ đặt giá / tung / Chợ đen chạy ở Unity, hết giờ Unity tự gửi lệnh (được đặt cờ timeout);
-//   • không chờ load; Chơi với máy vẫn bốc thẻ (bot chọn ngay, Unity tự diễn), Hướng dẫn không bốc — người chơi đi trước;
+//   • không chờ load; Chơi với máy vẫn bốc thẻ y như online (bot chọn THẬT ở 0,5–2,5 s, hết 5 s máy chủ chọn hộ — hẹn giờ
+//     chỉ trong lúc bốc, user chốt 29/11/2026), Hướng dẫn không bốc — người chơi đi trước;
 //   • rớt mạng thì ván đứng chờ; không ghi "ván đang chơi", không khoá ghép; 1 giờ không có lệnh nào thì xoá (user chốt
 //     29/11/2026), ván xong giữ SOLO_KEEP_ENDED_MS.
 import { BotBrain, Command, CommandKind, MatchConfig, MatchEngine, MatchEvent, Pending, Rng, matchConfig } from '../rules';
@@ -236,6 +237,7 @@ export class MatchHost {
   nextWake(): number | null {
     if (this.solo) {
       if (this.abandoned) return this.lastActivity;   // xoá ngay ở lần thức kế tiếp
+      if (this.due?.kind === 'draw') return Math.min(this.due.at, this.idleCheckAt);
       return this.endedAt != null ? this.endedAt + SOLO_KEEP_ENDED_MS : this.idleCheckAt;
     }
     if (this.endedAt != null) return this.endedAt + KEEP_ENDED_MS;
@@ -426,10 +428,6 @@ export class MatchHost {
     };
     this.scheduleDraw();
     this.out.push({ to: 'all', msg: { t: 'draw', draw: this.drawView()!, serverTime: now } });
-    if (this.solo) {
-      // Bot chọn ngay (Unity tự diễn cảnh bot chọn lần lượt); hết 5 s mà người chơi chưa chọn thì Unity gửi lệnh chọn hộ.
-      for (let seat = 0; seat < n; seat++) if (this.uidOf(seat) == null) this.applyPick(seat, this.freeSlot(), now);
-    }
   }
 
   /** Người thật chọn thẻ ở vị trí `slot`. Thẻ đã có người lấy trước → từ chối (máy khách chờ xác nhận mới nhô thẻ). */
@@ -464,7 +462,6 @@ export class MatchHost {
 
   /** Hẹn giờ trong lúc bốc: bot kế tiếp chọn, hoặc hết giờ. */
   private scheduleDraw(): void {
-    if (this.solo) { this.due = null; return; }   // không hẹn giờ: bot chọn ngay, người chơi không có hạn chót ở máy chủ
     const d = this.draw!;
     let at = d.deadline;
     for (const b of d.botAt) if (b != null && b < at) at = b;
@@ -512,6 +509,7 @@ export class MatchHost {
     this.createEngine(turnOrder(this.firstSeat(), this.rec.seats.length));
     this.out.push({ to: 'all', msg: { t: 'drawReveal', draw: this.drawView()!, serverTime: now } });
     if (this.solo) {
+      this.due = null;   // hết bốc thẻ: ván một người không còn hẹn giờ nào ngoài kiểm bỏ dở
       this.runBots();
       this.out.push({ to: 'all', msg: { t: 'ev', from: 0, events: this.events, asks: this.asksFrom(0), turn: this.turn(), serverTime: now } });
       this.checkOver(now);
@@ -542,7 +540,9 @@ export class MatchHost {
   /** Gọi khi tới giờ hẹn (alarm). */
   tick(now: number): void {
     if (this.solo) {
-      // Chỉ có một hẹn giờ: kiểm bỏ dở. Có lệnh trong 1 giờ qua thì hẹn kiểm lại, không thì bỏ ván.
+      // Đang bốc thẻ: bot chọn / hết giờ như ván online.
+      if (this.due?.kind === 'draw' && now >= this.due.at && !this.ended) { this.drawTick(now); return; }
+      // Ngoài ra chỉ có một hẹn giờ: kiểm bỏ dở. Có lệnh trong 1 giờ qua thì hẹn kiểm lại, không thì bỏ ván.
       if (this.ended || this.abandoned || now < this.idleCheckAt) return;
       if (now - this.lastActivity >= SOLO_IDLE_MS) this.abandoned = true;
       else this.idleCheckAt = this.lastActivity + SOLO_IDLE_MS;

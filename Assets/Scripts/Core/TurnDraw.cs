@@ -33,7 +33,7 @@ namespace Coinpybara.Core
 
         /// <summary>Mình chọn thẻ. Thẻ chỉ nhô lên khi có <see cref="Picked"/> của chính mình (chờ xác nhận).</summary>
         void RequestPick(int slot);
-        /// <summary>Gọi mỗi frame (bản trên máy tự hẹn giờ; bản máy chủ chỉ đếm lùi).</summary>
+        /// <summary>Gọi mỗi frame: phát các lượt chọn máy chủ vừa báo, lật khi máy chủ lật.</summary>
         void Tick(float dt);
     }
 
@@ -41,7 +41,5 @@ namespace Coinpybara.Core
     {
         /// <summary>Giờ chọn, chung cho cả bàn (khớp Server/worker/src/game/pacing.ts DRAW_PICK_MS).</summary>
         public const float PickSeconds = 5f;
-        /// <summary>Bot chọn lúc nào, tính từ lúc mở pop-up (user chốt 29/11/2026: ngẫu nhiên 0,5–2,5 s).</summary>
-        public const float BotMinSeconds = 0.5f, BotMaxSeconds = 2.5f;
     }
 }

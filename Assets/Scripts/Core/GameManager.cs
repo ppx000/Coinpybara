@@ -363,7 +363,7 @@ namespace Coinpybara.Core
                     var popup = TurnDrawPopup.Create();
                     if (popup != null)
                     {
-                        var draw = new Coinpybara.Net.ServerTurnDraw(s, botPacing: solo);
+                        var draw = new Coinpybara.Net.ServerTurnDraw(s);
                         yield return popup.Play(draw, DrawPeople(seats));
                         draw.Dispose();
                     }

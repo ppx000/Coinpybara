@@ -15,6 +15,18 @@ function open(spec: { mode: 'bots'; players: number } | { mode: 'tutorial'; leve
   return h;
 }
 
+/**
+ * Bốc thẻ Chơi với máy: mình chọn thẻ trống đầu tiên lúc `at`, rồi tới hạn chót (hẹn giờ) để bot còn lại chọn và lật.
+ * Hướng dẫn / đã lật thì không làm gì.
+ */
+function bocThe(h: MatchHost, at: number): void {
+  const d = h.drawView();
+  if (d == null || d.revealedAt != null) return;
+  h.pick(ME.uid, [...Array(d.cards).keys()].find(i => !d.picks.includes(i))!, at);
+  if (h.drawView()!.revealedAt == null) h.tick(Math.max(at, d.deadline));
+  assert.notEqual(h.drawView()!.revealedAt, null, 'tới hạn chót mà chưa lật thẻ');
+}
+
 /** Người chơi (ghế 0) do bot đóng vai. Màn Hướng dẫn: làm đúng vai trò thẻ của màn (phải mua / phải bỏ). */
 function humanCommand(h: MatchHost, p: Pending, brain: Rng, level: TutorialLevel | null): Command {
   if (level && p.kind === 'Bid') {
@@ -31,12 +43,7 @@ function humanCommand(h: MatchHost, p: Pending, brain: Rng, level: TutorialLevel
 function playOut(h: MatchHost, seed: number, level: TutorialLevel | null, maxCmds = 2_000): number {
   const brain = new Rng(seed * 31 + 7);
   let sent = 0, now = T0;
-  // Chơi với máy: chọn thẻ bốc lượt (thẻ trống đầu tiên).
-  const d = h.drawView();
-  if (d && d.revealedAt == null) {
-    const slot = [...Array(d.cards).keys()].find(i => !d.picks.includes(i))!;
-    h.pick(ME.uid, slot, now);
-  }
+  bocThe(h, now);
   while (!h.ended && sent < maxCmds) {
     const t = h.turn();
     assert.ok(t, 'chưa hết ván mà không có lượt nào chờ');
@@ -68,15 +75,15 @@ test('đọc yêu cầu mở ván một người: 2–4 người hoặc màn 1�
   assert.equal(rec.seats[1].player.name, 'Capy Quý Phái', 'bot 2 người ngồi ghế TRÊN phía Unity (id 2)');
 });
 
-test('Chơi với máy 2/3/4 người: bot chọn thẻ ngay, bot đánh một mạch, không hẹn giờ nào ngoài kiểm bỏ dở, ván chạy tới hết', () => {
+test('Chơi với máy 2/3/4 người: bốc thẻ như online (bot chọn theo hẹn giờ), lật xong bot đánh một mạch, chỉ còn hẹn giờ kiểm bỏ dở, ván chạy tới hết', () => {
   for (let seed = 1; seed <= 24; seed++) {
     const n = 2 + (seed % 3);
     const h = open({ mode: 'bots', players: n }, seed);
-    // Mở ván: tin draw rồi từng bot chọn ngay.
-    const picks = h.out.filter(o => o.msg.t === 'drawPick');
+    // Mở ván: tin draw, CHƯA bot nào chọn (bot chọn thật ở 0,5–2,5 s); hẹn giờ thức dậy cho bot sớm nhất.
     assert.ok(h.out.some(o => o.msg.t === 'draw'));
-    assert.equal(picks.length, n - 1, 'bot phải chọn thẻ ngay lúc mở');
-    assert.equal(h.nextWake(), T0 + SOLO_IDLE_MS, 'chỉ hẹn giờ kiểm bỏ dở');
+    assert.equal(h.out.filter(o => o.msg.t === 'drawPick').length, 0, 'bot không được chọn ngay lúc mở');
+    const wake = h.nextWake()!;
+    assert.ok(wake >= T0 + 500 && wake <= T0 + 2_500, `hẹn giờ bot chọn ở ${wake - T0} ms`);
     const sent = playOut(h, seed, null);
     assert.ok(h.ended, `ván ${seed} không xong sau ${sent} lệnh`);
     assert.ok(h.out.some(o => o.msg.t === 'over'));
@@ -87,10 +94,41 @@ test('Chơi với máy 2/3/4 người: bot chọn thẻ ngay, bot đánh một m
   }
 });
 
+test('bốc thẻ Chơi với máy: bấm ngay thẻ nào cũng được (bot chưa chọn); bot chọn đúng giờ hẹn; hết 5 s máy chủ chọn hộ rồi lật', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const n = 2 + (seed % 3);
+    // Mình bấm ngay lúc mở, chọn thẻ bất kỳ (kể cả thẻ cuối) → được nhận, không bị từ chối.
+    const a = open({ mode: 'bots', players: n }, seed);
+    const slot = seed % n;
+    a.out = [];
+    a.pick(ME.uid, slot, T0 + 300);
+    assert.equal(a.out.find(o => o.msg.t === 'reject'), undefined, 'bấm ngay mà bị từ chối');
+    assert.equal(a.drawView()!.picks[0], slot);
+    // Bot chọn khi tới giờ hẹn, mỗi lần thức dậy chọn những bot đã tới giờ; đủ người thì lật.
+    let guard = 0;
+    while (a.drawView()!.revealedAt == null && guard++ < 10) {
+      const wake = a.nextWake()!;
+      assert.ok(wake <= T0 + 5_000, 'hẹn giờ quá hạn chót bốc thẻ');
+      a.tick(wake);
+    }
+    const d = a.drawView()!;
+    assert.notEqual(d.revealedAt, null);
+    assert.equal(new Set(d.picks).size, n, 'hai người cùng một thẻ');
+    assert.ok(a.events.length > 0 && a.turn() != null, 'lật xong mà chưa chạy ván');
+    assert.equal(a.nextWake(), T0 + SOLO_IDLE_MS, 'lật xong vẫn còn hẹn giờ bốc thẻ');
+
+    // Không bấm gì: hết 5 s máy chủ chọn hộ mình rồi lật.
+    const b = open({ mode: 'bots', players: n }, seed + 100);
+    b.tick(T0 + 5_000);
+    const db = b.drawView()!;
+    assert.notEqual(db.revealedAt, null, 'hết giờ mà chưa lật');
+    assert.ok(db.picks.every(p => p != null));
+  }
+});
+
 test('ván một người: nhận cờ hết giờ do Unity gửi (đồng hồ chạy ở máy khách)', () => {
   const h = open({ mode: 'bots', players: 2 }, 5);
-  const d = h.drawView()!;
-  h.pick(ME.uid, [...Array(d.cards).keys()].find(i => !d.picks.includes(i))!, T0);
+  bocThe(h, T0);
   const brain = new Rng(9);
   for (let i = 0; i < 500; i++) {
     const p = h.turn()!.pending;
@@ -160,8 +198,7 @@ test('bỏ dở: 1 giờ không có lệnh thì xoá; còn chơi thì hẹn ki�
   assert.ok(idle.expired(T0 + SOLO_IDLE_MS), 'quá 1 giờ không lệnh nào mà chưa xoá');
 
   const busy = open({ mode: 'bots', players: 2 }, 4);
-  const d = busy.drawView()!;
-  busy.pick(ME.uid, [...Array(d.cards).keys()].find(i => !d.picks.includes(i))!, T0 + 30 * 60_000);
+  bocThe(busy, T0 + 30 * 60_000);
   busy.tick(T0 + SOLO_IDLE_MS);
   assert.equal(busy.expired(T0 + SOLO_IDLE_MS), false, 'mới chọn thẻ 30 phút trước mà đã xoá');
   assert.equal(busy.nextWake(), T0 + 30 * 60_000 + SOLO_IDLE_MS);
@@ -189,8 +226,7 @@ test('phiên bản luật: bản lưu khác phiên bản đang chạy thì khôn
 test('ảnh chụp hiện trạng: khớp với chuỗi sự kiện ở nhiều thời điểm giữa ván (xu, bảo vật, tù, lượt, chồng bài)', () => {
   for (let seed = 1; seed <= 12; seed++) {
     const h = open({ mode: 'bots', players: 2 + (seed % 3) }, seed);
-    const d = h.drawView()!;
-    h.pick(ME.uid, [...Array(d.cards).keys()].find(i => !d.picks.includes(i))!, T0);
+    bocThe(h, T0);
     const brain = new Rng(seed);
     for (let step = 0; step < 400 && !h.ended; step++) {
       if (step % 37 === 0) {
@@ -230,8 +266,7 @@ test('ván một người: ghi lại từng lần bot quyết định (asks) —
       const collect = () => {
         for (const o of h.out) if (o.msg.t === 'ev' && o.msg.asks) for (const a of o.msg.asks) if (!got.some(g => g.at === a.at && g.cmd.player === a.cmd.player && g.pending.kind === a.pending.kind)) got.push(a);
       };
-      const d = h.drawView();
-      if (d && d.revealedAt == null) h.pick(ME.uid, [...Array(d.cards).keys()].find(i => !d.picks.includes(i))!, T0);
+      bocThe(h, T0);
       collect();
       const brain = new Rng(seed);
       for (let step = 0; step < 300 && !h.ended; step++) {

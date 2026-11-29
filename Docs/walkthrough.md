@@ -3701,12 +3701,17 @@ Còn giữ trong `Assets/Scripts/Rules/`, chỉ để đọc tin nhắn: `MatchE
   - **0 lỗi.** Ván nào chơi tới hết cũng có xu, bảo vật, tù trên bàn khớp ảnh chụp của máy chủ.
   - Màn 2, 3 báo "máy đã phát 46/47 sự kiện": đúng thiết kế. Xong màn thì Hướng dẫn giữ ván đứng yên sau bảng kết quả.
 
-### Lỗi tìm ra (có từ đợt 3, chưa sửa, đã ghi vào danh sách chờ)
+### Sửa lỗi bốc thẻ Chơi với máy (bạn duyệt 29/11/2026)
 
-- **Bốc thẻ Chơi với máy: bấm trúng thẻ bot đã lấy thì không có gì xảy ra.**
-  - Máy chủ cho bot chọn thẻ ngay lúc mở, còn máy mình diễn chậm cảnh bot chọn (0,5–2,5 s). Trong lúc đó thẻ bot đã lấy vẫn hiện như còn trống.
-  - Bấm trúng thẻ đó thì máy chủ từ chối ("Thẻ này đã có người chọn"), phải chờ hết 5 s máy mới chọn hộ.
-  - Bộ test gặp 2 lần: bấm lúc 0,3 s và lúc 1,2 s.
+- **Lỗi (có từ đợt 3, bộ test tìm ra):** máy chủ cho bot chọn thẻ ngay lúc mở, còn máy mình diễn chậm cảnh bot chọn. Thẻ bot đã lấy vẫn hiện như còn trống. Bấm trúng thì máy chủ từ chối, phải chờ hết 5 s máy mới chọn hộ.
+- **Sửa:** bot ở Chơi với máy chọn **thật** như ván online.
+  - Máy chủ hẹn giờ cho từng bot chọn ở 0,5–2,5 s. Hết 5 s máy chủ chọn hộ người chưa chọn. Hẹn giờ chỉ có trong lúc bốc thẻ.
+  - Unity bỏ phần diễn chậm và phần tự chọn hộ: lượt chọn nào cũng hiện đúng lúc máy chủ báo (`ServerTurnDraw`).
+  - Thẻ trông còn trống là trống thật, ai bấm trước được trước.
+- **Đã kiểm:**
+  - `npm test` 51/51, có thêm test bốc thẻ: bấm ngay thẻ nào cũng được, bot chọn đúng giờ hẹn, hết giờ thì máy chủ chọn hộ rồi lật.
+  - `npm run e2e` qua.
+  - Bộ test tự chơi bốc thẻ ở Chơi với máy 2 / 3 / 4 người, đi qua Loading, online: cả 5 lần đều OK, kể cả bấm ngay lúc 0,3 s.
 
 ### Bạn cần biết
 

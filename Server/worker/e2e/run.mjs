@@ -279,11 +279,14 @@ async function scenarioSolo() {
   check(r.status === 200 && /^m_[a-z0-9]{12}$/.test(r.body?.matchId ?? ''), `mở ván Chơi với máy ${r.body?.matchId}`);
   await S.open(`/v1/matches/${r.body.matchId}`);
   const st = await S.wait(m => m.t === 'state', 5000, 'state');
-  check(st.you === 0 && st.seats.length === 3 && st.draw?.picks.filter(p => p != null).length === 2, 'vào ván: 2 bot đã chọn thẻ ngay');
-  const slot = [...Array(st.draw.cards).keys()].find(i => !st.draw.picks.includes(i));
+  check(st.you === 0 && st.seats.length === 3 && st.draw?.picks.every(p => p == null), 'vào ván: chưa bot nào chọn thẻ (bot chọn thật ở 0,5–2,5 s)');
+  // Bấm ngay thẻ cuối: phải được nhận (bot chưa chọn).
+  const slot = st.draw.cards - 1;
   S.send({ t: 'pick', slot });
-  const rv = await S.wait(m => m.t === 'drawReveal', 3000, 'drawReveal');
-  check(rv.draw.numbers.length === 3, `lật thẻ ngay khi mình chọn — ghế ${rv.draw.first} đi đầu`);
+  const mine = await S.wait(m => (m.t === 'drawPick' && m.seat === 0) || m.t === 'reject', 3000, 'drawPick của mình');
+  check(mine.t === 'drawPick' && mine.slot === slot, 'bấm ngay thẻ cuối được nhận');
+  const rv = await S.wait(m => m.t === 'drawReveal', 5000, 'drawReveal');
+  check(rv.draw.numbers.length === 3, `bot chọn xong thì lật — ghế ${rv.draw.first} đi đầu`);
   const ev0 = await S.wait(m => m.t === 'ev' && m.from === 0, 3000, 'ev mở ván');
   const t0 = Date.now();
   const a = await soloAutoplay(S, ev0.turn, 25, 30_000);

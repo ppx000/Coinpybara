@@ -92,7 +92,7 @@ Theo Docs/HANDOFF_Coinpybara_LuatChayMayChu.md. Mở bằng `POST /v1/solo` vớ
 
 - **Bot quyết ngay:** máy chủ chạy lõi luật một mạch tới chỗ đầu tiên cần người chơi, gửi cả loạt sự kiện trong một tin `ev`. Không có hẹn giờ cho lượt bot.
 - **Không hạn chót ở máy chủ:** đồng hồ đặt giá / tung / Chợ đen chạy ở Unity; hết giờ Unity gửi lệnh có `timeout: true`. Máy chủ cứ chờ, nên các chốt Hướng dẫn phía Unity giữ nguyên được.
-- **Chơi với máy** vẫn bốc thẻ: bot chọn ngay lúc mở (Unity tự diễn cảnh bot chọn 0,5–2,5 s); hết 5 s mà mình chưa chọn thì Unity gửi lệnh chọn hộ. **Hướng dẫn** không bốc thẻ — mình đi trước. Không có bước chờ load 60 s.
+- **Chơi với máy** bốc thẻ y như ván online: bot chọn thật ở 0,5–2,5 s, hết 5 s máy chủ chọn hộ (hẹn giờ chỉ trong lúc bốc, user chốt 29/11/2026). **Hướng dẫn** không bốc thẻ — mình đi trước. Không có bước chờ load 60 s.
 - **Rớt mạng:** ván đứng chờ, nối lại thì nhận đủ sự kiện. Không ghi "ván đang chơi" (không có màn Vào lại), không tính khoá ghép.
 - **Bỏ dở:** 1 giờ không có lệnh nào thì xoá (một hẹn giờ duy nhất, kiểm lại theo lệnh gần nhất). Rời ván = xoá ngay. Ván xong giữ 10 phút.
 - **Kịch bản Hướng dẫn:** `worker/src/game/tutorialLevels.json`, do Unity xuất từ `Assets/Tutorial/Levels/Level_xx.asset` (Coinpybara ▸ Công cụ lẻ ▸ Xuất kịch bản Hướng dẫn cho máy chủ; **lưu một màn là tự xuất**). Đừng sửa tay. Bot đặt giá theo kịch bản ở `worker/src/game/tutorial.ts` (chỉ có ở máy chủ). Sửa màn xong phải deploy máy chủ.
