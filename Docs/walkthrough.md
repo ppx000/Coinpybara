@@ -3658,3 +3658,57 @@ Từ giờ **mọi ván** (online, Chơi với máy, 10 màn Hướng dẫn) đ�
 - **Bấm Play cái gì cũng cần máy chủ**, kể cả Hướng dẫn và Chơi với máy. Máy chủ thật chưa deploy nên trong lúc này: menu **Coinpybara ▸ Máy chủ ▸ Trên máy (npm run dev)**, và mở sẵn `npm run dev` ở `Server/worker`.
 - Sửa một màn Hướng dẫn: lưu asset là JSON tự xuất lại. Máy chủ trên máy cần chạy lại `npm run dev` mới đọc bản mới (nếu nó không tự nạp lại).
 - Nên chạy thử theo thứ tự: Chơi với máy 2 / 3 / 4 người → màn Hướng dẫn 1 → các màn còn lại.
+
+---
+
+## Phụ lục 52 — Luật chạy trên máy chủ, đợt 4: dọn dẹp — 29/11/2026
+
+Luật giờ chỉ còn **một bản**: TypeScript trên máy chủ (`Server/worker/src/rules/`). Unity không còn lõi luật, chỉ gửi lệnh và phát sự kiện máy chủ gửi về.
+
+### Đã xoá
+
+- **Luật C#:** `MatchEngine` (+ `.Cards`, `.Minigames`), `BotBrain`, `MatchState`, `Rng` trong `Assets/Scripts/Rules/`.
+- **Đường chạy ván trên máy trong `GameManager`:** mở ván bằng lõi C#, bot nghĩ bằng `BotBrain`, bốc thẻ tự chạy (`LocalTurnDraw`). `MatchOptions`, `GameManager.Engine` và `TutorialManager.TryGetScriptedBotBid` (bot theo kịch bản, đã có ở máy chủ) cũng bỏ.
+- **Bản giả online:** `LocalRoomService`, `LocalMatchmakingService`, `LocalMatchService`, `LocalProfileService`, `FakePeople`, `OnlineFakeConfig` (+ asset trong `Assets/Data` và `Assets/Resources`), hai mục **Giả lập ▸ Mình rớt mạng / Người khác rớt mạng (ván online)**. Menu **Dựng giao diện online** không tạo file cờ thử nữa.
+- **Công cụ C# `Tools/RulesGolden/`.**
+
+Còn giữ trong `Assets/Scripts/Rules/`, chỉ để đọc tin nhắn: `MatchEvents.cs` (sự kiện), `MatchIO.cs` (lệnh, chỗ chờ), `CardCatalog.cs` (đọc bảng thẻ). Bản giả **tài khoản / hộp thư / góp ý** (`LocalAccountService`, `LocalMailService`…) vẫn giữ: chúng không thuộc phần online.
+
+### Bảng thẻ: một bản (bạn chọn 29/11/2026)
+
+- Bản gốc nằm ở máy chủ: `Server/worker/src/rules/cardCatalog.ts`.
+- Máy chủ xuất ra `Assets/Resources/Rules/CardCatalog.json`. Unity đọc file này để hiện tên, mô tả, giá, loại thẻ (bảng tin, Kho đồ, Nhiệm vụ, màn Hướng dẫn).
+- Sửa thẻ: sửa bản TS rồi chạy `npm run catalog` trong `Server/worker`. Quên thì `npm test` báo lỗi.
+
+### Ván mẫu: do bản TS tự sinh
+
+- Công cụ sinh ván mẫu chuyển sang TS: `Server/worker/tools/golden.ts`.
+  - `npm run golden`: sinh lại bộ ván mẫu.
+  - `npm run sim -- 3000`: tự đánh 3000 ván để kiểm lõi.
+  - `npm run dump -- random 12`: in một ván ra xem.
+- Lần sinh đầu bằng bản TS ra **y hệt** bộ ván mẫu bản C# đã sinh (360 ván, khác 0).
+- `npm test` vẫn so lõi với bộ ván mẫu. Lệch mà không cố ý đổi luật = vừa vô tình đổi luật.
+- Cố ý đổi luật (như Xung khắc / Cộng hưởng) thì sinh lại. Các bước ở `Server/README.md`, mục "Sửa luật thì làm gì".
+
+### Đã kiểm
+
+- Biên dịch toàn bộ C#: **0 lỗi**.
+- `npm test`: **50/50**. `npm run e2e`: **tất cả qua**. `npm run sim -- 3000`: **0 lỗi**.
+- Bộ test tự chơi sau khi dọn (build Windows + máy chủ trên máy, ảnh ở `C:\Unity\Coinpybara_ChupManHinh\test_29-11_15-24_dondep` và `…\test_29-11_16-00_dondep_HD10`):
+  - 10 màn Hướng dẫn: đều xong. Màn 10 chạy riêng tới hết (643 s).
+  - Chơi với máy 2 / 3 / 4 người, và Chơi với máy đi từ màn hình chính qua Loading: đều chơi hết ván, có màn thắng, thứ tự lượt đúng.
+  - Ván online 4 người: Ghép nhanh → bot giấu kín → xác nhận → Loading → bốc thẻ → chơi hết ván (18 phút).
+  - **0 lỗi.** Ván nào chơi tới hết cũng có xu, bảo vật, tù trên bàn khớp ảnh chụp của máy chủ.
+  - Màn 2, 3 báo "máy đã phát 46/47 sự kiện": đúng thiết kế. Xong màn thì Hướng dẫn giữ ván đứng yên sau bảng kết quả.
+
+### Lỗi tìm ra (có từ đợt 3, chưa sửa, đã ghi vào danh sách chờ)
+
+- **Bốc thẻ Chơi với máy: bấm trúng thẻ bot đã lấy thì không có gì xảy ra.**
+  - Máy chủ cho bot chọn thẻ ngay lúc mở, còn máy mình diễn chậm cảnh bot chọn (0,5–2,5 s). Trong lúc đó thẻ bot đã lấy vẫn hiện như còn trống.
+  - Bấm trúng thẻ đó thì máy chủ từ chối ("Thẻ này đã có người chọn"), phải chờ hết 5 s máy mới chọn hộ.
+  - Bộ test gặp 2 lần: bấm lúc 0,3 s và lúc 1,2 s.
+
+### Bạn cần biết
+
+- Mở Unity lần đầu sau đợt này: Unity tự xoá các asset bản giả đã gỡ và nạp `CardCatalog.json`. **Không cần chạy lại menu dựng nào.**
+- Muốn thử rớt mạng thì tắt / bật Wi-Fi, hoặc tắt cửa sổ `npm run dev` một lúc. Các mục Giả lập đăng nhập vẫn còn.

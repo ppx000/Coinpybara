@@ -100,39 +100,8 @@ namespace Coinpybara.Tutorial
             while (IsActive && Instance.IsHolding) yield return null;
         }
 
-        /// <summary>
-        /// Màn Guided: bot làm theo kịch bản cho lá hiện tại, không có kịch bản thì bỏ qua.
-        /// Trả về false ở mọi chế độ khác → GameManager dùng logic bot bình thường.
-        /// bid = 0 nghĩa là Bỏ cuộc.
-        /// </summary>
-        public static bool TryGetScriptedBotBid(PlayerController bot, CardData card, int minBid, out int bid)
-        {
-            bid = 0;
-            if (!IsGuided || bot == null || card == null) return false;
-
-            var lvl = Instance.level;
-            var entry = lvl.FindBotScript(card.cardId);
-            BotAction action;
-            int upTo = 0;
-            if (entry != null) { action = entry.action; upTo = entry.upTo; }
-            else
-            {
-                var role = lvl.FindRole(card.cardId);
-                action = (role != null && role.role == CardRole.BotBuys) ? BotAction.BidMin : BotAction.Pass;
-            }
-
-            bool affordable = bot.Coins >= minBid;
-            switch (action)
-            {
-                case BotAction.BidMin:  bid = affordable ? minBid : 0; break;
-                case BotAction.BidUpTo: bid = (affordable && minBid <= upTo) ? minBid : 0; break;
-                default:                bid = 0; break;
-            }
-
-            Debug.Log($"[Tutorial] Bot theo kich ban voi {card.cardId}: {action}" +
-                      (action == BotAction.BidUpTo ? $" {upTo}" : "") + $" -> {(bid > 0 ? $"dat {bid} xu" : "bo cuoc")}");
-            return true;
-        }
+        // Bot đặt giá theo kịch bản màn Guided: chạy trên máy chủ (Server/worker/src/game/tutorial.ts), đọc botScripts / roles
+        // trong kịch bản màn mà Unity xuất ra (TutorialServerExport).
 
         /// <summary>Nút Đặt giá của người chơi. false = thao tác sai, đã nhắc làm lại, KHÔNG được áp dụng.</summary>
         public static bool AllowHumanBid(int amount) => !IsGuided || Instance.CheckBid(amount);

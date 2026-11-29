@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "sourceMap": true
   },
-  "include": ["src/rules", "src/game", "test"]
+  "include": ["src/rules", "src/game", "test", "tools"]
 }

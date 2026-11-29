@@ -7,8 +7,7 @@ using Coinpybara.Online;
 namespace Coinpybara.Net
 {
     /// <summary>
-    /// Bốc thẻ chọn lượt theo máy chủ (tin draw / drawPick / drawReveal) — cùng giao diện với LocalTurnDraw nên pop-up
-    /// không đổi. Người đánh số theo vòng bàn từ mình (0 = mình), đã đổi sẵn trong MatchSession.
+    /// Bốc thẻ chọn lượt theo máy chủ (tin draw / drawPick / drawReveal), qua giao diện <see cref="ITurnDraw"/> của pop-up. Người đánh số theo vòng bàn từ mình (0 = mình), đã đổi sẵn trong MatchSession.
     /// Mình chọn thẻ thì chỉ gửi lên; thẻ nhô lên khi máy chủ xác nhận (drawPick của chính mình). Trùng thì máy chủ từ chối.
     /// <paramref name="botPacing"/> (ván một người): bot chọn ngay bên máy chủ — diễn lại cho có nhịp, mỗi bot chọn ở một
     /// thời điểm ngẫu nhiên 0,5–2,5 s; hết giờ mà mình chưa chọn thì tự gửi chọn hộ một thẻ trống.
@@ -63,7 +62,9 @@ namespace Coinpybara.Net
         {
             if (who < 0 || who >= picks.Length || picks[who] >= 0) return;
             // Bot ván một người: diễn chọn lần lượt. Mình / ván online: hiện ngay khi máy chủ báo.
-            float at = botPacing && who != Me ? openedAt + 0.5f + (float)rand.NextDouble() * 2f : OnlineRunner.Now;
+            float at = botPacing && who != Me
+                ? openedAt + TurnDraw.BotMinSeconds + (float)rand.NextDouble() * (TurnDraw.BotMaxSeconds - TurnDraw.BotMinSeconds)
+                : OnlineRunner.Now;
             delayed.Enqueue((at, who, slot));
         }
 

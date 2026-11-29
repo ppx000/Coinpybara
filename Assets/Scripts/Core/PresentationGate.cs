@@ -5,7 +5,7 @@ namespace Coinpybara.Core
     /// <summary>
     /// Chốt chặn giữa LOGIC và HÌNH ẢNH.
     ///
-    /// Lõi luật (MatchEngine) chạy tức thời: tung xong 3 lượt rồi sang lượt kế trong cùng một lời gọi. Nhưng hoạt ảnh cục xúc xắc mất khoảng 3 giây MỖI lượt — nên người
+    /// Máy chủ gửi sự kiện dồn một cục: tung xong 3 lượt rồi sang lượt kế trong cùng một tin. Nhưng hoạt ảnh cục xúc xắc mất khoảng 3 giây MỖI lượt — nên người
     /// chơi thấy thẻ mới được rút ra trong lúc xúc xắc còn đang lăn.
     ///
     /// Bất kỳ view nào đang trình diễn một thứ người chơi CẦN xem xong thì giữ chốt này;

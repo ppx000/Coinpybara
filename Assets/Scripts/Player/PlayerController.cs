@@ -74,17 +74,20 @@ namespace Coinpybara.Player
         /// <summary>Một buff thu nhập vừa hết hạn (tham số là số xu/vòng của buff đó).</summary>
         public event Action<PlayerController, int> OnIncomeBuffExpired;
 
-        /// <summary>GameManager gọi lúc tạo ván, theo trạng thái MỞ VÁN của lõi (xu khởi đầu, bảo vật có sẵn).</summary>
-        public void Initialize(int id, string name, Color color, bool ai, PlayerState start)
+        /// <summary>
+        /// GameManager gọi lúc tạo ván, theo trạng thái máy chủ gửi (lúc mở ván, hoặc ảnh chụp hiện trạng khi vào lại):
+        /// xu, bảo vật đang có (<paramref name="relicsOwned"/>[i] = có bảo vật số i+1), tù / đóng băng / buff.
+        /// </summary>
+        public void Initialize(int id, string name, Color color, bool ai, int startCoins, bool[] relicsOwned, PlayerStatus status)
         {
             playerId = id;
             playerName = name;
             playerColor = color;
             isAI = ai;
-            coins = start.coins;
+            coins = startCoins;
             relics = new bool[6];
-            Array.Copy(start.relics, relics, 6);
-            SetStatus(start.Status());
+            if (relicsOwned != null) Array.Copy(relicsOwned, relics, Math.Min(6, relicsOwned.Length));
+            SetStatus(status);
 
             OnCoinsChanged?.Invoke(coins);
             OnPlayerStatusChanged?.Invoke(this);

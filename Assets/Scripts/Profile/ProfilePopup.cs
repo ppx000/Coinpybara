@@ -131,7 +131,7 @@ namespace Coinpybara.Profile
 
         private void Show(OnlinePlayer player, Action onChangeOutfit)
         {
-            bool self = player == null || player.id == FakePeople.MyId;
+            bool self = player == null || player.id == Coinpybara.Net.ServerConfig.MyUid;
             showing = player;
             changeOutfit = self ? onChangeOutfit : null;
             // Bản tạo ở màn hình chính có thể đang bị tắt cùng các gốc khác (Phòng chờ / Kho đồ mở chồng lên).

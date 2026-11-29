@@ -5,7 +5,7 @@ namespace Coinpybara.Online
 {
     /// <summary>
     /// Một người trong phòng / bàn ghép / ván online (Docs/HANDOFF_Coinpybara_ChoiOnline_v2.md mục 3.1).
-    /// "Người" do bản giả sinh ra là bot giấu kín: tên người, không nhãn, <see cref="isBot"/> = false.
+    /// Bot giấu kín máy chủ cho vào Ghép nhanh: tên người, không nhãn, <see cref="isBot"/> = false.
     /// <see cref="isBot"/> = true chỉ cho bot chủ phòng thêm ở Phòng chờ (tên kiểu "Bé Ong (bot)").
     /// </summary>
     [Serializable]

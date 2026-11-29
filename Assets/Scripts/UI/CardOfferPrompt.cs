@@ -102,7 +102,7 @@ namespace Coinpybara.UI
 
         /// <summary>
         /// Hỏi <paramref name="buyer"/> có mua lá bài này với giá <paramref name="price"/> không.
-        /// Người thật bấm nút; bot trả lời bằng <paramref name="botWants"/> (BotBrain của lõi luật). Không có bảng
+        /// Người thật bấm nút; bot trả lời bằng <paramref name="botWants"/> (lệnh bot đã gửi bên máy chủ). Không có bảng
         /// trong scene thì dùng câu trả lời kiểu bot cho cả hai, và cảnh báo một lần để biết đường chạy lại trình dựng Canvas.
         /// </summary>
         /// <param name="seconds">Ván máy chủ: giờ còn lại tới hạn chót (&lt; 0 = đủ <see cref="humanSeconds"/>).</param>

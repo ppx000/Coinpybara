@@ -7,7 +7,11 @@
     "test": "tsc -p . && tsc -p tsconfig.worker.json && node --test lib/test/",
     "dev": "wrangler dev",
     "e2e": "node e2e/run.mjs",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "golden": "tsc -p . && node lib/tools/golden.js golden",
+    "catalog": "tsc -p . && node lib/tools/golden.js catalog",
+    "sim": "tsc -p . && node lib/tools/golden.js sim",
+    "dump": "tsc -p . && node lib/tools/golden.js dump"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261128.1",

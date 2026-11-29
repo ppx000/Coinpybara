@@ -46,7 +46,7 @@ export function tutorialConfig(l: TutorialLevel, seed: number, seats: number[]):
 }
 
 /**
- * Màn Guided: bot đặt giá theo kịch bản cho lá đang đấu giá — chép từ TutorialManager.TryGetScriptedBotBid.
+ * Màn Guided: bot đặt giá theo kịch bản cho lá đang đấu giá (bản duy nhất; bản C# TutorialManager.TryGetScriptedBotBid đã bỏ 29/11/2026).
  * Không có dòng kịch bản thì theo vai trò thẻ (BotBuys → đặt giá sàn, còn lại Bỏ cuộc). Không phải màn Guided /
  * không phải lượt đặt giá → null (bot thường quyết).
  */

@@ -11,37 +11,16 @@ using Coinpybara.UI;
 
 namespace Coinpybara.Core
 {
-    /// <summary>Cách mở một ván (màn Hướng dẫn đặt phần kịch bản; ván thường chỉ cần seats).</summary>
-    public sealed class MatchOptions
-    {
-        /// <summary>
-        /// Id ghế theo vòng bàn. Không bốc thẻ thì đây cũng là thứ tự lượt; có bốc thẻ (<see cref="turnDraw"/>) thì người
-        /// bốc số 1 đi đầu, rồi tiếp theo vòng bàn. Ghế 0 là người chơi thật, các ghế khác là bot.
-        /// </summary>
-        public List<int> seats;
-        /// <summary>Đầu ván hiện pop-up Bốc thẻ chọn lượt (ván online + Chơi với máy; màn Hướng dẫn thì không).</summary>
-        public bool turnDraw;
-        public int startCoins;
-        public List<string> scriptedDeck;
-        public List<int> scriptedDice;
-        public List<CoinSide> scriptedCoins;
-        public List<int> startRelics;
-        public List<int> skipTurnSeats;
-        public int winRelics = 6;
-        /// <summary>Chạy sau khi tạo người chơi, trước khi các view gắn vào (đặt tên / nhân vật ván online).</summary>
-        public Action<List<PlayerController>> beforeStart;
-    }
-
     /// <summary>
-    /// BỘ ĐIỀU PHỐI VÁN ĐẤU. Luật nằm ở lõi (<see cref="MatchEngine"/>, C# thuần); lớp này:
-    /// 1. phát lại từng sự kiện của lõi lên <see cref="MatchFeed"/>, chờ hoạt ảnh ở giữa (xúc xắc nằm yên, thẻ lật xong…)
-    ///    và cập nhật bản hiển thị (PlayerController) đúng lúc;
-    /// 2. tới chỗ lõi chờ quyết định thì mở bảng hỏi cho người thật (đặt giá 18 s, tung 5 s, Chợ đen 12 s, chọn đối thủ /
-    ///    bảo vật) hoặc cho bot nghĩ, rồi gửi lệnh vào lõi;
+    /// BỘ ĐIỀU PHỐI VÁN ĐẤU. Luật chạy trên máy chủ (bản TypeScript, Server/worker) cho MỌI ván: Chơi với máy, Hướng dẫn,
+    /// online (29/11/2026 — Unity không còn lõi luật). Lớp này:
+    /// 1. phát lại từng sự kiện máy chủ gửi về lên <see cref="MatchFeed"/>, chờ hoạt ảnh ở giữa (xúc xắc nằm yên, thẻ lật
+    ///    xong…) và cập nhật bản hiển thị (PlayerController) đúng lúc;
+    /// 2. tới chỗ máy chủ chờ mình quyết định thì mở bảng hỏi (đặt giá 18 s, tung 5 s, Chợ đen 12 s, chọn đối thủ / bảo
+    ///    vật) rồi gửi lệnh lên; ván một người thì tự diễn cảnh bot nghĩ trước khi phát quyết định bot đã gửi;
     /// 3. giữ các chốt của màn Hướng dẫn (TutorialManager.WaitIfHeld).
     ///
-    /// Giữ tên GameManager để scene ván đấu không mất liên kết. Các manager luật cũ (TurnManager, AuctionManager,
-    /// DeckManager, DiceManager, CoinFlipManager, MinigameManager, CardResolver) đã bỏ — 28/11/2026.
+    /// Giữ tên GameManager để scene ván đấu không mất liên kết.
     /// </summary>
     public class GameManager : MonoBehaviour
     {
@@ -51,7 +30,6 @@ namespace Coinpybara.Core
         [Range(2, 4)]
         [SerializeField] private int playerCount = 4;
         [SerializeField] private bool autoStartGame = true;
-        [SerializeField] private bool autoPlayBots = true;
 
         [Header("Nhip do van dau")]
         [Tooltip("Cho bao lau sau khi bat dau luot moi rut bai")]
@@ -126,9 +104,6 @@ namespace Coinpybara.Core
         public int DrawPileCount { get; private set; }
         public bool IsScriptedDeck { get; private set; }
 
-        /// <summary>Lõi luật của ván đang chạy (đọc để gỡ lỗi; không gửi lệnh thẳng vào đây).</summary>
-        public MatchEngine Engine => engine;
-
         // ---------- Đồng hồ đặt giá ----------
 
         /// <summary>(người đang tới lượt, số giây còn lại). Bắn mỗi frame khi đồng hồ chạy.</summary>
@@ -141,11 +116,10 @@ namespace Coinpybara.Core
         private bool bidTimerRunning;
         private PlayerController bidTimerOwner;
 
-        private MatchEngine engine;
-        private Rng botRng;
+        /// <summary>Sự kiện dựng lại bàn khi vào lại ván (lá đang giữa sân, đấu giá dở) — phát trước sự kiện mới của máy chủ.</summary>
         private readonly Queue<MatchEvent> queue = new Queue<MatchEvent>();
         private Command? humanCommand;
-        /// <summary>Chỗ đang hỏi (lõi trên máy hoặc máy chủ) — nút Đặt giá / Bỏ cuộc kiểm theo đây.</summary>
+        /// <summary>Chỗ máy chủ đang hỏi — nút Đặt giá / Bỏ cuộc kiểm theo đây.</summary>
         private Pending asking;
         private bool popSpotlightAfterThrow;
 
@@ -171,7 +145,7 @@ namespace Coinpybara.Core
 
             if (!autoStartGame) return;
 
-            // Ván online (bản giả: mọi ghế khác do AI đánh) — HANDOFF Chơi online bản 2 mục 5.7.
+            // Ván online thật trên máy chủ — HANDOFF Chơi online bản 2 mục 5.7.
             var online = Coinpybara.Online.OnlineSession.TakePendingMatch();
             if (online != null)
             {
@@ -209,38 +183,21 @@ namespace Coinpybara.Core
         }
 
         /// <summary>
-        /// Ván online: người thứ i của ván ngồi ghế MatchLayout.Seats(n)[i] (mình ghế 0). Tên + nhân vật của từng người;
-        /// các ghế khác là AI (bản giả chưa có máy chủ đồng bộ ván).
+        /// Ván online: người thứ i của ván ngồi ghế MatchLayout.Seats(n)[i] (mình ghế 0). Tên + nhân vật của từng người.
+        /// Sự kiện tới từ máy chủ, Unity chỉ gửi lệnh của mình.
         /// </summary>
         private void StartOnlineMatch(Coinpybara.Online.MatchInfo match)
         {
             var seats = MatchLayout.Seats(match.players.Count);
             Coinpybara.Account.GameServices.Matches.Enter(match);
-            // Ván thật trên máy chủ (đợt 2, 29/11/2026): sự kiện tới từ máy chủ, Unity chỉ gửi lệnh của mình.
-            if (Coinpybara.Account.GameServices.Matches is Coinpybara.Net.NetMatchService nm && nm.Session != null)
+            var session = (Coinpybara.Account.GameServices.Matches as Coinpybara.Net.NetMatchService)?.Session;
+            if (session == null)
             {
-                StartServerMatch(nm.Session, match, seats, solo: false);
-                MatchLayout.HideUnusedSeats(seats);
-                Coinpybara.Online.OnlineMatchHud.Spawn(match, seats);
+                Debug.LogError("[GameManager] Không có phiên ván máy chủ cho ván online — về màn hình chính.");
+                GoHome();
                 return;
             }
-            StartNewMatch(new MatchOptions
-            {
-                seats = seats,
-                turnDraw = true,
-                beforeStart = list =>
-                {
-                    // Ghép theo id ghế (không theo vị trí trong danh sách): người thứ i của ván ngồi ghế seats[i].
-                    foreach (var pc in list)
-                    {
-                        int i = seats.IndexOf(pc.playerId);
-                        if (i < 0 || i >= match.players.Count) continue;
-                        var who = match.players[i];
-                        pc.playerName = who.name;
-                        if (i > 0) Coinpybara.Online.OnlineSeats.ShowCharacter(pc.playerId, who.characterId);
-                    }
-                },
-            });
+            StartServerMatch(session, match, seats, solo: false);
             MatchLayout.HideUnusedSeats(seats);
             Coinpybara.Online.OnlineMatchHud.Spawn(match, seats);
         }
@@ -251,13 +208,6 @@ namespace Coinpybara.Core
             Instance = null;
             DetachServer();
             MatchFeed.Reset();   // rời scene ván đấu: không ai còn nghe ván cũ
-        }
-
-        public void StartNewMatch(int numPlayers)
-        {
-            var seats = MatchLayout.Seats(numPlayers);
-            StartNewMatch(new MatchOptions { seats = seats });
-            MatchLayout.HideUnusedSeats(seats);
         }
 
         /// <summary>Dọn trạng thái ván trước (chốt hoạt ảnh, đèn, đồng hồ, hàng đợi) trước khi mở ván mới.</summary>
@@ -300,96 +250,11 @@ namespace Coinpybara.Core
             netSolo = false;
         }
 
-        /// <summary>
-        /// Mở ván. Người chơi (bản hiển thị) có ngay khi hàm trả về; sự kiện đầu tiên của lõi phát từ frame sau,
-        /// để mọi view kịp đăng ký nghe trong Start.
-        /// </summary>
-        public void StartNewMatch(MatchOptions o)
-        {
-            ResetForNewMatch();
-
-            uint seed = NewSeed();
-            var config = new MatchConfig
-            {
-                seed = seed,
-                seats = new List<int>(o.seats),
-                startCoins = o.startCoins,
-                scriptedDeck = o.scriptedDeck,
-                scriptedDice = o.scriptedDice,
-                scriptedCoins = o.scriptedCoins,
-                startRelics = o.startRelics,
-                skipTurnSeats = o.skipTurnSeats,
-                winRelics = o.winRelics,
-            };
-            engine = new MatchEngine(config);
-            botRng = new Rng(Rng.Derive(seed, 0xB07u));
-            cards = CardDatabase.CreateMatchCards();
-            Debug.Log($"<color=cyan>[GameManager] Mo van {o.seats.Count} nguoi, hat giong {seed}</color>");
-
-            foreach (var p in players) if (p != null) Destroy(p.gameObject);
-            players.Clear();
-            foreach (var st in engine.State.players)
-            {
-                int id = st.id;
-                var go = new GameObject($"Player_{id + 1}_{GetCapyName(id)}");
-                go.transform.SetParent(transform);
-                var pc = go.AddComponent<PlayerController>();
-                // Ghế 0 là người chơi thật, các ghế khác là bot.
-                pc.Initialize(id, GetCapyName(id), PlayerPalette.Get(id), ai: id > 0, start: st);
-                players.Add(pc);
-            }
-
-            o.beforeStart?.Invoke(players);
-            MatchFeed.Publish(new PlayersReady { players = players });
-
-            if (o.turnDraw)
-            {
-                StartCoroutine(DrawThenRun(config));
-                return;
-            }
-            engine.Start();
-            StartCoroutine(RunMatch());
-        }
-
-        /// <summary>
-        /// Bốc thẻ chọn lượt (bàn + bảng tên đã hiện), rồi tạo lại lõi luật với thứ tự lượt bắt đầu từ người bốc số 1 và đi
-        /// tiếp theo vòng bàn. Người chơi (bản hiển thị) giữ nguyên: lõi chưa chạy nên giá trị ban đầu không đổi.
-        /// </summary>
-        private IEnumerator DrawThenRun(MatchConfig config)
-        {
-            yield return null;   // một frame cho các view đăng ký nghe trong Start
-            var popup = TurnDrawPopup.Create();
-            if (popup == null) yield break;
-
-            var seats = new List<int>(config.seats);
-            var people = new List<TurnDrawPerson>(seats.Count);
-            foreach (int id in seats)
-            {
-                var pc = GetPlayerById(id);
-                bool mine = pc != null && !pc.isAI;
-                people.Add(new TurnDrawPerson
-                {
-                    // Của mình: tên thật (không ghi "Bạn"); bot giấu kín hiện y như người.
-                    name = pc != null ? pc.playerName : GetCapyName(id),
-                    avatar = PlayerPalette.GetAvatar(id),
-                    mine = mine,
-                });
-            }
-            var draw = new LocalTurnDraw(config.seed, seats.Count, people.FindIndex(p => p.mine));
-            yield return popup.Play(draw, people);
-
-            config.seats = TurnDraw.Rotate(seats, draw.First);
-            engine = new MatchEngine(config);
-            Debug.Log($"<color=cyan>[GameManager] Boc the: {GetPlayerById(config.seats[0])?.playerName} di truoc, thu tu ghe {string.Join(",", config.seats)}</color>");
-            engine.Start();
-            StartCoroutine(RunMatch());
-        }
-
         // ============================================================
         //  VÁN TRÊN MÁY CHỦ
         // ============================================================
 
-        /// <summary>Phiên ván trên máy chủ (null = ván chạy lõi luật trên máy).</summary>
+        /// <summary>Phiên ván trên máy chủ (null = chưa có ván).</summary>
         private Coinpybara.Net.MatchSession net;
         /// <summary>Sự kiện máy chủ kế tiếp cần phát (số thứ tự bên máy chủ).</summary>
         private int netNext;
@@ -410,7 +275,6 @@ namespace Coinpybara.Core
             ResetForNewMatch();
             net = session;
             netSolo = solo;
-            engine = null;
             cards = CardDatabase.CreateMatchCards();
             session.Gone += OnServerMatchGone;
             Debug.Log($"<color=cyan>[GameManager] Van may chu {match.matchId}, {seats.Count} nguoi, minh ghe may chu {match.serverYou}</color>");
@@ -432,27 +296,23 @@ namespace Coinpybara.Core
             {
                 int id = seats[k];
                 var who = k < match.players.Count ? match.players[k] : null;
-                var st = new PlayerState { id = id };
+                int coins = 0;
+                var relics = new bool[6];
+                PlayerStatus status = default;
                 if (rows != null)
                     foreach (var row in rows)
                         if (Coinpybara.Net.NetJson.Int(row["seat"], -9) == id)
                         {
-                            st.coins = Coinpybara.Net.NetJson.Int(row["coins"]);
-                            if (row["relics"] is Newtonsoft.Json.Linq.JArray rel) foreach (var r in rel) if ((int)r >= 1 && (int)r <= 6) st.relics[(int)r - 1] = true;
-                            var status = row["status"]?.ToObject<PlayerStatus>(Coinpybara.Net.NetJson.Serializer) ?? default;
-                            st.inJail = status.inJail;
-                            st.jailLeft = status.jailLeft;
-                            st.pendingJail = status.pendingJail;
-                            st.frozenNext = status.frozenNext;
-                            if (status.buffs != null)
-                                foreach (var b in status.buffs) st.buffs.Add(new IncomeBuffState { perRound = b.perRound, roundsLeft = b.roundsLeft });
+                            coins = Coinpybara.Net.NetJson.Int(row["coins"]);
+                            if (row["relics"] is Newtonsoft.Json.Linq.JArray rel) foreach (var r in rel) if ((int)r >= 1 && (int)r <= 6) relics[(int)r - 1] = true;
+                            status = row["status"]?.ToObject<PlayerStatus>(Coinpybara.Net.NetJson.Serializer) ?? default;
                         }
                 string name = k == 0 ? Coinpybara.Account.GameServices.Account.DisplayName : who?.name ?? GetCapyName(id);
                 var go = new GameObject($"Player_{id + 1}_{name}");
                 go.transform.SetParent(transform);
                 var pc = go.AddComponent<PlayerController>();
                 // Mình ghế 0; người khác (người thật hay bot) do máy chủ quyết → coi như "không phải mình".
-                pc.Initialize(id, name, PlayerPalette.Get(id), ai: k > 0, start: st);
+                pc.Initialize(id, name, PlayerPalette.Get(id), ai: k > 0, coins, relics, status);
                 players.Add(pc);
                 // Bot ván một người mặc như ván offline; người ván online mặc nhân vật thật của họ.
                 if (!solo && k > 0 && who != null) Coinpybara.Online.OnlineSeats.ShowCharacter(id, who.characterId);
@@ -733,44 +593,9 @@ namespace Coinpybara.Core
             else UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
         }
 
-        private static uint NewSeed()
-        {
-            unchecked
-            {
-                return (uint)DateTime.UtcNow.Ticks ^ (uint)Guid.NewGuid().GetHashCode();
-            }
-        }
-
         // ============================================================
-        //  VÒNG CHẠY: phát sự kiện → hỏi quyết định → gửi lệnh
+        //  PHÁT SỰ KIỆN MÁY CHỦ
         // ============================================================
-
-        private IEnumerator RunMatch()
-        {
-            yield return null;   // một frame cho các view đăng ký nghe trong Start
-
-            while (true)
-            {
-                foreach (var e in engine.TakeEvents()) queue.Enqueue(e);
-                while (queue.Count > 0)
-                {
-                    // Tự bơm thay vì "yield return Play(e)": sự kiện không phải chờ gì (xu, bảo vật, bảng tin…) phát
-                    // NGAY trong cùng frame, không tốn một frame mỗi sự kiện — Cướp kho bạc cần báo + đổi chủ cùng frame.
-                    var step = Play(queue.Dequeue());
-                    while (step.MoveNext()) yield return step.Current;
-                }
-
-                var pending = engine.Pending;
-                if (pending.IsOver) yield break;
-
-                Command cmd = default;
-                asking = pending;
-                yield return Decide(pending, c => cmd = c);
-                asking = null;
-                if (!engine.Submit(cmd, out string error))
-                    Debug.LogWarning($"[GameManager] Lenh {cmd} bi tu choi: {error}");
-            }
-        }
 
         private IEnumerator Play(MatchEvent e)
         {
@@ -940,107 +765,6 @@ namespace Coinpybara.Core
             AuctionCard = null;
             CurrentBidder = null;
             HighestBidder = null;
-        }
-
-        // ============================================================
-        //  QUYẾT ĐỊNH: người thật qua bảng hỏi, bot qua BotBrain
-        // ============================================================
-
-        private IEnumerator Decide(Pending p, Action<Command> done)
-        {
-            var who = P(p.player);
-            bool bot = who == null || who.isAI;
-
-            switch (p.kind)
-            {
-                case PendingKind.Bid:
-                {
-                    // Đồng hồ chạy cho cả bot (để bảng góc nào cũng có viền đếm giờ); hết giờ chỉ người thật bị Bỏ cuộc hộ.
-                    RestartBidTimer(who);
-                    if (bot && autoPlayBots)
-                    {
-                        // Bot nghĩ lâu bằng người thật — ván có nhịp thở thay vì bot bắn quyết định tức thì.
-                        yield return new WaitForSeconds(UnityEngine.Random.Range(botThinkMin, botThinkMax));
-                        if (TutorialManager.IsActive) yield return TutorialManager.WaitIfHeld();
-                        // Màn hướng dẫn có dắt tay: bot làm theo kịch bản của lá này.
-                        if (TutorialManager.TryGetScriptedBotBid(who, AuctionCard, p.minBid, out int scripted))
-                            done(scripted > 0 ? Command.Bid(p.player, scripted) : Command.Pass(p.player));
-                        else done(BotBrain.Bid(engine.State, p, botRng));
-                        yield break;
-                    }
-
-                    humanCommand = null;
-                    bidTimedOut = false;
-                    while (humanCommand == null && !bidTimedOut) yield return null;
-                    if (humanCommand != null) { done(humanCommand.Value); humanCommand = null; }
-                    else
-                    {
-                        Debug.Log($"[Auction] {who?.playerName} het gio suy nghi -> tu dong BO CUOC.");
-                        done(Command.Pass(p.player, timeout: true));
-                    }
-                    yield break;
-                }
-
-                case PendingKind.Roll:
-                    // Tung cho hiệu ứng thẻ / minigame: đèn chạy theo người tung (chuỗi tìm bảo vật đã có đèn riêng).
-                    if (p.purpose == RollPurpose.Effect) { TurnSpotlight.Push(who); popSpotlightAfterThrow = true; }
-                    yield return DiceRollPrompt.WaitFor(who);
-                    done(Command.Roll(p.player));
-                    yield break;
-
-                case PendingKind.Flip:
-                    TurnSpotlight.Push(who);
-                    popSpotlightAfterThrow = true;
-                    yield return DiceRollPrompt.WaitFor(who, "TUNG ĐỒNG XU");
-                    done(Command.Flip(p.player));
-                    yield break;
-
-                case PendingKind.ChooseOpponent:
-                {
-                    int fallback = BotBrain.Target(engine.State, p.options);
-                    if (bot || TargetSelectionUI.Instance == null) { done(Command.Opponent(p.player, fallback)); yield break; }
-
-                    var options = new List<PlayerController>();
-                    foreach (int id in p.options) options.Add(P(id));
-                    MatchText.TargetPrompt(p.action, p.amount, out string title, out string request);
-                    int picked = -1;
-                    currentPhase = GamePhase.TargetSelection;
-                    yield return TargetSelectionUI.Instance.RequestPlayer(title, request, options, i => picked = i);
-                    currentPhase = GamePhase.CardResolution;
-                    done(Command.Opponent(p.player, picked >= 0 && picked < p.options.Length ? p.options[picked] : fallback));
-                    yield break;
-                }
-
-                case PendingKind.ChooseRelic:
-                {
-                    if (bot) { done(Command.Relic(p.player, BotBrain.Relic(p.options, botRng))); yield break; }
-                    if (TraySelectView.Instance == null)
-                    {
-                        Debug.LogError("[GameManager] Khong co TraySelectView trong scene — chay Coinpybara ▸ Dung Canvas UI. " +
-                                       "Lan nay chon thay nguoi choi.");
-                        done(Command.Relic(p.player, BotBrain.Relic(p.options, botRng)));
-                        yield break;
-                    }
-                    var list = new List<int>(p.options);
-                    int picked = -1;
-                    currentPhase = GamePhase.TargetSelection;
-                    yield return TraySelectView.Instance.RequestRelic(P(p.trayOwner), list, p.destroy,
-                        MatchText.RelicHint(p.destroy, p.trayOwner), n => picked = n);
-                    currentPhase = GamePhase.CardResolution;
-                    done(Command.Relic(p.player, list.Contains(picked) ? picked : list[0]));
-                    yield break;
-                }
-
-                case PendingKind.OfferBuy:
-                {
-                    bool buy = false;
-                    var state = engine.State;
-                    yield return CardOfferPrompt.Ask(who, Card(p.cardId), p.price,
-                        () => BotBrain.WantsToBuy(state, p, botRng), r => buy = r);
-                    done(Command.Offer(p.player, buy));
-                    yield break;
-                }
-            }
         }
 
         // ---------- Nút của người chơi (TabletopUIManager gọi) ----------

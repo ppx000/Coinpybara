@@ -26,7 +26,6 @@ namespace Coinpybara.EditorTools
     ///   • ProfilePopup — Hồ sơ người chơi;
     ///   • OnlineMatchHud — chỉ báo mạng, rớt mạng, hộp Rời ván (trong ván online);
     ///   • ResumeMatch — màn Vào lại (màn Loading).
-    /// Lần đầu tạo thêm Assets/Data/OnlineFakeConfig.asset (cờ thử của bản giả) + Resources/OnlineFakeConfigLink; chạy lại KHÔNG ghi đè.
     /// Cần có trước: font (Đặt font chữ), mây + mô hình capy (Dựng sân đấu), ảnh màn hình chính / Cửa hàng / Thành tựu / Cài đặt.
     /// Chạy xong thì chạy Coinpybara ▸ Dựng Phòng chờ và Dựng màn hình chính.
     /// </summary>
@@ -34,8 +33,6 @@ namespace Coinpybara.EditorTools
     {
         private const string Who = "OnlineBuilder";
         internal const string PrefabDir = "Assets/Resources/Online";
-        private const string ConfigPath = "Assets/Data/OnlineFakeConfig.asset";
-        private const string LinkPath = "Assets/Resources/" + OnlineFakeConfigLink.ResourcePath + ".asset";
 
         private const int MenuSort = 70, ProfileSort = 650, HudSort = 620, ResumeSort = 800;
 
@@ -48,7 +45,6 @@ namespace Coinpybara.EditorTools
                 return;
             }
             UIKit.EnsureFolder(PrefabDir);
-            EnsureConfig();
             using (Output(OnlineKit.OutDir))
             {
                 if (!BuildCapyRig()) return;
@@ -58,27 +54,8 @@ namespace Coinpybara.EditorTools
                 BuildResume();
             }
             AssetDatabase.SaveAssets();
-            Debug.Log($"<color=#FFB347>[{Who}] Xong.</color> Prefab trong {PrefabDir}. Cờ thử bản giả: {ConfigPath}. " +
+            Debug.Log($"<color=#FFB347>[{Who}] Xong.</color> Prefab trong {PrefabDir}. " +
                       "Chạy tiếp Coinpybara ▸ Dựng Phòng chờ và Dựng màn hình chính.");
-        }
-
-        private static void EnsureConfig()
-        {
-            var cfg = AssetDatabase.LoadAssetAtPath<OnlineFakeConfig>(ConfigPath);
-            if (cfg == null)
-            {
-                UIKit.EnsureFolder("Assets/Data");
-                cfg = ScriptableObject.CreateInstance<OnlineFakeConfig>();
-                AssetDatabase.CreateAsset(cfg, ConfigPath);
-            }
-            var link = AssetDatabase.LoadAssetAtPath<OnlineFakeConfigLink>(LinkPath);
-            if (link == null)
-            {
-                link = ScriptableObject.CreateInstance<OnlineFakeConfigLink>();
-                AssetDatabase.CreateAsset(link, LinkPath);
-            }
-            link.config = cfg;
-            EditorUtility.SetDirty(link);
         }
 
         // ============================================================

@@ -6,7 +6,7 @@ using Coinpybara.Online;
 namespace Coinpybara.Net
 {
     /// <summary>
-    /// Ván online thật (đợt 2, 29/11/2026) — thay bản giả LocalMatchService. Giữ <see cref="Session"/> (WebSocket ván) từ lúc
+    /// Ván online thật (đợt 2, 29/11/2026). Giữ <see cref="Session"/> (WebSocket ván) từ lúc
     /// màn Loading báo đã load xong tới khi rời / hết ván. "Ván dở dang" hỏi máy chủ (GET /v1/me + /resume).
     /// </summary>
     public sealed class NetMatchService : IMatchService

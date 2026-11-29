@@ -1,4 +1,3 @@
-using System;
 using Coinpybara.Achievements;
 using Coinpybara.Quests;
 using Coinpybara.Shop;
@@ -6,16 +5,6 @@ using Coinpybara.Tutorial;
 
 namespace Coinpybara.Online
 {
-    /// <summary>Hồ sơ người khác giả lập: số liệu sinh từ id (<see cref="FakePeople.Card"/>), cả người giả lẫn bot giấu kín.</summary>
-    public class LocalProfileService : IProfileService
-    {
-        public void Get(OnlinePlayer player, Action<PlayerCard> done)
-        {
-            if (player == null) { done?.Invoke(null); return; }
-            OnlineRunner.After(0.2f, () => done?.Invoke(FakePeople.Card(player)));
-        }
-    }
-
     /// <summary>Hồ sơ của chính mình — đọc thẳng dữ liệu trên máy (Nhiệm vụ, Thành tựu, đồ đang dùng).</summary>
     public static class SelfCard
     {

@@ -81,11 +81,11 @@ namespace Coinpybara.Lobby
             GameServices.Account.NameChanged += OnNameChanged;
         }
 
-        /// <summary>Đổi tên ở Hồ sơ: bản giả sửa ngay tên ở ghế của mình (máy chủ thật sẽ báo cho cả phòng).</summary>
+        /// <summary>Đổi tên ở Hồ sơ: sửa ngay tên ở ghế của mình, không chờ máy chủ báo lại.</summary>
         private void OnNameChanged()
         {
             var room = rooms != null ? rooms.Current : null;
-            var mine = room != null ? room.Find(FakePeople.MyId) : null;
+            var mine = room != null ? room.Find(Coinpybara.Net.ServerConfig.MyUid) : null;
             if (mine == null) return;
             mine.name = GameServices.Account.DisplayName;
             Refresh();
@@ -123,7 +123,7 @@ namespace Coinpybara.Lobby
         {
             var room = rooms.Current;
             if (room == null) return;
-            string me = FakePeople.MyId;
+            string me = Coinpybara.Net.ServerConfig.MyUid;
             bool host = rooms.IsHost;
 
             codeText.text = room.code.Length == 6 ? room.code.Substring(0, 3) + " " + room.code.Substring(3) : room.code;
@@ -166,7 +166,7 @@ namespace Coinpybara.Lobby
 
         private void OnChat(ChatLine line)
         {
-            bool mine = line.whoId == FakePeople.MyId;
+            bool mine = line.whoId == Coinpybara.Net.ServerConfig.MyUid;
             chat.Add(line, mine);
             if (line.system) return;
             var room = rooms.Current;
@@ -201,7 +201,7 @@ namespace Coinpybara.Lobby
             if (rooms.IsHost) rooms.Start();
             else
             {
-                var mine = room.Find(FakePeople.MyId);
+                var mine = room.Find(Coinpybara.Net.ServerConfig.MyUid);
                 rooms.SetReady(mine == null || !mine.ready);
             }
         }
@@ -216,7 +216,7 @@ namespace Coinpybara.Lobby
 
         private void OpenProfile(OnlinePlayer p)
         {
-            bool self = p.id == FakePeople.MyId;
+            bool self = p.id == Coinpybara.Net.ServerConfig.MyUid;
             ProfilePopup.Open(self ? null : p, self ? (System.Action)OpenInventory : null);
         }
 
@@ -294,10 +294,10 @@ namespace Coinpybara.Lobby
                     Close(exit);
                     return;
                 }
-                // Bản giả: nhân vật vừa đổi hiện ngay ở ghế của mình (máy chủ thật sẽ báo cho cả phòng).
+                // Nhân vật vừa đổi hiện ngay ở ghế của mình, không chờ máy chủ báo lại.
                 var room = rooms != null ? rooms.Current : null;
-                var mine = room != null ? room.Find(FakePeople.MyId) : null;
-                if (mine != null) mine.characterId = FakePeople.Me().characterId;
+                var mine = room != null ? room.Find(Coinpybara.Net.ServerConfig.MyUid) : null;
+                if (mine != null) mine.characterId = (string.IsNullOrEmpty(Coinpybara.Shop.EquippedCharacter.CurrentId) ? Coinpybara.Shop.ShopIds.CapyCa : Coinpybara.Shop.EquippedCharacter.CurrentId);
                 Refresh();
             });
         }

@@ -2,11 +2,13 @@
 
 Chốt 25/11/2026, **đổi chỗ chạy máy chủ sang Cloudflare ngày 28/11/2026**. Lý do: nâng Firebase lên gói Blaze đòi trả trước 800k; gói Cloudflare Workers Free không thu phí, không cần thẻ.
 
-Trạng thái 28/11/2026:
+Trạng thái 29/11/2026:
 - Đợt 1 xong: tách lõi luật C# (Phụ lục 43).
 - Đợt 2 xong: lõi luật TypeScript + bộ ván mẫu so khớp (Phụ lục 44, [Server/README.md](../Server/README.md)).
-- Đợt 3 đang làm.
-- Giao diện online (đợt 5) đã có trên bản giả (Phụ lục 42).
+- Đợt 3 xong: máy chủ Cloudflare chạy thử trên máy (Phụ lục 45, 46), **chưa deploy**.
+- Đợt 4 xong: Unity nối máy chủ thật (Phụ lục 50).
+- Giao diện online (đợt 5) đã có (Phụ lục 42), nay chạy trên máy chủ thật.
+- 29/11/2026 user chốt **mọi ván chạy luật trên máy chủ**, kể cả Chơi với máy và Hướng dẫn (Docs/HANDOFF_Coinpybara_LuatChayMayChu.md, Phụ lục 49–52). Bản luật C# và các bản giả online đã bỏ.
 
 ## 1. Quyết định đã chốt
 
@@ -19,7 +21,7 @@ Trạng thái 28/11/2026:
 | Vào phòng | **Phòng mã 6 số + Ghép nhanh** | Ghép nhanh tìm người thật **30 giây**, chưa đủ thì bot giấu kín (tên người, không nhãn) vào ghế trống. 2–4 người |
 | Rớt mạng / thoát | **Bot đánh thay, vào lại được** | Kết nối lại cùng tài khoản thì lấy lại ghế |
 | Đồng hồ | **Máy chủ tự hẹn giờ** | Đặt giá 18 s, tung 5 s, Chợ đen 12 s như offline. Online thêm: Chọn đối thủ / Chọn bảo vật **15 s** rồi máy chủ chọn hộ như bot |
-| Giao diện online | User làm Figma/HANDOFF | Đã làm trên bản giả |
+| Giao diện online | User làm Figma/HANDOFF | Đã làm, chạy trên máy chủ thật |
 | Dừng ván | **Không dừng** | Mở pop-up trong ván không dừng thời gian |
 
 Các phương án đã cân nhắc và bỏ:
@@ -43,19 +45,18 @@ Unity ──WebSocket──▶ Worker coinpybara.workers.dev
 - **Hoạt ảnh:** mỗi máy tự phát. Máy chủ ước thời gian hoạt ảnh của từng bước (giống các nhịp chờ của `GameManager`) rồi mới tính giờ cho người kế tiếp.
 - **Bot:** máy chủ chạy BotBrain cho ghế bot, ghế rớt mạng và ghế đã rời ván.
 
-### Hai bộ luật
-- **Bản C#** (`Assets/Scripts/Rules/`): chơi offline với bot và màn Hướng dẫn.
-- **Bản TypeScript** (`Server/worker/src/rules/`): online.
-
-Hai bản dùng chung **bộ ván mẫu** `Server/golden/`: cùng hạt giống và cùng chuỗi lệnh thì phải ra cùng chuỗi sự kiện. Sửa luật ở một bên thì phải sửa cả bên kia, sinh lại ván mẫu và chạy `npm test` (xem Server/README.md).
+### Một bộ luật (từ 29/11/2026)
+- **Bản TypeScript** (`Server/worker/src/rules/`) chạy luật cho mọi ván: Chơi với máy, Hướng dẫn, online.
+- Unity không còn luật, chỉ gửi lệnh và phát sự kiện. Bảng thẻ để hiển thị do máy chủ xuất ra (`npm run catalog`).
+- **Bộ ván mẫu** `Server/golden/` do chính bản TS sinh, để bắt đổi luật ngoài ý muốn. Cố ý đổi luật thì sinh lại (xem Server/README.md).
 
 ## 3. Thứ tự làm
 
-1. ✅ **Tách lõi luật C#** và gom về một máy ngẫu nhiên có hạt giống.
+1. ✅ **Tách lõi luật C#** và gom về một máy ngẫu nhiên có hạt giống. (Bản C# đã bỏ ngày 29/11/2026.)
 2. ✅ **Luật bản TypeScript**, kèm bộ ván mẫu so khớp với bản C#.
-3. **Máy chủ Cloudflare:** phòng có mã, Ghép nhanh, bot vào thay khi thiếu người, đồng hồ, bot đánh thay khi rớt mạng, vào lại ván. Chạy thử trên máy bằng `wrangler dev`.
-4. **Phía Unity:** thay các dịch vụ bản giả (`Local*Service`) bằng bản nối máy chủ; gửi lệnh lên, nhận sự kiện về rồi phát hoạt ảnh bằng hình ảnh đang có.
-5. ✅ **Giao diện online** theo HANDOFF (đã có trên bản giả).
+3. ✅ **Máy chủ Cloudflare:** phòng có mã, Ghép nhanh, bot vào thay khi thiếu người, đồng hồ, bot đánh thay khi rớt mạng, vào lại ván. Chạy thử trên máy bằng `wrangler dev`.
+4. ✅ **Phía Unity:** thay các dịch vụ bản giả (`Local*Service`) bằng bản nối máy chủ; gửi lệnh lên, nhận sự kiện về rồi phát hoạt ảnh bằng hình ảnh đang có. Bản giả đã xoá.
+5. ✅ **Giao diện online** theo HANDOFF.
 6. *(Đợt riêng, sau này)* Chuyển ví lên máy chủ, cộng thưởng cho ván online; hồ sơ người khác lấy từ máy chủ.
 
 ## 4. Việc trên tài khoản

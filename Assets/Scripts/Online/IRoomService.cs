@@ -3,8 +3,8 @@ using System;
 namespace Coinpybara.Online
 {
     /// <summary>
-    /// Phòng chờ của Lập đội (HANDOFF Chơi online bản 2 mục 3.1, 5.4). Bản đang dùng: <see cref="LocalRoomService"/>
-    /// (giả lập hoàn toàn trên máy). Có máy chủ thì thay bản thật trong <see cref="Account.GameServices"/>.
+    /// Phòng chờ của Lập đội (HANDOFF Chơi online bản 2 mục 3.1, 5.4). Bản đang dùng: <see cref="Coinpybara.Net.NetRoomService"/>
+    /// (máy chủ thật, gắn trong <see cref="Account.GameServices"/>).
     /// </summary>
     public interface IRoomService
     {
@@ -45,7 +45,7 @@ namespace Coinpybara.Online
 
     /// <summary>
     /// Hàng chờ ghép bàn (HANDOFF mục 3.1, 5.2) + khoá ghép trận. Mức khoá (5/10/20/30 phút, reset sau 6 tiếng) là việc
-    /// của máy chủ; bản giả <see cref="LocalMatchmakingService"/> tự tính bằng <see cref="MatchBanRules"/>.
+    /// của máy chủ. Bản đang dùng: <see cref="Coinpybara.Net.NetMatchmakingService"/>.
     /// </summary>
     public interface IMatchmakingService
     {
@@ -91,7 +91,7 @@ namespace Coinpybara.Online
 
     /// <summary>
     /// Ván online đang chơi / dở dang (HANDOFF mục 5.7, 5.8): vào trận, rời hẳn, kết thúc, mạng của mình và người khác.
-    /// Bản đang dùng: <see cref="LocalMatchService"/>.
+    /// Bản đang dùng: <see cref="Coinpybara.Net.NetMatchService"/>.
     /// </summary>
     public interface IMatchService
     {

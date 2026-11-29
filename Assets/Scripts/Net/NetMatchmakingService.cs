@@ -7,7 +7,7 @@ namespace Coinpybara.Net
 {
     /// <summary>
     /// Ghép bàn thật (WebSocket /v1/mm, Server/worker/src/game/matchmaker.ts) + khoá ghép trận (GET /v1/me).
-    /// Thay bản giả LocalMatchmakingService (đợt 2, 29/11/2026).
+    /// Có từ đợt 2 (29/11/2026); bản giả trên máy đã bỏ.
     /// Mất kết nối lúc đang tìm: máy chủ huỷ vé → tự nối lại và xếp hàng lại. Lúc đang xác nhận: máy chủ giữ chỗ tới hết
     /// giờ rồi khoá → báo như bị đẩy ra (Expelled).
     /// </summary>

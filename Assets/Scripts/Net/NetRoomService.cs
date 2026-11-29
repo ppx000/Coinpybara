@@ -7,7 +7,7 @@ namespace Coinpybara.Net
 {
     /// <summary>
     /// Phòng chờ thật (máy chủ: POST /v1/rooms + WebSocket /v1/rooms/{mã}, Server/worker/src/game/room.ts).
-    /// Thay bản giả LocalRoomService (đợt 2, 29/11/2026). Mất kết nối giữa chừng thì tự vào lại phòng bằng mã.
+    /// Có từ đợt 2 (29/11/2026). Mất kết nối giữa chừng thì tự vào lại phòng bằng mã.
     /// </summary>
     public sealed class NetRoomService : IRoomService
     {
