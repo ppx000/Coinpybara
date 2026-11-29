@@ -5,7 +5,7 @@ Chốt 25/11/2026, **đổi chỗ chạy máy chủ sang Cloudflare ngày 28/11/
 Trạng thái 29/11/2026:
 - Đợt 1 xong: tách lõi luật C# (Phụ lục 43).
 - Đợt 2 xong: lõi luật TypeScript + bộ ván mẫu so khớp (Phụ lục 44, [Server/README.md](../Server/README.md)).
-- Đợt 3 xong: máy chủ Cloudflare chạy thử trên máy (Phụ lục 45, 46), **chưa deploy**.
+- Đợt 3 xong: máy chủ Cloudflare (Phụ lục 45, 46). **Đã deploy 29/11/2026** (Phụ lục 53).
 - Đợt 4 xong: Unity nối máy chủ thật (Phụ lục 50).
 - Giao diện online (đợt 5) đã có (Phụ lục 42), nay chạy trên máy chủ thật.
 - 29/11/2026 user chốt **mọi ván chạy luật trên máy chủ**, kể cả Chơi với máy và Hướng dẫn (Docs/HANDOFF_Coinpybara_LuatChayMayChu.md, Phụ lục 49–52). Bản luật C# và các bản giả online đã bỏ.
@@ -63,7 +63,7 @@ Unity ──WebSocket──▶ Worker coinpybara.workers.dev
 
 - [x] Tạo tài khoản Cloudflare, gói **Workers Free**, không gắn thẻ, bật xác thực 2 lớp, tên miền con `coinpybara.workers.dev` (28/11).
 - [x] Cài **Node.js** (28/11, bản zip v26.13.1 trong `%LOCALAPPDATA%\Programs`).
-- [ ] Đăng nhập Wrangler (`npx wrangler login`, mở trình duyệt để bấm cho phép) khi deploy lần đầu.
+- [x] Đăng nhập Wrangler (`npx wrangler login`) và deploy lần đầu (29/11/2026).
 
 Hạn mức gói Free (28/11/2026):
 - 100.000 lượt gọi mỗi ngày;

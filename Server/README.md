@@ -5,8 +5,8 @@ Chạy trên **Cloudflare Workers + Durable Objects**, gói Free: không thu ph�
 | Đợt | Nội dung | Trạng thái |
 |---|---|---|
 | 2 | Lõi luật TypeScript `worker/src/rules/` + bộ ván mẫu so khớp với C# | xong 28/11/2026 |
-| 3 | Phòng chờ, Ghép nhanh, ván online (đồng hồ, bot thay, rớt mạng, vào lại, rời ván), khoá ghép trận | xong 28/11/2026, chạy thử trên máy, **chưa deploy** |
-| 4 | Unity nối máy chủ thật; mọi ván (Chơi với máy, Hướng dẫn, online) chạy luật trên máy chủ; bỏ luật C# + bản giả | xong 29/11/2026, **chưa deploy** |
+| 3 | Phòng chờ, Ghép nhanh, ván online (đồng hồ, bot thay, rớt mạng, vào lại, rời ván), khoá ghép trận | xong 28/11/2026, đã deploy 29/11/2026 |
+| 4 | Unity nối máy chủ thật; mọi ván (Chơi với máy, Hướng dẫn, online) chạy luật trên máy chủ; bỏ luật C# + bản giả | xong 29/11/2026, **đã deploy 29/11/2026** |
 
 ## Cấu trúc
 
@@ -130,7 +130,9 @@ npx wrangler login     # mở trình duyệt, bạn bấm cho phép
 npm run deploy
 ```
 
-Địa chỉ sẽ là `https://coinpybara.coinpybara.workers.dev`.
+Địa chỉ: `https://coinpybara.coinpybara.workers.dev` (deploy lần đầu 29/11/2026; máy dev đã đăng nhập Wrangler).
+
+**Phải deploy lại** mỗi khi sửa code máy chủ, luật, bảng thẻ, hoặc màn Hướng dẫn (`tutorialLevels.json`). Bản build Unity luôn gọi máy chủ thật, nên chưa deploy thì người chơi vẫn chạy bản cũ. Đổi luật làm khác kết quả thì tăng `RULES_VERSION` trước khi deploy.
 
 ## Luật chỉ có một bản
 

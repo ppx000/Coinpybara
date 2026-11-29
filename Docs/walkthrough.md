@@ -3717,3 +3717,28 @@ Còn giữ trong `Assets/Scripts/Rules/`, chỉ để đọc tin nhắn: `MatchE
 
 - Mở Unity lần đầu sau đợt này: Unity tự xoá các asset bản giả đã gỡ và nạp `CardCatalog.json`. **Không cần chạy lại menu dựng nào.**
 - Muốn thử rớt mạng thì tắt / bật Wi-Fi, hoặc tắt cửa sổ `npm run dev` một lúc. Các mục Giả lập đăng nhập vẫn còn.
+
+---
+
+## Phụ lục 53 — Máy chủ thật lên Cloudflare — 29/11/2026
+
+Máy chủ đã chạy thật tại **https://coinpybara.coinpybara.workers.dev**: gói Workers Free, không gắn thẻ. Bản build (APK, Windows) và Editor ở chế độ **Máy chủ ▸ Thật** giờ chơi được mọi ván, không cần mở `npm run dev`.
+
+### Đã kiểm trên máy chủ thật
+
+- `GET /v1/health` trả `ok`.
+- Không có vé, hoặc vé chạy thử `dev:…`, đều bị từ chối (401). Máy chủ thật chỉ nhận vé Firebase.
+- Trọn đường đi với vé Firebase thật (tài khoản khách tạo để thử, thử xong đã xoá):
+  - mở ván Chơi với máy 3 người, nối WebSocket, ping được trả lời;
+  - bốc thẻ: mình chọn lúc 1,07 s, hai bot chọn thật lúc 1,09 s và 2,47 s, rồi lật;
+  - ván chạy tới hết; rời ván.
+- **Chưa thử trên máy chủ thật:** ván online (Phòng chờ, Ghép nhanh) và màn Hướng dẫn. Hai phần này đã chạy tốt trên máy chủ trên máy, cùng một mã nguồn.
+
+### Bạn cần biết
+
+- **Sửa gì ở máy chủ phải deploy lại** thì người chơi mới thấy: luật, bảng thẻ, màn Hướng dẫn (lưu `Level_xx` xong). Lệnh: `cd Server/worker`, rồi `npm run deploy`. Máy này đã đăng nhập Cloudflare sẵn.
+- Đổi luật làm khác kết quả thì tăng `RULES_VERSION` trước khi deploy. Ván đang dở lúc deploy sẽ kết thúc với câu "Ván đã kết thúc do máy chủ vừa cập nhật."
+- Chơi thử trong Editor:
+  - **Máy chủ ▸ Thật** (mặc định): không cần làm gì thêm.
+  - **Máy chủ ▸ Trên máy**: dùng khi đang sửa máy chủ mà chưa muốn deploy.
+- Xem nhật ký máy chủ: trang Cloudflare ▸ Workers ▸ coinpybara ▸ Logs.
