@@ -25,6 +25,11 @@ export interface MatchSnapshot {
   winner: number;
 }
 
+/** Xu, bảo vật, trạng thái từng ghế lúc này. */
+export function snapshotPlayers(engine: MatchEngine): SnapshotPlayer[] {
+  return engine.State.players.map(p => ({ seat: p.id, coins: p.coins, relics: p.ownedRelics(), status: p.status() }));
+}
+
 /** Chụp từ lõi luật + chuỗi sự kiện đã phát. */
 export function takeSnapshot(engine: MatchEngine, events: readonly MatchEvent[]): MatchSnapshot {
   const s = engine.State;
@@ -46,7 +51,7 @@ export function takeSnapshot(engine: MatchEngine, events: readonly MatchEvent[])
     deck: { top: s.top(), drawCount: s.drawPile.length, scripted: s.scriptedDeck },
     cardId,
     auction: a ? { cardId: a.cardId, currentBid: a.currentBid, anyBid: a.anyBid, highest: a.highest } : null,
-    players: s.players.map(p => ({ seat: p.id, coins: p.coins, relics: p.ownedRelics(), status: p.status() })),
+    players: snapshotPlayers(engine),
     winner: s.winner,
   };
 }

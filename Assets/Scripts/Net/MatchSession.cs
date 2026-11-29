@@ -17,6 +17,14 @@ namespace Coinpybara.Net
         public float deadlineAt = -1f;
     }
 
+    /// <summary>Ván một người: một lần bot quyết định (đã đổi ghế) — Unity diễn cảnh bot nghĩ trước sự kiện số <see cref="at"/>.</summary>
+    public sealed class NetAsk
+    {
+        public int at;
+        public Pending pending;
+        public Command cmd;
+    }
+
     /// <summary>
     /// Một ván trên máy chủ (WebSocket /v1/matches/{id}) — dùng cho cả ván online lẫn ván một người.
     /// Giữ mọi sự kiện đã nhận (số thứ tự = số máy chủ), chỗ đang chờ, bốc thẻ, ảnh chụp hiện trạng, kết quả.
@@ -34,6 +42,10 @@ namespace Coinpybara.Net
         public JObject draw;
         /// <summary>Ảnh chụp hiện trạng ở tin 'state' gần nhất (đã đổi ghế); null nếu chưa có lõi luật.</summary>
         public JObject snapshot;
+        /// <summary>Xu / bảo vật / trạng thái từng ghế lúc mở ván (đã đổi ghế); null nếu chưa có lõi luật.</summary>
+        public JArray start;
+        /// <summary>Ván một người: mọi lần bot quyết định, theo thứ tự (ván online: rỗng — máy chủ đã giãn nhịp sẵn).</summary>
+        public readonly List<NetAsk> asks = new List<NetAsk>();
         public JObject result;
         public bool HasState { get; private set; }
         public bool Connected => socket != null && socket.IsOpen;
@@ -106,6 +118,9 @@ namespace Coinpybara.Net
                     events.AddRange(NetJson.Events(m["events"], map));
                     draw = MapDraw(m["draw"] as JObject, m["serverTime"]);
                     snapshot = MapSnapshot(m["snapshot"] as JObject);
+                    start = MapPlayers(m["start"] as JArray);
+                    asks.Clear();
+                    AddAsks(m["asks"]);
                     turn = Turn(m["turn"], m["serverTime"]);
                     result = m["result"] as JObject;
                     HasState = true;
@@ -121,6 +136,7 @@ namespace Coinpybara.Net
                     if (from > events.Count) Debug.LogWarning($"[Ván] Hụt sự kiện {events.Count}..{from - 1} — chờ máy chủ gửi lại khi nối lại.");
                     int first = events.Count;
                     for (int i = skip; i < list.Count; i++) events.Add(list[i]);
+                    AddAsks(m["asks"]);
                     turn = Turn(m["turn"], m["serverTime"]);
                     EventsReceived?.Invoke(first);
                     return;
@@ -198,10 +214,37 @@ namespace Coinpybara.Net
             if (c["turnPlayer"]?.Type == JTokenType.Integer) c["turnPlayer"] = map.ToUnity((int)c["turnPlayer"]);
             if (c["winner"]?.Type == JTokenType.Integer) c["winner"] = map.ToUnity((int)c["winner"]);
             if (c["auction"] is JObject a && a["highest"]?.Type == JTokenType.Integer) a["highest"] = map.ToUnity((int)a["highest"]);
-            if (c["players"] is JArray ps)
-                foreach (var p in ps)
-                    if (p is JObject po && po["seat"]?.Type == JTokenType.Integer) po["seat"] = map.ToUnity((int)po["seat"]);
+            c["players"] = MapPlayers(c["players"] as JArray);
             return c;
+        }
+
+        /// <summary>Danh sách ghế (snapshot.players / start): đổi trường seat sang ghế Unity.</summary>
+        private JArray MapPlayers(JArray ps)
+        {
+            if (ps == null) return null;
+            var c = (JArray)ps.DeepClone();
+            foreach (var p in c)
+                if (p is JObject po && po["seat"]?.Type == JTokenType.Integer) po["seat"] = map.ToUnity((int)po["seat"]);
+            return c;
+        }
+
+        /// <summary>Thêm các lần bot quyết định chưa có (tin 'ev' gửi lại cả lần nằm đúng ở mốc from).</summary>
+        private void AddAsks(JToken arr)
+        {
+            if (!(arr is JArray a)) return;
+            foreach (var t in a)
+            {
+                if (!(t is JObject o)) continue;
+                var ask = new NetAsk
+                {
+                    at = NetJson.Int(o["at"]),
+                    pending = NetJson.Pending(o["pending"], map),
+                    cmd = NetJson.ReadCommand(o["cmd"], map),
+                };
+                if (ask.pending == null) continue;
+                if (asks.Exists(x => x.at == ask.at && x.cmd.player == ask.cmd.player && x.pending.kind == ask.pending.kind)) continue;
+                asks.Add(ask);
+            }
         }
 
         // ---------- Gửi ----------

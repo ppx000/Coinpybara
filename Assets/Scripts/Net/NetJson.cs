@@ -130,6 +130,16 @@ namespace Coinpybara.Net
             return o;
         }
 
+        /// <summary>Lệnh máy chủ gửi về (ván một người: lệnh của bot) → ghế Unity.</summary>
+        public static Command ReadCommand(JToken t, SeatMap map)
+        {
+            if (!(t is JObject o)) return default;
+            var cmd = o.ToObject<Command>(Serializer);
+            cmd.player = map.ToUnity(cmd.player);
+            if (cmd.kind == CommandKind.ChooseOpponent) cmd.target = map.ToUnity(cmd.target);
+            return cmd;
+        }
+
         private static void MapSeats(JObject o, HashSet<string> keys, SeatMap map)
         {
             foreach (var p in o.Properties())

@@ -2,7 +2,7 @@
 // Thời gian (deadline, serverTime…) là ms theo đồng hồ máy chủ; Unity tính độ lệch đồng hồ bằng ping/pong.
 import { Command, MatchEvent, Pending } from '../rules';
 import { Ban } from './bans';
-import { MatchSnapshot } from './snapshot';
+import { MatchSnapshot, SnapshotPlayer } from './snapshot';
 import { ExpelReason, JoinResult, OnlinePlayer, RoomClosedReason } from './types';
 
 // ============================================================
@@ -68,6 +68,19 @@ export interface DrawView {
   revealedAt: number | null;
 }
 
+/**
+ * Ván một người: một lần bot quyết định. Bot quyết ngay nên sự kiện của bot tới dồn một cục — Unity dừng trước sự kiện
+ * số `at` để diễn cảnh bot nghĩ / bảng mời tung / Chợ đen như ván trên máy, rồi mới phát tiếp.
+ */
+export interface BotAsk {
+  /** Số thứ tự sự kiện đầu tiên do quyết định này sinh ra. */
+  at: number;
+  /** Chỗ lõi chờ lúc bot quyết. */
+  pending: Pending;
+  /** Lệnh bot đã gửi (vd Chợ đen: mua hay không). */
+  cmd: Command;
+}
+
 export interface MatchRank {
   seat: number;
   rank: number;
@@ -107,8 +120,10 @@ export type MatchS2C =
    * snapshot: "ảnh chụp hiện trạng" (xu, bảo vật, tù, vòng, lượt, chồng bài, đấu giá) tính tới hết events — máy vừa mở lại
    * game (bàn trống) bày bàn theo ảnh chụp rồi chơi tiếp, KHÔNG phát lại events; máy đang có bàn (rớt mạng ngắn) thì phát
    * nốt events từ chỗ đã phát. null khi chưa có lõi luật (chưa lật thẻ).
+   * start: xu / bảo vật / trạng thái lúc mở ván (trước sự kiện số 0) — ván một người không vào lại sau khi tắt game nên
+   * luôn bày bàn theo start rồi phát events từ đầu. asks: mọi lần bot quyết định (chỉ ván một người, xem BotAsk).
    */
-  | { t: 'state'; matchId: string; you: number; seats: SeatView[]; draw: DrawView | null; events: MatchEvent[]; snapshot: MatchSnapshot | null; turn: TurnInfo | null; result: MatchResult | null; serverTime: number }
+  | { t: 'state'; matchId: string; you: number; seats: SeatView[]; draw: DrawView | null; events: MatchEvent[]; snapshot: MatchSnapshot | null; start: SnapshotPlayer[] | null; asks: BotAsk[]; turn: TurnInfo | null; result: MatchResult | null; serverTime: number }
   /** Mở pop-up bốc thẻ: mọi người thật đã load xong, hoặc chờ quá 60 s. Thanh Loading chạy nốt 80% → 100%. */
   | { t: 'draw'; draw: DrawView; serverTime: number }
   /** Ghế `seat` vừa chọn thẻ ở vị trí `slot` (chưa lộ số). */
@@ -116,7 +131,7 @@ export type MatchS2C =
   /** Lật tất cả thẻ. Ngay sau là tin 'ev' from 0 với các sự kiện mở ván. */
   | { t: 'drawReveal'; draw: DrawView; serverTime: number }
   /** Sự kiện mới, `from` = số thứ tự của sự kiện đầu tiên trong mảng (đếm từ 0 lúc mở ván). */
-  | { t: 'ev'; from: number; events: MatchEvent[]; turn: TurnInfo | null; serverTime: number }
+  | { t: 'ev'; from: number; events: MatchEvent[]; asks?: BotAsk[]; turn: TurnInfo | null; serverTime: number }
   | { t: 'presence'; seat: number; online: boolean; left: boolean }
   | { t: 'over'; result: MatchResult }
   /** Lệnh bị từ chối (sai lượt, sai mức giá…) — câu báo y như lõi luật. */

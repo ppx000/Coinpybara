@@ -219,3 +219,46 @@ test('ảnh chụp hiện trạng: khớp với chuỗi sự kiện ở nhiều 
     }
   }
 });
+
+test('ván một người: ghi lại từng lần bot quyết định (asks) — đúng ghế bot, đúng thứ tự, dựng lại ván ra y hệt; start = lúc mở ván', () => {
+  for (const spec of [{ mode: 'bots', players: 4 } as const, { mode: 'tutorial', level: 3 } as const]) {
+    for (let seed = 1; seed <= 4; seed++) {
+      const h = open(spec, seed);
+      const level = spec.mode === 'tutorial' ? TUTORIAL_LEVELS.find(l => l.level === spec.level)! : null;
+      // Gom asks từ các tin 'ev' (Unity nhận dần như vậy).
+      const got: { at: number; pending: Pending; cmd: Command }[] = [];
+      const collect = () => {
+        for (const o of h.out) if (o.msg.t === 'ev' && o.msg.asks) for (const a of o.msg.asks) if (!got.some(g => g.at === a.at && g.cmd.player === a.cmd.player && g.pending.kind === a.pending.kind)) got.push(a);
+      };
+      const d = h.drawView();
+      if (d && d.revealedAt == null) h.pick(ME.uid, [...Array(d.cards).keys()].find(i => !d.picks.includes(i))!, T0);
+      collect();
+      const brain = new Rng(seed);
+      for (let step = 0; step < 300 && !h.ended; step++) {
+        h.out = [];
+        h.submit(ME.uid, humanCommand(h, h.turn()!.pending, brain, level), T0 + step);
+        collect();
+      }
+      h.out = [];
+      h.connect(ME.uid, T0);
+      const st = h.out.find(o => o.msg.t === 'state')!.msg as Extract<typeof h.out[number]['msg'], { t: 'state' }>;
+      assert.ok(st.asks.length > 0, 'ván có bot mà không có lần nào bot quyết định');
+      assert.deepEqual(st.asks, got, 'asks trong state khác các asks đã gửi dần');
+      let last = -1;
+      for (const a of st.asks) {
+        assert.notEqual(a.pending.player, 0, 'ask của người chơi');
+        assert.equal(a.cmd.player, a.pending.player);
+        assert.ok(a.at >= last && a.at <= st.events.length, `vị trí ask ${a.at} sai`);
+        last = a.at;
+      }
+      assert.ok(st.start && st.start.length === h.rec.seats.length, 'thiếu start');
+      if (level) for (const p of st.start!) assert.equal(p.coins, level.startCoins, 'start: xu ban đầu theo màn');
+      // Dựng lại từ bản lưu: cùng asks.
+      const b = MatchHost.load(JSON.parse(JSON.stringify(h.save())), seededRand(1));
+      b.connect(ME.uid, T0);
+      const st2 = b.out.find(o => o.msg.t === 'state')!.msg as typeof st;
+      assert.deepEqual(st2.asks, st.asks);
+      assert.deepEqual(st2.start, st.start);
+    }
+  }
+});

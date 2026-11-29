@@ -13,9 +13,10 @@ namespace Coinpybara.Tutorial
     /// <summary>
     /// Bộ điều phối chế độ Hướng dẫn. Đặt trên [GameCore], cạnh GameManager.
     ///
-    /// Nguyên tắc: KHÔNG viết lại luật. Game chạy bằng đúng lõi luật của ván thường (MatchEngine); phần kịch bản
-    /// (bộ bài, xúc xắc, đồng xu, bảo vật có sẵn, bot bỏ lượt, mức thắng) đi vào qua <see cref="MatchOptions"/>,
-    /// còn chỗ cần can thiệp lúc chạy thì GameManager / UI hỏi một hàm static ở đây. Các hàm đó đều trả về giá trị
+    /// Nguyên tắc: KHÔNG viết lại luật. Màn chạy bằng đúng lõi luật của ván thường, trên máy chủ (đợt 3, 29/11/2026);
+    /// phần kịch bản (bộ bài, xúc xắc, đồng xu, bảo vật có sẵn, bot bỏ lượt, mức thắng, bot đặt giá theo kịch bản) nằm
+    /// trên máy chủ — xuất từ asset màn bằng TutorialServerExport, máy này chỉ gửi số màn.
+    /// Chỗ cần can thiệp lúc chạy thì GameManager / UI hỏi một hàm static ở đây. Các hàm đó đều trả về giá trị
     /// "như chưa có gì" khi <see cref="IsActive"/> = false, nên ván thường không đổi một li.
     ///
     /// Ván đấu chỉ bị GIỮ LẠI khi bước đang hiện là bước "bấm Tiếp" (hoặc đã hết màn). Giữ ở
@@ -211,31 +212,16 @@ namespace Coinpybara.Tutorial
 
             var seats = SeatsFor(lvl.botCount);
 
-            // Màn dắt tay: bot ngồi yên, không rút bài (mọi ghế trừ ghế 0 của người chơi).
-            List<int> skip = null;
-            if (lvl.IsGuided && lvl.skipBotTurns) skip = seats.FindAll(s => s != 0);
-
-            var options = new MatchOptions
-            {
-                seats = seats,
-                startCoins = lvl.startCoins,
-                scriptedDeck = lvl.HasScriptedDeck ? BuildDeck(lvl.scriptedDeck) : null,
-                scriptedDice = lvl.IsGuided ? lvl.scriptedDice : null,
-                scriptedCoins = lvl.IsGuided ? lvl.scriptedCoins : null,
-                // Lõi trao bảo vật có sẵn ngay lúc tạo người chơi — các view Bind vào đã thấy tượng, không nhảy lên từng cái.
-                startRelics = lvl.startRelics,
-                skipTurnSeats = skip,
-                winRelics = Mathf.Clamp(lvl.winRelicCount, 1, 6),
-            };
-
             Subscribe();
             // Chặn âm "Tới lượt bạn" phát khi popup mở đầu chưa bấm BẮT ĐẦU.
             bool hasIntro = overlay != null && !string.IsNullOrWhiteSpace(lvl.introText);
             suppressingTurnAudio = hasIntro;
-            GameManager.Instance.StartNewMatch(options);
-
-            human = GameManager.Instance.Players.Find(p => p != null && !p.isAI);
-            if (human != null) human.OnRelicChanged += HandleHumanRelic;
+            // Luật chạy trên máy chủ (đợt 3, 29/11/2026): máy chủ giữ phần luật của màn (bộ bài, xúc xắc, đồng xu, bảo vật
+            // có sẵn, bot bỏ lượt, mức thắng, bot đặt giá theo kịch bản — xuất từ asset này bằng TutorialServerExport).
+            // Máy này chỉ gửi số màn; lời thoại, bước dắt tay, chốt chờ vẫn chạy ở đây.
+            GameManager.Instance.StartSoloMatch(seats.Count, lvl.levelIndex);
+            // Người chơi có khi máy chủ trả tin đầu tiên.
+            StartCoroutine(BindHumanWhenReady());
 
             HideUnusedSeats(seats);
 
@@ -262,16 +248,16 @@ namespace Coinpybara.Tutorial
 
         private static void HideUnusedSeats(List<int> seats) => MatchLayout.HideUnusedSeats(seats);
 
-        private static List<string> BuildDeck(List<string> ids)
+        private IEnumerator BindHumanWhenReady()
         {
-            var deck = new List<string>();
-            foreach (var id in ids)
+            while (human == null)
             {
-                string key = id?.Trim() ?? string.Empty;
-                if (CardCatalog.Get(key) != null) deck.Add(key);
-                else Debug.LogError($"[Tutorial] Ma the khong ton tai: '{id}' — bo qua.");
+                var gm = GameManager.Instance;
+                if (gm == null) yield break;
+                human = gm.Players.Find(p => p != null && !p.isAI);
+                if (human == null) yield return null;
             }
-            return deck;
+            human.OnRelicChanged += HandleHumanRelic;
         }
 
         // ============================================================

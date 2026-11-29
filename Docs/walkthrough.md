@@ -3623,3 +3623,38 @@ Ván online giờ chạy thật trên máy chủ Cloudflare. Unity chỉ gửi l
 
 - Menu **Giả lập** mạng của bản giả không còn tác dụng với ván thật. Muốn thử rớt mạng thì tắt / bật Wi-Fi hoặc tắt cửa sổ `npm run dev` một lúc.
 - Bảng chọn đối thủ / chọn bảo vật chưa có đồng hồ 15 s hiện trên màn hình (máy chủ vẫn tự chọn hộ khi hết giờ).
+
+## Phụ lục 51 — Luật chạy trên máy chủ, đợt 3: Chơi với máy + Hướng dẫn qua máy chủ — 29/11/2026
+
+Từ giờ **mọi ván** (online, Chơi với máy, 10 màn Hướng dẫn) đều do máy chủ chạy luật. Luật C# trong `Assets/Scripts/Rules/` không còn ván nào dùng tới; xoá ở đợt dọn dẹp.
+
+### Đã làm
+
+- **Máy chủ — "chỗ bot quyết định" (asks):** ván một người bot quyết ngay, nên sự kiện của bot tới dồn một cục. Mỗi lần bot quyết, máy chủ ghi lại: quyết ở sự kiện số mấy, đang chờ gì, đã gửi lệnh gì. Gửi kèm tin `ev` và `state`. Dựng lại ván từ bản lưu thì tự tính lại, không tốn thêm chỗ lưu.
+- **Máy chủ — `start`:** xu, bảo vật, trạng thái từng ghế lúc mở ván, gửi kèm `state`. Màn Hướng dẫn có xu và bảo vật sẵn từ đầu nên cần cái này.
+- **Unity — Chơi với máy:** `GameManager.StartSoloMatch` gọi `POST /v1/solo`, nối ván như online. Bốc thẻ: bot chọn lần lượt 0,5–2,5 s như cũ.
+- **Unity — Hướng dẫn:** `TutorialManager.Begin` chỉ gửi số màn. Lời thoại, bước dắt tay, chốt chờ, đồng hồ đứng yên, phần thưởng vẫn chạy ở máy như trước.
+- **Nhịp bot (Unity tự diễn):** trước sự kiện đầu tiên của mỗi lần bot quyết định:
+  - đặt giá: đồng hồ bot chạy, nghĩ 3–5 s;
+  - tung xúc xắc / đồng xu: bảng "Lượt tung của …";
+  - Chợ đen: bảng chào mua, bot mua hay bỏ đúng như lệnh bot đã gửi;
+  - chọn đối thủ / bảo vật: không dừng (giống ván trên máy).
+- **Đồng hồ ván một người chạy ở máy:** hết 18 s đặt giá thì máy gửi Bỏ cuộc hết giờ; hết giờ tung thì tự tung; hết giờ Chợ đen thì bỏ qua.
+- **Rời ván / Thử lại / Màn tiếp / về màn hình chính:** máy báo Rời ván, máy chủ xoá ván ngay.
+- **Không mở được ván** → hộp **CHƯA VÀO ĐƯỢC VÁN**, nói rõ lý do, có nút THỬ LẠI và VỀ MÀN HÌNH CHÍNH:
+  - máy chủ trên máy chưa chạy → nhắc chạy `npm run dev`;
+  - máy chủ chưa có màn đó → nhắc chạy menu Xuất kịch bản Hướng dẫn;
+  - mất mạng / chưa đăng nhập → nói đúng như vậy.
+
+### Đã kiểm
+
+- Biên dịch toàn bộ C#: **0 lỗi**.
+- `npm test`: **50/50**. Test mới: các lần bot quyết định đúng ghế bot, đúng thứ tự, gửi dần khớp với gửi cả cục, dựng lại ván ra y hệt; `start` đúng số xu đầu màn.
+- `npm run e2e`: **tất cả qua**.
+- **Chưa chạy Unity.**
+
+### Bạn cần biết
+
+- **Bấm Play cái gì cũng cần máy chủ**, kể cả Hướng dẫn và Chơi với máy. Máy chủ thật chưa deploy nên trong lúc này: menu **Coinpybara ▸ Máy chủ ▸ Trên máy (npm run dev)**, và mở sẵn `npm run dev` ở `Server/worker`.
+- Sửa một màn Hướng dẫn: lưu asset là JSON tự xuất lại. Máy chủ trên máy cần chạy lại `npm run dev` mới đọc bản mới (nếu nó không tự nạp lại).
+- Nên chạy thử theo thứ tự: Chơi với máy 2 / 3 / 4 người → màn Hướng dẫn 1 → các màn còn lại.

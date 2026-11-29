@@ -7,12 +7,15 @@ namespace Coinpybara.Net
     /// <summary>Gọi HTTP máy chủ kèm vé đăng nhập (POST /v1/solo, /v1/rooms, GET /v1/me, /resume…).</summary>
     public static class ServerHttp
     {
-        /// <summary>done(mã HTTP — 0 = không kết nối được / chưa đăng nhập, nội dung trả về).</summary>
+        /// <summary>Mã trả về khi chưa đăng nhập (không có vé để gửi).</summary>
+        public const long NoToken = -1;
+
+        /// <summary>done(mã HTTP — 0 = không kết nối được, <see cref="NoToken"/> = chưa đăng nhập, nội dung trả về).</summary>
         public static void Send(string method, string path, string jsonBody, Action<long, string> done)
         {
             ServerConfig.Token(token =>
             {
-                if (string.IsNullOrEmpty(token)) { done?.Invoke(0, null); return; }
+                if (string.IsNullOrEmpty(token)) { done?.Invoke(NoToken, null); return; }
                 string url = $"{ServerConfig.BaseUrl}{path}{(path.Contains("?") ? "&" : "?")}{ServerConfig.IdentityQuery(token)}";
                 var req = new UnityWebRequest(url, method) { downloadHandler = new DownloadHandlerBuffer(), timeout = 15 };
                 if (jsonBody != null)

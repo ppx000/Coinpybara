@@ -22,8 +22,8 @@
 //     29/11/2026), ván xong giữ SOLO_KEEP_ENDED_MS.
 import { BotBrain, Command, CommandKind, MatchConfig, MatchEngine, MatchEvent, Pending, Rng, matchConfig } from '../rules';
 import { DECISION_MS, DRAW_PICK_MS, DRAW_REVEAL_MS, botThinkMs, drawBotMs, jailMs, presentationMs } from './pacing';
-import { DrawView, MatchRank, MatchResult, MatchS2C, SeatView, TurnInfo } from './protocol';
-import { takeSnapshot } from './snapshot';
+import { BotAsk, DrawView, MatchRank, MatchResult, MatchS2C, SeatView, TurnInfo } from './protocol';
+import { SnapshotPlayer, snapshotPlayers, takeSnapshot } from './snapshot';
 import { tutorialBotBid, tutorialConfig, tutorialLevel } from './tutorial';
 import { OnlinePlayer, Rand, SeatInfo, randInt } from './types';
 import { RULES_VERSION } from './version';
@@ -142,6 +142,10 @@ export class MatchHost {
   private lastActivity = 0;
   private idleCheckAt = 0;
   private abandoned = false;
+  /** Xu / bảo vật / trạng thái lúc mở lõi luật (trước sự kiện số 0). Không lưu: dựng lại cùng lõi. */
+  private startPlayers: SnapshotPlayer[] | null = null;
+  /** Ván một người: mọi lần bot quyết định (Unity diễn cảnh bot nghĩ). Không lưu: phát lại lệnh là ra. */
+  private readonly asks: BotAsk[] = [];
 
   private constructor(rec: MatchRecord, private readonly rand: Rand) {
     this.rec = rec;
@@ -178,7 +182,7 @@ export class MatchHost {
       if (rec.tutorial != null) {
         h.createEngine(h.rec.seats.map(s => s.seat));
         h.runBots();
-        h.out.push({ to: 'all', msg: { t: 'ev', from: 0, events: h.events, turn: h.turn(), serverTime: now } });
+        h.out.push({ to: 'all', msg: { t: 'ev', from: 0, events: h.events, asks: h.asksFrom(0), turn: h.turn(), serverTime: now } });
         h.checkOver(now);
       } else h.startDraw(now);
       return h;
@@ -197,6 +201,7 @@ export class MatchHost {
     if (tutorial || h.draw?.revealedAt != null) {
       h.createEngine(tutorial ? h.rec.seats.map(s => s.seat) : turnOrder(h.firstSeat(), h.rec.seats.length));
       for (const c of saved.cmds) {
+        h.noteBotAsk(c);
         const r = h.engine.submit(c);
         if (!r.ok) throw new Error(`Phát lại ván ${saved.rec.matchId} hỏng ở lệnh ${Command.toString(c)}: ${r.error}`);
         h.cmds.push(c);
@@ -338,7 +343,7 @@ export class MatchHost {
       const from = this.events.length;
       this.events.push(...this.engine.takeEvents());
       this.runBots();
-      this.out.push({ to: 'all', msg: { t: 'ev', from, events: this.events.slice(from), turn: this.turn(), serverTime: now } });
+      this.out.push({ to: 'all', msg: { t: 'ev', from, events: this.events.slice(from), asks: this.asksFrom(from), turn: this.turn(), serverTime: now } });
       this.checkOver(now);
       return;
     }
@@ -355,12 +360,24 @@ export class MatchHost {
       const p = this.engine.Pending;
       if (p == null || p.isOver || this.uidOf(p.player) != null) return;
       const cmd = this.botCommand(p);
+      this.noteBotAsk(cmd);
       const r = this.engine.submit(cmd);
       if (!r.ok) throw new Error(`Bot gửi lệnh ${Command.toString(cmd)} bị từ chối: ${r.error}`);
       this.cmds.push(cmd);
       this.events.push(...this.engine.takeEvents());
     }
     throw new Error(`Ván ${this.rec.matchId}: bot chạy quá ${SOLO_MAX_BOT_STEPS} bước liền mà chưa tới lượt người chơi.`);
+  }
+
+  /** Ván một người, ngay trước khi gửi lệnh vào lõi: lệnh của bot thì ghi lại chỗ chờ + vị trí sự kiện. */
+  private noteBotAsk(cmd: Command): void {
+    if (!this.solo || this.uidOf(cmd.player) != null) return;
+    this.asks.push({ at: this.events.length, pending: this.engine.Pending!, cmd });
+  }
+
+  /** Các lần bot quyết định sinh ra sự kiện từ số `from` trở đi. */
+  private asksFrom(from: number): BotAsk[] {
+    return this.asks.filter(a => a.at >= from);
   }
 
   /** Bot quyết định: màn Hướng dẫn dắt tay thì đặt giá theo kịch bản, còn lại BotBrain. */
@@ -484,6 +501,7 @@ export class MatchHost {
 
   private createEngine(order: number[]): void {
     this.eng = new MatchEngine(this.configFor(order));
+    this.startPlayers = snapshotPlayers(this.eng);
     this.eng.start();
     this.events.push(...this.eng.takeEvents());
   }
@@ -495,7 +513,7 @@ export class MatchHost {
     this.out.push({ to: 'all', msg: { t: 'drawReveal', draw: this.drawView()!, serverTime: now } });
     if (this.solo) {
       this.runBots();
-      this.out.push({ to: 'all', msg: { t: 'ev', from: 0, events: this.events, turn: this.turn(), serverTime: now } });
+      this.out.push({ to: 'all', msg: { t: 'ev', from: 0, events: this.events, asks: this.asksFrom(0), turn: this.turn(), serverTime: now } });
       this.checkOver(now);
       return;
     }
@@ -620,6 +638,7 @@ export class MatchHost {
     return {
       t: 'state', matchId: this.rec.matchId, you: seat, seats: this.seats(), draw: this.drawView(), events: this.events,
       snapshot: this.eng ? takeSnapshot(this.eng, this.events) : null,
+      start: this.startPlayers, asks: this.asks,
       turn: this.turn(), result: this.result, serverTime: now,
     };
   }

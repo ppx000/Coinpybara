@@ -169,6 +169,11 @@ namespace Coinpybara.UI
             => Show(Icon.Cloud, C(0x5BBAF7), "VÁN ĐÃ KẾT THÚC", bodyText,
                     B("VỀ MÀN HÌNH CHÍNH", Style.Blue, home));
 
+        /// <summary>Không mở được ván trên máy chủ (Chơi với máy / Hướng dẫn) — câu báo nói rõ lý do.</summary>
+        public void ShowServerDown(string bodyText, Action retry, Action home)
+            => Show(Icon.Cloud, C(0x8FA4BC), "CHƯA VÀO ĐƯỢC VÁN", bodyText,
+                    B("THỬ LẠI", Style.Blue, retry), B("VỀ MÀN HÌNH CHÍNH", Style.Gray, home));
+
         public void ShowKicked(Action relogin)
             => Show(Icon.Devices, C(0x5BBAF7), "ĐĂNG NHẬP Ở MÁY KHÁC",
                     "Tài khoản của bạn vừa vào game trên một máy khác. Mỗi lúc chỉ chơi được trên một máy.",
