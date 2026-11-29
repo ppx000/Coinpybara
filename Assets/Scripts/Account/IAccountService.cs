@@ -15,6 +15,8 @@ namespace Coinpybara.Account
         string DisplayName { get; }
         /// <summary>Dạng 1234-5678.</summary>
         string PlayerId { get; }
+        /// <summary>Mã tài khoản đăng nhập (Firebase uid) — máy chủ nhận diện người chơi bằng mã này. null = chưa đăng nhập.</summary>
+        string AuthUid { get; }
 
         /// <summary>Đang có phiên đăng nhập.</summary>
         bool HasSession { get; }
@@ -28,6 +30,12 @@ namespace Coinpybara.Account
 
         /// <summary>Tên đổi xong (màn hình chính cập nhật khung người chơi).</summary>
         event Action NameChanged;
+
+        /// <summary>
+        /// Vé đăng nhập (Firebase ID token) gửi máy chủ Coinpybara. null = chưa đăng nhập / không lấy được (mất mạng…).
+        /// Vé tự làm mới khi sắp hết hạn.
+        /// </summary>
+        void GetIdToken(Action<string> done);
         /// <summary>Liên kết thêm xong (Cài đặt, chấm đỏ, nhắc liên kết).</summary>
         event Action LinksChanged;
         /// <summary>Mất phiên giữa chừng: Kicked (máy khác vào), Banned.</summary>
@@ -93,7 +101,7 @@ namespace Coinpybara.Account
         public static IAccountService Account { get; set; } = new FirebaseAccountService(LocalMail);
         public static IFeedbackService Feedback { get; set; } = new LocalFeedbackService();
 
-        // ---------- Chơi online (HANDOFF Chơi online bản 2 mục 3) — bản giả chạy trên máy, có máy chủ thì thay ở đây ----------
+        // ---------- Chơi online (HANDOFF Chơi online bản 2 mục 3) — máy chủ thật (đợt 2, 29/11/2026; bản giả Local* chờ đợt dọn dẹp) ----------
 
         private static Online.IRoomService rooms;
         private static Online.IMatchmakingService matchmaking;
@@ -103,27 +111,27 @@ namespace Coinpybara.Account
         /// <summary>Phòng chờ (Lập đội). Tạo lúc dùng lần đầu (bản giả cần Unity đã chạy).</summary>
         public static Online.IRoomService Rooms
         {
-            get => rooms ?? (rooms = new Online.LocalRoomService());
+            get => rooms ?? (rooms = new Net.NetRoomService());
             set => rooms = value;
         }
 
         public static Online.IMatchmakingService Matchmaking
         {
-            get => matchmaking ?? (matchmaking = new Online.LocalMatchmakingService());
+            get => matchmaking ?? (matchmaking = new Net.NetMatchmakingService());
             set => matchmaking = value;
         }
 
         /// <summary>Ván online đang chơi / dở dang, mạng.</summary>
         public static Online.IMatchService Matches
         {
-            get => matches ?? (matches = new Online.LocalMatchService());
+            get => matches ?? (matches = new Net.NetMatchService());
             set => matches = value;
         }
 
         /// <summary>Hồ sơ người khác.</summary>
         public static Online.IProfileService Profiles
         {
-            get => profiles ?? (profiles = new Online.LocalProfileService());
+            get => profiles ?? (profiles = new Net.NetProfileService());
             set => profiles = value;
         }
     }

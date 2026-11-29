@@ -48,6 +48,28 @@ namespace Coinpybara.UI
         /// Viền cho lượt bot: bắt đầu đầy như của người thật (tổng <paramref name="totalSeconds"/>),
         /// giảm dần trong <paramref name="thinkSeconds"/> giây bot suy nghĩ, rồi tắt.
         /// </summary>
+        /// <summary>
+        /// Ván máy chủ: viền của người khác (người thật hay bot) chạy tới khi <paramref name="until"/> đúng (sự kiện của họ đã
+        /// về). <paramref name="secondsLeft"/> = giờ còn lại tới hạn chót máy chủ; viền đứng ở 0 nếu họ quyết muộn hơn.
+        /// </summary>
+        public static IEnumerator CountdownUntil(PlayerController who, Func<bool> until, float secondsLeft, float totalSeconds, float urgentBelow)
+        {
+            float left = secondsLeft;
+            try
+            {
+                while (!until())
+                {
+                    left -= Time.deltaTime;
+                    Show(who, Mathf.Max(0f, left), totalSeconds, urgentBelow);
+                    yield return null;
+                }
+            }
+            finally
+            {
+                Hide();
+            }
+        }
+
         public static IEnumerator BotCountdown(PlayerController bot, float thinkSeconds, float totalSeconds, float urgentBelow)
         {
             float elapsed = 0f;

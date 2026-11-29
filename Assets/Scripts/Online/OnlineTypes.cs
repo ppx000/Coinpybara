@@ -66,6 +66,8 @@ namespace Coinpybara.Online
     /// <summary>Vé vào hàng chờ ghép bàn: cỡ bàn + nhóm đi cùng (Ghép nhanh: chỉ mình; từ phòng: cả phòng, gồm bot).</summary>
     public class MatchTicket
     {
+        /// <summary>Vé ghép bàn của máy chủ (nhóm từ Phòng chờ: tin goMatchmaking).</summary>
+        public string ticketId;
         public int tableSize;
         public bool fromRoom;
         /// <summary>Mình đứng đầu.</summary>
@@ -121,7 +123,10 @@ namespace Coinpybara.Online
     public class MatchInfo
     {
         public string matchId;
+        /// <summary>Người trong ván, MÌNH ĐỨNG ĐẦU rồi theo vòng bàn (người thứ i ngồi ghế MatchLayout.Seats(n)[i]).</summary>
         public List<OnlinePlayer> players = new List<OnlinePlayer>();
+        /// <summary>Ghế của mình bên máy chủ (để đổi số ghế, xem Net.SeatMap). Ván giả / chưa có máy chủ: 0.</summary>
+        public int serverYou;
     }
 
     /// <summary>Một người ở màn Vào lại (HANDOFF mục 5.8): bảo vật, xu, hạng (khi ván đã xong).</summary>
@@ -146,6 +151,8 @@ namespace Coinpybara.Online
     public class PlayerCard
     {
         public bool self;
+        /// <summary>Máy chủ chưa có số liệu người này: ô số liệu, hạng, phong độ, thành tựu để trống.</summary>
+        public bool unknown;
         public string name;
         /// <summary>Chữ trong viên ID, chưa có tiền tố "ID ".</summary>
         public string idText;

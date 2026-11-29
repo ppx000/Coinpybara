@@ -78,6 +78,7 @@ namespace Coinpybara.Online
             if (Instance == this) Instance = null;
             // Rời scene ván mà không qua Rời ván / hết ván (mất phiên, đổi tài khoản…): ván vẫn dở dang, giữ bản ghi để vào lại.
             if (service is LocalMatchService local) local.Suspend();
+            else if (service is Coinpybara.Net.NetMatchService netService) netService.Suspend();
             if (service != null)
             {
                 service.ConnectionChanged -= OnConnection;

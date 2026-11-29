@@ -164,6 +164,11 @@ namespace Coinpybara.UI
                     "Tài khoản ID " + id + " bị khoá" + (string.IsNullOrEmpty(until) ? "" : " tới " + until) + ". Cần hỗ trợ, gửi email tới " + supportEmail + " kèm ID này.",
                     B("ĐÃ HIỂU", Style.Gray, ok));
 
+        /// <summary>Ván trên máy chủ không còn (máy chủ vừa cập nhật / ván đã xoá) — về màn hình chính.</summary>
+        public void ShowMatchGone(string bodyText, Action home)
+            => Show(Icon.Cloud, C(0x5BBAF7), "VÁN ĐÃ KẾT THÚC", bodyText,
+                    B("VỀ MÀN HÌNH CHÍNH", Style.Blue, home));
+
         public void ShowKicked(Action relogin)
             => Show(Icon.Devices, C(0x5BBAF7), "ĐĂNG NHẬP Ở MÁY KHÁC",
                     "Tài khoản của bạn vừa vào game trên một máy khác. Mỗi lúc chỉ chơi được trên một máy.",

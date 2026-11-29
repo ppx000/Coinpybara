@@ -79,6 +79,11 @@ namespace Coinpybara.Account
 
         public string DisplayName => PlayerPrefs.GetString(KName, DefaultName);
 
+        /// <summary>Tài khoản giả không có vé Firebase — chỉ dùng được với máy chủ trên máy (vé "dev:", ServerConfig).</summary>
+        public void GetIdToken(Action<string> done) => done?.Invoke(null);
+
+        public string AuthUid => HasSession ? PlayerId : null;
+
         public string PlayerId
         {
             get

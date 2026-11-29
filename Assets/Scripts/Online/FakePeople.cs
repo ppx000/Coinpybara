@@ -38,8 +38,8 @@ namespace Coinpybara.Online
         {
             get
             {
-                string id = GameServices.Account.PlayerId;
-                return string.IsNullOrEmpty(id) ? "me" : id;
+                // Mã của mình bên máy chủ (Firebase uid / vé dev) — trùng với id máy chủ gửi về trong phòng, ván.
+                return Coinpybara.Net.ServerConfig.MyUid;
             }
         }
 

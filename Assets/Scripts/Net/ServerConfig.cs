@@ -1,0 +1,91 @@
+using System;
+using Coinpybara.Account;
+using Coinpybara.Shop;
+
+namespace Coinpybara.Net
+{
+    /// <summary>
+    /// Máy chủ đang dùng (HANDOFF_Coinpybara_LuatChayMayChu, user chốt 29/11/2026): mặc định máy chủ THẬT.
+    /// Trong Editor đổi bằng menu Coinpybara ▸ Máy chủ ▸ Thật / Trên máy (npm run dev). Bản build luôn dùng máy chủ thật,
+    /// trừ khi mở với <c>-serverUrl &lt;địa chỉ&gt;</c> (bản build test tự động trỏ vào wrangler dev).
+    /// Máy chủ trên máy nhận vé chạy thử "dev:&lt;PlayerId&gt;" (Server/worker/.dev.vars có DEV_AUTH=1), không cần Firebase.
+    /// </summary>
+    public static class ServerConfig
+    {
+        public const string RealUrl = "https://coinpybara.coinpybara.workers.dev";
+        public const string LocalUrl = "http://127.0.0.1:8787";
+        /// <summary>EditorPrefs: true = máy chủ trên máy.</summary>
+        public const string EditorPrefKey = "Coinpybara.Server.Local";
+
+        private static readonly string overrideUrl = Arg("-serverUrl");
+
+        /// <summary>Đang dùng máy chủ trên máy (npm run dev).</summary>
+        public static bool UseLocal
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(overrideUrl)) return overrideUrl.Contains("127.0.0.1") || overrideUrl.Contains("localhost");
+#if UNITY_EDITOR
+                return UnityEditor.EditorPrefs.GetBool(EditorPrefKey, false);
+#else
+                return false;
+#endif
+            }
+        }
+
+        public static string BaseUrl => !string.IsNullOrEmpty(overrideUrl) ? overrideUrl.TrimEnd('/') : UseLocal ? LocalUrl : RealUrl;
+        public static string WsBase => BaseUrl.Replace("https://", "wss://").Replace("http://", "ws://");
+
+        /// <summary>Tên máy chủ để báo lỗi cho người làm game ("máy chủ trên máy" → nhớ npm run dev).</summary>
+        public static string Label => UseLocal ? $"máy chủ trên máy ({BaseUrl}) — đã chạy `npm run dev` trong Server/worker chưa?" : $"máy chủ thật ({BaseUrl})";
+
+        /// <summary>
+        /// Mã của mình bên máy chủ (id trong phòng, ghế, chat…): máy chủ trên máy dùng vé dev nên là PlayerId đã làm sạch;
+        /// máy chủ thật là Firebase uid.
+        /// </summary>
+        public static string MyUid
+        {
+            get
+            {
+                var acc = GameServices.Account;
+                if (UseLocal) return string.IsNullOrEmpty(acc.PlayerId) ? "me" : Clean(acc.PlayerId);
+                return string.IsNullOrEmpty(acc.AuthUid) ? "me" : acc.AuthUid;
+            }
+        }
+
+        /// <summary>Vé đăng nhập gửi máy chủ. null = chưa đăng nhập / không lấy được vé.</summary>
+        public static void Token(Action<string> done)
+        {
+            var acc = GameServices.Account;
+            if (UseLocal)
+            {
+                done(string.IsNullOrEmpty(acc.PlayerId) ? null : "dev:" + Clean(acc.PlayerId));
+                return;
+            }
+            acc.GetIdToken(done);
+        }
+
+        /// <summary>Phần truy vấn danh tính: vé + tên + nhân vật đang diện (máy chủ tự làm sạch).</summary>
+        public static string IdentityQuery(string token)
+        {
+            string ch = EquippedCharacter.CurrentId;
+            if (string.IsNullOrEmpty(ch)) ch = ShopIds.CapyCa;
+            return $"token={Uri.EscapeDataString(token)}&name={Uri.EscapeDataString(GameServices.Account.DisplayName ?? "")}&char={Uri.EscapeDataString(ch)}";
+        }
+
+        /// <summary>Vé dev: chỉ chữ, số, gạch dưới (máy chủ kiểm định dạng uid).</summary>
+        private static string Clean(string id)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (char c in id) sb.Append(char.IsLetterOrDigit(c) && c < 128 ? c : '_');
+            return sb.ToString();
+        }
+
+        private static string Arg(string key)
+        {
+            var a = Environment.GetCommandLineArgs();
+            for (int i = 0; i < a.Length - 1; i++) if (a[i] == key) return a[i + 1];
+            return null;
+        }
+    }
+}

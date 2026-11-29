@@ -23,6 +23,7 @@
 import { BotBrain, Command, CommandKind, MatchConfig, MatchEngine, MatchEvent, Pending, Rng, matchConfig } from '../rules';
 import { DECISION_MS, DRAW_PICK_MS, DRAW_REVEAL_MS, botThinkMs, drawBotMs, jailMs, presentationMs } from './pacing';
 import { DrawView, MatchRank, MatchResult, MatchS2C, SeatView, TurnInfo } from './protocol';
+import { takeSnapshot } from './snapshot';
 import { tutorialBotBid, tutorialConfig, tutorialLevel } from './tutorial';
 import { OnlinePlayer, Rand, SeatInfo, randInt } from './types';
 import { RULES_VERSION } from './version';
@@ -618,6 +619,7 @@ export class MatchHost {
   stateFor(seat: number, now: number): MatchS2C {
     return {
       t: 'state', matchId: this.rec.matchId, you: seat, seats: this.seats(), draw: this.drawView(), events: this.events,
+      snapshot: this.eng ? takeSnapshot(this.eng, this.events) : null,
       turn: this.turn(), result: this.result, serverTime: now,
     };
   }

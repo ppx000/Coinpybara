@@ -65,6 +65,25 @@ namespace Coinpybara.Account
             }
         }
 
+        public string AuthUid => User?.UserId;
+
+        public void GetIdToken(Action<string> done)
+        {
+            var u = User;
+            if (u == null) { done?.Invoke(null); return; }
+            // false: dùng vé đang có nếu còn hạn, sắp hết thì Firebase tự đổi vé mới.
+            u.TokenAsync(false).ContinueWithOnMainThread(t =>
+            {
+                if (t.IsFaulted || t.IsCanceled)
+                {
+                    Debug.LogWarning($"[Firebase] Không lấy được vé đăng nhập: {t.Exception?.GetBaseException().Message}");
+                    done?.Invoke(null);
+                    return;
+                }
+                done?.Invoke(t.Result);
+            });
+        }
+
         /// <summary>ID hiển thị 1234-5678, suy ra cố định từ UID Firebase.</summary>
         public string PlayerId
         {

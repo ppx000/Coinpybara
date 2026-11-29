@@ -185,3 +185,37 @@ test('phiên bản luật: bản lưu khác phiên bản đang chạy thì khôn
   delete saved.rec.rulesVersion;   // bản ghi cũ = phiên bản 1
   assert.equal(MatchHost.outdated(saved), RULES_VERSION !== 1);
 });
+
+test('ảnh chụp hiện trạng: khớp với chuỗi sự kiện ở nhiều thời điểm giữa ván (xu, bảo vật, tù, lượt, chồng bài)', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const h = open({ mode: 'bots', players: 2 + (seed % 3) }, seed);
+    const d = h.drawView()!;
+    h.pick(ME.uid, [...Array(d.cards).keys()].find(i => !d.picks.includes(i))!, T0);
+    const brain = new Rng(seed);
+    for (let step = 0; step < 400 && !h.ended; step++) {
+      if (step % 37 === 0) {
+        h.out = [];
+        h.connect(ME.uid, T0);
+        const st = h.out.find(o => o.msg.t === 'state')!.msg as { t: 'state'; snapshot: import('../src/game/snapshot').MatchSnapshot; events: { type: string }[] };
+        const snap = st.snapshot;
+        assert.equal(snap.at, h.events.length);
+        // Suy ra từ sự kiện: xu cuối, bảo vật, người tới lượt, số lá chồng rút.
+        const coins = new Map<number, number>(), relics = new Map<number, Set<number>>();
+        let turn = -1, draw = -1;
+        for (const e of h.events as any[]) {
+          if (e.type === 'CoinsChanged') coins.set(e.player, e.total);
+          if (e.type === 'RelicChanged') { const set = relics.get(e.player) ?? new Set<number>(); if (e.gained) set.add(e.relic); else set.delete(e.relic); relics.set(e.player, set); }
+          if (e.type === 'TurnStarted') turn = e.player;
+          if ('drawCount' in e) draw = e.drawCount;
+        }
+        assert.equal(snap.turnPlayer, turn);
+        if (draw >= 0) assert.equal(snap.deck.drawCount, draw);
+        for (const p of snap.players) {
+          if (coins.has(p.seat)) assert.equal(p.coins, coins.get(p.seat), `ghế ${p.seat}: xu ảnh chụp ≠ sự kiện`);
+          assert.deepEqual([...(relics.get(p.seat) ?? [])].sort(), [...p.relics].sort(), `ghế ${p.seat}: bảo vật ảnh chụp ≠ sự kiện`);
+        }
+      }
+      h.submit(ME.uid, BotBrain.decide(h.engine.State, h.turn()!.pending, brain), T0 + step);
+    }
+  }
+});

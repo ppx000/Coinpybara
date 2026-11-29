@@ -2,6 +2,7 @@
 // Thời gian (deadline, serverTime…) là ms theo đồng hồ máy chủ; Unity tính độ lệch đồng hồ bằng ping/pong.
 import { Command, MatchEvent, Pending } from '../rules';
 import { Ban } from './bans';
+import { MatchSnapshot } from './snapshot';
 import { ExpelReason, JoinResult, OnlinePlayer, RoomClosedReason } from './types';
 
 // ============================================================
@@ -103,8 +104,11 @@ export type MatchS2C =
    * Gửi ngay khi kết nối (cả lần vào lại): toàn bộ sự kiện từ đầu ván để Unity tua tới chỗ hiện tại.
    * draw = null: đang chờ mọi người load xong. draw chưa lật: đang bốc thẻ (vào lại còn giờ thì mở lại pop-up).
    * events rỗng cho tới lúc lật thẻ.
+   * snapshot: "ảnh chụp hiện trạng" (xu, bảo vật, tù, vòng, lượt, chồng bài, đấu giá) tính tới hết events — máy vừa mở lại
+   * game (bàn trống) bày bàn theo ảnh chụp rồi chơi tiếp, KHÔNG phát lại events; máy đang có bàn (rớt mạng ngắn) thì phát
+   * nốt events từ chỗ đã phát. null khi chưa có lõi luật (chưa lật thẻ).
    */
-  | { t: 'state'; matchId: string; you: number; seats: SeatView[]; draw: DrawView | null; events: MatchEvent[]; turn: TurnInfo | null; result: MatchResult | null; serverTime: number }
+  | { t: 'state'; matchId: string; you: number; seats: SeatView[]; draw: DrawView | null; events: MatchEvent[]; snapshot: MatchSnapshot | null; turn: TurnInfo | null; result: MatchResult | null; serverTime: number }
   /** Mở pop-up bốc thẻ: mọi người thật đã load xong, hoặc chờ quá 60 s. Thanh Loading chạy nốt 80% → 100%. */
   | { t: 'draw'; draw: DrawView; serverTime: number }
   /** Ghế `seat` vừa chọn thẻ ở vị trí `slot` (chưa lộ số). */

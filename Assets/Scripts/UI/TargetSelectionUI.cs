@@ -71,7 +71,7 @@ namespace Coinpybara.UI
         /// Hiện bảng chọn đối thủ và dừng lại cho tới khi người chơi bấm một thẻ.
         /// Trả kết quả qua onChosen: index trong <paramref name="options"/>, hoặc -1 nếu không chọn được.
         /// </summary>
-        public IEnumerator RequestPlayer(string title, string request, List<PlayerController> options, Action<int> onChosen)
+        public IEnumerator RequestPlayer(string title, string request, List<PlayerController> options, Action<int> onChosen, Func<bool> abort = null)
         {
             if (panel == null || options == null || options.Count == 0)
             {
@@ -117,7 +117,9 @@ namespace Coinpybara.UI
             }
 
             panel.SetActive(true);
-            while (isWaiting) yield return null;
+            // abort (ván máy chủ): máy chủ đã chọn hộ lúc hết giờ → đóng bảng, trả -1.
+            while (isWaiting && (abort == null || !abort())) yield return null;
+            if (isWaiting) { isWaiting = false; selectedIndex = -1; }
 
             panel.SetActive(false);
             onChosen?.Invoke(selectedIndex);

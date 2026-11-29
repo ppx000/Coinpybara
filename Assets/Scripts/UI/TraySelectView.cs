@@ -74,7 +74,7 @@ namespace Coinpybara.UI
         /// Hiện khay của <paramref name="owner"/> và chờ người chơi bấm một trong các số <paramref name="choices"/> (1–6).
         /// destroy = true: tô đỏ (huỷ bảo vật của đối thủ). Trả số qua onChosen, -1 nếu không dựng được bảng.
         /// </summary>
-        public IEnumerator RequestRelic(PlayerController owner, List<int> choices, bool destroy, string hint, Action<int> onChosen)
+        public IEnumerator RequestRelic(PlayerController owner, List<int> choices, bool destroy, string hint, Action<int> onChosen, Func<bool> abort = null)
         {
             station = (owner != null) ? Player3DStation.Find(owner.playerId) : null;
             if (panel == null || mask == null || station == null || choices == null || choices.Count == 0)
@@ -107,7 +107,9 @@ namespace Coinpybara.UI
             waiting = true;
             panel.SetActive(true);
             Layout();
-            while (waiting) yield return null;
+            // abort (ván máy chủ): máy chủ đã chọn hộ lúc hết giờ → đóng bảng, trả -1.
+            while (waiting && (abort == null || !abort())) yield return null;
+            if (waiting) { waiting = false; picked = -1; }
             panel.SetActive(false);
             station = null;
             onChosen?.Invoke(picked);

@@ -165,21 +165,23 @@ namespace Coinpybara.Profile
             renameButton.gameObject.SetActive(c.self);
             idText.text = "ID " + c.idText;
 
-            rankName.text = c.rankName;
-            rankNext.text = c.rankNext;
-            rankPoints.text = $"{c.rankPoints}/{c.rankMax}";
-            rankFill.anchorMax = new Vector2(c.rankMax > 0 ? Mathf.Clamp01((float)c.rankPoints / c.rankMax) : 0f, 1f);
+            // unknown: máy chủ chưa có hồ sơ người này — để trống, không bịa số (user chốt 29/11/2026).
+            const string blank = "—";
+            rankName.text = c.unknown ? blank : c.rankName;
+            rankNext.text = c.unknown ? string.Empty : c.rankNext;
+            rankPoints.text = c.unknown ? string.Empty : $"{c.rankPoints}/{c.rankMax}";
+            rankFill.anchorMax = new Vector2(!c.unknown && c.rankMax > 0 ? Mathf.Clamp01((float)c.rankPoints / c.rankMax) : 0f, 1f);
 
-            statValues[0].text = c.played.ToString();
-            statValues[1].text = c.wins.ToString();
-            statValues[2].text = c.WinRate + "%";
-            statValues[3].text = c.relics.ToString();
-            statValues[4].text = c.auctions.ToString();
-            statValues[5].text = c.streak.ToString();
+            statValues[0].text = c.unknown ? blank : c.played.ToString();
+            statValues[1].text = c.unknown ? blank : c.wins.ToString();
+            statValues[2].text = c.unknown ? blank : c.WinRate + "%";
+            statValues[3].text = c.unknown ? blank : c.relics.ToString();
+            statValues[4].text = c.unknown ? blank : c.auctions.ToString();
+            statValues[5].text = c.unknown ? blank : c.streak.ToString();
 
             for (int i = 0; i < form.Length; i++)
             {
-                bool has = i < c.recent.Count;
+                bool has = !c.unknown && i < c.recent.Count;
                 form[i].root.SetActive(has);
                 if (!has) continue;
                 int r = Mathf.Clamp(c.recent[i], 1, 4);
@@ -193,7 +195,7 @@ namespace Coinpybara.Profile
             SetItem(backImage, backName, c.backId);
             changeOutfitButton.gameObject.SetActive(c.self && changeOutfit != null);
 
-            for (int i = 0; i < areaDone.Length; i++) areaDone[i].text = $"{c.areaDone[i]}/{c.areaTotal[i]}";
+            for (int i = 0; i < areaDone.Length; i++) areaDone[i].text = c.unknown ? blank : $"{c.areaDone[i]}/{c.areaTotal[i]}";
         }
 
         private void SetItem(Image img, TextMeshProUGUI label, string id)

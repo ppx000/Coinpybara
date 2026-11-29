@@ -3581,3 +3581,45 @@ Theo `Docs/HANDOFF_Coinpybara_LuatChayMayChu.md`. **Chỉ phía máy chủ** cù
 - Unity chưa dùng tới phần này. Ván với máy và Hướng dẫn vẫn chạy bằng luật C# cho tới đợt 3.
 - Menu xuất kịch bản có hiệu lực ngay khi Unity biên dịch xong. Lưu một màn là JSON trong `Server/` đổi theo, nhớ commit cùng.
 - **Sửa luật từ giờ:** tăng `RULES_VERSION` trong `Server/worker/src/game/version.ts` trước khi deploy.
+
+## Phụ lục 50 — Luật chạy trên máy chủ, đợt 2: Unity nối máy chủ (ván online thật) — 29/11/2026
+
+Ván online giờ chạy thật trên máy chủ Cloudflare. Unity chỉ gửi lệnh của mình (đặt giá, tung, mua, chọn) và phát lại những gì máy chủ gửi về. Chơi với máy và Hướng dẫn **vẫn chạy luật C# trên máy** — chuyển ở đợt 3.
+
+### Đã làm
+
+- **Lớp mạng (`Assets/Scripts/Net/`):** gọi HTTP kèm vé đăng nhập, WebSocket tự nối lại (1 → 2 → 4 … 10 s), ping bằng chuỗi trần `ping`. Thêm gói **Newtonsoft JSON** (`com.unity.nuget.newtonsoft-json`) để đọc sự kiện theo loại.
+- **Đổi số ghế:** máy chủ đánh số theo vòng bàn, Unity luôn để mình ở ghế dưới. Mọi số ghế được đổi ngay lúc đọc tin, phần còn lại của game không phải biết.
+- **Dịch vụ thật thay bản giả:** Phòng chờ, Ghép bàn (kèm khoá ghép lấy từ máy chủ), Ván đấu, Hồ sơ. Các file bản giả (`Local*Service`, `OnlineFakeConfig`) còn nằm đó, chờ đợt dọn dẹp xoá.
+- **Vé đăng nhập:** tài khoản Firebase gửi vé thật. Máy chủ trên máy nhận vé chạy thử `dev:<ID>`, không cần Firebase.
+- **Menu Coinpybara ▸ Máy chủ ▸ Thật / Trên máy (npm run dev):** mặc định Thật. Bản build luôn dùng máy chủ thật.
+- **Vòng chạy ván máy chủ (`GameManager`):**
+  - Tới lượt mình: mở bảng hỏi như cũ, đồng hồ đếm theo **hạn chót của máy chủ**. Hết giờ thì máy này không gửi gì, máy chủ tự Bỏ cuộc / tung / bỏ qua hộ.
+  - Lượt người khác hoặc bot: bảng ở chế độ chờ (không có nút), viền đếm giờ chạy tới khi sự kiện của họ về.
+  - Máy chủ đã làm hộ mình trong lúc bảng còn mở (ví dụ hết 15 s chọn đối thủ): bảng tự đóng.
+  - Máy chủ từ chối lệnh: hỏi lại.
+- **Bốc thẻ chọn lượt** theo máy chủ; màn Loading báo "đã load xong" và đứng ở 80% chờ cả bàn như thiết kế.
+- **Rớt mạng ngắn:** nối lại, nhận đủ sự kiện, phát nốt phần còn thiếu.
+- **Mở lại game giữa ván:** máy chủ gửi kèm "ảnh chụp hiện trạng" (xu, bảo vật, tù, vòng, lượt, chồng bài, đấu giá đang dở). Unity bày bàn theo ảnh rồi chơi tiếp, không tua lại cả ván. Giống trọng tài chụp ảnh bàn cờ: người vào sau nhìn ảnh là xếp được quân y như cũ.
+- **Ván không còn trên máy chủ** (máy chủ vừa cập nhật / ván đã xoá): hộp **VÁN ĐÃ KẾT THÚC**, nút về màn hình chính.
+- **Hồ sơ đối thủ:** chỉ tên + nhân vật thật. Số liệu, hạng, phong độ, thành tựu hiện "—", không bịa số.
+
+### Đã kiểm
+
+- Biên dịch toàn bộ C# bằng Roslyn: **0 lỗi**.
+- `npm test`: **49/49**, thêm test ảnh chụp hiện trạng khớp chuỗi sự kiện ở nhiều lúc giữa ván (12 ván).
+- `npm run e2e` trên `wrangler dev`: **tất cả qua**.
+- **Chưa chạy Unity.**
+
+### Bạn cần làm để chơi thử
+
+1. Mở Unity, chờ nó tải gói Newtonsoft (lần đầu).
+2. Máy chủ thật **chưa deploy** → chọn **Coinpybara ▸ Máy chủ ▸ Trên máy (npm run dev)**.
+3. Mở terminal ở `Server/worker`, chạy `npm run dev` (file `.dev.vars` có `DEV_AUTH=1`). Để nguyên cửa sổ đó.
+4. Bấm Play → Chơi online → **Ghép nhanh 2 người**. Chờ 30 s là có bot giấu kín vào ghế trống, bấm Sẵn sàng, vào ván.
+5. Phòng chờ với 2 người thật: một bên là Editor, một bên là bản build Windows mở với `-serverUrl http://127.0.0.1:8787`.
+
+### Bạn cần biết
+
+- Menu **Giả lập** mạng của bản giả không còn tác dụng với ván thật. Muốn thử rớt mạng thì tắt / bật Wi-Fi hoặc tắt cửa sổ `npm run dev` một lúc.
+- Bảng chọn đối thủ / chọn bảo vật chưa có đồng hồ 15 s hiện trên màn hình (máy chủ vẫn tự chọn hộ khi hết giờ).

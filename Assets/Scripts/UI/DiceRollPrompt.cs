@@ -85,15 +85,18 @@ namespace Coinpybara.UI
         /// Gọi trước MỖI lượt tung. Không có prompt trong scene thì trả về ngay —
         /// game vẫn chạy, chỉ là không có nhịp chờ.
         /// </summary>
-        public static IEnumerator WaitFor(PlayerController player, string action = "TUNG XÚC XẮC")
+        /// <param name="seconds">Ván máy chủ: giờ còn lại tới hạn chót (&lt; 0 = đủ <see cref="humanSeconds"/>).</param>
+        /// <param name="until">Ván máy chủ: đúng = máy chủ đã đi tiếp (người khác tung xong / máy chủ tung hộ) → đóng bảng.
+        /// Có <paramref name="until"/> thì lượt người khác chờ tới lúc đó thay vì tự nghỉ vài giây như bot trên máy.</param>
+        public static IEnumerator WaitFor(PlayerController player, string action = "TUNG XÚC XẮC", float seconds = -1f, System.Func<bool> until = null)
         {
             // Màn hướng dẫn đang hiện lời thoại chờ bấm Tiếp → chưa mời tung vội.
             if (Tutorial.TutorialManager.IsActive) yield return Tutorial.TutorialManager.WaitIfHeld();
             if (Instance == null) yield break;
-            yield return Instance.Run(player, action);
+            yield return Instance.Run(player, action, seconds, until);
         }
 
-        private IEnumerator Run(PlayerController player, string action)
+        private IEnumerator Run(PlayerController player, string action, float seconds, System.Func<bool> until)
         {
             if (panel == null || player == null) yield break;
 
@@ -125,7 +128,7 @@ namespace Coinpybara.UI
             if (isHuman)
             {
                 clicked = false;
-                float left = humanSeconds;
+                float left = seconds >= 0f ? seconds : humanSeconds;
 
                 // Màn hướng dẫn có dắt tay: chờ người chơi tự bấm, không đếm ngược tự tung.
                 bool untimed = Tutorial.TutorialManager.UntimedDiceRoll;
@@ -133,7 +136,7 @@ namespace Coinpybara.UI
 
                 try
                 {
-                    while ((untimed || left > 0f) && !clicked)
+                    while ((untimed || left > 0f) && !clicked && (until == null || !until()))
                     {
                         left -= Time.deltaTime;
                         if (!untimed)
@@ -157,8 +160,10 @@ namespace Coinpybara.UI
             {
                 if (countdownText != null) countdownText.text = string.Empty;
                 float pause = Random.Range(botPauseMin, botPauseMax);
+                // Ván máy chủ: chờ tới khi người đó tung xong (sự kiện về), viền chạy theo hạn chót máy chủ.
+                if (until != null) yield return PanelTimer.CountdownUntil(player, until, seconds >= 0f ? seconds : humanSeconds, humanSeconds, urgentThreshold);
                 // Bot cũng có viền đếm giờ như người thật — trừ màn hướng dẫn không bấm giờ.
-                if (Tutorial.TutorialManager.UntimedDiceRoll) yield return new WaitForSeconds(pause);
+                else if (Tutorial.TutorialManager.UntimedDiceRoll) yield return new WaitForSeconds(pause);
                 else yield return PanelTimer.BotCountdown(player, pause, humanSeconds, urgentThreshold);
             }
 

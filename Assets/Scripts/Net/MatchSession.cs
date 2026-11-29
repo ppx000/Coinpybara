@@ -1,0 +1,231 @@
+using System;
+using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using Coinpybara.Online;
+using Coinpybara.Rules;
+
+namespace Coinpybara.Net
+{
+    /// <summary>Lõi đang chờ gì (tin 'state' / 'ev'), đã đổi sang ghế Unity.</summary>
+    public sealed class NetTurn
+    {
+        public Pending pending;
+        /// <summary>Mình quyết định (ghế Unity 0, máy chủ chờ người thật). false = người khác / bot / máy chủ làm hộ.</summary>
+        public bool mine;
+        /// <summary>Hạn chót theo OnlineRunner.Now; &lt; 0 = không có hạn chót ở máy chủ (ván một người, bot).</summary>
+        public float deadlineAt = -1f;
+    }
+
+    /// <summary>
+    /// Một ván trên máy chủ (WebSocket /v1/matches/{id}) — dùng cho cả ván online lẫn ván một người.
+    /// Giữ mọi sự kiện đã nhận (số thứ tự = số máy chủ), chỗ đang chờ, bốc thẻ, ảnh chụp hiện trạng, kết quả.
+    /// Rớt mạng thì tự nối lại (1 → 2 → 4 → … 10 s); nối lại máy chủ gửi 'state' đủ sự kiện nên không lỡ gì.
+    /// </summary>
+    public sealed class MatchSession : IDisposable
+    {
+        public readonly MatchInfo info;
+        public readonly SeatMap map;
+
+        /// <summary>Mọi sự kiện từ đầu ván (đã đổi ghế), vị trí = số thứ tự bên máy chủ.</summary>
+        public readonly List<MatchEvent> events = new List<MatchEvent>();
+        public NetTurn turn;
+        /// <summary>Bốc thẻ (DrawView của máy chủ, picks/first/order đã đổi sang vị trí vòng bàn: 0 = mình).</summary>
+        public JObject draw;
+        /// <summary>Ảnh chụp hiện trạng ở tin 'state' gần nhất (đã đổi ghế); null nếu chưa có lõi luật.</summary>
+        public JObject snapshot;
+        public JObject result;
+        public bool HasState { get; private set; }
+        public bool Connected => socket != null && socket.IsOpen;
+        public int PingMs => socket?.PingMs ?? -1;
+        /// <summary>Máy chủ báo ván không còn (outdated / notFound / notInMatch) — mã lỗi.</summary>
+        public string GoneCode { get; private set; }
+
+        public event Action StateReceived;
+        /// <summary>Có sự kiện mới (số thứ tự sự kiện đầu tiên mới).</summary>
+        public event Action<int> EventsReceived;
+        public event Action DrawStarted;
+        /// <summary>(vị trí vòng bàn: 0 = mình, vị trí thẻ).</summary>
+        public event Action<int, int> DrawPicked;
+        public event Action DrawRevealed;
+        public event Action Ended;
+        /// <summary>(ghế Unity, đang kết nối, đã rời).</summary>
+        public event Action<int, bool, bool> Presence;
+        public event Action<string> Rejected;
+        public event Action<bool> ConnectionChanged;
+        public event Action<int> PingChanged;
+        /// <summary>Ván không còn trên máy chủ (mã lỗi).</summary>
+        public event Action<string> Gone;
+
+        private ServerSocket socket;
+        private bool disposed, wasConnected;
+        private float retry = 1f;
+        private bool loadedPending;
+
+        public MatchSession(MatchInfo info)
+        {
+            this.info = info;
+            map = new SeatMap(info.players.Count, info.serverYou);
+            Connect();
+        }
+
+        private void Connect()
+        {
+            socket?.Dispose();
+            socket = new ServerSocket();
+            socket.Opened += () =>
+            {
+                retry = 1f;
+                if (!wasConnected) { wasConnected = true; ConnectionChanged?.Invoke(true); }
+                if (loadedPending) socket.Send(new { t = "loaded" });
+            };
+            socket.Message += OnMessage;
+            socket.Closed += OnClosed;
+            socket.PingChanged += ms => PingChanged?.Invoke(ms);
+            socket.Open($"/v1/matches/{info.matchId}");
+        }
+
+        private void OnClosed(int code, string reason)
+        {
+            if (disposed || GoneCode != null) return;
+            if (wasConnected) { wasConnected = false; ConnectionChanged?.Invoke(false); }
+            Debug.LogWarning($"[Ván] Mất kết nối ({code} {reason}) — nối lại sau {retry:0} s.");
+            float wait = retry;
+            retry = Mathf.Min(10f, retry * 2f);
+            OnlineRunner.After(wait, () => { if (!disposed && GoneCode == null) Connect(); });
+        }
+
+        private void OnMessage(string text)
+        {
+            var m = NetJson.Parse(text);
+            if (m == null) return;
+            switch ((string)m["t"])
+            {
+                case "state":
+                    events.Clear();
+                    events.AddRange(NetJson.Events(m["events"], map));
+                    draw = MapDraw(m["draw"] as JObject, m["serverTime"]);
+                    snapshot = MapSnapshot(m["snapshot"] as JObject);
+                    turn = Turn(m["turn"], m["serverTime"]);
+                    result = m["result"] as JObject;
+                    HasState = true;
+                    StateReceived?.Invoke();
+                    if (result != null) Ended?.Invoke();
+                    return;
+                case "ev":
+                {
+                    int from = NetJson.Int(m["from"]);
+                    var list = NetJson.Events(m["events"], map);
+                    // Chỉ nhận phần chưa có (tin cũ tới muộn sau khi 'state' đã đủ thì bỏ).
+                    int skip = Math.Max(0, events.Count - from);
+                    if (from > events.Count) Debug.LogWarning($"[Ván] Hụt sự kiện {events.Count}..{from - 1} — chờ máy chủ gửi lại khi nối lại.");
+                    int first = events.Count;
+                    for (int i = skip; i < list.Count; i++) events.Add(list[i]);
+                    turn = Turn(m["turn"], m["serverTime"]);
+                    EventsReceived?.Invoke(first);
+                    return;
+                }
+                case "draw":
+                    draw = MapDraw(m["draw"] as JObject, m["serverTime"]);
+                    DrawStarted?.Invoke();
+                    return;
+                case "drawPick":
+                {
+                    int ring = map.RingIndex(NetJson.Int(m["seat"]));
+                    int slot = NetJson.Int(m["slot"]);
+                    if (draw?["picks"] is JArray picks && ring < picks.Count) picks[ring] = slot;
+                    DrawPicked?.Invoke(ring, slot);
+                    return;
+                }
+                case "drawReveal":
+                    draw = MapDraw(m["draw"] as JObject, m["serverTime"]);
+                    DrawRevealed?.Invoke();
+                    return;
+                case "over":
+                    result = m["result"] as JObject;
+                    Ended?.Invoke();
+                    return;
+                case "presence":
+                    Presence?.Invoke(map.ToUnity(NetJson.Int(m["seat"])), (bool?)m["online"] ?? false, (bool?)m["left"] ?? false);
+                    return;
+                case "reject":
+                    Debug.LogWarning($"[Ván] Máy chủ từ chối lệnh: {(string)m["error"]}");
+                    Rejected?.Invoke((string)m["error"]);
+                    return;
+                case "error":
+                    GoneCode = (string)m["code"] ?? "error";
+                    Debug.LogWarning($"[Ván] Máy chủ báo: {(string)m["message"]} ({GoneCode})");
+                    Gone?.Invoke(GoneCode);
+                    return;
+            }
+        }
+
+        private NetTurn Turn(JToken t, JToken serverTime)
+        {
+            if (!(t is JObject o)) return null;
+            var p = NetJson.Pending(o["pending"], map);
+            if (p == null) return null;
+            float left = NetParse.SecondsUntil(o["deadline"], serverTime);
+            return new NetTurn
+            {
+                pending = p,
+                mine = (string)o["by"] == "human" && p.player == 0,
+                deadlineAt = left >= 0f ? OnlineRunner.Now + left : -1f,
+            };
+        }
+
+        /// <summary>picks (theo ghế máy chủ) → theo vị trí vòng bàn; first → vị trí vòng bàn.</summary>
+        private JObject MapDraw(JObject d, JToken serverTime)
+        {
+            if (d == null) return null;
+            var c = (JObject)d.DeepClone();
+            if (d["picks"] is JArray picks)
+            {
+                var byRing = new JArray(new object[picks.Count]);
+                for (int s = 0; s < picks.Count; s++) byRing[map.RingIndex(s)] = picks[s];
+                c["picks"] = byRing;
+            }
+            if (d["first"] != null && d["first"].Type == JTokenType.Integer) c["first"] = map.RingIndex((int)d["first"]);
+            // Hạn chót theo đồng hồ máy mình (OnlineRunner.Now), tính từ giờ máy chủ của cùng tin nhắn.
+            c["deadlineAt"] = OnlineRunner.Now + NetParse.SecondsUntil(d["deadline"], serverTime);
+            return c;
+        }
+
+        private JObject MapSnapshot(JObject s)
+        {
+            if (s == null) return null;
+            var c = (JObject)s.DeepClone();
+            if (c["turnPlayer"]?.Type == JTokenType.Integer) c["turnPlayer"] = map.ToUnity((int)c["turnPlayer"]);
+            if (c["winner"]?.Type == JTokenType.Integer) c["winner"] = map.ToUnity((int)c["winner"]);
+            if (c["auction"] is JObject a && a["highest"]?.Type == JTokenType.Integer) a["highest"] = map.ToUnity((int)a["highest"]);
+            if (c["players"] is JArray ps)
+                foreach (var p in ps)
+                    if (p is JObject po && po["seat"]?.Type == JTokenType.Integer) po["seat"] = map.ToUnity((int)po["seat"]);
+            return c;
+        }
+
+        // ---------- Gửi ----------
+
+        /// <summary>Đã load xong scene ván (thanh Loading đang dừng ở 80%). Chưa kết nối thì gửi ngay khi kết nối được.</summary>
+        public void SendLoaded()
+        {
+            loadedPending = true;
+            if (Connected) socket.Send(new { t = "loaded" });
+        }
+
+        public void Pick(int slot) => socket?.Send(new { t = "pick", slot });
+
+        public void Submit(Command cmd) => socket?.Send(new JObject { ["t"] = "cmd", ["cmd"] = NetJson.Command(cmd, map) });
+
+        public void Leave() => socket?.Send(new { t = "leave" });
+
+        public void Dispose()
+        {
+            disposed = true;
+            var s = socket;
+            socket = null;
+            // Gửi nốt tin cuối (leave) rồi mới đóng.
+            OnlineRunner.After(0.3f, () => s?.Dispose());
+        }
+    }
+}
