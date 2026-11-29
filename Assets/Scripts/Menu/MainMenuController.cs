@@ -41,6 +41,12 @@ namespace Coinpybara.Menu
         [Tooltip("Capy tren may giua man - doi theo nhan vat dang dung")]
         [SerializeField] private Coinpybara.Characters.CapyStage capyStage;
         [SerializeField] private TextMeshProUGUI quytText;
+        [Tooltip("Anh avatar trai tren — mat capy dang dien (doi theo man Nhan vat)")]
+        [SerializeField] private Image avatarImage;
+        [Tooltip("So Ngoc o vien Ngoc (phai vien Quyt)")]
+        [SerializeField] private TextMeshProUGUI ngocText;
+        [Tooltip("Nut + o vien Ngoc — mo Cua hang trang Nap Ngoc")]
+        [SerializeField] private Button ngocPlusButton;
         [SerializeField] private TextMeshProUGUI toastText;
 
         [Header("Nut Huong dan")]
@@ -136,9 +142,6 @@ namespace Coinpybara.Menu
         private void Awake()
         {
             Time.timeScale = 1f;
-            // Đã qua màn hình chính thì "Test Level" trên TutorialManager không còn tác dụng —
-            // bấm Chế độ Thường là phải ra ván thường.
-            TutorialManager.LaunchedFromMenu = true;
         }
 
         private Coinpybara.Online.OnlineMenu onlineMenu;
@@ -158,6 +161,7 @@ namespace Coinpybara.Menu
             if (backButton != null) backButton.onClick.AddListener(() => ShowLevels(false));
             if (rankingButton != null) rankingButton.onClick.AddListener(() => Toast("Xếp hạng — sắp ra mắt!"));
             if (shopButton != null) shopButton.onClick.AddListener(() => OpenShop(null));
+            if (ngocPlusButton != null) ngocPlusButton.onClick.AddListener(OpenTopUp);
             if (charactersButton != null) charactersButton.onClick.AddListener(OpenCharacters);
             if (inventoryButton != null) inventoryButton.onClick.AddListener(OpenInventory);
             if (achievementButton != null) achievementButton.onClick.AddListener(OpenAchievements);
@@ -247,6 +251,14 @@ namespace Coinpybara.Menu
             // Khung Quýt đã có icon quả quýt → chỉ ghi số, chấm ngăn hàng nghìn kiểu Việt (12.500).
             string amount = PlayerProfile.Quyt.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', '.');
             if (quytText != null) quytText.text = amount;
+            // Avatar = mặt capy đang diện (user chốt 30/11/2026); mặc định (Capy Cá) là Avatar_0 như bảng góc trong ván.
+            if (avatarImage != null)
+            {
+                var face = Coinpybara.Shop.EquippedCharacter.Avatar ?? Resources.Load<Sprite>("Avatars/Avatar_0");
+                if (face != null) avatarImage.sprite = face;
+                else Debug.LogError("[MainMenu] Không có ảnh mặt capy (Resources/Avatars/Avatar_0).");
+            }
+            if (ngocText != null) ngocText.text = PlayerProfile.Ngoc.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', '.');
             if (levelQuytText != null) levelQuytText.text = $"Quýt: <b>{amount}</b>";
 
             bool rankingOpen = PlayerProfile.IsFeatureUnlocked(PlayerProfile.FeatureRanking);
@@ -286,6 +298,7 @@ namespace Coinpybara.Menu
         private void OnDestroy()
         {
             Coinpybara.Account.GameServices.Account.NameChanged -= ShowPlayerName;
+            SceneManager.sceneLoaded -= OnOverlayLoaded;
         }
 
         private int UnseenCount(Coinpybara.Shop.ShopCategory category)
@@ -398,7 +411,7 @@ namespace Coinpybara.Menu
         public void OpenLobby()
         {
             if (Coinpybara.Lobby.LobbyScene.IsOpenAdditive) return;
-            HideForOverlay();
+            HideForOverlay(Coinpybara.Lobby.LobbyScene.SceneName);
             Coinpybara.Lobby.LobbyScene.Open(exit =>
             {
                 RestoreAfterOverlay();
@@ -425,8 +438,16 @@ namespace Coinpybara.Menu
         private void OpenShop(Coinpybara.Shop.ShopTab? tab)
         {
             if (Coinpybara.Shop.ShopScene.IsOpenAdditive) return;
-            HideForOverlay();
+            HideForOverlay(Coinpybara.Shop.ShopScene.SceneName);
             Coinpybara.Shop.ShopScene.Open(OnShopClosed, tab);
+        }
+
+        /// <summary>Nút + ở viên Ngọc: Cửa hàng mở thẳng trang Nạp Ngọc (user chốt 30/11/2026).</summary>
+        private void OpenTopUp()
+        {
+            if (Coinpybara.Shop.ShopScene.IsOpenAdditive) return;
+            HideForOverlay(Coinpybara.Shop.ShopScene.SceneName);
+            Coinpybara.Shop.ShopScene.Open(OnShopClosed, null, topUp: true);
         }
 
         private void OnShopClosed()
@@ -445,7 +466,7 @@ namespace Coinpybara.Menu
         private void OpenCharacters()
         {
             if (Coinpybara.Characters.CharacterScene.IsOpenAdditive) return;
-            HideForOverlay();
+            HideForOverlay(Coinpybara.Characters.CharacterScene.SceneName);
             Coinpybara.Characters.CharacterScene.Open(OnCharactersClosed);
         }
 
@@ -507,7 +528,7 @@ namespace Coinpybara.Menu
         private void OpenInventory()
         {
             if (Coinpybara.Inventory.InventoryScene.IsOpenAdditive) return;
-            HideForOverlay();
+            HideForOverlay(Coinpybara.Inventory.InventoryScene.SceneName);
             Coinpybara.Inventory.InventoryScene.Open(OnInventoryClosed);
         }
 
@@ -522,16 +543,35 @@ namespace Coinpybara.Menu
         private void OpenAchievements()
         {
             if (Coinpybara.Achievements.AchievementScene.IsOpenAdditive) return;
-            HideForOverlay();
+            HideForOverlay(Coinpybara.Achievements.AchievementScene.SceneName);
             Coinpybara.Achievements.AchievementScene.Open(RestoreAfterOverlay);
         }
 
         /// <summary>
         /// Tắt mọi gốc của scene này (máy quay, sân khấu 3D, nền, EventSystem) trừ Canvas đang giữ script này —
         /// Canvas chỉ tắt phần vẽ + nhận chạm để script vẫn chạy và nhận lại lời gọi khi đóng màn chồng lên.
+        /// Scene chồng nạp không đồng bộ (vài khung): tắt ngay thì các khung chờ không còn máy quay nào vẽ. Nên chặn bấm
+        /// ngay (tắt EventSystem của màn này), còn màn hình chính vẫn vẽ tới khi scene <paramref name="overlayScene"/> nạp
+        /// xong — sceneLoaded chạy trước khung hình đầu của scene đó (30/11/2026).
         /// </summary>
-        private void HideForOverlay()
+        private void HideForOverlay(string overlayScene)
         {
+            pausedEvents = UnityEngine.EventSystems.EventSystem.current;
+            if (pausedEvents != null) pausedEvents.enabled = false;
+            SceneManager.sceneLoaded -= OnOverlayLoaded;
+            pendingOverlay = overlayScene;
+            SceneManager.sceneLoaded += OnOverlayLoaded;
+        }
+
+        private string pendingOverlay;
+        private UnityEngine.EventSystems.EventSystem pausedEvents;
+
+        private void OnOverlayLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (scene.name != pendingOverlay) return;
+            SceneManager.sceneLoaded -= OnOverlayLoaded;
+            pendingOverlay = null;
+            if (this == null) return;
             hiddenForShop.Clear();
             foreach (var go in gameObject.scene.GetRootGameObjects())
             {
@@ -540,10 +580,21 @@ namespace Coinpybara.Menu
                 hiddenForShop.Add(go);
             }
             SetOwnCanvas(false);
+            ResumeEvents();
+        }
+
+        /// <summary>Bật lại EventSystem đã tắt lúc chờ nạp (gốc của nó đang tắt cùng màn hình chính, bật lại khi đóng màn chồng).</summary>
+        private void ResumeEvents()
+        {
+            if (pausedEvents != null) pausedEvents.enabled = true;
+            pausedEvents = null;
         }
 
         private void RestoreAfterOverlay()
         {
+            SceneManager.sceneLoaded -= OnOverlayLoaded;
+            pendingOverlay = null;
+            ResumeEvents();
             foreach (var go in hiddenForShop) if (go != null) go.SetActive(true);
             hiddenForShop.Clear();
             SetOwnCanvas(true);

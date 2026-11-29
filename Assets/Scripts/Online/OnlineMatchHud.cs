@@ -12,7 +12,8 @@ namespace Coinpybara.Online
 {
     /// <summary>
     /// Lớp giao diện riêng của ván online (HANDOFF Chơi online bản 2 mục 5.7, mockup TrongVan). Ván offline không có lớp này.
-    ///   • Chỉ báo mạng của mình: gắn sát bên phải, đáy thẳng đáy bảng góc của mình (cách <see cref="netGap"/>, không che viền
+    ///   • Chỉ báo mạng của mình: nằm TRONG bảng góc của mình, bên phải viên số xu (thu còn cao 38 — 30/11/2026; trước gắn
+    ///     ngoài bảng thì đè thanh đặt giá). Cũ: gắn sát bên phải, đáy thẳng đáy bảng góc của mình (không che viền
     ///     sáng đếm giờ).
     ///   • Người khác rớt mạng / vào lại: viên xanh đậm giữa trên "Capy Xù mất kết nối..." / "Capy Xù đã vào lại" (tên vàng),
     ///     hiện 3 giây rồi tự ẩn. Bảng người đó không đổi gì.
@@ -32,7 +33,11 @@ namespace Coinpybara.Online
 
         public NetStatusView net;
         [Tooltip("Khoang cach tu mep phai bang goc cua minh toi chi bao mang")]
-        public float netGap = 32f;
+        public float netGap = 32f;   // (cũ — chỉ báo giờ nằm trong bảng góc)
+        [Tooltip("Chi bao mang nam trong bang goc: cach mep phai bang")]
+        public float netInset = 12f;
+        [Tooltip("Chi bao mang thu con cao bao nhieu (cao goc 52)")]
+        public float netHeight = 38f;
         public GameObject otherPill;
         public TextMeshProUGUI otherText;
         public NavyDialog reconnect;
@@ -78,6 +83,9 @@ namespace Coinpybara.Online
             otherPill.SetActive(false);
             reconnect.Hide();
             leaveDialog.Hide();
+            // Chỉ báo mạng ẩn tới lúc gắn vào bảng góc của mình (sau PlayersReady) — trước đó nó nằm ở chỗ dựng sẵn trong prefab
+            // với nền cũ, hiện vài frame lúc vừa vào ván (user báo 30/11/2026).
+            if (net != null) net.gameObject.SetActive(false);
         }
 
         private void Start()
@@ -97,8 +105,12 @@ namespace Coinpybara.Online
             service.PlayerConnectionChanged += OnOtherConnection;
             MatchFeed.OnEvent += OnMatchEvent;
             net.Show(service.Connected, service.PingMs);
-            AttachToPanels();
+            // Bảng góc chỉ có người sau khi máy chủ trả danh sách người chơi (PlayersReady) — gắn lúc đó (30/11/2026: trước gắn
+            // ngay ở đây, bảng chưa có người → chỉ báo mạng nằm lại lớp HUD 620, đè thanh đặt giá và pop-up Cài đặt).
+            if (!AttachToPanels()) waitingPanels = true;
         }
+
+        private bool waitingPanels;
 
         private void OnDestroy()
         {
@@ -121,27 +133,56 @@ namespace Coinpybara.Online
         }
 
         /// <summary>Chỉ báo mạng vào bảng góc của mình; mỗi bảng thành nút mở Hồ sơ.</summary>
-        private void AttachToPanels()
+        /// <summary>false = bảng góc của mình chưa có người (chờ PlayersReady rồi gắn lại).</summary>
+        private bool AttachToPanels()
         {
             var ui = TabletopUIManager.Instance;
             if (ui == null)
             {
                 Debug.LogError("[OnlineMatchHud] Không có TabletopUIManager trong scene — chỉ báo mạng không gắn được vào bảng của mình.");
-                return;
+                return true;
             }
             var mine = ui.GetSlotFor(0);
+            if (mine == null) return false;
             if (mine != null)
             {
                 var panel = (RectTransform)mine.transform;
                 var chip = (RectTransform)net.transform;
                 chip.SetParent(panel, false);
-                chip.anchorMin = chip.anchorMax = Vector2.zero;
-                chip.pivot = Vector2.zero;
-                chip.anchoredPosition = new Vector2(panel.rect.width + netGap, 0f);
-            }
-            else Debug.LogError("[OnlineMatchHud] Không thấy bảng góc của ghế 0.");
+                // TRONG bảng góc, bên phải viên số xu, ngang hàng viên xu, thu còn cao 38 (user chốt 30/11/2026: gắn bên ngoài
+                // bảng thì đè mép trái thanh đặt giá rộng 900 lúc tới lượt mình).
+                chip.localScale = Vector3.one * (netHeight / Mathf.Max(1f, chip.rect.height));
+                chip.anchorMin = chip.anchorMax = new Vector2(1f, 0f);
+                chip.pivot = new Vector2(1f, 0.5f);
+                float y = panel.rect.height * 0.33f;
+                var coin = mine.CoinTextRect;
+                if (coin != null) y = panel.InverseTransformPoint(coin.TransformPoint(coin.rect.center)).y - panel.rect.yMin;
+                chip.anchoredPosition = new Vector2(-netInset, y);
 
-            if (match == null || seats == null) return;
+                // Nền giống hệt viên số xu bên cạnh (user chốt 30/11/2026 — nền viền trắng cũ trông lạc quẻ trong bảng góc):
+                // chép ảnh, màu, kiểu, khung của nền viên xu; chỉ báo đang co theo localScale nên bù độ bo góc cho bằng viên xu.
+                var coinBg = coin != null ? coin.GetComponent<Image>() : null;
+                var pingBg = chip.Find("Bg") != null ? chip.Find("Bg").GetComponent<Image>() : null;
+                if (coinBg != null && pingBg != null)
+                {
+                    float s = Mathf.Max(0.01f, chip.localScale.y);
+                    pingBg.sprite = coinBg.sprite;
+                    pingBg.type = coinBg.type;
+                    pingBg.color = coinBg.color;
+                    pingBg.pixelsPerUnitMultiplier = coinBg.pixelsPerUnitMultiplier * s;
+                    var src = coinBg.rectTransform;
+                    var dst = pingBg.rectTransform;
+                    dst.anchorMin = src.anchorMin;
+                    dst.anchorMax = src.anchorMax;
+                    dst.offsetMin = src.offsetMin / s;
+                    dst.offsetMax = src.offsetMax / s;
+                }
+                else Debug.LogError("[OnlineMatchHud] Không thấy nền viên xu / nền chỉ báo mạng — chỉ báo giữ nền cũ.");
+                chip.gameObject.SetActive(true);   // gắn xong mới hiện
+            }
+
+
+            if (match == null || seats == null) return true;
             for (int i = 0; i < seats.Count && i < match.players.Count; i++)
             {
                 var slot = ui.GetSlotFor(seats[i]);
@@ -165,6 +206,7 @@ namespace Coinpybara.Online
                 btn.transition = Selectable.Transition.None;
                 btn.onClick.AddListener(() => ProfilePopup.Open(self ? null : who));
             }
+            return true;
         }
 
         // ============================================================
@@ -271,6 +313,19 @@ namespace Coinpybara.Online
         private void OnMatchEvent(Coinpybara.Rules.MatchEvent e)
         {
             if (e is Coinpybara.Rules.GameWon) service?.Finish();
+            if (e is Coinpybara.Core.PlayersReady && waitingPanels)
+            {
+                // Một frame cho TabletopUIManager gắn người vào bảng góc (nó cũng nghe PlayersReady).
+                StartCoroutine(AttachNextFrame());
+            }
+        }
+
+        private System.Collections.IEnumerator AttachNextFrame()
+        {
+            yield return null;
+            if (!waitingPanels) yield break;
+            if (AttachToPanels()) waitingPanels = false;
+            else Debug.LogError("[OnlineMatchHud] Không thấy bảng góc của ghế 0 kể cả sau khi có người chơi.");
         }
 
         /// <summary>Bấm RỜI TRẬN ở pop-up Cài đặt trong ván online. Luôn true (hộp này lo phần hỏi).</summary>

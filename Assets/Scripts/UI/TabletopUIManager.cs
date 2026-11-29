@@ -390,7 +390,7 @@ namespace Coinpybara.UI
             var highest = GameManager.Instance.HighestBidder;
 
             if (currentBidText != null) currentBidText.text = $"Giá hiện tại: <color=#FFD45E>{GameManager.Instance.CurrentBid} xu</color>";
-            if (highestBidderText != null) highestBidderText.text = highest != null ? $"Trả cao nhất: {highest.playerName}" : "Chưa ai đặt giá";
+            if (highestBidderText != null) NameFit.Set(highestBidderText, highest != null ? "Trả cao nhất: {0}" : "Chưa ai đặt giá", highest?.playerName);
 
             bool isHumanTurn = (currentBidder != null && !currentBidder.isAI);
             bool canAfford = (currentBidder != null && currentBidder.Coins >= minBid);
@@ -406,7 +406,7 @@ namespace Coinpybara.UI
                 }
                 else
                 {
-                    currentTurnBidderText.text = $"Đang chờ: {currentBidder.playerName} đang suy nghĩ...";
+                    NameFit.Set(currentTurnBidderText, "Đang chờ: {0} đang suy nghĩ...", currentBidder.playerName);
                     currentTurnBidderText.color = Color.white;
                     currentTurnBidderText.alignment = TextAlignmentOptions.Center;
                 }
@@ -663,9 +663,12 @@ namespace Coinpybara.UI
             if (pillTexts.Length == 0) { announceDirty = false; return; }
 
             float now = Time.time;
+            // Hướng dẫn đang khoanh Bảng tin: giữ các dòng sáng đủ, không cho rụng; bấm Tiếp xong còn sống thêm vài giây.
+            bool hold = Tutorial.TutorialManager.HoldingAnnouncements;
             for (int i = announceLines.Count - 1; i >= 0; i--)
             {
-                if (now - announceLines[i].born >= announceLifetime) { announceLines.RemoveAt(i); announceLayoutDirty = true; }
+                if (hold) announceLines[i].born = Mathf.Max(announceLines[i].born, now - Mathf.Max(0f, announceLifetime - announceFadeSeconds - 1.5f));
+                else if (now - announceLines[i].born >= announceLifetime) { announceLines.RemoveAt(i); announceLayoutDirty = true; }
             }
 
             int count = announceLines.Count;

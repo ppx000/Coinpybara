@@ -177,7 +177,11 @@ namespace Coinpybara.EditorTools
         /// <see cref="LoadCroppedFrame"/>), nếu không Unity vẫn cắt ảnh mới theo sprite rect cũ.
         /// Không có file thì báo lỗi và trả null.
         /// </summary>
-        internal static Sprite LoadWholeSprite(string path, string who)
+        internal static Sprite LoadWholeSprite(string path, string who) => LoadWholeSprite(path, who, Vector4.zero);
+
+        /// <param name="border">Viền 9-slice (trái, dưới, phải, trên) — vd chỉ trái/phải để viên dài kéo ngang được mà giữ
+        /// nguyên hai đầu bo tròn và chiều cao gốc. Vector4.zero = ảnh nguyên khung.</param>
+        internal static Sprite LoadWholeSprite(string path, string who, Vector4 border)
         {
             var ti = AssetImporter.GetAtPath(path) as TextureImporter;
             if (ti == null)
@@ -186,14 +190,14 @@ namespace Coinpybara.EditorTools
                 return null;
             }
             if (ti.textureType != TextureImporterType.Sprite || ti.spriteImportMode != SpriteImportMode.Single
-                || ti.spriteBorder != Vector4.zero || ti.mipmapEnabled || !ti.alphaIsTransparency
+                || ti.spriteBorder != border || ti.mipmapEnabled || !ti.alphaIsTransparency
                 || ti.textureCompression != UiCompression(ti))
             {
                 ti.textureCompression = UiCompression(ti);
                 ti.textureType = TextureImporterType.Sprite;
                 ti.spriteImportMode = SpriteImportMode.Single;
                 ti.spritesheet = new SpriteMetaData[0];
-                ti.spriteBorder = Vector4.zero;
+                ti.spriteBorder = border;
                 ti.alphaIsTransparency = true;
                 ti.mipmapEnabled = false;
                 ti.SaveAndReimport();

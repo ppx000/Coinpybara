@@ -146,6 +146,18 @@ namespace Coinpybara.UI
             if (timedRoot != null) timedRoot.SetActive(false);
             if (warningRoot != null) warningRoot.SetActive(false);
             if (statusRoot != null) statusRoot.SetActive(false);
+            // Chưa gắn người chơi (đang chờ máy chủ trả danh sách): ẩn tên, mặt, viên xu — không lộ chữ / số dựng sẵn trong
+            // scene ("Capy Xù", 0 xu) vài frame đầu ván (user báo 30/11/2026). Bind() hiện lại.
+            if (boundPlayer == null) SetContentVisible(false);
+        }
+
+        private void SetContentVisible(bool on)
+        {
+            if (playerNameText != null) playerNameText.gameObject.SetActive(on);
+            if (coinChip != null && coinChip.transform.parent != null && coinChip.transform.parent != transform)
+                coinChip.transform.parent.gameObject.SetActive(on);
+            else if (coinCountText != null) coinCountText.gameObject.SetActive(on);
+            if (playerAvatar != null) playerAvatar.gameObject.SetActive(on);
         }
 
         /// <summary>Bật/tắt viền sáng báo "đang tới lượt người này".</summary>
@@ -181,10 +193,11 @@ namespace Coinpybara.UI
             }
 
             boundPlayer = player;
+            SetContentVisible(true);
             coinsKnown = false;    // gắn người mới: số xu và màu bảng hiện thẳng, không chạy hoạt ảnh
             statusKnown = false;
 
-            if (playerNameText != null) playerNameText.text = player.playerName;
+            if (playerNameText != null) NameFit.Set(playerNameText, player.playerName);
             if (playerAvatarBg != null) playerAvatarBg.color = player.playerColor;
             ShowPortrait(PlayerPalette.GetAvatar(player.playerId));
 

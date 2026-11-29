@@ -368,16 +368,16 @@ namespace Coinpybara.EditorTools
                 Fill(track, "Day", Bake("AchTrackGold16", 28, 16, Slice.Horizontal, RR(0, 0, 28, 16, 8, V("#FFE680", "#F2B92E")))).rectTransform;
             so.FindProperty("doneText").objectReferenceValue = SB.HText(inner, "So", "0/27", 28, true, Hex("#FFD54A"), null);
 
-            // Ô Ngọc 248×58 sát mép phải: icon 62 ở (−4, −6), số 29 trắng.
+            // Ô Ngọc 248×58 sát mép phải: icon 44 gọn trong ô ở (8, 7) như hộp thư — trước chờm ra (−4, −6) cỡ 62, user báo lệch 30/11/2026; số 29 trắng.
             var ngoc = GS.Box(frame, "O_Ngoc", 1880 - 248, 28 + (92 - 58) * 0.5f, 248, 58);
             CB.AnchorX(ngoc, 1f);
             Place(ngoc, CB.NavyBox58(), "Bg");
-            var icon = GS.IconImage(ngoc, "Icon", -4, -6, 62, 62, SB.Icon("Icon_Ngoc"));
+            var icon = GS.IconImage(ngoc, "Icon", 8, 7, 44, 44, SB.Icon("Icon_Ngoc"));
             var irt = icon.rectTransform;
             irt.pivot = new Vector2(0.5f, 0.5f);   // nảy quanh tâm
-            irt.anchoredPosition = new Vector2(-4f + 31f, -(-6f + 31f));
+            irt.anchoredPosition = new Vector2(8f + 22f, -(7f + 22f));
             so.FindProperty("ngocText").objectReferenceValue =
-                GS.FText(ngoc, "So", 58, 0, 248 - 58 - 16, 58, 29, true, White, TextAlignmentOptions.Center, null, "0");
+                GS.FText(ngoc, "So", 60, 0, 248 - 60 - 16, 58, 29, true, White, TextAlignmentOptions.Center, null, "0");
 
             return irt;
         }

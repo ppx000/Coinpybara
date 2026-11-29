@@ -137,7 +137,6 @@ namespace Coinpybara.Loading
                     if (enteringMatch || enteringOffline) target = gameplayScene;
                     else if (enteringTutorial)
                     {
-                        TutorialManager.LaunchedFromMenu = true;
                         target = gameplayScene;
                         StartTutorialPrep(TutorialManager.PendingLevelIndex);
                     }
@@ -147,7 +146,6 @@ namespace Coinpybara.Loading
                         if (goTutorial)
                         {
                             TutorialManager.PendingLevelIndex = PlayerProfile.NextOnboardingLevel();
-                            TutorialManager.LaunchedFromMenu = true;
                             target = gameplayScene;
                             StartTutorialPrep(TutorialManager.PendingLevelIndex);
                         }
@@ -159,7 +157,15 @@ namespace Coinpybara.Loading
                         else if (!resumeAsked || resumeKnown)
                         {
                             bool back = resume != null && !resume.ended;
-                            if (back) OnlineSession.PendingMatch = resume.match;
+                            if (back)
+                            {
+                                OnlineSession.PendingMatch = resume.match;
+                                // Vào lại ván dở: như ván online mới — mở kết nối ván và dừng thanh ở waitOthersAt tới khi máy chủ
+                                // trả hiện trạng (ReportLoaded), vào sân là có sẵn người chơi (trước đây vào sân mới nối → bảng góc
+                                // trống vài frame — user báo 30/11/2026).
+                                waitFor = resume.match;
+                                othersReady = false;
+                            }
                             target = back ? gameplayScene : nextScene;
                         }
                     }
@@ -281,14 +287,12 @@ namespace Coinpybara.Loading
             {
                 // Như MainMenuController.PlayTutorial: vào thẳng Hướng dẫn màn 1.
                 TutorialManager.PendingLevelIndex = 1;
-                TutorialManager.LaunchedFromMenu = true;
                 scene = gameplayScene;
             }
             else if (PlayerProfile.InOnboarding(GameServices.Account.PlayerId))
             {
                 // Đăng nhập (phiên hết hạn, tài khoản cũ…) mà chưa xong các màn bắt buộc → về màn chưa thắng.
                 TutorialManager.PendingLevelIndex = PlayerProfile.NextOnboardingLevel();
-                TutorialManager.LaunchedFromMenu = true;
                 scene = gameplayScene;
             }
             bar.ResetTo(0f);

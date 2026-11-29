@@ -166,10 +166,11 @@ namespace Coinpybara.Online
         public readonly int[] areaDone = new int[3];
         public readonly int[] areaTotal = { 9, 9, 9 };
 
-        // Chỗ giữ cho Xếp hạng (chưa có chế độ này).
-        public string rankName = "Vàng II";
-        public string rankNext = "Lên Vàng I";
-        public int rankPoints = 64, rankMax = 100;
+        // Chỗ giữ cho Xếp hạng (chưa có chế độ này). rankName trống = chưa xếp hạng — Hồ sơ ghi "Chưa xếp hạng", ẩn thanh
+        // tiến độ (user chốt 30/11/2026; trước để giá trị giả "Vàng II" nên ai cũng thấy Vàng II).
+        public string rankName;
+        public string rankNext;
+        public int rankPoints, rankMax;
 
         public int WinRate => played > 0 ? (int)Math.Round(wins * 100.0 / played) : 0;
     }

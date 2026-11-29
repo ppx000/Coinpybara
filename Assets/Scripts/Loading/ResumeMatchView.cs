@@ -109,7 +109,7 @@ namespace Coinpybara.Loading
                 c.background.sprite = me ? cardMe : cardOther;
                 c.ring.color = me ? ringMe : ringOther;
                 c.avatar.sprite = MatchSeatView.Avatar(s.player.characterId);
-                c.nameText.text = s.player.name;
+                Coinpybara.UI.NameFit.Set(c.nameText, s.player.name);
                 c.statText.text = $"{s.relics} bảo vật · {s.coins} xu";
                 c.rank.SetActive(info.ended);
                 if (info.ended)

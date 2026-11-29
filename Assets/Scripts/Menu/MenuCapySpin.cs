@@ -4,9 +4,9 @@ using UnityEngine.EventSystems;
 namespace Coinpybara.Menu
 {
     /// <summary>
-    /// Kéo ngang để xoay capy ở giữa màn hình chính. Chỉ bắt đầu khi bấm TRÚNG capy (collider trên object
-    /// này) và không đè lên nút UI. Thả tay thì capy quay tiếp chậm dần; để yên một lúc thì tự quay về
-    /// hướng ban đầu.
+    /// Kéo ngang để xoay capy cưỡi mây (màn hình chính, màn Nhân vật). Chỉ bắt đầu khi bấm TRÚNG capy (collider trên object
+    /// này) và không đè lên nút UI. Thả tay thì capy quay tiếp chậm dần rồi ĐỨNG YÊN ở góc đó (user chốt 30/11/2026 —
+    /// trước đây để yên 4 giây là tự quay về hướng ban đầu). Ô capy vẽ vào ảnh (Hồ sơ, Phòng chờ) tự xoay trong CapyPortrait.
     ///
     /// Gắn lên object gốc của cụm mây + capy (MenuCapy) — object này có collider bao quanh cả cụm.
     /// CapyCloudRider trên cùng object vẫn chạy bình thường (bồng bềnh, lắc nhẹ).
@@ -18,21 +18,17 @@ namespace Coinpybara.Menu
         [SerializeField] private float degreesPerPixel = 0.4f;
         [Tooltip("Quan tinh sau khi tha tay: van toc giam con bao nhieu phan moi giay (0 = dung ngay)")]
         [Range(0f, 1f)] [SerializeField] private float inertiaKeep = 0.05f;
-        [Tooltip("De yen bao nhieu giay thi quay ve huong ban dau (0 = khong quay ve)")]
-        [SerializeField] private float returnDelay = 4f;
-        [Tooltip("Toc do quay ve (lon = nhanh)")]
-        [SerializeField] private float returnSpeed = 3f;
         [SerializeField] private float maxRayDistance = 100f;
 
         private Collider hitBox;
-        private float baseYaw, yaw, velocity, idleTime;
+        private float yaw, velocity;
         private bool dragging;
         private float lastX;
 
         private void Awake()
         {
             hitBox = GetComponent<Collider>();
-            baseYaw = yaw = transform.localEulerAngles.y;
+            yaw = transform.localEulerAngles.y;
         }
 
         private void Update()
@@ -57,7 +53,6 @@ namespace Coinpybara.Menu
                     float step = -dx * degreesPerPixel;
                     yaw += step;
                     if (dt > 0f) velocity = step / dt;
-                    idleTime = 0f;
                 }
                 else dragging = false;
             }
@@ -65,19 +60,8 @@ namespace Coinpybara.Menu
             {
                 yaw += velocity * dt;
                 velocity *= Mathf.Pow(inertiaKeep, dt);
-                idleTime = 0f;
             }
-            else
-            {
-                velocity = 0f;
-                idleTime += dt;
-                if (returnDelay > 0f && idleTime >= returnDelay)
-                {
-                    // Quay về theo đường ngắn nhất, không xoay ngược cả vòng.
-                    float target = yaw + Mathf.DeltaAngle(yaw, baseYaw);
-                    yaw = Mathf.Lerp(yaw, target, 1f - Mathf.Exp(-returnSpeed * dt));
-                }
-            }
+            else velocity = 0f;
 
             transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
         }

@@ -28,6 +28,9 @@ namespace Coinpybara.Menu
 
         public static InGameMenu Instance { get; private set; }
 
+        /// <summary>Pop-up Cài đặt trong ván đang mở — lớp Hướng dẫn ẩn đi và tạm dừng (user chốt 30/11/2026).</summary>
+        public static bool IsSettingsOpen => Instance != null && Instance.settingsPopup != null && Instance.settingsPopup.IsOpen;
+
         /// <summary>Ô của nút cài đặt (neo phải-giữa trong vùng an toàn) — ChatLogDrawer dời theo cột điều khiển.</summary>
         public RectTransform ButtonRect => menuButton != null ? (RectTransform)menuButton.transform : null;
 

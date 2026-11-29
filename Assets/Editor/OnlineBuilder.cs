@@ -151,17 +151,13 @@ namespace Coinpybara.EditorTools
             p.findButton = CardButton(quick, "NutTimVan", "TÌM VÁN", "#C96A0C", "#964600");
 
             var room = Card(panel, "LapDoi", 56 + 470, "#A9DEFF", "#6EC6FF", "#3FA9F0", "#2A7FC0");
-            var roomHit = room.GetChild(0).GetComponent<Image>();
-            roomHit.raycastTarget = true;
-            p.roomCard = room.gameObject.AddComponent<Button>();
-            p.roomCard.targetGraphic = roomHit;
             Picture(room, "CapyGa", 115, 42 + 14, 130, 130, Existing("Assets/Sprites/UI/Shop/Char_CapyGa.png", "Dựng màn Cửa hàng"));
             Picture(room, "CapyCaSau", 115 + 70, 42, 140, 140, Existing("Assets/Sprites/UI/Shop/Char_CapyCaSau.png", "Dựng màn Cửa hàng"));
             Centered(room, "Ten", 0, 224 + 28.6f, 440, 52, true, White, "Lập đội", true);
             Desc(room, 295, "#0F3558", "Mở ngay một phòng riêng, rủ bạn bè hoặc ghép thêm người.");
-            var roomBtn = CardButton(room, "NutMoPhong", "MỞ PHÒNG", "#2A7FC0", "#144678");
-            Object.DestroyImmediate(roomBtn);   // cả thẻ là nút; "MỞ PHÒNG" chỉ là nhãn
-            room.Find("NutMoPhong/Bg").GetComponent<Image>().raycastTarget = false;
+            // Chỉ nút MỞ PHÒNG bấm được và xám khi bấm, như TÌM VÁN / CHƠI NGAY (user chốt 30/11/2026 — trước cả thẻ là nút,
+            // bấm nền thẻ cũng mở phòng và nền thẻ xám).
+            p.roomCard = CardButton(room, "NutMoPhong", "MỞ PHÒNG", "#2A7FC0", "#144678");
 
             var bots = Card(panel, "ChoiVoiMay", 56 + 940, "#C4F5DF", "#7EE0B5", "#4FC896", "#2F9C6C");
             Picture(bots, "Anh", 145, 52, 150, 150, Existing("Assets/Sprites/UI/MainMenu/Mode_Normal.png", "Dựng màn hình chính"));
@@ -376,7 +372,10 @@ namespace Coinpybara.EditorTools
             p.closeButton.targetGraphic = closeBg;
 
             // ---------- Hạng (chỗ giữ) ----------
-            Picture(panel, "KhienHang", 660, 26, 104, 104, Existing("Assets/Sprites/UI/Achievements/Rank_Vang.png", "Dựng màn Thành tựu"));
+            // Chưa có chế độ Xếp hạng: chỉ VIỀN khiên bậc thấp nhất (Rank_Dong_Ghost — viền, mặt trong gần trong suốt, không sao),
+            // tô xanh xám như chữ "HẠNG MÙA NÀY" (ảnh gốc trắng, nền kem thì không thấy). User chốt 30/11/2026.
+            var khien = Picture(panel, "KhienHang", 660, 26, 104, 104, Existing("Assets/Sprites/UI/Achievements/Rank_Dong_Ghost.png", "Dựng màn Thành tựu"));
+            khien.color = Hex("#6E86A6");
             Text(panel, "NhanHang", 782, 38, 300, 30, 22, false, Hex("#6E86A6"), TextAlignmentOptions.MidlineLeft, "HẠNG MÙA NÀY").enableWordWrapping = false;
             p.rankName = Text(panel, "TenHang", 782, 58, 300, 62, 44, true, Hex("#C98A00"), TextAlignmentOptions.MidlineLeft, "Vàng II");
             p.rankName.enableWordWrapping = false;

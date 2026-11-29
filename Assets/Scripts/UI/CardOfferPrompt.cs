@@ -143,7 +143,7 @@ namespace Coinpybara.UI
             ApplyFace(card);
 
             if (titleText != null)
-                titleText.text = $"CHỢ ĐEN — {buyer.playerName} được quyền mua riêng";
+                NameFit.Set(titleText, "CHỢ ĐEN — {0} được quyền mua riêng", buyer.playerName);
 
             if (offerText != null)
                 offerText.text = affordable
@@ -175,7 +175,7 @@ namespace Coinpybara.UI
                 {
                     while (left > 0f && !answered && (until == null || !until()))
                     {
-                        left -= Time.deltaTime;
+                        if (!Tutorial.TutorialManager.ClocksPaused) left -= Time.deltaTime;   // mở Cài đặt giữa Hướng dẫn: đứng yên
                         PanelTimer.Show(buyer, Mathf.Max(0f, left), humanSeconds, urgentThreshold);
                         if (countdownText != null)
                         {

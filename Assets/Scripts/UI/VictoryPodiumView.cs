@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Coinpybara.Core;
 using Coinpybara.Player;
@@ -52,6 +53,18 @@ namespace Coinpybara.UI
         private RenderTexture rt;
         private int shownRanks;
 
+        // Căn giữa cụm bục đang dùng (ván 2–3 người) — user báo bục lệch 28/11/2026.
+        private Vector3 camBasePos;
+        private bool camBaseSet;
+
+        // Kéo ngang để xoay capy gần ngón tay nhất (user chốt 30/11/2026: buông ra trôi thêm chút rồi đứng yên).
+        private const float DegreesPerPixel = 0.4f;
+        private const float InertiaKeep = 0.05f;
+        private Transform spinTarget;
+        private float spinVelocity;
+        private bool spinHeld;
+        private readonly List<PlayerController> shownOrder = new List<PlayerController>();
+
         private void Start()
         {
             if (panel != null) panel.SetActive(false);
@@ -60,6 +73,9 @@ namespace Coinpybara.UI
             {
                 tapAnywhere.onClick.RemoveAllListeners();
                 tapAnywhere.onClick.AddListener(BackToMenu);
+                // Kéo trên cùng object với nút: kéo thì Unity không tính là bấm → không về màn hình chính.
+                var drag = tapAnywhere.gameObject.GetComponent<SpinDrag>() ?? tapAnywhere.gameObject.AddComponent<SpinDrag>();
+                drag.view = this;
             }
             MatchFeed.OnEvent -= HandleEvent;
             MatchFeed.OnEvent += HandleEvent;
@@ -83,7 +99,10 @@ namespace Coinpybara.UI
         public void ReplaceSeatModel(int seat, GameObject modelPrefab)
         {
             if (seat < 0 || seat >= capyBySeat.Length || capyBySeat[seat] == null || modelPrefab == null) return;
+            // Capy cưỡi mây (Dựng màn thắng từ 30/11/2026): model nằm dưới Rider, mây giữ nguyên. Bản dựng cũ: model ngay dưới ghế.
             var holder = capyBySeat[seat].transform;
+            var rider = holder.Find("Rider");
+            if (rider != null) holder = rider;
             for (int i = holder.childCount - 1; i >= 0; i--) Destroy(holder.GetChild(i).gameObject);
             var m = Instantiate(modelPrefab, holder);
             m.transform.localPosition = Vector3.zero;
@@ -143,14 +162,85 @@ namespace Coinpybara.UI
                     var bg = plate.GetComponent<Image>();
                     if (bg != null && seat < plateBySeat.Length && plateBySeat[seat] != null) bg.sprite = plateBySeat[seat];
                     var name = plate.GetComponentInChildren<TextMeshProUGUI>(true);
-                    if (name != null) name.text = p.playerName;   // Figma: không kèm "(BẠN)"
+                    if (name != null) NameFit.Set(name, p.playerName);   // Figma: không kèm "(BẠN)"
                 }
             }
 
+            CenterCamera();
+            shownOrder.Clear();
+            shownOrder.AddRange(order.Take(shownRanks));
             EnsureTexture();
             podiumCamera.enabled = true;
             panel.SetActive(true);
             PlaceLabels();
+        }
+
+        /// <summary>Dời máy quay ngang cho cụm bục đang dùng nằm giữa (bục thừa bị ẩn khi ván ít người).</summary>
+        private void CenterCamera()
+        {
+            if (!camBaseSet) { camBasePos = podiumCamera.transform.position; camBaseSet = true; }
+            float all = 0f, used = 0f;
+            int na = 0, nu = 0;
+            for (int r = 0; r < boxes.Length; r++)
+            {
+                if (boxes[r] == null) continue;
+                float x = boxes[r].transform.position.x;
+                all += x; na++;
+                if (r < shownRanks) { used += x; nu++; }
+            }
+            podiumCamera.transform.position = camBasePos + (na > 0 && nu > 0 ? new Vector3(used / nu - all / na, 0f, 0f) : Vector3.zero);
+        }
+
+        // ---------- Kéo xoay capy ----------
+
+        private sealed class SpinDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+        {
+            public VictoryPodiumView view;
+            public void OnBeginDrag(PointerEventData e) => view?.BeginSpin(e.position);
+            public void OnDrag(PointerEventData e) => view?.Spin(e.delta.x);
+            public void OnEndDrag(PointerEventData e) => view?.EndSpin();
+        }
+
+        /// <summary>Chọn capy có chỗ đứng gần ngón tay nhất (theo chiều ngang trên ảnh bục).</summary>
+        private void BeginSpin(Vector2 screen)
+        {
+            spinTarget = null;
+            var area = podiumImage != null ? podiumImage.rectTransform : panel.transform as RectTransform;
+            if (area == null || podiumCamera == null) return;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(area, screen, null, out var local)) return;
+            Rect a = area.rect;
+            float vx = (local.x - a.xMin) / Mathf.Max(1f, a.width);
+            float best = float.MaxValue;
+            for (int r = 0; r < shownRanks && r < standPoints.Length && r < shownOrder.Count; r++)
+            {
+                if (standPoints[r] == null) continue;
+                float d = Mathf.Abs(podiumCamera.WorldToViewportPoint(standPoints[r].position).x - vx);
+                int seat = Mathf.Clamp(shownOrder[r].playerId, 0, 3);
+                var capy = seat < capyBySeat.Length ? capyBySeat[seat] : null;
+                if (capy != null && d < best) { best = d; spinTarget = capy.transform; }
+            }
+            spinVelocity = 0f;
+            spinHeld = spinTarget != null;
+        }
+
+        private void Spin(float dxPixels)
+        {
+            if (spinTarget == null) return;
+            float step = -dxPixels * DegreesPerPixel;
+            spinTarget.Rotate(0f, step, 0f, Space.Self);
+            float dt = Time.unscaledDeltaTime;
+            if (dt > 0f) spinVelocity = step / dt;
+        }
+
+        private void EndSpin() => spinHeld = false;
+
+        private void Update()
+        {
+            if (spinTarget == null || spinHeld) return;
+            float dt = Time.unscaledDeltaTime;
+            if (Mathf.Abs(spinVelocity) <= 1f) { spinVelocity = 0f; return; }
+            spinTarget.Rotate(0f, spinVelocity * dt, 0f, Space.Self);
+            spinVelocity *= Mathf.Pow(InertiaKeep, dt);
         }
 
         private void LateUpdate()

@@ -168,15 +168,15 @@ namespace Coinpybara.EditorTools
         /// <summary>Ô Ngọc, tiêu đề, nút đóng, 2 tab, NHẬN TẤT CẢ, ô bên phải. Trả về icon Ngọc (đích Ngọc bay).</summary>
         private static RectTransform BuildHeader(RectTransform panel, SerializedObject so)
         {
-            // Ô Ngọc 248×58 tại (40, 30): icon 62 ở (−4, −6), số 29 trắng, lề trái 58.
+            // Ô Ngọc 248×58 tại (40, 30): icon 44 gọn trong ô ở (8, 7) như hộp thư — trước chờm ra (−4, −6) cỡ 62, user báo lệch 30/11/2026; số 29 trắng, lề trái 58.
             var box = GS.Box(panel, "O_Ngoc", 40, 30, 248, 58);
             Place(box, CB.NavyBox58(), "Bg");
-            var icon = GS.IconImage(box, "Icon", -4, -6, 62, 62, SB.Icon("Icon_Ngoc"));
+            var icon = GS.IconImage(box, "Icon", 8, 7, 44, 44, SB.Icon("Icon_Ngoc"));
             var irt = icon.rectTransform;
             irt.pivot = new Vector2(0.5f, 0.5f);   // nảy quanh tâm
-            irt.anchoredPosition = new Vector2(-4f + 31f, -(-6f + 31f));
+            irt.anchoredPosition = new Vector2(8f + 22f, -(7f + 22f));
             so.FindProperty("ngocText").objectReferenceValue =
-                GS.FText(box, "So", 58, 0, 248 - 58 - 16, 58, 29, true, White, TextAlignmentOptions.Center, null, "0");
+                GS.FText(box, "So", 60, 0, 248 - 60 - 16, 58, 29, true, White, TextAlignmentOptions.Center, null, "0");
 
             // Tiêu đề giữa pop-up, y 22, cao 72: Icon_Quest 68 + "NHIỆM VỤ" 54.
             var title = SB.Hug(panel, "TieuDe", 680, 22, 72, new Vector2(0.5f, 1f), null, 0, 0, 0, 0, 12);

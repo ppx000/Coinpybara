@@ -21,6 +21,16 @@ namespace Coinpybara.Shop
         /// <summary>Tab muốn mở lần tới (null = tab mặc định của ShopController). ShopController đọc một lần rồi xoá.</summary>
         public static ShopTab? RequestedTab { get; private set; }
 
+        /// <summary>Mở thẳng trang Nạp Ngọc lần tới (nút + ở ô Ngọc màn hình chính). ShopController đọc một lần rồi xoá.</summary>
+        public static bool RequestedTopUp { get; private set; }
+
+        public static bool TakeRequestedTopUp()
+        {
+            bool v = RequestedTopUp;
+            RequestedTopUp = false;
+            return v;
+        }
+
         public static ShopTab? TakeRequestedTab()
         {
             var t = RequestedTab;
@@ -29,12 +39,14 @@ namespace Coinpybara.Shop
         }
 
         /// <param name="tab">Mở thẳng vào tab này (vd. màn Nhân vật ▸ ĐẾN RUNG CÂY → tab Giới hạn).</param>
-        public static void Open(Action closed, ShopTab? tab = null)
+        /// <param name="topUp">Mở thẳng trang Nạp Ngọc (user chốt 30/11/2026: nút + ở ô Ngọc màn hình chính).</param>
+        public static void Open(Action closed, ShopTab? tab = null, bool topUp = false)
         {
             if (IsOpenAdditive) return;
             IsOpenAdditive = true;
             onClosed = closed;
             RequestedTab = tab;
+            RequestedTopUp = topUp;
             SceneManager.LoadSceneAsync(SceneName, LoadSceneMode.Additive);
         }
 

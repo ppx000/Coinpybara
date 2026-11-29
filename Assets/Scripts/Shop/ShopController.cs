@@ -107,6 +107,7 @@ namespace Coinpybara.Shop
             var first = want == ShopTab.Limited && !GachaService.IsActive(catalog) ? ShopTab.Featured : want;
             current = first;
             ShowTab(first);
+            if (ShopScene.TakeRequestedTopUp()) OpenTopUp();
         }
 
         private static void Hide(GameObject go)

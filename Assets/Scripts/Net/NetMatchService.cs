@@ -105,15 +105,20 @@ namespace Coinpybara.Net
             void Check()
             {
                 // Máy chủ mở bốc thẻ (tin 'draw') = cả bàn đã load xong hoặc quá 60 s; vào lại giữa ván thì đã có sự kiện.
-                if (s.draw != null || s.events.Count > 0 || s.result != null)
+                // Ván không còn (máy chủ báo lỗi, không gửi hiện trạng) cũng thôi chờ — vào sân để GameManager hiện hộp
+                // "Ván này không còn", kẻo thanh Loading đứng mãi ở 80% (30/11/2026).
+                if (s.draw != null || s.events.Count > 0 || s.result != null || s.GoneCode != null)
                 {
                     s.StateReceived -= Check;
                     s.DrawStarted -= Check;
+                    s.Gone -= OnGone;
                     allLoaded?.Invoke();
                 }
             }
+            void OnGone(string _) => Check();
             s.StateReceived += Check;
             s.DrawStarted += Check;
+            s.Gone += OnGone;
             s.SendLoaded();
             Check();
         }

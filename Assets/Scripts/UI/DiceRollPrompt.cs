@@ -109,7 +109,7 @@ namespace Coinpybara.UI
             panel.SetActive(true);
             if (ownerText != null)
             {
-                ownerText.text = $"Lượt tung của {player.playerName}";
+                NameFit.Set(ownerText, "Lượt tung của {0}", player.playerName);
                 // Neo trên, giãn ngang: lượt bạn chữ nằm trên nút, lượt bot chữ căn giữa bảng thấp.
                 var ort = ownerText.rectTransform;
                 ort.anchoredPosition = new Vector2(ort.anchoredPosition.x, isHuman ? -6f : -4f);
@@ -138,7 +138,7 @@ namespace Coinpybara.UI
                 {
                     while ((untimed || left > 0f) && !clicked && (until == null || !until()))
                     {
-                        left -= Time.deltaTime;
+                        if (!Tutorial.TutorialManager.ClocksPaused) left -= Time.deltaTime;   // mở Cài đặt giữa Hướng dẫn: đứng yên
                         if (!untimed)
                         {
                             PanelTimer.Show(player, Mathf.Max(0f, left), humanSeconds, urgentThreshold);

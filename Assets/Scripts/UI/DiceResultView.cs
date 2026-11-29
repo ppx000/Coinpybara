@@ -131,7 +131,7 @@ namespace Coinpybara.UI
             if (ownerText != null)
             {
                 // Figma: tên người tung màu trắng, không nhuộm màu ghế.
-                ownerText.text = (player != null) ? player.playerName : string.Empty;
+                NameFit.Set(ownerText, player != null ? player.playerName : string.Empty);
             }
 
             if (valueText != null)

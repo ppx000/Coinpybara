@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Coinpybara.Characters
@@ -8,9 +9,11 @@ namespace Coinpybara.Characters
     /// một cụm capy-trên-mây riêng (prefab Resources/Online/CapyRig, dựng bằng Coinpybara ▸ Dựng giao diện online) đặt thật xa
     /// sân khấu chính, một máy quay riêng chụp cụm đó vào RenderTexture nền trong suốt, rồi hiện lên <see cref="target"/>.
     /// Nhờ vậy capy luôn nằm đúng ô của bố cục ở mọi tỉ lệ màn hình. Ô tắt thì máy quay cũng tắt.
+    /// Kéo ngang trên ô để xoay capy (user chốt 30/11/2026): buông ra trôi thêm chút rồi đứng yên. Tự xoay cụm capy — KHÔNG
+    /// dùng MenuCapySpin (nó bắt buộc có collider, mà cụm CapyRig đã bỏ collider → gắn không được, capy không xoay).
     /// </summary>
     [RequireComponent(typeof(RawImage))]
-    public class CapyPortrait : MonoBehaviour
+    public class CapyPortrait : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         public const string RigResource = "Online/CapyRig";
 
@@ -32,12 +35,18 @@ namespace Coinpybara.Characters
         private Camera cam;
         private Transform holder;
         private CapyStage stage;
+        private Transform rigT;
+        private float yawNow, spinVelocity;
+        private bool spinHeld;
+        private const float DegreesPerPixel = 0.4f;
+        private const float InertiaKeep = 0.05f;
         private string pending;
 
         private void Awake()
         {
             target = GetComponent<RawImage>();
             target.color = Color.white;
+            target.raycastTarget = true;   // nhận cú kéo để xoay capy
         }
 
         /// <summary>Hiện nhân vật <paramref name="characterId"/> (ShopIds.*).</summary>
@@ -67,6 +76,8 @@ namespace Coinpybara.Characters
             rig.transform.localPosition = Vector3.zero;
             rig.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
             stage = rig.GetComponent<CapyStage>();
+            rigT = rig.transform;
+            yawNow = yaw;
             if (stage == null)
             {
                 Debug.LogError($"[CapyPortrait] Resources/{RigResource}.prefab thiếu CapyStage — chạy lại Coinpybara ▸ Dựng giao diện online.");
@@ -88,6 +99,30 @@ namespace Coinpybara.Characters
             camGo.transform.localRotation = Quaternion.LookRotation(look - camGo.transform.localPosition);
             target.texture = texture;
             return true;
+        }
+
+        public void OnBeginDrag(PointerEventData e) { spinHeld = true; spinVelocity = 0f; }
+
+        public void OnDrag(PointerEventData e)
+        {
+            if (rigT == null) return;
+            // Kéo sang phải thì mặt capy quay sang phải theo tay (như MenuCapySpin).
+            float step = -e.delta.x * DegreesPerPixel;
+            yawNow += step;
+            rigT.localRotation = Quaternion.Euler(0f, yawNow, 0f);
+            float dt = Time.unscaledDeltaTime;
+            if (dt > 0f) spinVelocity = step / dt;
+        }
+
+        public void OnEndDrag(PointerEventData e) => spinHeld = false;
+
+        private void Update()
+        {
+            if (rigT == null || spinHeld || Mathf.Abs(spinVelocity) <= 1f) { spinVelocity = spinHeld ? spinVelocity : 0f; return; }
+            float dt = Time.unscaledDeltaTime;
+            yawNow += spinVelocity * dt;
+            spinVelocity *= Mathf.Pow(InertiaKeep, dt);
+            rigT.localRotation = Quaternion.Euler(0f, yawNow, 0f);
         }
 
         private void OnEnable()

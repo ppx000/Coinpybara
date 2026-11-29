@@ -92,7 +92,7 @@ namespace Coinpybara.Lobby
 
             plateButton.gameObject.SetActive(true);
             plateBackground.sprite = me ? plateMe : plateOther;
-            plateText.text = p.name;
+            Coinpybara.UI.NameFit.Set(plateText, p.name);
             infoIcon.SetActive(!me);
             kickButton.gameObject.SetActive(canKick);
             kickLabel.text = p.isBot ? "Bỏ bot" : "Mời ra";

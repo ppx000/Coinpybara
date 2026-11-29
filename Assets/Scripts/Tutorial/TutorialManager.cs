@@ -36,17 +36,11 @@ namespace Coinpybara.Tutorial
         [Tooltip("Màn Loading — vào màn kế / chơi lại một màn đều qua đây (mở sẵn ván trên máy chủ).")]
         [SerializeField] private string loadingScene = "Loading";
 
-        /// <summary>Đã đi qua màn hình chính → bỏ qua "Test Level" (chỉ dùng khi Play thẳng scene ván đấu).</summary>
-        public static bool LaunchedFromMenu;
-
         /// <summary>Về màn hình chính từ một màn hướng dẫn → màn hình chính mở sẵn bảng chọn màn.</summary>
         public static bool ReturnToLevelSelect;
 
         [Header("Du lieu")]
         [SerializeField] private TutorialCatalog catalog;
-
-        [Tooltip("Keo asset man vao day de vao thang man do khi bam Play. De trong = van thuong")]
-        [SerializeField] private TutorialLevelData testLevel;
 
         [Header("Nhip")]
         [Tooltip("Het man roi cho bao lau moi hien bang ket qua")]
@@ -79,6 +73,11 @@ namespace Coinpybara.Tutorial
         public static TutorialLevelData Level => IsActive ? Instance.level : null;
         public static bool IsGuided => IsActive && Instance.level.IsGuided;
 
+        /// <summary>Bước đang hiện khoanh Bảng tin → Bảng tin giữ các dòng, không cho rụng (30/11/2026: tin tắt sau 5 s, khung trống).</summary>
+        public static bool HoldingAnnouncements =>
+            IsActive && Instance.stepDisplayed && Instance.armedStep != null
+            && Instance.armedStep.highlightTarget == TutorialTarget.Announcements;
+
         /// <summary>Đang ở màn Hướng dẫn bắt buộc, chưa thắng hết → Cài đặt trong ván ẩn nút RỜI TRẬN.</summary>
         public static bool LeaveLocked => IsActive && Instance.onboarding;
 
@@ -86,7 +85,10 @@ namespace Coinpybara.Tutorial
         public static bool BidTimerDisabled => IsActive && Instance.level.disableBidTimer;
 
         /// <summary>Màn Guided: đồng hồ vẫn hiện (để giới thiệu) nhưng đứng yên, không bao giờ tự bỏ cuộc.</summary>
-        public static bool BidTimerFrozen => IsGuided;
+        public static bool BidTimerFrozen => IsGuided || ClocksPaused;
+
+        /// <summary>Đang mở Cài đặt giữa màn Hướng dẫn: mọi đồng hồ (đặt giá, mời tung, Chợ đen) đứng yên (user chốt 30/11/2026).</summary>
+        public static bool ClocksPaused => IsActive && Coinpybara.Menu.InGameMenu.IsSettingsOpen;
 
         /// <summary>Màn Guided: thẻ không tự phóng to — việc đó là của người chơi ở bước "chạm vào lá".</summary>
         public static bool SuppressAutoPeek => IsGuided;
@@ -120,6 +122,8 @@ namespace Coinpybara.Tutorial
 
         private bool IsHolding =>
             levelOver
+            // Mở Cài đặt giữa màn: Hướng dẫn tạm dừng, đóng thì chạy tiếp đúng chỗ đó (user chốt 30/11/2026).
+            || Coinpybara.Menu.InGameMenu.IsSettingsOpen
             || (stepDisplayed && armedStep != null && armedStep.waitFor == TutorialWaitFor.NextButton)
             || (overlay != null && overlay.IsPopupOpen);
 
@@ -167,7 +171,6 @@ namespace Coinpybara.Tutorial
                 Debug.LogError($"[Tutorial] Khong tim thay man {PendingLevelIndex} trong TutorialCatalog.");
             PendingLevelIndex = -1;
 
-            if (lvl == null && !LaunchedFromMenu) lvl = testLevel;
             if (lvl == null) return false;
 
             Begin(lvl);

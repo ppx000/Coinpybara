@@ -142,8 +142,9 @@ namespace Coinpybara.Profile
             if (self) Bind(SelfCard.Build(shopCatalog, achievementCatalog));
             else
             {
-                // Hiện ngay tên + nhân vật, số liệu điền khi máy chủ trả về.
-                Bind(new PlayerCard { name = player.name, characterId = player.characterId, idText = "…" });
+                // Hiện ngay tên + nhân vật, số liệu điền khi máy chủ trả về. Trong lúc chờ để trống (unknown → "—"), kẻo các ô
+                // hiện số 0 / 0% của thẻ rỗng rồi mới nhảy sang số thật (30/11/2026).
+                Bind(new PlayerCard { name = player.name, characterId = player.characterId, idText = "…", unknown = true });
                 GameServices.Profiles.Get(player, card =>
                 {
                     if (this == null || my != request || card == null || !root.activeSelf) return;   // đã đổi scene / mở hồ sơ khác
@@ -167,10 +168,13 @@ namespace Coinpybara.Profile
 
             // unknown: máy chủ chưa có hồ sơ người này — để trống, không bịa số (user chốt 29/11/2026).
             const string blank = "—";
-            rankName.text = c.unknown ? blank : c.rankName;
-            rankNext.text = c.unknown ? string.Empty : c.rankNext;
-            rankPoints.text = c.unknown ? string.Empty : $"{c.rankPoints}/{c.rankMax}";
-            rankFill.anchorMax = new Vector2(!c.unknown && c.rankMax > 0 ? Mathf.Clamp01((float)c.rankPoints / c.rankMax) : 0f, 1f);
+            // Chưa có chế độ Xếp hạng: "Chưa xếp hạng", không dòng "Lên …", không thanh tiến độ (user chốt 30/11/2026).
+            bool ranked = !c.unknown && !string.IsNullOrEmpty(c.rankName);
+            rankName.text = c.unknown ? blank : ranked ? c.rankName : "Chưa xếp hạng";
+            rankNext.text = ranked ? c.rankNext : string.Empty;
+            rankPoints.text = ranked ? $"{c.rankPoints}/{c.rankMax}" : string.Empty;
+            rankFill.anchorMax = new Vector2(ranked && c.rankMax > 0 ? Mathf.Clamp01((float)c.rankPoints / c.rankMax) : 0f, 1f);
+            if (rankFill.parent != null) rankFill.parent.gameObject.SetActive(ranked);
 
             statValues[0].text = c.unknown ? blank : c.played.ToString();
             statValues[1].text = c.unknown ? blank : c.wins.ToString();

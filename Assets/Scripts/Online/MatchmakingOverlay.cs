@@ -152,7 +152,7 @@ namespace Coinpybara.Online
         private void Refresh()
         {
             if (mm == null || ticket == null && mm.Ticket == null) return;
-            var s = mm.Seats;
+            var s = CurrentSeats();
             int n = s.tableSize;
             bool confirm = mm.Confirming;
 
@@ -200,6 +200,31 @@ namespace Coinpybara.Online
             RefreshClock();
         }
 
+        /// <summary>
+        /// Ghế đang có. Máy chủ chưa gửi danh sách ghế (vừa bấm TÌM VÁN / vào từ Phòng chờ) thì vẽ tạm theo vé: đúng số ghế đã
+        /// chọn, mình (hoặc cả nhóm Phòng chờ) ngồi đầu, còn lại "đang tìm". Trước đây đọc Seats khi chưa có → lỗi
+        /// NullReferenceException mỗi frame, pop-up giữ nguyên bản dựng sẵn 4 ghế tới lúc máy chủ trả lời (user báo 30/11/2026).
+        /// </summary>
+        private MatchSeats CurrentSeats()
+        {
+            if (mm.Seats != null) return mm.Seats;
+            var tk = ticket ?? mm.Ticket;
+            if (tk == null) return null;
+            var s = new MatchSeats { tableSize = Mathf.Max(2, tk.tableSize) };
+            if (tk.group.Count > 0) foreach (var p in tk.group) s.seats.Add(p);
+            else
+            {
+                string ch = Coinpybara.Shop.EquippedCharacter.CurrentId;
+                s.seats.Add(new OnlinePlayer
+                {
+                    id = Coinpybara.Net.ServerConfig.MyUid, name = GameServices.Account.DisplayName,
+                    characterId = string.IsNullOrEmpty(ch) ? Coinpybara.Shop.ShopIds.CapyCa : ch,
+                });
+            }
+            while (s.seats.Count < s.tableSize) s.seats.Add(null);
+            return s;
+        }
+
         private static void MarkReady(MatchSeatView v)
         {
             v.card.sprite = v.cardReady;
@@ -230,8 +255,8 @@ namespace Coinpybara.Online
             {
                 int t = Mathf.FloorToInt(mm.SearchSeconds);
                 clockText.text = $"{t / 60}:{t % 60:00}";
-                var s = mm.Seats;
-                fill = s.tableSize > 0 ? (float)s.Filled / s.tableSize : 0f;
+                var s = CurrentSeats();
+                fill = s != null && s.tableSize > 0 ? (float)s.Filled / s.tableSize : 0f;
                 barImage.sprite = barSearch;
             }
             clockPill.sprite = red ? clockRed : clockNavy;

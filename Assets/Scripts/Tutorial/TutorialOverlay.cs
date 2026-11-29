@@ -213,8 +213,23 @@ namespace Coinpybara.Tutorial
 
         private float shakeOffset;
 
+        private CanvasGroup hideGroup;
+
         private void LateUpdate()
         {
+            // Pop-up Cài đặt trong ván nằm thấp hơn lớp này (610 < 640): đang mở Cài đặt thì ẩn hẳn lớp Hướng dẫn (cả nền tối,
+            // bong bóng, popup — CanvasGroup phủ cả Canvas lồng) và không chặn bấm, để Cài đặt ở trên cùng (user chốt 30/11/2026).
+            bool settingsOpen = Coinpybara.Menu.InGameMenu.IsSettingsOpen;
+            if (hideGroup == null)
+            {
+                hideGroup = GetComponent<CanvasGroup>();
+                if (hideGroup == null) hideGroup = gameObject.AddComponent<CanvasGroup>();
+            }
+            hideGroup.alpha = settingsOpen ? 0f : 1f;
+            hideGroup.blocksRaycasts = !settingsOpen;
+            hideGroup.interactable = !settingsOpen;
+            if (settingsOpen) return;
+
             if (hintRoot != null && hintRoot.activeSelf && Time.unscaledTime > hintUntil)
                 hintRoot.SetActive(false);
 

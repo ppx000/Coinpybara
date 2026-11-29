@@ -363,7 +363,16 @@ namespace Coinpybara.EditorTools
             // ---------- Khung người chơi (trái trên) ----------
             var avatarFrame = Framed(main, "AvatarFrame", TL, 54, 46, 112, 112, Ref1080, s.panel, 1f);
             Whole(avatarFrame);
-            var avatar = Img(avatarFrame.rectTransform, "Avatar", Center, Vector2.zero, new Vector2(96, 96), Color.white);   // Figma 62, 54, 96×96
+            // Mặt capy cắt theo LÒNG khung (user báo 30/11/2026: ảnh mặt vuông lòi góc; lần sửa đầu cắt nhỏ quá, thụt vào trong).
+            // Đo Frame_Panel.png 256: lề trong suốt 25 (LoadCroppedFrame cắt bỏ → ảnh 206), viền xanh 25…36, viền trắng mảnh
+            // 37…40, lòng khung 41…214 (174 px), góc bo lòng ~31 px. Ô 112 → tỉ lệ 112/206: lòng ~95, bo ~17.
+            var avatarClip = Img(avatarFrame.rectTransform, "AvatarClip", Center, Vector2.zero, new Vector2(95, 95), Color.white);
+            using (FigmaSkin.Output(ShopSkin.OutDir))
+                avatarClip.sprite = FigmaSkin.Bake("MenuAvatarClip95", 95, 95, FigmaSkin.Slice.None,
+                                                   FigmaSkin.RR(0, 0, 95, 95, 17, FigmaSkin.Solid("#FFFFFF"))).sprite;
+            avatarClip.raycastTarget = false;
+            avatarClip.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            var avatar = Img(avatarClip.rectTransform, "Avatar", Center, Vector2.zero, new Vector2(95, 95), Color.white);
             avatar.sprite = LoadSprite(MenuSpriteDir + "Icon_Character.png")
                             ?? AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Resources/Avatars/Avatar_0.png");
             avatar.preserveAspect = true;
@@ -393,25 +402,77 @@ namespace Coinpybara.EditorTools
             Label(titleBadge, "TitleText", "Danh hiệu Tốt nghiệp", 0, 0, 380, 36, 20, TextAlignmentOptions.Center, font, outline);
 
             // ---------- Chat thế giới (giữa trên) ----------
-            var world = Picture(main, "WorldChatBar", TC, 680, 44, 560, 60, Ref1080, s.pillChat).rectTransform;
+            // Đúng GIỮA màn hình (tâm 960) như bản gốc, rộng 444 (gốc 560) để chừa chỗ hai viên tiền (user chốt 30/11/2026).
+            const float chatW = 444f;
+            var worldImg = Picture(main, "WorldChatBar", TC, 960 - chatW * 0.5f, 44, chatW, 60, Ref1080, s.pillChat);
+            // Hẹp hơn ảnh gốc 560 → kéo giãn ĐOẠN GIỮA theo chiều ngang (cắt tại 2 đầu bo), giữ chiều cao 60 — để Simple + giữ tỉ lệ
+            // thì Unity co cả viên thấp xuống (lỗi 30/11).
+            worldImg.type = Image.Type.Sliced;
+            worldImg.preserveAspect = false;
+            worldImg.pixelsPerUnitMultiplier = 1f;
+            var world = worldImg.rectTransform;
             Icon(world, "WorldChatIcon", "Icon_WorldChat", 8, 4, 52, null, font, outline);
             // Cao 44 (không phải 38): Baloo 2 cao dòng 1,6 em = 38,4 ở cỡ 24 — khung thấp hơn một dòng thì
             // chế độ Ellipsis cắt mất cả dòng, thanh trống trơn (chụp màn hình 17/11). y 8 + 44/2 = giữa thanh 60.
-            var worldText = Label(world, "WorldChatText", "Thế giới: sắp ra mắt", 68, 8, 462, 44, 24,
+            var worldText = Label(world, "WorldChatText", "Thế giới: sắp ra mắt", 68, 8, chatW - 68 - 30, 44, 24,
                                   TextAlignmentOptions.MidlineLeft, font, outline);
             worldText.enableWordWrapping = false;
             worldText.overflowMode = TextOverflowModes.Ellipsis;
             worldText.richText = false;
 
-            // ---------- Quýt · Cài đặt · Hộp thư · wifi · pin (phải trên) ----------
-            var quytPill = Picture(main, "QuytPill", TR, 1274, 41, 300, 64, Ref1080, s.pillCurrency).rectTransform;
-            Icon(quytPill, "QuytIcon", "Icon_Quyt", 8, 5, 54, null, font, outline);
-            var quyt = Label(quytPill, "QuytText", "0", 66, 6.5f, 208, 51, 32, TextAlignmentOptions.Center, font, outline);
+            // ---------- Quýt · Ngọc · Cài đặt · Hộp thư · wifi · pin (phải trên) ----------
+            // Ngọc bên PHẢI Quýt, có nút + (user chốt 30/11/2026). Hai viên BẰNG NHAU, rộng 210 vừa nội dung: ảnh gốc 300×64
+            // thu ĐOẠN GIỮA theo chiều ngang (viền cắt 32 trái/phải đúng 2 đầu bo), giữ chiều cao 64 — Simple + giữ tỉ lệ mà ép
+            // hẹp thì Unity co cả viên còn ~50 cao (lỗi 30/11). Icon và nút + đồng tâm với 2 đầu bo; số canh giữa dọc.
+            const float pillW = 210f;
+            void Sliced(Image img) { img.type = Image.Type.Sliced; img.preserveAspect = false; img.pixelsPerUnitMultiplier = 1f; }
+            void MidY(RectTransform rt, float pivotX, float x)
+            {
+                var size = rt.sizeDelta;
+                rt.anchorMin = rt.anchorMax = new Vector2(pivotX, 0.5f);
+                rt.pivot = new Vector2(pivotX, 0.5f);
+                rt.anchoredPosition = new Vector2(x, 0f);
+                rt.sizeDelta = size;
+            }
 
-            var settings = FramedButton(main, "SettingsButton", TR, 1604, 44, 58, 58, Ref1080, s.panel, 1.25f);
+            var quytImg = Picture(main, "QuytPill", TR, 1198, 41, pillW, 64, Ref1080, s.pillCurrency);
+            Sliced(quytImg);
+            var quytPill = quytImg.rectTransform;
+            Icon(quytPill, "QuytIcon", "Icon_Quyt", 5, 5, 54, null, font, outline);
+            var quytIcon = quytPill.Find("QuytIcon") as RectTransform;
+            if (quytIcon != null) MidY(quytIcon, 0f, 5f);
+            var quyt = Label(quytPill, "QuytText", "0", 63, 6.5f, pillW - 63 - 16, 51, 32, TextAlignmentOptions.Center, font, outline);
+            MidY(quyt.rectTransform, 0f, 63f);
+            quyt.enableAutoSizing = true;
+            quyt.fontSizeMin = 22;
+            quyt.fontSizeMax = 32;
+
+            var ngocImg = Picture(main, "NgocPill", TR, 1422, 41, pillW, 64, Ref1080, s.pillCurrency);
+            Sliced(ngocImg);
+            var ngocPill = ngocImg.rectTransform;
+            var ngocIcon = Fill(Place(ngocPill, "NgocIcon", TL, 5, 5, 54, 54, ngocPill.sizeDelta), Color.white);
+            MidY(ngocIcon.rectTransform, 0f, 5f);
+            ngocIcon.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/UI/Shop/Icon_Ngoc.png");
+            ngocIcon.preserveAspect = true;
+            ngocIcon.raycastTarget = false;
+            if (ngocIcon.sprite == null) Debug.LogError("[MainMenuBuilder] Thiếu Assets/Sprites/UI/Shop/Icon_Ngoc.png.");
+            var ngoc = Label(ngocPill, "NgocText", "0", 63, 6.5f, pillW - 63 - 57, 51, 32, TextAlignmentOptions.Center, font, outline);
+            MidY(ngoc.rectTransform, 0f, 63f);
+            ngoc.enableAutoSizing = true;
+            ngoc.fontSizeMin = 22;
+            ngoc.fontSizeMax = 32;
+            // Nút + (chỉ bấm nút này mới vào Nạp Ngọc): cùng ảnh nút + của Cửa hàng, ô 42 sát mép phải, giữa chiều cao viên.
+            var plusBox = GameplaySkin.Box(ngocPill, "NutNap", pillW - 50, 11, 42, 42);
+            MidY(plusBox, 1f, -11f);   // tâm nút = tâm đầu bo phải (cách mép 32), nút 42
+            Image plusImg;
+            using (FigmaSkin.Output(ShopSkin.OutDir)) plusImg = FigmaSkin.Place(plusBox, ShopSkin.PlusButton(42f), "Bg", raycast: true);
+            var ngocPlus = plusBox.gameObject.AddComponent<Button>();
+            ngocPlus.targetGraphic = plusImg;
+
+            var settings = FramedButton(main, "SettingsButton", TR, 1646, 44, 58, 58, Ref1080, s.panel, 1.25f);
             Whole(settings.GetComponent<Image>());
             Icon((RectTransform)settings.transform, "Icon", "Icon_Settings", 6, 6, 46, "Cài\nđặt", font, outline);
-            var mail = FramedButton(main, "MailButton", TR, 1694, 44, 58, 58, Ref1080, s.panel, 1.25f);
+            var mail = FramedButton(main, "MailButton", TR, 1714, 44, 58, 58, Ref1080, s.panel, 1.25f);
             Whole(mail.GetComponent<Image>());
             Icon((RectTransform)mail.transform, "Icon", "Icon_Mail", 6, 6, 46, "Thư", font, outline);
             // Số đỏ Hộp thư (thư chưa đọc + quà chưa nhận) kiểu số đỏ nút Nhiệm vụ — HANDOFF Đăng nhập mục 9.2.
@@ -570,6 +631,9 @@ namespace Coinpybara.EditorTools
             so.FindProperty("charactersButton").objectReferenceValue = chars;   // màn Nhân vật (HANDOFF_Coinpybara_Characters)
             so.FindProperty("capyStage").objectReferenceValue = capyStage;
             so.FindProperty("quytText").objectReferenceValue = quyt;
+            so.FindProperty("ngocText").objectReferenceValue = ngoc;
+            so.FindProperty("avatarImage").objectReferenceValue = avatar;
+            so.FindProperty("ngocPlusButton").objectReferenceValue = ngocPlus;
             so.FindProperty("toastText").objectReferenceValue = toast;
             so.FindProperty("tutorialBadgeText").objectReferenceValue = tutorialBadge;
             so.FindProperty("tutorialHalfWidth").floatValue = 257f;
@@ -808,8 +872,8 @@ namespace Coinpybara.EditorTools
                 blueWide = LoadWholeSprite(BrightDir + "Button_Blue_Wide.png", Who),   // 532×191
                 purple   = LoadWholeSprite(BrightDir + "Button_Purple.png", Who),      // 257×191
                 pillName     = LoadWholeSprite(BrightDir + "Frame_Pill_PlayerName.png", Who),   // 340×60
-                pillChat     = LoadWholeSprite(BrightDir + "Frame_Pill_WorldChat.png", Who),    // 560×60
-                pillCurrency = LoadWholeSprite(BrightDir + "Frame_Pill_Currency.png", Who),     // 300×64
+                pillChat     = LoadWholeSprite(BrightDir + "Frame_Pill_WorldChat.png", Who, new Vector4(30, 0, 30, 0)),   // 560×60, cắt ngang tại 2 đầu bo (bán kính 30)
+                pillCurrency = LoadWholeSprite(BrightDir + "Frame_Pill_Currency.png", Who, new Vector4(32, 0, 32, 0)),     // 300×64
                 // Thanh dưới: bo 26, gradient #2A4E7F → #1E3A5F (95% — mockup ghi 85% nhưng nền sáng lộ qua loang lổ), viền trong #8FD3FF 3px.
                 bar   = RoundedSprite("Panel_Bar", 128, 128, 26f, new Color(0.165f, 0.306f, 0.498f, 0.95f),
                                       new Color(0.118f, 0.227f, 0.373f, 0.95f), 3f, ColRim),

@@ -87,7 +87,24 @@ namespace Coinpybara.EditorTools
                     Debug.LogError($"[PodiumBuilder] Không có model capy cho ghế {seat} — kiểm tra Assets/Model (CapyModelBuilder).");
                     continue;
                 }
-                var m = (GameObject)PrefabUtility.InstantiatePrefab(prefab, holder.transform);
+                // Capy CƯỠI MÂY như trên sân / màn hình chính (user chốt 28/11/2026): Cloud + Rider/Model, cùng tỉ lệ với
+                // MainMenuBuilder.BuildCapyRig. VictoryPodiumView.ReplaceSeatModel thay model dưới Rider, giữ mây.
+                var cloudPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CloudBuilder.CloudPrefabPath);
+                if (cloudPrefab != null)
+                {
+                    var cloud = (GameObject)PrefabUtility.InstantiatePrefab(cloudPrefab, holder.transform);
+                    cloud.name = "Cloud";
+                    cloud.transform.localPosition = Vector3.zero;
+                    foreach (var c in cloud.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+                }
+                else Debug.LogError($"[PodiumBuilder] Không thấy {CloudBuilder.CloudPrefabPath} — chạy Coinpybara ▸ Dựng sân đấu một lần để tạo mây.");
+                var cloudMesh = AssetDatabase.LoadAssetAtPath<Mesh>(CloudBuilder.MeshPath);
+                float cloudTop = cloudMesh != null ? cloudMesh.bounds.max.y : 0.6f;
+                var rider = new GameObject("Rider").transform;
+                rider.SetParent(holder.transform, false);
+                rider.localPosition = cloudPrefab != null ? new Vector3(0f, cloudTop - CloudBuilder.RiderSink, 0f) : Vector3.zero;
+
+                var m = (GameObject)PrefabUtility.InstantiatePrefab(prefab, rider);
                 m.transform.localPosition = Vector3.zero;
                 // Model nhìn về +Z; camera bục đứng phía −Z nên quay lại cho capy nhìn vào màn hình.
                 m.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);

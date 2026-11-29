@@ -33,7 +33,7 @@ namespace Coinpybara.Online
             bool ready = has && showReady && p.ready;
             card.sprite = ready ? cardReady : cardNormal;
             avatarRing.color = ready ? ringReady : ringNormal;
-            nameText.text = has ? p.name : searchingLabel;
+            Coinpybara.UI.NameFit.Set(nameText, has ? p.name : searchingLabel);
 
             // Cả id lẫn nhân vật: ghế của mình luôn cùng id, đổi nhân vật ở Kho đồ rồi ghép lại phải hiện mặt mới.
             string id = has ? p.id + "|" + p.characterId : null;
