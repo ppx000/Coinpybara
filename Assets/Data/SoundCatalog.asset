@@ -178,3 +178,300 @@ MonoBehaviour:
     maxInstances: 1
     endCrossfade: 0
     startOffset: 0
+  - id: quyt_gain
+    clips:
+    - {fileID: 8300000, guid: 834a45959b9917e43ae8c2cec26fd706, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: -4
+    pitchJitter: 4
+    cooldown: 0.05
+    maxInstances: 2
+    endCrossfade: 0
+    startOffset: 0
+  - id: gem_fly
+    clips:
+    - {fileID: 8300000, guid: f0cb51b53a5e4ec41acef7e6b2e6587c, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: -7
+    pitchJitter: 0
+    cooldown: 0
+    maxInstances: 6
+    endCrossfade: 0
+    startOffset: 0
+  - id: shop_buy
+    clips:
+    - {fileID: 8300000, guid: 59002ae94fedb14419a251a21767fa10, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: 0
+    pitchJitter: 0
+    cooldown: 0.2
+    maxInstances: 1
+    endCrossfade: 0
+    startOffset: 0
+  - id: gacha_shake
+    clips:
+    - {fileID: 8300000, guid: 7da01d2fe883c784fb28c1e28305d862, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: 0
+    pitchJitter: 0
+    cooldown: 0
+    maxInstances: 1
+    endCrossfade: 0
+    startOffset: 0
+  - id: gacha_drop
+    clips:
+    - {fileID: 8300000, guid: 3de0fdaa267339f4daf71f540c34c74a, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: 0
+    pitchJitter: 5
+    cooldown: 0.03
+    maxInstances: 4
+    endCrossfade: 0
+    startOffset: 0
+  - id: gacha_rare
+    clips:
+    - {fileID: 8300000, guid: 1c6980d82c51d294a96177d038e122f5, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: 0
+    pitchJitter: 0
+    cooldown: 0
+    maxInstances: 1
+    endCrossfade: 0
+    startOffset: 0
+  - id: gacha_legend
+    clips:
+    - {fileID: 8300000, guid: 42283db741e09594aa16e74d31c7ee3d, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: 0
+    pitchJitter: 0
+    cooldown: 0
+    maxInstances: 1
+    endCrossfade: 0
+    startOffset: 0
+  - id: chest_open
+    clips:
+    - {fileID: 8300000, guid: e1aa0d323359ab841a31ff8d317a5d26, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: -3.5
+    pitchJitter: 0
+    cooldown: 0.2
+    maxInstances: 1
+    endCrossfade: 0
+    startOffset: 0
+  - id: medal
+    clips:
+    - {fileID: 8300000, guid: e8e790cc2c6875048a8f44d7d85d9aeb, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: -3.5
+    pitchJitter: 0
+    cooldown: 0.1
+    maxInstances: 2
+    endCrossfade: 0
+    startOffset: 0
+  - id: dice_throw
+    clips:
+    - {fileID: 8300000, guid: 2861189363640014bb094a4cfbae9118, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: -1
+    pitchJitter: 5
+    cooldown: 0.05
+    maxInstances: 2
+    endCrossfade: 0
+    startOffset: 0
+  - id: coin_flip
+    clips:
+    - {fileID: 8300000, guid: f0878aa24ad0a40448c3ad0db639ef61, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: 0
+    pitchJitter: 4
+    cooldown: 0.05
+    maxInstances: 2
+    endCrossfade: 0
+    startOffset: 0
+  - id: auction_open
+    clips:
+    - {fileID: 8300000, guid: b74d1e86ac733f2409c871e17bee24cb, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: 0
+    pitchJitter: 0
+    cooldown: 0.2
+    maxInstances: 1
+    endCrossfade: 0
+    startOffset: 0
+  - id: bid_place
+    clips:
+    - {fileID: 8300000, guid: bda990590b0380642a186ef0de1d4685, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: 0
+    pitchJitter: 0
+    cooldown: 0.05
+    maxInstances: 2
+    endCrossfade: 0
+    startOffset: 0
+  - id: bid_tick
+    clips:
+    - {fileID: 8300000, guid: 9bd8c0cd82413424d9e7eb6cb0f854bf, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: 0
+    pitchJitter: 0
+    cooldown: 0.3
+    maxInstances: 1
+    endCrossfade: 0
+    startOffset: 0
+  - id: coin_gain
+    clips:
+    - {fileID: 8300000, guid: 0f5d2a874df5d944a9c4c4fb3c0931aa, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: -1
+    pitchJitter: 4
+    cooldown: 0.03
+    maxInstances: 4
+    endCrossfade: 0
+    startOffset: 0
+  - id: coin_lose
+    clips:
+    - {fileID: 8300000, guid: 7e9f78c718bea2a48a97a7970282bf88, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: -7.5
+    pitchJitter: 4
+    cooldown: 0.1
+    maxInstances: 2
+    endCrossfade: 0
+    startOffset: 0
+  - id: relic_gain
+    clips:
+    - {fileID: 8300000, guid: acdbc0a2499af7740a8a3508aa29f12e, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: 0
+    pitchJitter: 0
+    cooldown: 0.1
+    maxInstances: 2
+    endCrossfade: 0
+    startOffset: 0
+  - id: relic_lose
+    clips:
+    - {fileID: 8300000, guid: 5aa2560ad8c34ca4f862af09337c6abe, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: 0
+    pitchJitter: 0
+    cooldown: 0.2
+    maxInstances: 1
+    endCrossfade: 0
+    startOffset: 0
+  - id: claw
+    clips:
+    - {fileID: 8300000, guid: eec934ceb86bb6e40a60ef9b5920b833, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: -7
+    pitchJitter: 0
+    cooldown: 0.3
+    maxInstances: 1
+    endCrossfade: 0
+    startOffset: 0
+  - id: freeze
+    clips:
+    - {fileID: 8300000, guid: d34f4091231bc8a4895c8563a08fe3fe, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: 0
+    pitchJitter: 0
+    cooldown: 0.1
+    maxInstances: 2
+    endCrossfade: 0
+    startOffset: 0
+  - id: jail_in
+    clips:
+    - {fileID: 8300000, guid: 5057f8430e9de8541a9b7cfbf00d46fc, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: -7
+    pitchJitter: 0
+    cooldown: 0.1
+    maxInstances: 2
+    endCrossfade: 0
+    startOffset: 0
+  - id: mini_lose
+    clips:
+    - {fileID: 8300000, guid: 7b802181197967649b5f543871e9900b, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: 0
+    pitchJitter: 0
+    cooldown: 0.5
+    maxInstances: 1
+    endCrossfade: 0
+    startOffset: 0
+  - id: game_win
+    clips:
+    - {fileID: 8300000, guid: a19e7748b4d76ae479c29db51ac6ac53, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: 0
+    pitchJitter: 0
+    cooldown: 1
+    maxInstances: 1
+    endCrossfade: 0
+    startOffset: 0
+  - id: podium_step
+    clips:
+    - {fileID: 8300000, guid: 55ad7970c4800ba4b84d730e56a9a52a, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: 0
+    pitchJitter: 0
+    cooldown: 0
+    maxInstances: 4
+    endCrossfade: 0
+    startOffset: 0
+  - id: ui_tab
+    clips:
+    - {fileID: 8300000, guid: 06c3cb3d7870ac84d8ba452f07352e31, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: -6
+    pitchJitter: 4
+    cooldown: 0.05
+    maxInstances: 1
+    endCrossfade: 0
+    startOffset: 0
+  - id: ui_toggle
+    clips:
+    - {fileID: 8300000, guid: 06c3cb3d7870ac84d8ba452f07352e31, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: -6
+    pitchJitter: 4
+    cooldown: 0.05
+    maxInstances: 1
+    endCrossfade: 0
+    startOffset: 0
+  - id: auction_none
+    clips:
+    - {fileID: 8300000, guid: c800260db34da9f418228d033d30d8d9, type: 3}
+    group: 1
+    voice: 0
+    volumeDb: -3
+    pitchJitter: 4
+    cooldown: 0.05
+    maxInstances: 2
+    endCrossfade: 0
+    startOffset: 0
