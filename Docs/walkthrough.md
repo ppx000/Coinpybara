@@ -4011,7 +4011,9 @@ User nghe và chọn âm trên trang "Âm thanh Coinpybara" (https://claude.ai/a
 
 ## Phụ lục 60 — Sửa lỗi đợt 4–7: đăng nhập, giờ máy chủ, chốt chặn máy chủ, nhạc; sửa sau soát Unity — 30/11/2026
 
-Đợt 4, 5, 6, 7 của bản rà lỗi 30/11, kèm các lỗi một tác tử soát độc lập tìm ra trong thay đổi Unity Đợt 3–7. Unity: biên dịch kiểm tra 0 lỗi, **chưa chạy thử trong Unity**. Máy chủ: 115/115 test, e2e trên `wrangler dev` cục bộ qua (kể cả giả một lần deploy bằng cách chạy lại); **chưa deploy, chưa đặt secret**. RULES_VERSION vẫn là 2.
+Đợt 4, 5, 6, 7 của bản rà lỗi 30/11, kèm các lỗi một tác tử soát độc lập tìm ra trong thay đổi Unity Đợt 3–7. Unity: biên dịch kiểm tra 0 lỗi, **chưa chạy thử trong Unity**. Máy chủ: 115/115 test, e2e trên `wrangler dev` cục bộ qua (kể cả giả một lần deploy bằng cách chạy lại). RULES_VERSION vẫn là 2.
+
+**Đã deploy 30/11/2026** (gộp Đợt 1, 3, 4, 6 và các sửa sau soát), Version ID `77f7e0d6-a7ad-4eca-a7fc-233bfd2cc1bb`. Secret `FIREBASE_SERVICE_ACCOUNT` đã đặt. Thử nhanh trên máy chủ thật: `/v1/health` ok; `POST /v1/account/delete`, `POST /v1/rooms/{mã}/leave`, `POST /v1/mm/cancel` không vé → 401; GET lệnh xoá → 405; vé chạy thử `dev:` bị từ chối. Lệnh xoá với vé thật chưa thử (cần thử trong game).
 
 ### Quyết định của user
 | Lỗi | Chốt |

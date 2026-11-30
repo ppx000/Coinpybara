@@ -38,6 +38,12 @@ Cách dùng: khi chạy thử, gặp câu nào thì đánh dấu ở cột **Duy
 | 16 | `<tên>` mất kết nối quá lâu nên ghép bàn đã huỷ. / Bạn cùng phòng mất kết nối quá lâu nên ghép bàn đã huỷ. | Ghép từ phòng, người cùng phòng mất mạng quá 10 phút lúc đang tìm | `Online/OnlineMenu.cs` `MateCancelledNotice`, `MateOfflineText` | | |
 | 17 | Bạn vừa mở nhiều ván quá. Chờ 45 giây rồi thử lại nhé! (chờ từ 1 phút trở lên thì "Chờ 3 phút…") | Mở quá 10 ván Chơi với máy / Hướng dẫn trong 10 phút | `Net/SoloMatch.cs` `TooManyText` | | |
 
+## Câu cũ nay đã sai
+
+| # | Câu | Vì sao sai | Trong code | Duyệt | Sửa thành |
+|---|---|---|---|---|---|
+| 18 | Đấu 3 máy ngay, không cần mạng. (thẻ Chơi với máy ở bảng CHẾ ĐỘ, số máy đổi theo lựa chọn) | Từ 29/11 Chơi với máy chạy trên máy chủ (`POST /v1/solo`), và từ 30/11 không có mạng thì không vào được game. Câu "không cần mạng" không còn đúng. Gợi ý: "Đấu 3 máy ngay, không chờ ghép." | `Editor/OnlineBuilder.cs` (`p.bots.description`, `descriptionFormat`). Sửa xong chạy lại **Dựng giao diện online** | | |
+
 ## Ghi chú
 
 - Câu 10 có ở cả app lẫn máy chủ. Đổi thì sửa cả hai chỗ, rồi deploy máy chủ.

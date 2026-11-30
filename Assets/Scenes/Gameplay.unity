@@ -15793,7 +15793,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   loadingScene: Loading
   catalog: {fileID: 11400000, guid: 56221082deb206243afbf70ae9a4d544, type: 2}
-  testLevel: {fileID: 11400000, guid: f0c11f764ec251d48b102990f959fb35, type: 2}
   resultDelay: 1.2
   onboardingEnterSeconds: 12
 --- !u!1 &992069162
