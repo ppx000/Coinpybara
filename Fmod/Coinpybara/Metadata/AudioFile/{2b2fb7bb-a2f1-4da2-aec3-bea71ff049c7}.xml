@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{2b2fb7bb-a2f1-4da2-aec3-bea71ff049c7}">
+		<property name="assetPath">
+			<value>mus_minigame.wav</value>
+		</property>
+		<property name="isStreaming">
+			<value>true</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>44.0999985</value>
+		</property>
+		<property name="channelCount">
+			<value>1</value>
+		</property>
+		<property name="length">
+			<value>14.769229024943311</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{ddadb089-ba8c-4f9b-8115-2d9be3f376fd}</destination>
+		</relationship>
+	</object>
+</objects>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{80ded357-929f-41bb-b2b0-2ed402a3d27f}">
+		<property name="assetPath">
+			<value>mini_lose.wav</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>16</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>1.1604375</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{ddadb089-ba8c-4f9b-8115-2d9be3f376fd}</destination>
+		</relationship>
+	</object>
+</objects>

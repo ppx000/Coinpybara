@@ -119,6 +119,11 @@ Giá trị đang dùng cho 15 âm (từ `SoundBuilder.cs`, dùng để chép san
 
 ## 6. Các đợt
 
+> **Tiến độ 30/11/2026:** Đợt 0 chạy xong trong Editor (thử Android để sau), Đợt 1 code xong, chờ user chạy — chi tiết
+> walkthrough Phụ lục 62. Khác kế hoạch: Đợt 1 giữ thông số từng âm (âm lượng, cao độ, cooldown, số bản chồng, hạ nhạc khi
+> đọc) trong `SoundCatalog` và áp lúc phát, FMOD chỉ lo phát / bus / VCA / bank — để chắc chắn "nghe y như cũ" và không phụ
+> thuộc tên thuộc tính FMOD chưa kiểm. Đợt 3 chuyển dần phần trộn sang FMOD.
+
 ### Đợt 0 — Thử nghiệm nhỏ (khoảng nửa ngày)
 
 Cài FMOD Studio 2.03 và gói FMOD for Unity 2.03 (hỗ trợ Unity 2022.3). Một sự kiện `ui_tap` phát được trong Editor, trên BlueStacks và trên một máy Android thật.
@@ -195,6 +200,7 @@ Nếu user chọn gắn âm mới vào hệ thống hiện tại **trước** kh
 ## 9. Điểm cần hỏi user trước khi bắt đầu (hỏi từng câu một)
 
 1. Có chuyển sang FMOD không, hay giữ Unity Audio. Nếu có: làm trước hay sau khi gắn 24 âm mới vào game.
+   **Đã chốt 30/11/2026:** chuyển. Mục tiêu là **dùng AI để tích hợp FMOD**: tự động hoá cả phía FMOD Studio (sự kiện, bank, bus, VCA, build) bằng script / console từ xa của FMOD Studio, sinh từ `SoundCatalog`. User chỉ làm phần máy không làm được: tài khoản + tải, cài đặt, nhập gói Unity + wizard, chạy Unity, nghe thử. 24 âm đã gắn vào Unity Audio trước (Phụ lục 61), nên đợt 2 gần xong.
 2. Dự án FMOD đặt ở `Fmod/` trong repo được không.
 3. Có dùng Git LFS cho file âm và bank không.
 4. Logo FMOD đặt ở đâu trong màn Loading.

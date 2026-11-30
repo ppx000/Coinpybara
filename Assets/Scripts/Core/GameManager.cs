@@ -384,6 +384,9 @@ namespace Coinpybara.Core
             }
             else if (s.draw != null || s.events.Count == 0)
             {
+                // Chơi với máy: báo máy chủ sân đã dựng xong — máy chủ mở bốc thẻ (5 s chọn) từ lúc này, không phải lúc tạo
+                // ván (user báo 30/11/2026: gần như chưa lần nào chọn được thẻ). Ván online đã báo ở màn Loading.
+                if (solo) s.SendLoaded();
                 // Bốc thẻ chọn lượt theo máy chủ (chờ tin 'draw' nếu chưa tới).
                 while (s.draw == null && s.GoneCode == null) yield return null;
                 if (s.GoneCode != null) yield break;

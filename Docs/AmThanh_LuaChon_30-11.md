@@ -69,7 +69,7 @@ User nghe và chọn trên trang https://claude.ai/artifact/9BZ2n5sq85gv2hWmwj4p
 | coin_lose / coin_gain | Luồng xu rời bảng góc / mỗi đồng xu bay tới bảng góc (`CoinFlowView`) | Phía ngân hàng giữa sân không kêu; ghế khác −6 dB |
 | auction_open, auction_none | `AuctionStarted`, `AuctionCancelled` | |
 | bid_place | `BidPlaced` | Người khác −4 dB; giá cao hơn giá sàn bao nhiêu thì cao bấy nhiêu nửa cung, tối đa +4 |
-| bid_tick | Đồng hồ đặt giá sang giây mới (`BidTimerView`) | Không phải lượt mình −8 dB; 3 giây cuối cao dần |
+| bid_tick | Đồng hồ đặt giá sang giây mới (`BidTimerView`), **chỉ 5 giây cuối lượt của mình**; lượt đối thủ im (user chốt 30/11/2026) | 3 giây cuối cao dần |
 | relic_gain / relic_lose | `RelicChanged` có thêm / `RelicStolen` từ mình | Ghế khác −6 dB (relic_gain) |
 | freeze, claw | `IncomeFrozenApplied`; bảng tin Máy gắp (`ClawHit`, `ClawFull`) | |
 | jail_in | Lồng sập xuống (`JailCageView`, cùng khung bụi tung) | Ghế khác −6 dB |

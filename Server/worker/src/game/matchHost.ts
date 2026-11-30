@@ -207,7 +207,10 @@ export class MatchHost {
 
   /**
    * Mở ván mới. Online: chờ người thật load xong (tối đa LOAD_WAIT_MS) rồi mới bốc thẻ.
-   * Solo: Chơi với máy bốc thẻ ngay; Hướng dẫn vào thẳng lõi luật, người chơi đi trước.
+   * Solo: Hướng dẫn vào thẳng lõi luật, người chơi đi trước. Chơi với máy cũng chờ 'loaded' rồi mới bốc thẻ (user báo
+   * 30/11/2026 "gần như chưa lần nào chọn được thẻ": trước đây bốc ngay lúc tạo ván — 5 s chọn thẻ trôi hết trong lúc máy
+   * còn nối mạng, dựng sân, dựng người chơi; bảng bốc thẻ hiện ra thì máy đã chọn xong, hết giờ máy chủ chọn hộ). Máy gửi
+   * 'loaded' đúng lúc sân dựng xong, ngay trước khi mở bảng bốc thẻ (GameManager.ServerMatchFlow).
    */
   static create(rec: MatchRecord, now: number, rand: Rand): MatchHost {
     if (rec.rulesVersion == null) rec.rulesVersion = RULES_VERSION;
@@ -220,7 +223,7 @@ export class MatchHost {
         h.runBots();
         h.out.push({ to: 'all', msg: { t: 'ev', from: 0, events: h.events, asks: h.asksFrom(0), turn: h.turn(), serverTime: now } });
         h.checkOver(now);
-      } else h.startDraw(now);
+      } else h.due = { at: now + LOAD_WAIT_MS, kind: 'load' };
       return h;
     }
     h.due = { at: now + LOAD_WAIT_MS, kind: 'load' };
@@ -272,7 +275,7 @@ export class MatchHost {
   nextWake(): number | null {
     if (this.solo) {
       if (this.abandoned) return this.lastActivity;   // xoá ngay ở lần thức kế tiếp
-      if (this.due?.kind === 'draw') return Math.min(this.due.at, this.idleCheckAt);
+      if (this.due?.kind === 'draw' || this.due?.kind === 'load') return Math.min(this.due.at, this.idleCheckAt);
       return this.endedAt != null ? this.endedAt + SOLO_KEEP_ENDED_MS : this.idleCheckAt;
     }
     if (this.endedAt != null) return this.endedAt + KEEP_ENDED_MS;
@@ -463,6 +466,7 @@ export class MatchHost {
     const seat = this.seatOf(uid);
     if (seat < 0 || this.loaded.has(seat)) return;
     this.loaded.add(seat);
+    if (this.solo) this.lastActivity = now;
     if (this.due?.kind === 'load' && this.allHumansLoaded()) this.startDraw(now);
   }
 
@@ -602,6 +606,8 @@ export class MatchHost {
   /** Gọi khi tới giờ hẹn (alarm). */
   tick(now: number): void {
     if (this.solo) {
+      // Chờ máy báo 'loaded' quá LOAD_WAIT_MS (Chơi với máy): bốc thẻ luôn như ván online.
+      if (this.due?.kind === 'load' && now >= this.due.at && !this.ended) { this.startDraw(now); return; }
       // Đang bốc thẻ: bot chọn / hết giờ như ván online.
       if (this.due?.kind === 'draw' && now >= this.due.at && !this.ended) { this.drawTick(now); return; }
       // Ngoài ra chỉ có một hẹn giờ: kiểm bỏ dở. Có lệnh trong 1 giờ qua thì hẹn kiểm lại, không thì bỏ ván.

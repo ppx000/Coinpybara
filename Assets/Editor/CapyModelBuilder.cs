@@ -81,6 +81,8 @@ namespace Coinpybara.EditorTools
         [MenuItem("Coinpybara/Công cụ lẻ/Gắn mô hình capy", false, 101)]
         private static void Menu()
         {
+            // Texture mô hình: tắt mipmap + nén màu chất lượng cao (vệt hở mép dọc đường nối UV — user báo 30/11/2026).
+            ModelTextureFixer.Apply();
             Undo.SetCurrentGroupName("Gắn mô hình capy");
             int group = Undo.GetCurrentGroup();
 

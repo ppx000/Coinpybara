@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BotBrain, CardCatalog, Command, Pending, Rng } from '../src/rules';
 import { LOCAL_DEPLOY } from '../src/game/deploy';
-import { MatchHost, SOLO_IDLE_MS, SOLO_KEEP_ENDED_MS } from '../src/game/matchHost';
+import { LOAD_WAIT_MS, MatchHost, SOLO_IDLE_MS, SOLO_KEEP_ENDED_MS } from '../src/game/matchHost';
+import { DRAW_PICK_MS } from '../src/game/pacing';
 import { parseSolo, soloRecord } from '../src/game/solo';
 import { TUTORIAL_LEVELS, TutorialLevel } from '../src/game/tutorial';
 import { RULES_VERSION } from '../src/game/version';
@@ -13,8 +14,31 @@ const ME = { uid: 'u1', name: 'Bé Thử', characterId: 'char_capy_ca' };
 function open(spec: { mode: 'bots'; players: number } | { mode: 'tutorial'; level: number }, seed: number): MatchHost {
   const h = MatchHost.create(soloRecord('m_solo0000000', seed, ME, spec, T0), T0, seededRand(seed));
   h.connect(ME.uid, T0);
+  // Như GameManager: dựng sân xong mới báo 'loaded' — Chơi với máy bốc thẻ từ lúc đó (30/11/2026).
+  h.markLoaded(ME.uid, T0);
   return h;
 }
+
+test('bốc thẻ Chơi với máy chờ máy báo dựng sân xong (user báo 30/11/2026: gần như chưa lần nào chọn được thẻ)', () => {
+  const rec = soloRecord('m_solo0000000', 3, ME, { mode: 'bots', players: 4 }, T0);
+  const h = MatchHost.create(rec, T0, seededRand(3));
+  h.connect(ME.uid, T0);
+  assert.equal(h.drawView(), null, 'tạo ván chưa được bốc thẻ');
+  assert.ok(!h.out.some(o => o.msg.t === 'draw'));
+  // Máy mất 4 s nối mạng + dựng sân rồi mới báo — vẫn được đủ 5 s kể từ lúc đó, chưa máy nào chọn trước.
+  h.tick(T0 + 4_000);
+  assert.equal(h.drawView(), null, 'hẹn giờ trước lúc báo không được mở bốc thẻ');
+  h.markLoaded(ME.uid, T0 + 4_000);
+  const d = h.drawView()!;
+  assert.equal(d.deadline, T0 + 4_000 + DRAW_PICK_MS);
+  assert.ok(d.picks.every(p => p == null), 'chưa ai chọn lúc mở');
+  assert.ok(h.out.some(o => o.msg.t === 'draw'));
+  // Máy không bao giờ báo (bản app cũ): quá LOAD_WAIT_MS thì bốc luôn.
+  const old = MatchHost.create(rec, T0, seededRand(4));
+  assert.equal(old.nextWake(), T0 + LOAD_WAIT_MS);
+  old.tick(T0 + LOAD_WAIT_MS);
+  assert.notEqual(old.drawView(), null);
+});
 
 /**
  * Bốc thẻ Chơi với máy: mình chọn thẻ trống đầu tiên lúc `at`, rồi tới hạn chót (hẹn giờ) để bot còn lại chọn và lật.

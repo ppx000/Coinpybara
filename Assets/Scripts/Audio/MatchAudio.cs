@@ -22,8 +22,12 @@ namespace Coinpybara.Audio
         private const float OtherSeatDb = -6f;
         /// <summary>Đặt giá của người khác nhỏ hơn 4 dB; giá càng cao càng cao giọng, tối đa +4 nửa cung.</summary>
         private const float OtherBidDb = -4f, MaxBidSemitones = 4f;
-        /// <summary>Đồng hồ đặt giá lúc không phải lượt mình nhỏ hơn 8 dB; 3 giây cuối cao dần mỗi giây 1 nửa cung.</summary>
-        private const float OtherTickDb = -8f, UrgentTickSeconds = 3f;
+        /// <summary>
+        /// Đồng hồ đặt giá chỉ kêu ở 5 giây cuối lượt đặt giá CỦA MÌNH — lượt đối thủ im (user chốt 30/11/2026); 3 giây cuối
+        /// cao dần mỗi giây 1 nửa cung.
+        /// </summary>
+        private const float UrgentTickSeconds = 3f;
+        private const int TickFromSeconds = 5;
         /// <summary>Trễ cố ý của giọng đọc sau âm kết quả. Đợt 1 chưa có âm "ting" kết quả → 0.</summary>
         private const double VoiceDelay = 0d;
 
@@ -64,13 +68,14 @@ namespace Coinpybara.Audio
         public static void CoinArrived(int seat) => AudioService.Play("coin_gain", SeatDb(seat));
 
         /// <summary>
-        /// Đồng hồ đặt giá vừa sang giây mới (BidTimerView): còn <paramref name="secondsLeft"/> giây. 3 giây cuối cao dần.
-        /// Không phải lượt mình thì nhỏ hơn 8 dB.
+        /// Đồng hồ đặt giá vừa sang giây mới (BidTimerView): còn <paramref name="secondsLeft"/> giây. Chỉ kêu ở 5 giây cuối lượt
+        /// của mình (user chốt 30/11/2026); 3 giây cuối cao dần.
         /// </summary>
         public static void BidTick(PlayerController bidder, int secondsLeft)
         {
+            if (bidder == null || bidder.playerId != HumanSeat || secondsLeft > TickFromSeconds) return;
             float semis = secondsLeft <= UrgentTickSeconds ? UrgentTickSeconds + 1 - secondsLeft : 0f;
-            AudioService.Play("bid_tick", bidder != null && bidder.playerId == HumanSeat ? 0f : OtherTickDb, 0d, AudioService.Semitones(semis));
+            AudioService.Play("bid_tick", 0f, 0d, AudioService.Semitones(semis));
         }
 
         /// <summary>Lồng tù sập xuống capy (JailCageView, cùng khung bụi tung).</summary>

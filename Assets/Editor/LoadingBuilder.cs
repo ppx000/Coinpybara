@@ -55,6 +55,27 @@ namespace Coinpybara.EditorTools
         private const float LogoTop = 40f, LogoWidth = 640f;
         private const float ShadeTop = 700f;
         private const float VersionRight = 30f, VersionBottom = 20f, VersionSize = 22f;
+        /// <summary>Logo FMOD góc dưới trái (giấy phép FMOD, 30/11/2026): cách lề như số phiên bản, cao 40.</summary>
+        private const float FmodLogoLeft = 30f, FmodLogoBottom = 20f, FmodLogoHeight = 40f;
+        /// <summary>Logo trắng của gói FMOD for Unity — chép sang thư mục ảnh Loading để dùng làm Sprite (ảnh gốc là ảnh Editor).</summary>
+        private const string FmodLogoSource = "Assets/Plugins/FMOD/images/FMODLogoWhite.png";
+        private const string FmodLogoFile = "FMOD_Logo_White.png";
+
+        /// <summary>Chép logo FMOD (nếu chưa có) rồi nạp làm Sprite. Thiếu ảnh gốc (chưa cài FMOD for Unity) thì báo lỗi, trả null.</summary>
+        private static Sprite FmodLogo()
+        {
+            string path = ArtDir + FmodLogoFile;
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>(path) == null)
+            {
+                if (AssetDatabase.LoadAssetAtPath<Texture2D>(FmodLogoSource) == null || !AssetDatabase.CopyAsset(FmodLogoSource, path))
+                {
+                    Debug.LogError($"[{Who}] Không chép được logo FMOD từ {FmodLogoSource} — cài gói FMOD for Unity rồi chạy lại menu. " +
+                                   "Giấy phép FMOD bắt buộc hiện logo lúc mở game.");
+                    return null;
+                }
+            }
+            return LoadSprite(path);
+        }
 
         [MenuItem("Coinpybara/Dựng màn Loading + Đăng nhập", false, 22)]
         private static void Build()
@@ -227,6 +248,21 @@ namespace Coinpybara.EditorTools
             var version = AddText(verRt, VersionSize, FontStyles.Bold, TextAlignmentOptions.BottomRight, font, null);
             version.color = new Color(1f, 1f, 1f, 0.8f);
             version.text = "v" + PlayerSettings.bundleVersion;
+
+            // ---- Logo FMOD: giấy phép FMOD miễn phí bắt buộc hiện logo lúc mở game (user chốt 30/11/2026: góc dưới màn
+            //      Loading). Góc dưới trái, đối xứng số phiên bản; logo trắng trên dải tối. ----
+            var fmodLogo = FmodLogo();
+            if (fmodLogo != null)
+            {
+                float w = FmodLogoHeight * fmodLogo.rect.width / fmodLogo.rect.height;
+                var fmodRt = MakeRect(safe, "FmodLogo", Vector2.zero, Vector2.zero, Vector2.zero,
+                                      new Vector2(FmodLogoLeft, FmodLogoBottom), new Vector2(w, FmodLogoHeight));
+                var fmodImg = fmodRt.gameObject.AddComponent<Image>();
+                fmodImg.sprite = fmodLogo;
+                fmodImg.color = new Color(1f, 1f, 1f, 0.8f);
+                fmodImg.preserveAspect = true;
+                fmodImg.raycastTarget = false;
+            }
 
             // ---- Panel Đăng nhập (HANDOFF Đăng nhập): Canvas riêng trong scene này ----
             LoginBuilder.CopyLogos();

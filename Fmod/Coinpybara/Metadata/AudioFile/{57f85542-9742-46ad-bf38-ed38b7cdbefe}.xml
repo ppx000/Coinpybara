@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{57f85542-9742-46ad-bf38-ed38b7cdbefe}">
+		<property name="assetPath">
+			<value>bid_tick.wav</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>96</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>0.51502083333333337</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{ddadb089-ba8c-4f9b-8115-2d9be3f376fd}</destination>
+		</relationship>
+	</object>
+</objects>

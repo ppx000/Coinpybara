@@ -1,0 +1,1389 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-8611360061110910194
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/UI/ui_tap
+  m_EditorClassIdentifier: 
+  Path: event:/UI/ui_tap
+  Guid:
+    Data1: -1892129787
+    Data2: 1133410063
+    Data3: -2143394917
+    Data4: -1740656790
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 58
+--- !u!114 &-8083153367336766708
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c18180ecb35941f4682ae60107b85b7c, type: 3}
+  m_Name: bank:/Master.bank
+  m_EditorClassIdentifier: 
+  Path: Fmod/Coinpybara/Build/Desktop/Master.bank
+  Name: Master
+  StudioPath: bank:/Master
+  lastModified: 639316667497722613
+  FileSizes:
+  - Name: Desktop
+    Value: 2166
+  Exists: 1
+--- !u!114 &-7940628109167166016
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/bid_place
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/bid_place
+  Guid:
+    Data1: 1350401374
+    Data2: 1099864513
+    Data3: 1091156405
+    Data4: -302649264
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 248
+--- !u!114 &-7596309648823952406
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/bid_tick
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/bid_tick
+  Guid:
+    Data1: 1769626698
+    Data2: 1179703806
+    Data3: 137751940
+    Data4: -1911936100
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 515
+--- !u!114 &-7204798606844734336
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c18180ecb35941f4682ae60107b85b7c, type: 3}
+  m_Name: bank:/Master.strings.bank
+  m_EditorClassIdentifier: 
+  Path: Fmod/Coinpybara/Build/Desktop/Master.strings.bank
+  Name: Master.strings
+  StudioPath: bank:/Master.strings
+  lastModified: 639316667497722613
+  FileSizes:
+  - Name: Desktop
+    Value: 2944
+  Exists: 1
+--- !u!114 &-7124235864296595517
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Voice/vo_dice_1
+  m_EditorClassIdentifier: 
+  Path: event:/Voice/vo_dice_1
+  Guid:
+    Data1: 720475868
+    Data2: 1302483751
+    Data3: 1614987925
+    Data4: -760920707
+  Banks:
+  - {fileID: -2418436900412662029}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 343
+--- !u!114 &-7029515871096194272
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/chest_open
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/chest_open
+  Guid:
+    Data1: 290132244
+    Data2: 1210315571
+    Data3: -1520951623
+    Data4: 855230936
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 974
+--- !u!114 &-7017060427220599218
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/auction_none
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/auction_none
+  Guid:
+    Data1: -329821325
+    Data2: 1293352863
+    Data3: 110045348
+    Data4: 1597558134
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 193
+--- !u!114 &-7013968377676644420
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/relic_gain
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/relic_gain
+  Guid:
+    Data1: 1525141940
+    Data2: 1080594090
+    Data3: -727530824
+    Data4: 409581422
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 1715
+--- !u!114 &-6915375469989261999
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Voice/vo_coin_ngua
+  m_EditorClassIdentifier: 
+  Path: event:/Voice/vo_coin_ngua
+  Guid:
+    Data1: 943021211
+    Data2: 1130444814
+    Data3: 1426415542
+    Data4: -1199548290
+  Banks:
+  - {fileID: -2418436900412662029}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 515
+--- !u!114 &-6803327176968178449
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/gacha_shake
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/gacha_shake
+  Guid:
+    Data1: 377285535
+    Data2: 1194328082
+    Data3: -64520808
+    Data4: -664222443
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 2038
+--- !u!114 &-6713213507249759994
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Voice/vo_dice_3
+  m_EditorClassIdentifier: 
+  Path: event:/Voice/vo_dice_3
+  Guid:
+    Data1: -1542832459
+    Data2: 1312392291
+    Data3: -1580361332
+    Data4: 1311470484
+  Banks:
+  - {fileID: -2418436900412662029}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 323
+--- !u!114 &-6418044274593933502
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Voice/vo_dice_5
+  m_EditorClassIdentifier: 
+  Path: event:/Voice/vo_dice_5
+  Guid:
+    Data1: -760753611
+    Data2: 1208022547
+    Data3: -2069558650
+    Data4: 744323280
+  Banks:
+  - {fileID: -2418436900412662029}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 457
+--- !u!114 &-5995425341329330896
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Music/mus_game_base
+  m_EditorClassIdentifier: 
+  Path: event:/Music/mus_game_base
+  Guid:
+    Data1: 252768312
+    Data2: 1193416050
+    Data3: -1691940945
+    Data4: -482595807
+  Banks:
+  - {fileID: -5241799132191536177}
+  IsStream: 1
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 176789
+--- !u!114 &-5941864243388550495
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Voice/vo_coin_sap
+  m_EditorClassIdentifier: 
+  Path: event:/Voice/vo_coin_sap
+  Guid:
+    Data1: -2049004755
+    Data2: 1232580127
+    Data3: -430238315
+    Data4: 1259592114
+  Banks:
+  - {fileID: -2418436900412662029}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 404
+--- !u!114 &-5662526545757405317
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/podium_step
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/podium_step
+  Guid:
+    Data1: -1029621058
+    Data2: 1099494146
+    Data3: -1796404604
+    Data4: 1889794257
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 605
+--- !u!114 &-5657955603773434301
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Voice/vo_dice_4
+  m_EditorClassIdentifier: 
+  Path: event:/Voice/vo_dice_4
+  Guid:
+    Data1: -1440575983
+    Data2: 1204357837
+    Data3: 372460932
+    Data4: 1768933922
+  Banks:
+  - {fileID: -2418436900412662029}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 380
+--- !u!114 &-5241799132191536177
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c18180ecb35941f4682ae60107b85b7c, type: 3}
+  m_Name: bank:/Music.bank
+  m_EditorClassIdentifier: 
+  Path: Fmod/Coinpybara/Build/Desktop/Music.bank
+  Name: Music
+  StudioPath: bank:/Music
+  lastModified: 639316667498899923
+  FileSizes:
+  - Name: Desktop
+    Value: 4956864
+  Exists: 1
+--- !u!114 &-5207489693844450890
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/gacha_rare
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/gacha_rare
+  Guid:
+    Data1: 714888604
+    Data2: 1258006779
+    Data3: -1890752597
+    Data4: -861845188
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 1806
+--- !u!114 &-4643192798958600091
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/gacha_drop
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/gacha_drop
+  Guid:
+    Data1: 607526705
+    Data2: 1242767178
+    Data3: -629645127
+    Data4: 835114543
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 508
+--- !u!114 &-4325346031984068436
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/dice_throw
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/dice_throw
+  Guid:
+    Data1: -1505509698
+    Data2: 1317296640
+    Data3: 101903273
+    Data4: 499424481
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 986
+--- !u!114 &-4237755603832644728
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Music/mus_menu
+  m_EditorClassIdentifier: 
+  Path: event:/Music/mus_menu
+  Guid:
+    Data1: 244691825
+    Data2: 1085844195
+    Data3: 1369787011
+    Data4: -2070414910
+  Banks:
+  - {fileID: -5241799132191536177}
+  IsStream: 1
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 175847
+--- !u!114 &-4161320750483121370
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/coin_gain
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/coin_gain
+  Guid:
+    Data1: 1575023243
+    Data2: 1091563706
+    Data3: -1396859492
+    Data4: -2018573050
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 179
+--- !u!114 &-2853270313211062176
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Voice/vo_dice_6
+  m_EditorClassIdentifier: 
+  Path: event:/Voice/vo_dice_6
+  Guid:
+    Data1: 2081701157
+    Data2: 1323387174
+    Data3: -2055546190
+    Data4: 1436613847
+  Banks:
+  - {fileID: -2418436900412662029}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 536
+--- !u!114 &-2734104373161740297
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Music/mus_minigame
+  m_EditorClassIdentifier: 
+  Path: event:/Music/mus_minigame
+  Guid:
+    Data1: 1139857665
+    Data2: 1142270723
+    Data3: 1841299885
+    Data4: 2032228279
+  Banks:
+  - {fileID: -5241799132191536177}
+  IsStream: 1
+  Is3D: 0
+  IsOneShot: 0
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 14769
+--- !u!114 &-2418436900412662029
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c18180ecb35941f4682ae60107b85b7c, type: 3}
+  m_Name: bank:/Voice_vi.bank
+  m_EditorClassIdentifier: 
+  Path: Fmod/Coinpybara/Build/Desktop/Voice_vi.bank
+  Name: Voice_vi
+  StudioPath: bank:/Voice_vi
+  lastModified: 639316666762871606
+  FileSizes:
+  - Name: Desktop
+    Value: 46784
+  Exists: 1
+--- !u!114 &-1986210715989474683
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/medal
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/medal
+  Guid:
+    Data1: 9885810
+    Data2: 1327995432
+    Data3: 1722439862
+    Data4: -1992299270
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 1473
+--- !u!114 &-1697445035580770487
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/shop_buy
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/shop_buy
+  Guid:
+    Data1: -2067030700
+    Data2: 1193367903
+    Data3: -1407275896
+    Data4: -2001025930
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 2050
+--- !u!114 &-359650382255836396
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/game_win
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/game_win
+  Guid:
+    Data1: -1931203338
+    Data2: 1213618423
+    Data3: -752094555
+    Data4: 1761867390
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 3509
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d32cf7c32a3ed8347bac48ef5ed56d82, type: 3}
+  m_Name: FMODStudioCache
+  m_EditorClassIdentifier: 
+  EditorBanks:
+  - {fileID: -7204798606844734336}
+  - {fileID: -8083153367336766708}
+  - {fileID: -5241799132191536177}
+  - {fileID: 8647082352379944943}
+  - {fileID: -2418436900412662029}
+  EditorEvents:
+  - {fileID: -2734104373161740297}
+  - {fileID: -5995425341329330896}
+  - {fileID: -4237755603832644728}
+  - {fileID: 1668538162396889843}
+  - {fileID: -8611360061110910194}
+  - {fileID: -7029515871096194272}
+  - {fileID: 6070481423122973175}
+  - {fileID: 8186908866843603518}
+  - {fileID: 6899977751098823292}
+  - {fileID: -4643192798958600091}
+  - {fileID: -7596309648823952406}
+  - {fileID: 336142242709269296}
+  - {fileID: 7699394774697225879}
+  - {fileID: 1783042366891012417}
+  - {fileID: -1697445035580770487}
+  - {fileID: -7940628109167166016}
+  - {fileID: 1709713985839589216}
+  - {fileID: -1986210715989474683}
+  - {fileID: -7017060427220599218}
+  - {fileID: -4161320750483121370}
+  - {fileID: 7128370800079485878}
+  - {fileID: 7598399353216752612}
+  - {fileID: -5207489693844450890}
+  - {fileID: 7479898636543173701}
+  - {fileID: -6803327176968178449}
+  - {fileID: 1967405834602421098}
+  - {fileID: -7013968377676644420}
+  - {fileID: 6195306785753529796}
+  - {fileID: -5662526545757405317}
+  - {fileID: -4325346031984068436}
+  - {fileID: 5088731312148545652}
+  - {fileID: 5634045187703323422}
+  - {fileID: -359650382255836396}
+  - {fileID: -5657955603773434301}
+  - {fileID: 873566221351962871}
+  - {fileID: -2853270313211062176}
+  - {fileID: -5941864243388550495}
+  - {fileID: -6418044274593933502}
+  - {fileID: 767581238978736721}
+  - {fileID: -6915375469989261999}
+  - {fileID: -6713213507249759994}
+  - {fileID: -7124235864296595517}
+  EditorParameters: []
+  MasterBanks:
+  - {fileID: -8083153367336766708}
+  StringsBanks:
+  - {fileID: -7204798606844734336}
+  cacheVersion: 131861
+  cacheTime: 639316667498899923
+  SerializableEventsDict:
+  - key: event:/Music/mus_minigame
+    index: 0
+  - key: event:/Music/mus_game_base
+    index: 1
+  - key: event:/Music/mus_menu
+    index: 2
+  - key: event:/SFX/gem_fly
+    index: 3
+  - key: event:/UI/ui_tap
+    index: 4
+  - key: event:/SFX/chest_open
+    index: 5
+  - key: event:/SFX/mini_lose
+    index: 6
+  - key: event:/UI/ui_tab
+    index: 7
+  - key: event:/SFX/card_draw
+    index: 8
+  - key: event:/SFX/gacha_drop
+    index: 9
+  - key: event:/SFX/bid_tick
+    index: 10
+  - key: event:/SFX/auction_open
+    index: 11
+  - key: event:/UI/ui_back
+    index: 12
+  - key: event:/SFX/jail_in
+    index: 13
+  - key: event:/SFX/shop_buy
+    index: 14
+  - key: event:/SFX/bid_place
+    index: 15
+  - key: event:/SFX/coin_flip
+    index: 16
+  - key: event:/SFX/medal
+    index: 17
+  - key: event:/SFX/auction_none
+    index: 18
+  - key: event:/SFX/coin_gain
+    index: 19
+  - key: event:/SFX/gacha_legend
+    index: 20
+  - key: event:/SFX/coin_lose
+    index: 21
+  - key: event:/SFX/gacha_rare
+    index: 22
+  - key: event:/UI/ui_toggle
+    index: 23
+  - key: event:/SFX/gacha_shake
+    index: 24
+  - key: event:/SFX/quyt_gain
+    index: 25
+  - key: event:/SFX/relic_gain
+    index: 26
+  - key: event:/SFX/freeze
+    index: 27
+  - key: event:/SFX/podium_step
+    index: 28
+  - key: event:/SFX/dice_throw
+    index: 29
+  - key: event:/SFX/claw
+    index: 30
+  - key: event:/SFX/relic_lose
+    index: 31
+  - key: event:/SFX/game_win
+    index: 32
+  - key: event:/Voice/vo_dice_4
+    index: 33
+  - key: event:/Voice/vo_dice_2
+    index: 34
+  - key: event:/Voice/vo_dice_6
+    index: 35
+  - key: event:/Voice/vo_coin_sap
+    index: 36
+  - key: event:/Voice/vo_dice_5
+    index: 37
+  - key: event:/Voice/turn_you
+    index: 38
+  - key: event:/Voice/vo_coin_ngua
+    index: 39
+  - key: event:/Voice/vo_dice_3
+    index: 40
+  - key: event:/Voice/vo_dice_1
+    index: 41
+--- !u!114 &336142242709269296
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/auction_open
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/auction_open
+  Guid:
+    Data1: 1476606798
+    Data2: 1227283463
+    Data3: -425755739
+    Data4: -1559456801
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 817
+--- !u!114 &767581238978736721
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Voice/turn_you
+  m_EditorClassIdentifier: 
+  Path: event:/Voice/turn_you
+  Guid:
+    Data1: 245980219
+    Data2: 1319107943
+    Data3: 393371834
+    Data4: 95726994
+  Banks:
+  - {fileID: -2418436900412662029}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 727
+--- !u!114 &873566221351962871
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/Voice/vo_dice_2
+  m_EditorClassIdentifier: 
+  Path: event:/Voice/vo_dice_2
+  Guid:
+    Data1: -834491885
+    Data2: 1241157451
+    Data3: 1263111597
+    Data4: -1331219807
+  Banks:
+  - {fileID: -2418436900412662029}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 577
+--- !u!114 &1668538162396889843
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/gem_fly
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/gem_fly
+  Guid:
+    Data1: -738569215
+    Data2: 1245212036
+    Data3: -708354688
+    Data4: 1231030736
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 645
+--- !u!114 &1709713985839589216
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/coin_flip
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/coin_flip
+  Guid:
+    Data1: 1492254053
+    Data2: 1125605778
+    Data3: -1745227599
+    Data4: 2054940781
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 610
+--- !u!114 &1783042366891012417
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/jail_in
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/jail_in
+  Guid:
+    Data1: 469289299
+    Data2: 1286684626
+    Data3: -563769171
+    Data4: 1668198312
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 485
+--- !u!114 &1967405834602421098
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/quyt_gain
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/quyt_gain
+  Guid:
+    Data1: -543585621
+    Data2: 1243992026
+    Data3: -210442350
+    Data4: 1668144327
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 1086
+--- !u!114 &5088731312148545652
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/claw
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/claw
+  Guid:
+    Data1: -2031375384
+    Data2: 1341643580
+    Data3: 1081660307
+    Data4: 597932803
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 1593
+--- !u!114 &5634045187703323422
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/relic_lose
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/relic_lose
+  Guid:
+    Data1: -610933781
+    Data2: 1282594894
+    Data3: 1270626441
+    Data4: -1806816967
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 1232
+--- !u!114 &6070481423122973175
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/mini_lose
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/mini_lose
+  Guid:
+    Data1: 1569439775
+    Data2: 1289104479
+    Data3: -957327719
+    Data4: -2026483782
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 1164
+--- !u!114 &6195306785753529796
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/freeze
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/freeze
+  Guid:
+    Data1: -1436266057
+    Data2: 1217325985
+    Data3: -1667619425
+    Data4: -1863741778
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 689
+--- !u!114 &6899977751098823292
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/card_draw
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/card_draw
+  Guid:
+    Data1: 457265968
+    Data2: 1298200487
+    Data3: 566485903
+    Data4: -740731641
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 193
+--- !u!114 &7128370800079485878
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/gacha_legend
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/gacha_legend
+  Guid:
+    Data1: -882411379
+    Data2: 1076249082
+    Data3: -1865766523
+    Data4: 1874376404
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 3484
+--- !u!114 &7479898636543173701
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/UI/ui_toggle
+  m_EditorClassIdentifier: 
+  Path: event:/UI/ui_toggle
+  Guid:
+    Data1: -1269626210
+    Data2: 1232317564
+    Data3: 1955742119
+    Data4: 819309914
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 58
+--- !u!114 &7598399353216752612
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/SFX/coin_lose
+  m_EditorClassIdentifier: 
+  Path: event:/SFX/coin_lose
+  Guid:
+    Data1: -592688751
+    Data2: 1209501833
+    Data3: -821673555
+    Data4: -162810988
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 1188
+--- !u!114 &7699394774697225879
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/UI/ui_back
+  m_EditorClassIdentifier: 
+  Path: event:/UI/ui_back
+  Guid:
+    Data1: 349524558
+    Data2: 1277898412
+    Data3: 366375328
+    Data4: 1264705542
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 171
+--- !u!114 &8186908866843603518
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb653cd98e289a4e8697a1af55201f2, type: 3}
+  m_Name: event:/UI/ui_tab
+  m_EditorClassIdentifier: 
+  Path: event:/UI/ui_tab
+  Guid:
+    Data1: -692073940
+    Data2: 1230193653
+    Data3: -1941406332
+    Data4: 467076227
+  Banks:
+  - {fileID: 8647082352379944943}
+  IsStream: 0
+  Is3D: 0
+  IsOneShot: 1
+  Parameters: []
+  MinDistance: 1
+  MaxDistance: 20
+  Length: 58
+--- !u!114 &8647082352379944943
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c18180ecb35941f4682ae60107b85b7c, type: 3}
+  m_Name: bank:/SFX.bank
+  m_EditorClassIdentifier: 
+  Path: Fmod/Coinpybara/Build/Desktop/SFX.bank
+  Name: SFX
+  StudioPath: bank:/SFX
+  lastModified: 639316666744409674
+  FileSizes:
+  - Name: Desktop
+    Value: 384992
+  Exists: 1

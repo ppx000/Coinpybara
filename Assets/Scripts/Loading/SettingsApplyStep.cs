@@ -25,7 +25,10 @@ namespace Coinpybara.Loading
 
         public IEnumerator Run()
         {
-            AudioService.Create(mixer, catalog);   // nạp sẵn dữ liệu SFX / giọng đọc (LoadAudioData)
+            // FMOD (Đợt 1, 30/11/2026): mixer Unity không còn dùng — Đợt 4 dọn hẳn (ô mixer trên màn Loading, MainMixer.mixer).
+            AudioService.Create(catalog);   // tìm sự kiện FMOD + nạp sẵn dữ liệu âm hiệu ứng / giọng đọc
+            // Chờ nạp xong để lần phát đầu không khựng (nạp hỏng thì FMOD báo lỗi riêng, không chờ mãi).
+            while (!AudioService.SamplesReady) yield return null;
             SettingsService.ApplyAll();
             // Nhạc menu vào ngay từ màn Loading (user 24/11). Sang màn hình chính cùng bài nên phát tiếp, không ngắt.
             AudioService.PlayMusic("mus_menu", 1f);

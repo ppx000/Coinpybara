@@ -1,66 +1,72 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
+using FMOD.Studio;
+using FMODUnity;
 using Coinpybara.Settings;
+using STOP_MODE = FMOD.Studio.STOP_MODE;
 
 namespace Coinpybara.Audio
 {
     /// <summary>
-    /// Âm thanh của game (Phụ lục 32 + HANDOFF Âm thanh đợt 1): sống suốt phiên chơi (DontDestroyOnLoad), tạo từ bước
-    /// Loading (SettingsApplyStep). Mixer Assets/Audio/MainMixer.mixer: nhóm Music và SFX, âm lượng theo SettingsService.
+    /// Âm thanh của game, phát bằng FMOD (Đợt 1 chuyển FMOD, 30/11/2026 — Docs/HANDOFF_Coinpybara_FMOD.md; trước đó Unity
+    /// Audio, Phụ lục 32 + HANDOFF Âm thanh đợt 1). Sống suốt phiên chơi (DontDestroyOnLoad), tạo từ bước Loading
+    /// (SettingsApplyStep).
     ///
-    /// Gọi theo mã trong <see cref="SoundCatalog"/>: <c>AudioService.Play("card_draw")</c>,
-    /// <c>AudioService.PlayMusic("mus_menu", 1f)</c>. Chưa có AudioService (bấm Play thẳng từ MainMenu / Gameplay,
-    /// bỏ qua màn Loading) thì im lặng và cảnh báo một lần.
+    /// Gọi theo mã trong <see cref="SoundCatalog"/>: <c>AudioService.Play("card_draw")</c>, <c>AudioService.PlayMusic("mus_menu", 1f)</c>
+    /// — tên hàm giữ nguyên như bản Unity Audio. Mỗi mã là một sự kiện FMOD (<see cref="FmodRoute.EventPath"/>), dựng bằng
+    /// script trong FMOD Studio từ chính danh mục này (menu Coinpybara ▸ Âm thanh ▸ FMOD: nối dự án + xuất danh mục).
     ///
-    /// Đúng thời điểm (mục 1b): mọi chờ / fade theo thời gian thật (unscaled), âm phát ngay trong khung gọi
-    /// (không dồn sang khung sau), nhạc mới và giọng đọc có trễ đặt bằng PlayScheduled theo đồng hồ âm thanh.
+    /// Đợt 1 = "nghe y như cũ": FMOD lo phát, bus, VCA, bank; thông số từng âm vẫn đọc từ SoundCatalog và áp lúc phát —
+    /// âm lượng (+ extraDb), lệch cao độ, cooldown, số bản chồng (bản cũ nhất bị thay), giọng đọc một kênh (câu mới dừng câu
+    /// cũ), hạ nhạc 4 dB khi đọc, nhạc crossfade equal-power, bài hoàn chỉnh nối lại từ đầu lúc còn endCrossfade giây.
+    /// Sự kiện trong FMOD để âm lượng 0 dB (chỉnh âm lượng vẫn ở SoundCatalog trong Inspector). Đợt 3 mới chuyển dần phần
+    /// trộn sang FMOD (sidechain, snapshot…).
+    ///
+    /// Chưa có AudioService (bấm Play thẳng từ MainMenu / Gameplay, bỏ qua màn Loading) thì im lặng và cảnh báo một lần.
+    /// Mọi chờ / fade theo thời gian thật (unscaled).
     /// </summary>
     public class AudioService : MonoBehaviour
     {
+        /// <summary>Hạ nhạc khi giọng đọc đang phát: −4 dB, vào 0,1 s, trả lại trong 0,5 s sau khi câu kết thúc.</summary>
+        private const float DuckDb = -4f, DuckIn = 0.1f, DuckOut = 0.5f;
+
+        // Mixer Unity cũ — chỉ còn cho Editor/AudioMixerBuilder.cs (Đợt 4 chuyển FMOD xoá cả builder lẫn MainMixer.mixer).
         public const string MusicGroup = "Music";
         public const string SfxGroup = "SFX";
         public const string MusicParam = "MusicVol";
         public const string SfxParam = "SfxVol";
 
-        private const int SfxPoolSize = 10;
-        /// <summary>Hạ nhạc khi giọng đọc đang phát: −4 dB, vào 0,1 s, trả lại trong 0,5 s sau khi câu kết thúc.</summary>
-        private const float DuckDb = -4f, DuckIn = 0.1f, DuckOut = 0.5f;
-
         public static AudioService Instance { get; private set; }
 
-        private AudioMixer mixer;
         private SoundCatalog catalog;
-        private AudioMixerGroup musicGroup, sfxGroup;
+        /// <summary>Mã âm → sự kiện FMOD (tìm một lần lúc tạo). Mã thiếu sự kiện: không có trong đây, đã báo lỗi.</summary>
+        private readonly Dictionary<string, EventDescription> events = new Dictionary<string, EventDescription>();
+        private readonly HashSet<string> missingEvents = new HashSet<string>();
+        private VCA musicVca, sfxVca;
+        private bool hasMusicVca, hasSfxVca;
 
-        private class Voice { public AudioSource src; public string id; public float started; }
-        private readonly List<Voice> pool = new List<Voice>();
-        private Voice voice;
+        private class Shot { public EventInstance inst; public float started; }
+        /// <summary>Bản đang kêu của từng mã hiệu ứng — để giới hạn số bản chồng (maxInstances).</summary>
+        private readonly Dictionary<string, List<Shot>> shots = new Dictionary<string, List<Shot>>();
+        private EventInstance voice;
         private readonly Dictionary<string, float> lastPlayed = new Dictionary<string, float>();
 
-        // ---------- Nhạc: 2 nguồn luân phiên để crossfade ----------
-        private class Track { public AudioSource src; public string id; public SoundDef def; public float baseGain = 1f, fade; }
-        /// <summary>Bài hoàn chỉnh: lên lịch nguồn nối tiếp sớm hơn lúc crossfade bắt đầu ngần này giây (PlayScheduled cần báo trước).</summary>
-        private const double SongLookAhead = 0.25d;
-        private readonly Track[] tracks = new Track[2];
+        // ---------- Nhạc: 2 bản luân phiên để crossfade ----------
+        private class Track { public EventInstance inst; public bool on; public string id; public SoundDef def; public float fade; public int lengthMs; }
+        private readonly Track[] tracks = { new Track(), new Track() };
         private int current;
         private Coroutine fadeRoutine;
         private float duck = 1f;
-        /// <summary>Nhạc ván lưu lại khi chuyển sang nhạc minigame (PushMusic / PopMusic).</summary>
+        /// <summary>Nhạc ván lưu lại khi chuyển sang nhạc minigame (PushMusic / PopMusic): mã + vị trí (ms).</summary>
         private string savedMusic;
-        private int savedSamples;
+        private int savedMs;
 
         /// <summary>Tạo một lần (lần sau trả về cái đã có).</summary>
-        public static AudioService Create(AudioMixer mixer, SoundCatalog catalog)
+        public static AudioService Create(SoundCatalog catalog)
         {
             if (Instance != null) return Instance;
-            if (mixer == null)
-            {
-                Debug.LogError("[AudioService] Chưa gán AudioMixer — chạy lại Coinpybara ▸ Dựng màn Loading + Đăng nhập.");
-                return null;
-            }
             if (catalog == null)
             {
                 Debug.LogError("[AudioService] Chưa gán SoundCatalog — chạy Coinpybara ▸ Âm thanh ▸ Dựng danh mục âm thanh rồi Dựng màn Loading + Đăng nhập.");
@@ -68,72 +74,80 @@ namespace Coinpybara.Audio
             }
             var go = new GameObject("[AudioService]");
             DontDestroyOnLoad(go);
+            // Âm của game đều 2D; có listener thì FMOD thôi cảnh báo "Please add an FMOD Studio Listener".
+            go.AddComponent<StudioListener>();
             var service = go.AddComponent<AudioService>();
-            service.Init(mixer, catalog);
+            service.Init(catalog);
             return service;
         }
 
-        private void Init(AudioMixer m, SoundCatalog c)
+        private void Init(SoundCatalog c)
         {
             Instance = this;
-            mixer = m;
             catalog = c;
-            musicGroup = Group(MusicGroup);
-            sfxGroup = Group(SfxGroup);
-            for (int i = 0; i < 2; i++)
+            var system = RuntimeManager.StudioSystem;
+            foreach (var def in catalog.sounds)
             {
-                var src = MakeSource("Music_" + (char)('A' + i), musicGroup);
-                src.loop = true;
-                tracks[i] = new Track { src = src };
+                if (def == null || string.IsNullOrEmpty(def.id)) continue;
+                string path = FmodRoute.EventPath(def);
+                if (system.getEvent(path, out var desc) != FMOD.RESULT.OK) { missingEvents.Add(def.id); continue; }
+                events[def.id] = desc;
+                // Nạp sẵn dữ liệu âm hiệu ứng / giọng đọc để lần phát đầu không khựng (nhạc phát thẳng từ đĩa — streaming).
+                if (def.group != SoundGroup.Music) desc.loadSampleData();
             }
-            for (int i = 0; i < SfxPoolSize; i++) pool.Add(new Voice { src = MakeSource("SFX_" + i, sfxGroup) });
-            voice = new Voice { src = MakeSource("Voice", sfxGroup) };
-
-            // Nạp sẵn dữ liệu SFX / giọng đọc để lần phát đầu không khựng (nhạc là Streaming, không nạp).
-            foreach (var s in catalog.sounds)
-                if (s != null && s.group != SoundGroup.Music && s.clips != null)
-                    foreach (var clip in s.clips) if (clip != null) clip.LoadAudioData();
+            if (missingEvents.Count > 0)
+                Debug.LogError($"[AudioService] Bank FMOD thiếu {missingEvents.Count} sự kiện: {string.Join(", ", missingEvents)}. " +
+                               "Bank vừa build lại thì trong Unity bấm FMOD ▸ Refresh Banks rồi chạy lại; chưa dựng thì: Coinpybara ▸ Âm thanh ▸ " +
+                               "FMOD: nối dự án + xuất danh mục, rồi FMOD Studio ▸ Scripts ▸ Coinpybara ▸ Đồng bộ toàn bộ.");
+            hasMusicVca = system.getVCA(FmodRoute.MusicVca, out musicVca) == FMOD.RESULT.OK;
+            hasSfxVca = system.getVCA(FmodRoute.SfxVca, out sfxVca) == FMOD.RESULT.OK;
+            if (!hasMusicVca || !hasSfxVca)
+                Debug.LogError($"[AudioService] Bank FMOD thiếu VCA {FmodRoute.MusicVca} / {FmodRoute.SfxVca} — thanh âm lượng trong Cài đặt chưa có tác dụng " +
+                               "(bank vừa build lại: FMOD ▸ Refresh Banks).");
 
             SettingsService.Changed += ApplyVolumes;
             SceneManager.sceneLoaded += OnSceneLoaded;
+            ApplyVolumes();
         }
 
-        // AudioMixer.SetFloat gọi trong khung tạo ra mixer có thể bị bỏ qua → đặt lại ở Start.
-        private void Start() => ApplyVolumes();
+        /// <summary>Dữ liệu âm hiệu ứng / giọng đọc đã nạp xong (hoặc nạp hỏng — đã báo lỗi). Màn Loading chờ cái này.</summary>
+        public static bool SamplesReady
+        {
+            get
+            {
+                var s = Instance;
+                if (s == null) return true;
+                foreach (var kv in s.events)
+                {
+                    if (kv.Value.getSampleLoadingState(out var st) != FMOD.RESULT.OK) continue;
+                    if (st == LOADING_STATE.LOADING) return false;
+                }
+                return true;
+            }
+        }
 
         private void OnDestroy()
         {
             SettingsService.Changed -= ApplyVolumes;
             SceneManager.sceneLoaded -= OnSceneLoaded;
+            foreach (var t in tracks) StopTrack(t);
+            foreach (var list in shots.Values) foreach (var s in list) if (s.inst.isValid()) s.inst.stop(STOP_MODE.IMMEDIATE);
+            if (voice.isValid()) voice.stop(STOP_MODE.IMMEDIATE);
             if (Instance == this) Instance = null;
         }
 
-        private AudioMixerGroup Group(string name)
-        {
-            foreach (var g in mixer.FindMatchingGroups(name))
-                if (g.name == name) return g;
-            Debug.LogError($"[AudioService] AudioMixer \"{mixer.name}\" không có nhóm \"{name}\" — chạy lại Coinpybara ▸ Dựng màn Loading + Đăng nhập.");
-            return null;
-        }
-
-        private AudioSource MakeSource(string name, AudioMixerGroup group)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(transform, false);
-            var src = go.AddComponent<AudioSource>();
-            src.playOnAwake = false;
-            src.spatialBlend = 0f;
-            src.outputAudioMixerGroup = group;
-            return src;
-        }
-
+        /// <summary>Thanh âm lượng trong Cài đặt → VCA FMOD (tuyến tính 0–1; tắt tiếng = 0).</summary>
         private void ApplyVolumes()
         {
-            if (mixer == null) return;
-            if (!mixer.SetFloat(MusicParam, SettingsService.ToDecibel(SettingsService.MusicVolume, SettingsService.MusicMuted)))
-                Debug.LogError($"[AudioService] AudioMixer chưa mở tham số \"{MusicParam}\".");
-            if (!mixer.SetFloat(SfxParam, SettingsService.ToDecibel(SettingsService.SfxVolume, SettingsService.SfxMuted)))
-                Debug.LogError($"[AudioService] AudioMixer chưa mở tham số \"{SfxParam}\".");
+            if (hasMusicVca) musicVca.setVolume(VcaLevel(SettingsService.MusicVolume, SettingsService.MusicMuted));
+            if (hasSfxVca) sfxVca.setVolume(VcaLevel(SettingsService.SfxVolume, SettingsService.SfxMuted));
+        }
+
+        /// <summary>Cùng đường cong dB như bản Unity Audio (SettingsService.ToDecibel), đổi sang tuyến tính; −80 dB = im hẳn.</summary>
+        private static float VcaLevel(int volume, bool muted)
+        {
+            float db = SettingsService.ToDecibel(volume, muted);
+            return db <= -80f ? 0f : Linear(db);
         }
 
         private static float Linear(float db) => Mathf.Pow(10f, db / 20f);
@@ -157,14 +171,24 @@ namespace Coinpybara.Audio
             return def;
         }
 
+        /// <summary>Sự kiện FMOD của mã; thiếu thì đã báo lỗi một lần lúc tạo — im lặng, không báo lại mỗi lần phát.</summary>
+        private bool FindEvent(string id, out EventDescription desc) => events.TryGetValue(id, out desc);
+
+        private static bool Playing(EventInstance inst)
+        {
+            if (!inst.isValid()) return false;
+            inst.getPlaybackState(out var st);
+            return st != PLAYBACK_STATE.STOPPED;
+        }
+
         // ============================================================
         //  HIỆU ỨNG + GIỌNG ĐỌC
         // ============================================================
 
         /// <summary>
         /// Phát âm theo mã. <paramref name="extraDb"/> cộng thêm vào âm lượng của mục (vd −6 dB cho ghế khác);
-        /// <paramref name="delay"/> giây theo đồng hồ âm thanh (PlayScheduled); <paramref name="pitch"/> nhân vào cao độ (sau
-        /// lệch ngẫu nhiên) — âm "cao dần" như đặt giá, Ngọc bay, bục trao giải (<see cref="Semitones"/>).
+        /// <paramref name="delay"/> giây (thời gian thật); <paramref name="pitch"/> nhân vào cao độ (sau lệch ngẫu nhiên) — âm
+        /// "cao dần" như đặt giá, Ngọc bay, bục trao giải (<see cref="Semitones"/>).
         /// </summary>
         public static void Play(string id, float extraDb = 0f, double delay = 0d, float pitch = 1f) => Get()?.PlayInternal(id, extraDb, delay, pitch);
 
@@ -174,49 +198,54 @@ namespace Coinpybara.Audio
         private void PlayInternal(string id, float extraDb, double delay, float pitch)
         {
             var def = Def(id);
-            if (def == null) return;
-            var clip = def.Pick();
-            if (clip == null)
-            {
-                Debug.LogError($"[AudioService] Âm \"{id}\" chưa có file.");
-                return;
-            }
+            if (def == null || !FindEvent(id, out var desc)) return;
 
             float now = Time.unscaledTime;
             if (def.cooldown > 0f && lastPlayed.TryGetValue(id, out float last) && now - last < def.cooldown) return;
             lastPlayed[id] = now;
 
-            Voice v;
-            if (def.voice) { v = voice; v.src.Stop(); }   // câu mới dừng câu đang đọc
-            else v = PickSlot(id, Mathf.Max(1, def.maxInstances));
-
-            var src = v.src;
-            src.Stop();
-            src.clip = clip;
-            src.volume = Linear(def.volumeDb + extraDb);
+            float volume = Linear(def.volumeDb + extraDb);
             float j = def.pitchJitter / 100f;
-            src.pitch = (j > 0f ? Random.Range(1f - j, 1f + j) : 1f) * pitch;
-            v.id = id;
-            v.started = now;
-            if (delay > 0d) src.PlayScheduled(AudioSettings.dspTime + delay);
-            else src.Play();
+            float p = (j > 0f ? Random.Range(1f - j, 1f + j) : 1f) * pitch;
+            if (delay > 0d) StartCoroutine(PlayLater((float)delay, def, desc, volume, p));
+            else Shoot(def, desc, volume, p);
         }
 
-        /// <summary>Nguồn rảnh; âm này đã đủ số bản chồng thì lấy bản cũ nhất của nó; hết nguồn thì lấy nguồn cũ nhất.</summary>
-        private Voice PickSlot(string id, int max)
+        private IEnumerator PlayLater(float seconds, SoundDef def, EventDescription desc, float volume, float pitch)
         {
-            int count = 0;
-            Voice oldestSame = null, oldest = null, free = null;
-            foreach (var v in pool)
+            yield return new WaitForSecondsRealtime(seconds);
+            Shoot(def, desc, volume, pitch);
+        }
+
+        private void Shoot(SoundDef def, EventDescription desc, float volume, float pitch)
+        {
+            if (def.voice)
             {
-                if (!v.src.isPlaying) { if (free == null) free = v; continue; }
-                if (oldest == null || v.started < oldest.started) oldest = v;
-                if (v.id != id) continue;
-                count++;
-                if (oldestSame == null || v.started < oldestSame.started) oldestSame = v;
+                // Câu mới dừng câu đang đọc.
+                if (voice.isValid()) voice.stop(STOP_MODE.IMMEDIATE);
             }
-            if (count >= max) return oldestSame;
-            return free ?? oldest;
+            else
+            {
+                if (!shots.TryGetValue(def.id, out var list)) shots[def.id] = list = new List<Shot>();
+                list.RemoveAll(s => !Playing(s.inst));
+                if (list.Count >= Mathf.Max(1, def.maxInstances))
+                {
+                    // Đủ số bản chồng: thay bản cũ nhất.
+                    var oldest = list[0];
+                    foreach (var s in list) if (s.started < oldest.started) oldest = s;
+                    oldest.inst.stop(STOP_MODE.IMMEDIATE);
+                    list.Remove(oldest);
+                }
+            }
+
+            if (desc.createInstance(out var inst) != FMOD.RESULT.OK) return;
+            inst.setVolume(volume);
+            inst.setPitch(pitch);
+            inst.start();
+            inst.release();   // tự giải phóng khi kêu xong; handle vẫn dùng được (stop) tới lúc đó
+
+            if (def.voice) voice = inst;
+            else shots[def.id].Add(new Shot { inst = inst, started = Time.unscaledTime });
         }
 
         // ============================================================
@@ -239,8 +268,10 @@ namespace Coinpybara.Audio
             var s = Get();
             if (s == null) return;
             var cur = s.tracks[s.current];
-            s.savedMusic = cur.src.isPlaying ? cur.id : null;
-            s.savedSamples = cur.src.isPlaying ? cur.src.timeSamples : 0;
+            bool playing = cur.id != null && Playing(cur.inst);
+            s.savedMusic = playing ? cur.id : null;
+            s.savedMs = 0;
+            if (playing) cur.inst.getTimelinePosition(out s.savedMs);
             s.SwitchMusic(id, fade, 0);
         }
 
@@ -250,74 +281,80 @@ namespace Coinpybara.Audio
             var s = Get();
             if (s == null) return;
             string id = s.savedMusic;
-            int samples = s.savedSamples;
+            int ms = s.savedMs;
             s.savedMusic = null;
-            s.SwitchMusic(id, fade, samples);
+            s.SwitchMusic(id, fade, ms);
         }
 
-        private void SwitchMusic(string id, float fade, int startSamples)
+        private void SwitchMusic(string id, float fade, int startMs)
         {
             var cur = tracks[current];
-            if (id != null && cur.id == id && cur.src.isPlaying) return;
+            if (id != null && cur.id == id && Playing(cur.inst)) return;
 
             Track next = null;
             if (id != null)
             {
                 var def = Def(id);
-                var clip = def?.Pick();
-                if (clip == null) { if (def != null) Debug.LogError($"[AudioService] Nhạc \"{id}\" chưa có file."); return; }
+                if (def == null || !FindEvent(id, out var desc)) return;
                 current = 1 - current;
                 next = tracks[current];
-                next.src.Stop();
-                next.src.clip = clip;
-                if (startSamples <= 0) startSamples = OffsetSamples(def, clip);   // phát mới: bỏ đoạn đầu lặng
-                next.src.timeSamples = Mathf.Clamp(startSamples, 0, Mathf.Max(0, clip.samples - 1));
-                next.id = id;
-                next.def = def;
-                next.baseGain = Linear(def.volumeDb);
-                next.fade = 0f;
-                next.src.volume = 0f;
-                // Đoạn lặp liền mạch (mus_minigame): loop. Bài hoàn chỉnh có đoạn kết: không loop, Update nối bài.
-                next.src.loop = def.endCrossfade <= 0f;
-                next.src.PlayScheduled(AudioSettings.dspTime);
+                if (startMs <= 0) startMs = OffsetMs(def);   // phát mới: bỏ đoạn đầu lặng
+                StartTrack(next, def, desc, startMs);
             }
             // Tắt nhạc: bài đang tắt dần không còn mã bài — gọi lại đúng bài đó (ở trên, dòng `cur.id == id`) thì phát lại từ đầu
-            // trên nguồn kia thay vì bị bỏ qua rồi im hẳn. Giữ cur.def để Crossfade dọn ở cuối.
+            // trên bản kia thay vì bị bỏ qua rồi im hẳn. Giữ cur.def để Crossfade dọn ở cuối.
             if (next == null) cur.id = null;
             if (fadeRoutine != null) StopCoroutine(fadeRoutine);
-            fadeRoutine = StartCoroutine(Crossfade(cur, next, fade, 0d));
+            fadeRoutine = StartCoroutine(Crossfade(cur, next, fade));
+        }
+
+        private void StartTrack(Track t, SoundDef def, EventDescription desc, int startMs)
+        {
+            StopTrack(t);
+            if (desc.createInstance(out t.inst) != FMOD.RESULT.OK) return;
+            desc.getLength(out t.lengthMs);
+            t.inst.setTimelinePosition(Mathf.Clamp(startMs, 0, Mathf.Max(0, t.lengthMs - 1)));
+            t.inst.setVolume(0f);
+            t.inst.start();
+            t.on = true;
+            t.id = def.id;
+            t.def = def;
+            t.fade = 0f;
+        }
+
+        private static void StopTrack(Track t)
+        {
+            if (t.inst.isValid())
+            {
+                t.inst.stop(STOP_MODE.IMMEDIATE);
+                t.inst.release();
+            }
+            t.inst.clearHandle();
+            t.on = false;
+            t.id = null;
+            t.def = null;
+            t.fade = 0f;
         }
 
         /// <summary>
-        /// Bài hoàn chỉnh sắp hết (HANDOFF Âm thanh đợt 1, bản 18:04): nguồn thứ hai phát lại TỪ ĐẦU đúng lúc còn
-        /// endCrossfade giây (PlayScheduled theo đồng hồ âm thanh), rồi crossfade endCrossfade giây — không khoảng lặng,
-        /// không tiếng "tách".
+        /// Bài hoàn chỉnh sắp hết (HANDOFF Âm thanh đợt 1, bản 18:04): bản thứ hai phát lại TỪ ĐẦU (bỏ đoạn đầu lặng) đúng lúc
+        /// còn endCrossfade giây, rồi crossfade endCrossfade giây — không khoảng lặng, không tiếng "tách".
         /// </summary>
-        private void LoopSong(Track cur, double remaining)
+        private void LoopSong(Track cur)
         {
-            double startDsp = AudioSettings.dspTime + System.Math.Max(0d, remaining - cur.def.endCrossfade);
+            if (!FindEvent(cur.def.id, out var desc)) return;
+            var def = cur.def;
             current = 1 - current;
             var next = tracks[current];
-            next.src.Stop();
-            next.src.clip = cur.src.clip;
-            next.src.timeSamples = OffsetSamples(cur.def, cur.src.clip);
-            next.src.loop = false;
-            next.id = cur.id;
-            next.def = cur.def;
-            next.baseGain = cur.baseGain;
-            next.fade = 0f;
-            next.src.volume = 0f;
-            next.src.PlayScheduled(startDsp);
-            fadeRoutine = StartCoroutine(Crossfade(cur, next, cur.def.endCrossfade, startDsp));
+            StartTrack(next, def, desc, OffsetMs(def));
+            fadeRoutine = StartCoroutine(Crossfade(cur, next, def.endCrossfade));
         }
 
-        private static int OffsetSamples(SoundDef def, AudioClip clip)
-            => def != null && def.startOffset > 0f ? Mathf.Clamp(Mathf.RoundToInt(def.startOffset * clip.frequency), 0, clip.samples - 1) : 0;
+        private static int OffsetMs(SoundDef def) => def != null && def.startOffset > 0f ? Mathf.RoundToInt(def.startOffset * 1000f) : 0;
 
-        /// <summary>Equal-power: bài cũ cos, bài mới sin; thời gian thật. <paramref name="startDsp"/> &gt; 0: đợi tới mốc đồng hồ âm thanh đó mới fade.</summary>
-        private IEnumerator Crossfade(Track from, Track to, float seconds, double startDsp)
+        /// <summary>Equal-power: bài cũ cos, bài mới sin; thời gian thật.</summary>
+        private IEnumerator Crossfade(Track from, Track to, float seconds)
         {
-            while (startDsp > 0d && AudioSettings.dspTime < startDsp) yield return null;
             float fromStart = from.fade;
             for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
             {
@@ -326,8 +363,7 @@ namespace Coinpybara.Audio
                 if (to != null) to.fade = Mathf.Sin(k * Mathf.PI * 0.5f);
                 yield return null;
             }
-            from.fade = 0f;
-            if (from != to) { from.src.Stop(); from.id = null; from.def = null; }
+            if (from != to) StopTrack(from);
             if (to != null) to.fade = 1f;
             fadeRoutine = null;
         }
@@ -335,17 +371,18 @@ namespace Coinpybara.Audio
         private void Update()
         {
             // Hạ nhạc khi đọc: vào nhanh, ra chậm.
-            float target = voice.src.isPlaying ? Linear(DuckDb) : 1f;
+            float target = Playing(voice) ? Linear(DuckDb) : 1f;
             float speed = (1f - Linear(DuckDb)) / (target < duck ? DuckIn : DuckOut);
             duck = Mathf.MoveTowards(duck, target, speed * Time.unscaledDeltaTime);
-            foreach (var t in tracks) t.src.volume = t.baseGain * t.fade * duck;
+            foreach (var t in tracks)
+                if (t.on && t.def != null && t.inst.isValid()) t.inst.setVolume(Linear(t.def.volumeDb) * t.fade * duck);
 
             // Bài hoàn chỉnh sắp hết → nối lại từ đầu (không đụng khi đang có crossfade khác).
             var cur = tracks[current];
-            if (fadeRoutine == null && cur.def != null && cur.def.endCrossfade > 0f && cur.src.isPlaying && cur.src.clip != null)
+            if (fadeRoutine == null && cur.def != null && cur.def.endCrossfade > 0f && cur.lengthMs > 0 && Playing(cur.inst))
             {
-                double remaining = (cur.src.clip.samples - cur.src.timeSamples) / (double)cur.src.clip.frequency;
-                if (remaining <= cur.def.endCrossfade + SongLookAhead) LoopSong(cur, remaining);
+                cur.inst.getTimelinePosition(out int pos);
+                if ((cur.lengthMs - pos) / 1000f <= cur.def.endCrossfade) LoopSong(cur);
             }
 
             // Gắn âm bấm nút cho Canvas sinh ra lúc chạy (prefab nút cài đặt trong ván, lớp phủ Hướng dẫn…).

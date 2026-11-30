@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{1df3c659-7431-4e7f-9419-6b6372998589}">
+		<property name="assetPath">
+			<value>medal.wav</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>44.0999985</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>1.4724943310657597</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{ddadb089-ba8c-4f9b-8115-2d9be3f376fd}</destination>
+		</relationship>
+	</object>
+</objects>

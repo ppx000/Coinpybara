@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{8e030b2b-1dc1-42ea-b302-87c3396944b8}">
+		<property name="assetPath">
+			<value>gacha_shake.wav</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>48</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>2.0378333333333334</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{ddadb089-ba8c-4f9b-8115-2d9be3f376fd}</destination>
+		</relationship>
+	</object>
+</objects>

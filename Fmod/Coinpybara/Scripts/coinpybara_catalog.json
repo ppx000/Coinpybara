@@ -1,0 +1,929 @@
+{
+  "exportedAt": "2026-11-30 20:24",
+  "sounds": [
+    {
+      "id": "mus_menu",
+      "group": "Music",
+      "folder": "Music",
+      "bus": "Music",
+      "bank": "Music",
+      "path": "event:/Music/mus_menu",
+      "voice": false,
+      "volumeDb": -8.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.0,
+      "endCrossfade": 2.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/Music/mus_menu.wav",
+          "length": 175.847824,
+          "channels": 2
+        }
+      ]
+    },
+    {
+      "id": "mus_game_base",
+      "group": "Music",
+      "folder": "Music",
+      "bus": "Music",
+      "bank": "Music",
+      "path": "event:/Music/mus_game_base",
+      "voice": false,
+      "volumeDb": -8.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.0,
+      "endCrossfade": 2.0,
+      "startOffset": 6.6,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/Music/mus_game_base.wav",
+          "length": 176.7898,
+          "channels": 2
+        }
+      ]
+    },
+    {
+      "id": "mus_minigame",
+      "group": "Music",
+      "folder": "Music",
+      "bus": "Music",
+      "bank": "Music",
+      "path": "event:/Music/mus_minigame",
+      "voice": false,
+      "volumeDb": -0.4,
+      "pitchJitter": 0.0,
+      "cooldown": 0.0,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/Music/mus_minigame.wav",
+          "length": 14.7692289,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "ui_tap",
+      "group": "SFX",
+      "folder": "UI",
+      "bus": "UI",
+      "bank": "SFX",
+      "path": "event:/UI/ui_tap",
+      "voice": false,
+      "volumeDb": -6.0,
+      "pitchJitter": 4.0,
+      "cooldown": 0.05,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/ui_tap.wav",
+          "length": 0.0580498874,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "ui_back",
+      "group": "SFX",
+      "folder": "UI",
+      "bus": "UI",
+      "bank": "SFX",
+      "path": "event:/UI/ui_back",
+      "voice": false,
+      "volumeDb": -6.0,
+      "pitchJitter": 3.0,
+      "cooldown": 0.05,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/ui_back.wav",
+          "length": 0.171247169,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "card_draw",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/card_draw",
+      "voice": false,
+      "volumeDb": -3.0,
+      "pitchJitter": 4.0,
+      "cooldown": 0.05,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 2,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/card_draw.wav",
+          "length": 0.193015873,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "turn_you",
+      "group": "SFX",
+      "folder": "Voice",
+      "bus": "Voice",
+      "bank": "Voice_vi",
+      "path": "event:/Voice/turn_you",
+      "voice": true,
+      "volumeDb": 0.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.5,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/Voice/turn_you.wav",
+          "length": 0.7270748,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "vo_dice_1",
+      "group": "SFX",
+      "folder": "Voice",
+      "bus": "Voice",
+      "bank": "Voice_vi",
+      "path": "event:/Voice/vo_dice_1",
+      "voice": true,
+      "volumeDb": 0.0,
+      "pitchJitter": 2.0,
+      "cooldown": 0.0,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/Voice/vo_dice_1.wav",
+          "length": 0.3439456,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "vo_dice_2",
+      "group": "SFX",
+      "folder": "Voice",
+      "bus": "Voice",
+      "bank": "Voice_vi",
+      "path": "event:/Voice/vo_dice_2",
+      "voice": true,
+      "volumeDb": 0.0,
+      "pitchJitter": 2.0,
+      "cooldown": 0.0,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/Voice/vo_dice_2.wav",
+          "length": 0.577596366,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "vo_dice_3",
+      "group": "SFX",
+      "folder": "Voice",
+      "bus": "Voice",
+      "bank": "Voice_vi",
+      "path": "event:/Voice/vo_dice_3",
+      "voice": true,
+      "volumeDb": 0.0,
+      "pitchJitter": 2.0,
+      "cooldown": 0.0,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/Voice/vo_dice_3.wav",
+          "length": 0.323628128,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "vo_dice_4",
+      "group": "SFX",
+      "folder": "Voice",
+      "bus": "Voice",
+      "bank": "Voice_vi",
+      "path": "event:/Voice/vo_dice_4",
+      "voice": true,
+      "volumeDb": 0.0,
+      "pitchJitter": 2.0,
+      "cooldown": 0.0,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/Voice/vo_dice_4.wav",
+          "length": 0.380226761,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "vo_dice_5",
+      "group": "SFX",
+      "folder": "Voice",
+      "bus": "Voice",
+      "bank": "Voice_vi",
+      "path": "event:/Voice/vo_dice_5",
+      "voice": true,
+      "volumeDb": 0.0,
+      "pitchJitter": 2.0,
+      "cooldown": 0.0,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/Voice/vo_dice_5.wav",
+          "length": 0.45714286,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "vo_dice_6",
+      "group": "SFX",
+      "folder": "Voice",
+      "bus": "Voice",
+      "bank": "Voice_vi",
+      "path": "event:/Voice/vo_dice_6",
+      "voice": true,
+      "volumeDb": 0.0,
+      "pitchJitter": 2.0,
+      "cooldown": 0.0,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/Voice/vo_dice_6.wav",
+          "length": 0.536961436,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "vo_coin_sap",
+      "group": "SFX",
+      "folder": "Voice",
+      "bus": "Voice",
+      "bank": "Voice_vi",
+      "path": "event:/Voice/vo_coin_sap",
+      "voice": true,
+      "volumeDb": 0.0,
+      "pitchJitter": 2.0,
+      "cooldown": 0.0,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/Voice/vo_coin_sap.wav",
+          "length": 0.404897958,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "vo_coin_ngua",
+      "group": "SFX",
+      "folder": "Voice",
+      "bus": "Voice",
+      "bank": "Voice_vi",
+      "path": "event:/Voice/vo_coin_ngua",
+      "voice": true,
+      "volumeDb": 0.0,
+      "pitchJitter": 2.0,
+      "cooldown": 0.0,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/Voice/vo_coin_ngua.wav",
+          "length": 0.515192747,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "quyt_gain",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/quyt_gain",
+      "voice": false,
+      "volumeDb": -4.0,
+      "pitchJitter": 4.0,
+      "cooldown": 0.05,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 2,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/quyt_gain.wav",
+          "length": 1.0866667,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "gem_fly",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/gem_fly",
+      "voice": false,
+      "volumeDb": -7.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.0,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 6,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/gem_fly.wav",
+          "length": 0.645805,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "shop_buy",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/shop_buy",
+      "voice": false,
+      "volumeDb": 0.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.2,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/shop_buy.wav",
+          "length": 2.05061221,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "gacha_shake",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/gacha_shake",
+      "voice": false,
+      "volumeDb": 0.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.0,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/gacha_shake.wav",
+          "length": 2.03866673,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "gacha_drop",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/gacha_drop",
+      "voice": false,
+      "volumeDb": 0.0,
+      "pitchJitter": 5.0,
+      "cooldown": 0.03,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 4,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/gacha_drop.wav",
+          "length": 0.508,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "gacha_rare",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/gacha_rare",
+      "voice": false,
+      "volumeDb": 0.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.0,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/gacha_rare.wav",
+          "length": 1.80680275,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "gacha_legend",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/gacha_legend",
+      "voice": false,
+      "volumeDb": 0.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.0,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/gacha_legend.wav",
+          "length": 3.48444438,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "chest_open",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/chest_open",
+      "voice": false,
+      "volumeDb": -3.5,
+      "pitchJitter": 0.0,
+      "cooldown": 0.2,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/chest_open.wav",
+          "length": 0.974666655,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "medal",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/medal",
+      "voice": false,
+      "volumeDb": -3.5,
+      "pitchJitter": 0.0,
+      "cooldown": 0.1,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 2,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/medal.wav",
+          "length": 1.4730159,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "dice_throw",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/dice_throw",
+      "voice": false,
+      "volumeDb": -1.0,
+      "pitchJitter": 5.0,
+      "cooldown": 0.05,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 2,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/dice_throw.wav",
+          "length": 0.986848056,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "coin_flip",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/coin_flip",
+      "voice": false,
+      "volumeDb": 0.0,
+      "pitchJitter": 4.0,
+      "cooldown": 0.05,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 2,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/coin_flip.wav",
+          "length": 0.610975,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "auction_open",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/auction_open",
+      "voice": false,
+      "volumeDb": 0.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.2,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/auction_open.wav",
+          "length": 0.8170521,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "bid_place",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/bid_place",
+      "voice": false,
+      "volumeDb": 0.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.05,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 2,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/bid_place.wav",
+          "length": 0.248163268,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "bid_tick",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/bid_tick",
+      "voice": false,
+      "volumeDb": 0.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.3,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/bid_tick.wav",
+          "length": 0.515333354,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "coin_gain",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/coin_gain",
+      "voice": false,
+      "volumeDb": -1.0,
+      "pitchJitter": 4.0,
+      "cooldown": 0.03,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 4,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/coin_gain.wav",
+          "length": 0.179954648,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "coin_lose",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/coin_lose",
+      "voice": false,
+      "volumeDb": -7.5,
+      "pitchJitter": 4.0,
+      "cooldown": 0.1,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 2,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/coin_lose.wav",
+          "length": 1.188,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "relic_gain",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/relic_gain",
+      "voice": false,
+      "volumeDb": 0.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.1,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 2,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/relic_gain.wav",
+          "length": 1.71537411,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "relic_lose",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/relic_lose",
+      "voice": false,
+      "volumeDb": 0.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.2,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/relic_lose.wav",
+          "length": 1.23210883,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "claw",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/claw",
+      "voice": false,
+      "volumeDb": -7.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.3,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/claw.wav",
+          "length": 1.59346938,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "freeze",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/freeze",
+      "voice": false,
+      "volumeDb": 0.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.1,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 2,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/freeze.wav",
+          "length": 0.6893424,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "jail_in",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/jail_in",
+      "voice": false,
+      "volumeDb": -7.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.1,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 2,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/jail_in.wav",
+          "length": 0.485333323,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "mini_lose",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/mini_lose",
+      "voice": false,
+      "volumeDb": 0.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.5,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/mini_lose.wav",
+          "length": 1.164,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "game_win",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/game_win",
+      "voice": false,
+      "volumeDb": 0.0,
+      "pitchJitter": 0.0,
+      "cooldown": 1.0,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/game_win.wav",
+          "length": 3.50933337,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "podium_step",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/podium_step",
+      "voice": false,
+      "volumeDb": 0.0,
+      "pitchJitter": 0.0,
+      "cooldown": 0.0,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 4,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/podium_step.wav",
+          "length": 0.6051701,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "ui_tab",
+      "group": "SFX",
+      "folder": "UI",
+      "bus": "UI",
+      "bank": "SFX",
+      "path": "event:/UI/ui_tab",
+      "voice": false,
+      "volumeDb": -6.0,
+      "pitchJitter": 4.0,
+      "cooldown": 0.05,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/ui_tap.wav",
+          "length": 0.0580498874,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "ui_toggle",
+      "group": "SFX",
+      "folder": "UI",
+      "bus": "UI",
+      "bank": "SFX",
+      "path": "event:/UI/ui_toggle",
+      "voice": false,
+      "volumeDb": -6.0,
+      "pitchJitter": 4.0,
+      "cooldown": 0.05,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 1,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/ui_tap.wav",
+          "length": 0.0580498874,
+          "channels": 1
+        }
+      ]
+    },
+    {
+      "id": "auction_none",
+      "group": "SFX",
+      "folder": "SFX",
+      "bus": "SFX",
+      "bank": "SFX",
+      "path": "event:/SFX/auction_none",
+      "voice": false,
+      "volumeDb": -3.0,
+      "pitchJitter": 4.0,
+      "cooldown": 0.05,
+      "endCrossfade": 0.0,
+      "startOffset": 0.0,
+      "maxInstances": 2,
+      "clips": [
+        {
+          "path": "D:/Coinpybara/Assets/Audio/SFX/card_draw.wav",
+          "length": 0.193015873,
+          "channels": 1
+        }
+      ]
+    }
+  ]
+}

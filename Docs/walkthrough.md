@@ -4104,7 +4104,7 @@ Tiếp Phụ lục 59. Unity biên dịch kiểm tra 0 lỗi, **chưa chạy th�
 - **ui_popup không gắn:** mở pop-up luôn đi kèm một lần bấm nút (đã kêu `ui_tap`), thêm cùng file thì thành hai tiếng chồng.
 - **mini_lose:** "bạn không được gì" = hết minigame mà xu và bảo vật của mình không tăng.
 - **Bục trao giải:** bục hiện cùng lúc (không có hoạt ảnh từng bậc), nên các tiếng trống phát nối nhau 0,12 s, hạng thấp trước; tiếng thắng theo sau ở 0,6 s.
-- **Âm của người khác nhỏ hơn** như giọng đọc (−6 dB): tung xúc xắc / đồng xu, xu, bảo vật, đóng băng, vào tù. Đặt giá −4 dB, tích tắc −8 dB theo trang Âm thanh.
+- **Âm của người khác nhỏ hơn** như giọng đọc (−6 dB): tung xúc xắc / đồng xu, xu, bảo vật, đóng băng, vào tù. Đặt giá −4 dB theo trang Âm thanh. **Tích tắc đồng hồ đặt giá: user chốt 30/11/2026 chỉ kêu ở 5 giây cuối lượt của mình, lượt đối thủ im** (trước đó: mọi giây, đối thủ −8 dB).
 - **Kết quả Rung Cây:** một tiếng theo món quý nhất (nhân vật giới hạn = Huyền thoại, nhân vật thường = Hiếm, chỉ Quýt = nhận Quýt).
 - Chưa làm các kỹ thuật DUCK (hạ nhạc khi phát âm lớn) trên trang Âm thanh — để đợt trộn âm / FMOD.
 
@@ -4118,3 +4118,70 @@ Tiếp Phụ lục 59. Unity biên dịch kiểm tra 0 lỗi, **chưa chạy th�
 - Cửa hàng: Quà mỗi ngày, mua đồ, Rung Cây 1 lần và 10 lần. Nhiệm vụ: mở hộp quà (Ngọc bay kêu cao dần). Thành tựu: nhận một bậc, Nhận tất cả.
 - Cài đặt: bấm công tắc, đổi lựa chọn; Cửa hàng đổi tab.
 - Nghe thấy âm nào quá to / nhỏ thì chỉnh `volumeDb` của mục đó trong `Assets/Data/SoundCatalog.asset`.
+
+---
+
+## Phụ lục 62 — Chuyển âm thanh sang FMOD: Đợt 0 + Đợt 1 — 30/11/2026
+
+Theo `Docs/HANDOFF_Coinpybara_FMOD.md`. Mục tiêu user chốt: **dùng AI để tích hợp FMOD** — phía FMOD Studio cũng tự động bằng script, user chỉ cài đặt, bấm menu, nghe thử. FMOD Studio 2.03.15 + FMOD for Unity 2.03.15. Unity biên dịch kiểm tra 0 lỗi; **Đợt 1 chưa chạy thử trong Unity**.
+
+### Đợt 0 (đã chạy)
+- User cài FMOD Studio, lưu dự án `Fmod/Coinpybara/Coinpybara.fspro`, nhập gói FMOD for Unity (Setup Wizard để trống đường dẫn dự án — menu Unity điền lại).
+- Cổng điều khiển từ xa của FMOD Studio (TCP 3663) không mở trên máy này → dùng **script trong thư mục `Scripts` của dự án FMOD** (FMOD Studio nạp thành menu Scripts ▸ Coinpybara). `studio.project.filepath` đọc ra `undefined` ở bản 2.03.15 → Unity ghi sẵn đường dẫn dự án vào `Scripts/coinpybara_dir.js` (theo máy, không commit).
+- Sự kiện `ui_tap` dựng bằng script, build bank; nút bấm qua FMOD trong Editor không thấy trễ (user thử). Thử Android (BlueStacks, máy thật, dung lượng APK): user chọn để sau Đợt 1.
+
+### Đợt 1 (chạy được trong Editor 30/11/2026 — user nghe thử ổn, log không lỗi; chưa thử Android)
+- `Audio/FmodRoute.cs` (mới): luật duy nhất mã âm → thư mục / bus / bank / `event:/<thư mục>/<mã>`. Nhạc → Music; giọng đọc → Voice, bank Voice_vi; `ui_*` → UI, bank SFX; còn lại → SFX.
+- `Audio/AudioService.cs` viết lại trên FMOD, **giữ nguyên tên hàm công khai**. Thông số từng âm vẫn đọc từ `SoundCatalog` và áp lúc phát (âm lượng + extraDb, lệch cao độ, cooldown, số bản chồng, giọng đọc một kênh, hạ nhạc 4 dB khi đọc, crossfade nhạc, nối bài hoàn chỉnh) — nghe y như bản Unity Audio. Thanh âm lượng Cài đặt → VCA `vca:/Music`, `vca:/SFX`. Có `StudioListener` (hết cảnh báo listener).
+- `Loading/SettingsApplyStep.cs`: `AudioService.Create(catalog)`, chờ dữ liệu âm hiệu ứng / giọng đọc nạp xong.
+- `Editor/FmodBridge.cs` (mới, menu **Coinpybara ▸ Âm thanh ▸ FMOD: nối dự án + xuất danh mục**): trỏ FMOD Settings tới `.fspro`, xuất danh mục ra `Fmod/Coinpybara/Scripts/coinpybara_catalog.json` (kèm thư mục / bus / bank theo `FmodRoute`).
+- `Fmod/Coinpybara/Scripts/coinpybara.js` (menu **Scripts ▸ Coinpybara ▸ Đồng bộ toàn bộ**): bus Music / Ambience / SFX / UI / Voice; VCA Music (Music + Ambience), SFX (SFX + UI + Voice); bank Music / SFX / Voice_vi; 42 sự kiện 2D, âm lượng sự kiện 0 dB; nhạc streaming; `mus_minigame` có vùng lặp; sự kiện đã có giữ phần âm bên trong, chỉ sửa chỗ đặt + âm lượng; `event:/ui_tap` (Đợt 0) dời vào thư mục UI. Lưu + build, ghi `ai_report.txt` (không commit).
+- `.gitignore`: `.cache`, `.user`, `.unsaved`, `ai_report.txt`, `coinpybara_dir.js` của dự án FMOD.
+- Đổi nhỏ cùng lúc (user chốt): tích tắc đồng hồ đặt giá chỉ kêu ở 5 giây cuối lượt của mình.
+
+### Logo + ghi công FMOD (giấy phép FMOD miễn phí; user chốt góc dưới màn Loading, 30/11/2026)
+- `LoadingBuilder`: chép `Assets/Plugins/FMOD/images/FMODLogoWhite.png` → `Assets/Sprites/UI/Loading/FMOD_Logo_White.png` (Sprite), đặt góc dưới trái cao 40, mờ 80% — đối xứng số phiên bản góc dưới phải.
+- `SettingsPopupBuilder`: "Made with FMOD Studio / by Firelight Technologies Pty Ltd." (chữ 15, nhạt) ngay trên "Phiên bản" ở chân cột trái; ẩn trong ván cùng chân cột. Câu chữ ghi vào `Docs/CauChu_ChoDuyet_30-11.md` mục 19.
+- Cần chạy lại: **Coinpybara ▸ Dựng màn Loading + Đăng nhập**, **Coinpybara ▸ Dựng pop-up Cài đặt**.
+
+### Còn lại (đợt sau)
+- Thử Android: thư viện FMOD trên BlueStacks, bank có trong APK, độ trễ, dung lượng.
+- Đợt 4 dọn: `SoundCatalog` còn trỏ tới `AudioClip` → bản build mang cả file âm Unity lẫn bank FMOD (APK nặng gấp đôi phần âm); `MainMixer.mixer`, `AudioMixerBuilder.cs`, ô mixer trên màn Loading.
+
+### Cần làm để chạy
+1. Unity: **Coinpybara ▸ Âm thanh ▸ FMOD: nối dự án + xuất danh mục** (xuất lại danh mục có thư mục / bus / bank).
+2. FMOD Studio: **Scripts ▸ Reload**, rồi **Scripts ▸ Coinpybara ▸ Đồng bộ toàn bộ**.
+3. Unity: **FMOD ▸ Refresh Banks** (hoặc chạy lại menu ở bước 1 — menu đó cũng làm mới bank).
+   Lần chạy đầu 30/11 game im lặng, log báo thiếu 42 sự kiện + 2 VCA: menu bước 1 mới điền đường dẫn dự án, chưa điền ô **SourceBankPath** (`Fmod/Coinpybara/Build`) — gói FMOD chỉ tự điền ô này khi đổi đường dẫn trong giao diện Edit Settings, ô trống thì Refresh Banks lặng lẽ xoá bộ nhớ đệm, không nạp bank nào. `FmodBridge` nay điền cả ô này và tự gọi Refresh Banks.
+4. Unity: chạy từ màn Loading, nghe nhạc menu, nút bấm, một ván với máy (đấu giá, xúc xắc, minigame, thắng), kéo thanh âm lượng trong Cài đặt.
+
+Lần chạy đầu Đồng bộ toàn bộ: 40 sự kiện tạo, `ui_tap` dời, `mus_minigame` lỗi ở `MarkerTrack.addRegion()` (2.03.15 báo "expects arguments: project, markerTrack") → script tạo thẳng `LoopRegion`, chạy lại: giữ 42, lỗi 0.
+
+---
+
+## Phụ lục 63 — Mô hình capy hở mép texture — 30/11/2026
+
+**User báo:** mô hình capy kín nhưng lên hình vẫn hở dọc mép texture. Unity biên dịch kiểm tra 0 lỗi, **chưa chạy thử trong Unity**.
+
+**Gốc:** texture mô hình trong `Assets/Model` do AI sinh — hàng trăm mảnh UV nhỏ sát nhau, chỗ trống giữa các mảnh đã tô kín bằng màu mảnh gần nhất nhưng phần đệm chỉ vài pixel. Chưa builder nào đặt import cho các texture này (mặc định Unity: mipmap bật, nén thường). Capy nhỏ trên màn hình → GPU lấy mipmap thu nhỏ, trộn màu mảnh bên cạnh → vệt sai màu dọc đường nối UV, trông như hở. Nén khối vắt qua hai mảnh khác màu làm rõ thêm. `Capybara_Fish_texture.png` gốc 4096 bị ép 2048 nên đệm còn hẹp hơn. Kèm phát hiện: texture metallic import kiểu màu (sRGB) — sai với ảnh dữ liệu.
+
+**Sửa:** `Editor/ModelTextureFixer.cs` (menu **Coinpybara ▸ Công cụ lẻ ▸ Sửa mép texture mô hình nhân vật**; "Gắn mô hình capy" cũng tự chạy) — mọi texture mà vật liệu Lit trong `Assets/Model` đang dùng: tắt mipmap; texture màu nén chất lượng cao; metallic tắt sRGB. Đổi lại: capy rất nhỏ có thể hơi nhấp nháy (texture mảng màu trơn nên khó thấy); texture màu nén chất lượng cao tốn bộ nhớ hơn (bỏ mipmap bù lại khoảng 25%).
+
+**Cần làm:** chạy menu trên, mở ván / Phòng chờ / Hồ sơ xem capy. Còn vệt thì chụp gửi lại — khi đó có thể do chính mô hình (đường nối hình học) hoặc cần tăng `Capybara_Fish` lên 4096.
+
+**User chạy thử 30/11:** đỡ hẳn, capy Gà vẫn hở một chút — chờ ảnh chụp gần để xem là đường nối hình học hay texture.
+
+---
+
+## Phụ lục 64 — Chơi với máy: gần như không bao giờ chọn được thẻ lúc vào ván — 30/11/2026
+
+**User báo:** gần như chưa lần nào chọn được thẻ lúc vào game. Máy chủ 116/116 test (thêm 1 test cho lỗi này); Unity biên dịch 0 lỗi; **chưa chạy thử trong Unity, chưa deploy**.
+
+**Gốc:** máy chủ mở bốc thẻ Chơi với máy ngay lúc tạo ván (`MatchHost.create` → `startDraw`), tức lúc app vừa gửi `POST /v1/solo`, còn chưa nối WebSocket, chưa dựng sân. 5 s chọn thẻ trôi trong lúc đó; máy chọn sau 0,5–2,5 s. Bảng bốc thẻ hiện ra thì gần hết giờ, máy chủ chọn hộ. Ván online không bị nặng như vậy: chờ cả bàn báo `loaded` ở màn Loading + đệm 1,5 s (Phụ lục 57).
+
+**Sửa:**
+- Máy chủ (`matchHost.ts`): Chơi với máy chờ tin `loaded` (hẹn giờ `load`, tối đa `LOAD_WAIT_MS` 60 s như online) rồi mới `startDraw` — 5 s tính từ lúc đó, không cộng đệm. Hướng dẫn không đổi (không bốc thẻ). Bản lưu không đổi.
+- Unity (`GameManager.ServerMatchFlow`): Chơi với máy gửi `loaded` khi sân đã dựng xong, ngay trước khi chờ tin `draw` và mở bảng bốc thẻ.
+- Test: `solo.test.ts` (hàm mở ván báo `loaded` như app; test mới: chưa báo thì chưa bốc, báo lúc 4 s vẫn đủ 5 s, không báo thì 60 s bốc luôn), `matchHost.test.ts`, kịch bản e2e số 5.
+
+**Cần làm:** deploy máy chủ (app mới + máy chủ cũ vẫn chạy như trước; app cũ + máy chủ mới thì Chơi với máy chờ 60 s mới bốc). Mỗi lần deploy đưa mọi người đang chơi ra.

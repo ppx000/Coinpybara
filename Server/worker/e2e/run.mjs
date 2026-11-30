@@ -376,8 +376,12 @@ async function scenarioSolo() {
   const r = await post({ mode: 'bots', players: 3 });
   check(r.status === 200 && /^m_[a-z0-9]{12}$/.test(r.body?.matchId ?? ''), `mở ván Chơi với máy ${r.body?.matchId}`);
   await S.open(`/v1/matches/${r.body.matchId}`);
-  const st = await S.wait(m => m.t === 'state', 5000, 'state');
-  check(st.you === 0 && st.seats.length === 3 && st.draw?.picks.every(p => p == null), 'vào ván: chưa bot nào chọn thẻ (bot chọn thật ở 0,5–2,5 s)');
+  const st0 = await S.wait(m => m.t === 'state', 5000, 'state');
+  check(st0.you === 0 && st0.seats.length === 3 && st0.draw == null, 'vào ván: chưa bốc thẻ khi máy chưa báo dựng sân xong (30/11/2026)');
+  // Như GameManager: dựng sân xong mới báo 'loaded' → máy chủ mở bốc thẻ, đủ 5 s.
+  S.send({ t: 'loaded' });
+  const st = await S.wait(m => m.t === 'draw', 5000, 'draw');
+  check(st.draw?.picks.every(p => p == null), 'báo xong: mở bốc thẻ, chưa bot nào chọn (bot chọn thật ở 0,5–2,5 s)');
   // Bấm ngay thẻ cuối: phải được nhận (bot chưa chọn).
   const slot = st.draw.cards - 1;
   S.send({ t: 'pick', slot });

@@ -57,3 +57,10 @@ crashlytics-build.properties
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# FMOD Studio (Fmod/Coinpybara): file theo máy / tạm, báo cáo script cho AI (30/11/2026)
+Fmod/**/.cache/
+Fmod/**/.user/
+Fmod/**/.unsaved/
+Fmod/**/ai_report.txt
+Fmod/**/Scripts/coinpybara_dir.js

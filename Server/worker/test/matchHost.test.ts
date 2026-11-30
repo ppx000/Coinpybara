@@ -559,9 +559,11 @@ test('bốc thẻ: ván online cộng đệm 1,5 s vào hạn chót và giờ m�
   const me = { uid: 'u1', name: 'Bé Thử', characterId: 'char_capy_ca' };
   for (let seed = 1; seed <= 20; seed++) {
     const h = MatchHost.create(soloRecord('m_solo0000000', seed, me, { mode: 'bots', players: 3 }, T0), T0, seededRand(seed));
-    assert.equal(h.drawView()!.deadline, T0 + DRAW_PICK_MS, 'Chơi với máy không được cộng đệm');
+    const t = T0 + 2_000;
+    h.markLoaded('u1', t);   // máy dựng sân xong mới báo (30/11/2026) — bốc thẻ tính từ lúc này
+    assert.equal(h.drawView()!.deadline, t + DRAW_PICK_MS, 'Chơi với máy không được cộng đệm');
     const firstBot = h.nextWake()!;
-    assert.ok(firstBot >= T0 + 500 && firstBot <= T0 + 2_500, `Chơi với máy: máy chọn lúc ${firstBot - T0} ms`);
+    assert.ok(firstBot >= t + 500 && firstBot <= t + 2_500, `Chơi với máy: máy chọn lúc ${firstBot - t} ms`);
   }
 });
 

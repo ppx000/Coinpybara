@@ -38,6 +38,12 @@ Cách dùng: khi chạy thử, gặp câu nào thì đánh dấu ở cột **Duy
 | 16 | `<tên>` mất kết nối quá lâu nên ghép bàn đã huỷ. / Bạn cùng phòng mất kết nối quá lâu nên ghép bàn đã huỷ. | Ghép từ phòng, người cùng phòng mất mạng quá 10 phút lúc đang tìm | `Online/OnlineMenu.cs` `MateCancelledNotice`, `MateOfflineText` | | |
 | 17 | Bạn vừa mở nhiều ván quá. Chờ 45 giây rồi thử lại nhé! (chờ từ 1 phút trở lên thì "Chờ 3 phút…") | Mở quá 10 ván Chơi với máy / Hướng dẫn trong 10 phút | `Net/SoloMatch.cs` `TooManyText` | | |
 
+## Ghi công FMOD (Phụ lục 62)
+
+| # | Câu | Khi nào hiện | Trong code | Duyệt | Sửa thành |
+|---|---|---|---|---|---|
+| 19 | Made with FMOD Studio / by Firelight Technologies Pty Ltd. | Cài đặt, chân cột trái ngay trên "Phiên bản" (màn hình chính) — bắt buộc theo giấy phép FMOD miễn phí; để tiếng Anh theo cách ghi công thường thấy | `Editor/SettingsPopupBuilder.cs` `BuildFooter`, chạy lại **Dựng pop-up Cài đặt** | | |
+
 ## Câu cũ nay đã sai
 
 | # | Câu | Vì sao sai | Trong code | Duyệt | Sửa thành |

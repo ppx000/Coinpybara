@@ -233,6 +233,10 @@ namespace Coinpybara.EditorTools
             p.menuFooter = footer.gameObject;
             p.versionText = GS.FText(footer, "PhienBan", 0, 0, 284, 30, 18, false, Faint, TextAlignmentOptions.Center, null,
                                      "Phiên bản " + PlayerSettings.bundleVersion);
+            // Ghi công FMOD (giấy phép FMOD miễn phí, 30/11/2026): 2 dòng ngay trên "Phiên bản", trong khoảng trống dưới các tab;
+            // con của chân cột nên ẩn theo lúc trong ván (chỗ đó là nút RỜI TRẬN).
+            GS.FText(footer, "GhiCongFmod", 0, -48, 284, 44, 15, false, Faint, TextAlignmentOptions.Center, null,
+                     "Made with FMOD Studio\nby Firelight Technologies Pty Ltd.");
             var links = SB.Hug(footer, "LienKet", 142, 31, 30, new Vector2(0.5f, 1f), null, 0, 0, 0, 0, 6);
             p.termsButton = LinkButton(links, "DieuKhoan", "Điều khoản");
             SB.HText(links, "Cham", "·", 18, false, Faint, null);
