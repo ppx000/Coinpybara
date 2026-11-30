@@ -11,11 +11,13 @@ namespace Coinpybara.Lobby
     /// Một vị trí ở Phòng chờ (HANDOFF Chơi online bản 2 mục 5.4, mockup PhongCho): khung 440×700, bục gỗ, capy 3D trên mây
     /// bồng bềnh (lệch pha 0,7 giây mỗi ghế), vương miện chủ phòng, bong bóng trên đầu, bảng tên, nút Mời ra / Bỏ bot,
     /// vòng nét đứt của ghế trống (−) / ghế đóng (+), nút + THÊM BOT.
+    /// Người rớt mạng (máy chủ giữ ghế — Đợt 3, 30/11/2026): bong bóng "Mất kết nối" (nền / màu chữ như "Đợi xíu…"); chủ phòng
+    /// vẫn bấm Mời ra được. Dùng bong bóng có sẵn nên không phải dựng lại scene.
     /// </summary>
     public class LobbySeatView : MonoBehaviour
     {
         public enum Ring { None, Minus, MinusOff, Plus, Faint }
-        public enum Bubble { None, Ready, Wait, Say }
+        public enum Bubble { None, Ready, Wait, Say, Offline }
 
         [Header("Buc")]
         public Image podium;
@@ -95,7 +97,7 @@ namespace Coinpybara.Lobby
             Coinpybara.UI.NameFit.Set(plateText, p.name);
             infoIcon.SetActive(!me);
             kickButton.gameObject.SetActive(canKick);
-            kickLabel.text = p.isBot ? "Bỏ bot" : "Mời ra";
+            kickLabel.text = p.isBot ? "Bỏ máy" : "Mời ra";
 
             baseBubble = b;
             ApplyBubble();
@@ -158,6 +160,11 @@ namespace Coinpybara.Lobby
                     bubbleBackground.sprite = bubbleWait;
                     bubbleText.color = inkWait;
                     bubbleText.text = "Đợi xíu…";
+                    break;
+                case Bubble.Offline:
+                    bubbleBackground.sprite = bubbleWait;
+                    bubbleText.color = inkWait;
+                    bubbleText.text = "Mất kết nối";
                     break;
                 case Bubble.Say:
                     bubbleBackground.sprite = bubbleSay;

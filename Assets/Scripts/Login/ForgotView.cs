@@ -44,14 +44,20 @@ namespace Coinpybara.Login
             string e = emailBox.Text.Trim();
             if (!AuthText.IsEmail(e))
             {
-                message.text = "Email chưa đúng dạng, ví dụ: ten@gmail.com";
+                message.text = AuthText.BadEmailText;
                 message.color = MessageColors.Error;
                 emailBox.SetError(true);
                 return;
             }
             screen.Run(sendButton.label, "ĐANG GỬI…", cb => GameServices.Account.RequestPasswordReset(e, cb), r =>
             {
-                if (!r.Ok) { Debug.LogError($"[Login] RequestPasswordReset trả {r.status}."); return; }
+                if (r.status == AuthStatus.TooManyAttempts)
+                {
+                    message.text = AuthText.TooManyText;
+                    message.color = MessageColors.Error;
+                    return;
+                }
+                if (!r.Ok) { screen.UnexpectedError("RequestPasswordReset", r.status); return; }
                 screen.ToEmail(e, true);
                 screen.Toast("Đã gửi link đặt lại mật khẩu tới " + AuthText.Mask(e) + ". Đặt xong thì đăng nhập bằng mật khẩu mới nhé");
             });

@@ -3,6 +3,7 @@
 //   header.alg = RS256, header.kid là một khoá công khai hiện hành của securetoken@system.gserviceaccount.com;
 //   aud = mã dự án; iss = https://securetoken.google.com/<mã dự án>; exp ở tương lai; iat, auth_time ở quá khứ; sub = uid.
 // Dùng WebCrypto (có sẵn trên Cloudflare Workers và Node) — không cần thư viện.
+// KHÔNG ghi vé vào log ở bất cứ đâu (lỗi 6.6).
 
 export const FIREBASE_JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 
@@ -21,21 +22,73 @@ export interface AuthConfig {
   projectId: string;
   /** CHỈ khi chạy thử trên máy (wrangler dev, file .dev.vars): chấp nhận vé "dev:<uid>". */
   devAuth: boolean;
-  /** Lấy khoá công khai — mặc định tải từ Google, có cache theo Cache-Control. Test truyền khoá tự sinh. */
-  keys?: () => Promise<Jwk[]>;
+  /**
+   * Lấy khoá công khai — mặc định googleKeys (tải từ Google, cache theo Cache-Control). refresh = true: vé mang `kid`
+   * không có trong bộ khoá đang nhớ, xin tải lại (Google vừa xoay khoá). Test truyền khoá tự sinh.
+   */
+  keys?: (refresh: boolean) => Promise<Jwk[]>;
 }
 
-let cache: { keys: Jwk[]; until: number } | null = null;
+/**
+ * Gặp `kid` lạ thì tải lại bộ khoá — nhưng không dày hơn mỗi bấy lâu kể từ lần tải trước (lỗi 6.6): kẻ xấu gửi vé
+ * mang kid bịa liên tục cũng chỉ làm máy chủ tải tối đa 1 lần / phút (mỗi isolate). Google công bố khoá mới trước khi
+ * dùng, nên kid thật mà lạ chỉ gặp khi bộ khoá đang nhớ đã cũ hơn mức này.
+ */
+export const KEY_REFRESH_GAP_MS = 60_000;
 
-async function googleKeys(): Promise<Jwk[]> {
-  const now = Date.now();
-  if (cache && cache.until > now) return cache.keys;
+/** Bộ khoá tải về + thời hạn cache (giây, từ Cache-Control max-age). */
+export interface KeySet {
+  keys: Jwk[];
+  maxAgeS: number;
+}
+
+/**
+ * Kho khoá có cache: hết hạn cache thì tải lại; refresh (kid lạ) thì tải lại sớm nếu lần THỬ tải gần nhất (kể cả lần
+ * hỏng) đã cách quá KEY_REFRESH_GAP_MS. Nhiều vé cùng lúc chỉ tải một lần (dùng chung lần tải đang chạy). Tải lại sớm
+ * mà hỏng thì dùng bộ khoá cũ. Tách khỏi fetch để test bằng hàm tải giả + đồng hồ giả.
+ */
+export function keyStore(load: () => Promise<KeySet>, clock: () => number = Date.now): (refresh: boolean) => Promise<Jwk[]> {
+  let cache: { keys: Jwk[]; until: number } | null = null;
+  let triedAt = -Infinity;
+  let inflight: Promise<Jwk[]> | null = null;
+  const fetchNow = (): Promise<Jwk[]> => {
+    if (inflight == null) {
+      triedAt = clock();
+      inflight = load()
+        .then(r => {
+          cache = { keys: r.keys, until: clock() + Math.max(60, r.maxAgeS) * 1000 };
+          return r.keys;
+        })
+        .finally(() => { inflight = null; });
+    }
+    return inflight;
+  };
+  return async refresh => {
+    const now = clock();
+    if (cache && cache.until > now) {
+      if (!refresh || now - triedAt < KEY_REFRESH_GAP_MS) return cache.keys;
+      const old = cache.keys;
+      return fetchNow().catch(() => old);
+    }
+    return fetchNow();
+  };
+}
+
+/** Khoá thật của Firebase (securetoken@system.gserviceaccount.com). */
+const googleKeys = keyStore(async () => {
   const res = await fetch(FIREBASE_JWKS_URL);
   if (!res.ok) throw new Error(`Không tải được khoá Firebase: HTTP ${res.status}`);
   const body = (await res.json()) as { keys: Jwk[] };
-  const maxAge = Number(/max-age=(\d+)/.exec(res.headers.get('cache-control') ?? '')?.[1] ?? 3600);
-  cache = { keys: body.keys, until: now + Math.max(60, maxAge) * 1000 };
-  return body.keys;
+  return { keys: body.keys, maxAgeS: Number(/max-age=(\d+)/.exec(res.headers.get('cache-control') ?? '')?.[1] ?? 3600) };
+});
+
+/**
+ * Vé trong header `Authorization: Bearer <vé>` (không phân biệt hoa thường chữ Bearer). Không có / sai dạng thì null.
+ * Dùng cho mọi đường, kể cả WebSocket (lỗi 6.6) — app cũ còn gửi ?token=… (index.ts vẫn nhận).
+ */
+export function bearerToken(header: string | null | undefined): string | null {
+  const m = /^Bearer\s+(\S+)\s*$/i.exec(header ?? '');
+  return m ? m[1] : null;
 }
 
 function b64urlBytes(s: string): Uint8Array {
@@ -74,8 +127,10 @@ export async function verifyIdToken(token: string, cfg: AuthConfig, nowMs = Date
     const sub = payload.sub;
     if (typeof sub !== 'string' || sub.length === 0 || sub.length > 128) return null;
 
-    const keys = await (cfg.keys ?? googleKeys)();
-    const jwk = keys.find(k => k.kid === header.kid);
+    const getKeys = cfg.keys ?? googleKeys;
+    let jwk = (await getKeys(false)).find(k => k.kid === header.kid);
+    // kid lạ: có thể Google vừa xoay khoá — xin tải lại một lần (keyStore chặn tải dồn).
+    if (jwk == null) jwk = (await getKeys(true)).find(k => k.kid === header.kid);
     if (jwk == null || jwk.kty !== 'RSA' || !jwk.n || !jwk.e) return null;
     const key = await crypto.subtle.importKey(
       'jwk', { kty: 'RSA', n: jwk.n, e: jwk.e, alg: 'RS256', ext: true },

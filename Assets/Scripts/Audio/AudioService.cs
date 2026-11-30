@@ -219,7 +219,11 @@ namespace Coinpybara.Audio
         //  NHẠC
         // ============================================================
 
-        /// <summary>Chuyển sang bài <paramref name="id"/> (crossfade equal-power <paramref name="fade"/> giây). Đang phát đúng bài đó thì để yên.</summary>
+        /// <summary>
+        /// Chuyển sang bài <paramref name="id"/> (crossfade equal-power <paramref name="fade"/> giây). Đang phát đúng bài đó thì để
+        /// yên — trừ khi bài đó đang tắt dần (<see cref="StopMusic"/>): khi đó coi như đã tắt, phát lại từ đầu (bỏ đoạn đầu lặng
+        /// theo startOffset) và lên dần, bản cũ tắt nốt (Đợt 7, 30/11/2026).
+        /// </summary>
         public static void PlayMusic(string id, float fade) => Get()?.SwitchMusic(id, fade, 0);
 
         /// <summary>Tắt nhạc dần trong <paramref name="fade"/> giây (hết ván).</summary>
@@ -273,6 +277,9 @@ namespace Coinpybara.Audio
                 next.src.loop = def.endCrossfade <= 0f;
                 next.src.PlayScheduled(AudioSettings.dspTime);
             }
+            // Tắt nhạc: bài đang tắt dần không còn mã bài — gọi lại đúng bài đó (ở trên, dòng `cur.id == id`) thì phát lại từ đầu
+            // trên nguồn kia thay vì bị bỏ qua rồi im hẳn. Giữ cur.def để Crossfade dọn ở cuối.
+            if (next == null) cur.id = null;
             if (fadeRoutine != null) StopCoroutine(fadeRoutine);
             fadeRoutine = StartCoroutine(Crossfade(cur, next, fade, 0d));
         }

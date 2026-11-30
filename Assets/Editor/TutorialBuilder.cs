@@ -191,7 +191,7 @@ namespace Coinpybara.EditorTools
                            "Bảo Vật để tranh nhau, sau đó là 2 minigame nhiều rủi ro.\n\n" +
                            "<b>Mục tiêu:</b> chơi hết <b>3 lá</b>. Nghĩ xem nên tiêu xu vào lá Bảo Vật hay giữ lại.";
                 case 10:
-                    return "<b>Ván đấu thật:</b> 3 bot, bộ bài 88 lá xáo ngẫu nhiên, đủ luật và bật đồng hồ đấu giá.\n\n" +
+                    return "<b>Ván đấu thật:</b> 3 máy, bộ bài 88 lá xáo ngẫu nhiên, đủ luật và bật đồng hồ đấu giá.\n\n" +
                            "<b>Mục tiêu:</b> là người <b>đầu tiên</b> gom đủ 6 bảo vật. Về nhất để tốt nghiệp!";
                 default:
                     return string.Empty;

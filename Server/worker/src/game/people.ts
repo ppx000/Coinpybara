@@ -9,10 +9,10 @@ export const STRANGER_NAMES = [
 /** ShopIds.CapyCa, CapyGa, CapyCaSau, Vit, CapyVit, Bumblebara. */
 export const CHARACTERS = ['char_capy_ca', 'capy_new_1', 'char_capy_ca_sau', 'char_vit', 'char_capy_vit', 'char_bumblebara'];
 
-/** Bot chủ phòng thêm ở Phòng chờ, lần lượt. */
+/** Bot chủ phòng thêm ở Phòng chờ, lần lượt. Giao diện gọi bot là "máy" (user chốt 30/11/2026). */
 export const ROOM_BOTS: ReadonlyArray<[string, string]> = [
-  ['Bé Ong (bot)', 'char_bumblebara'],
-  ['Bé Vịt (bot)', 'char_vit'],
+  ['Bé Ong (máy)', 'char_bumblebara'],
+  ['Bé Vịt (máy)', 'char_vit'],
 ];
 
 /** Bot giấu kín, tên không trùng ai đang ngồi. */

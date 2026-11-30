@@ -43,11 +43,14 @@ namespace Coinpybara.Account
 
         /// <summary>Hỏi máy chủ tên đã có người dùng chưa. Trả lời qua <paramref name="done"/>(taken), có thể trễ.</summary>
         void CheckName(string name, Action<bool> done);
-        /// <summary>Đổi tên (tên đã qua kiểm tra). Xong thì báo <see cref="NameChanged"/>.</summary>
-        void Rename(string name);
         /// <summary>
-        /// Xoá vĩnh viễn tài khoản và dữ liệu chơi của nó. Ok thì người gọi tự về scene Loading.
-        /// SessionExpired = máy chủ đòi đăng nhập lại gần đây mới cho xoá.
+        /// Đổi tên (tên đã qua kiểm tra). Chỉ khi máy chủ lưu xong mới ghi tên, báo <see cref="NameChanged"/> (DisplayName lúc đó
+        /// đã là tên mới) rồi trả Ok. Lỗi (Offline, SessionExpired, Failed…) thì không đổi gì.
+        /// </summary>
+        void Rename(string name, Action<AuthResult> done);
+        /// <summary>
+        /// Xoá vĩnh viễn tài khoản và dữ liệu chơi của nó (khách: cũng là Đăng xuất). Ok thì người gọi tự về scene Loading.
+        /// Bản thật: máy chủ Coinpybara xoá hộ (Đợt 4); lỗi thì không xoá gì trên máy — Offline = mất mạng, còn lại Failed (đã log).
         /// </summary>
         void DeleteAccount(Action<AuthResult> done);
 
@@ -56,7 +59,10 @@ namespace Coinpybara.Account
         /// result.email = địa chỉ). Không có: NoSession. Hết hạn: SessionExpired.
         /// </summary>
         void ResumeSession(Action<AuthResult> done);
-        /// <summary>Google / Facebook / Apple / Guest.</summary>
+        /// <summary>
+        /// Google / Facebook / Apple / Guest. Ok: needsProfile = chưa xong màn Đặt tên. Guest: máy đang lưu sẵn một khách đã
+        /// đặt tên thì vào lại đúng khách đó (needsProfile = false — Đợt 4), không tạo khách mới.
+        /// </summary>
         void SignIn(AuthProvider p, Action<AuthResult> done);
         /// <summary>Email chưa xác minh → EmailUnverified (đã gửi lại thư xác minh).</summary>
         void SignInEmail(string email, string password, Action<AuthResult> done);
@@ -70,12 +76,13 @@ namespace Coinpybara.Account
         void RequestPasswordReset(string email, Action<AuthResult> done);
         /// <summary>Tên + đã đồng ý Điều khoản / Bảo mật.</summary>
         void CreateProfile(string name, Action<AuthResult> done);
-        /// <summary>Google / Facebook / Apple.</summary>
+        /// <summary>
+        /// Google / Facebook / Apple. AccountTakenByOther = cách đăng nhập đó đã thuộc tài khoản khác — chỉ báo, không chuyển
+        /// (Đợt 4, 30/11/2026: bỏ nút CHUYỂN; muốn dùng tài khoản đó thì Đăng xuất rồi đăng nhập bằng nó).
+        /// </summary>
         void Link(AuthProvider p, Action<AuthResult> done);
         /// <summary>Gắn email + mật khẩu vào tài khoản đang chơi rồi gửi thư xác minh. EmailTaken = email của tài khoản khác.</summary>
         void LinkEmail(string email, string password, Action<AuthResult> done);
-        /// <summary>Khách chọn CHUYỂN sang tài khoản đã có (Cài đặt mục 8.4). Người gọi tự về scene Loading.</summary>
-        void SwitchToTakenAccount(Action<AuthResult> done);
         /// <summary>Xoá phiên. Người gọi tự về scene Loading.</summary>
         void Logout();
     }

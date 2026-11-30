@@ -1,28 +1,55 @@
 // Mỗi ván (online hoặc một người) một Durable Object — bọc MatchHost (src/game/matchHost.ts) vào WebSocket, lưu trữ và hẹn giờ.
 import { DurableObject } from 'cloudflare:workers';
+import { deployId } from '../game/deploy';
 import { MatchHost, MatchRecord, MatchSaved } from '../game/matchHost';
-import { Env, accept, autoPong, hasOtherSocket, identityFrom, parse, pong, send, sendAll, sendTo, setAlarm, upgradeResponse, who } from './common';
+import { RateLimiter } from '../game/rateLimit';
+import { SaveGate, putIfChanged } from '../game/saveGate';
+import { RULES_VERSION } from '../game/version';
+import { Env, accept, autoPong, goneForUpdate, hasOtherSocket, identityFrom, markGoneForUpdate, parse, pong, send, sendAll, sendTo, setAlarm, socketAlive, tooFast, upgradeResponse, who } from './common';
 
 const OUTDATED = { t: 'error', code: 'outdated', message: 'Ván đã kết thúc do máy chủ vừa cập nhật.' };
 
 export class MatchDO extends DurableObject<Env> {
   private host: MatchHost | null = null;
   private loaded = false;
-  /** Bản lưu mang phiên bản luật cũ — không phát lại được, xoá ở lần đầu đụng tới. */
+  /**
+   * Bản lưu không dùng được nữa — phiên bản luật cũ, tạo ở bản deploy khác (src/game/deploy.ts: mỗi lần deploy xoá mọi
+   * ván đang chơi, không ghi nhận gì), hoặc phát lại chuỗi lệnh hỏng (lỗi 6.4). Xoá ở lần đầu đụng tới.
+   */
   private outdated = false;
+  private readonly deploy: string;
+  /** Khoá 'm' chỉ ghi khi bản lưu đổi (lỗi 6.1): lệnh bị từ chối, nối lại… không tốn dòng ghi. */
+  private readonly gate = new SaveGate();
+  /** Chốt tốc độ tin của từng người (lỗi 6.1) — trong bộ nhớ. */
+  private readonly flood = new RateLimiter();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     autoPong(ctx);
+    this.deploy = deployId(env.CF_VERSION_METADATA);
   }
 
   private async load(): Promise<MatchHost | null> {
     if (this.loaded) return this.host;
     const saved = await this.ctx.storage.get<MatchSaved>('m');
-    if (saved && MatchHost.outdated(saved)) {
-      this.outdated = true;
-      this.host = null;
-    } else this.host = saved ? MatchHost.load(saved, Math.random) : null;
+    this.host = null;
+    if (saved) {
+      // Không để lỗi phát lại ném ra ngoài (lỗi 6.4): alarm sẽ được Cloudflare gọi lại mãi, /resume trả 500 mãi, người
+      // chơi kẹt ở "Đang kết nối lại…". Hỏng thì ghi log rồi xử như ván lỗi thời (dropOutdated).
+      const r = MatchHost.restore(saved, this.deploy, Math.random);
+      if (r.host) {
+        this.host = r.host;
+        this.gate.loaded(saved);
+      } else {
+        this.outdated = true;
+        if (r.reason === 'replay') {
+          console.error(
+            `[MatchDO] Không dựng lại được ván ${saved.rec.matchId} (luật lúc tạo v${saved.rec.rulesVersion ?? 1}, đang chạy ` +
+            `RULES_VERSION v${RULES_VERSION}, ${saved.cmds.length} lệnh) — quên tăng RULES_VERSION? Xử như ván lỗi thời: ` +
+            `báo 'outdated', gỡ "ván đang chơi", xoá.`, r.error);
+        }
+      }
+    }
     if (this.host) {
       for (const ws of this.ctx.getWebSockets()) {
         const id = who(ws);
@@ -33,27 +60,41 @@ export class MatchDO extends DurableObject<Env> {
     return this.host;
   }
 
-  /** Ván cũ phiên bản luật khác: báo mọi kết nối, gỡ "ván đang chơi" của từng người, xoá sạch. */
+  /**
+   * Ván cũ (phiên bản luật khác / bản deploy khác / phát lại hỏng): báo mọi kết nối, gỡ "ván đang chơi" của từng người,
+   * xoá sạch. Không tính kết quả, không ghi gì cho ai.
+   */
   private async dropOutdated(): Promise<void> {
     const saved = await this.ctx.storage.get<MatchSaved>('m');
     sendAll(this.ctx, OUTDATED);
     for (const ws of this.ctx.getWebSockets()) { try { ws.close(4410, 'outdated'); } catch { /* đã đóng */ } }
-    if (saved && saved.rec.mode !== 'solo')
-      for (const s of saved.rec.seats)
-        if (s.uid) await this.env.PLAYER.get(this.env.PLAYER.idFromName(s.uid)).clearMatch(saved.rec.matchId);
+    if (saved && saved.rec.mode !== 'solo') await this.clearMatchOf(saved.rec.seats.map(s => s.uid), saved.rec.matchId);
     await this.ctx.storage.deleteAll();
+    this.gate.reset();
+    // Dọn một lần là xong: người nối lại sau nhận 'outdated' nhờ dấu GONE_KEY (lỗi soát Unity #2 — trước đây chỉ khi
+    // Durable Object chưa bị nạp lại), hẹn giờ dấu không kích lại lần dọn này.
+    this.outdated = false;
+    await markGoneForUpdate(this.ctx, Date.now());
+  }
+
+  /** Gỡ "ván đang chơi" (PlayerDO) của từng người — PlayerDO chỉ gỡ nếu đúng ván này. */
+  private async clearMatchOf(uids: (string | null)[], matchId: string): Promise<void> {
+    for (const uid of uids) if (uid) await this.env.PLAYER.get(this.env.PLAYER.idFromName(uid)).clearMatch(matchId);
   }
 
   /** Room / Matchmaker / POST /v1/solo gọi khi mở ván. Gọi lại lần nữa thì bỏ qua. */
   async init(rec: MatchRecord): Promise<void> {
     if (await this.load()) return;
+    if (this.outdated) await this.dropOutdated();
     this.host = MatchHost.create(rec, Date.now(), Math.random);
     await this.flush();
   }
 
-  /** Cho màn Vào lại. */
+  /** Cho màn Vào lại. Ván cũ (bản luật / bản deploy khác) thì xoá luôn ở đây — gỡ con trỏ của mọi ghế — và trả null. */
   async resumeInfo(uid: string): Promise<ReturnType<MatchHost['resumeInfo']>> {
-    return (await this.load())?.resumeInfo(uid) ?? null;
+    const h = await this.load();
+    if (this.outdated) { await this.dropOutdated(); return null; }
+    return h?.resumeInfo(uid) ?? null;
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -67,6 +108,11 @@ export class MatchDO extends DurableObject<Env> {
       return upgradeResponse(client);
     }
     if (h == null) {
+      if (await goneForUpdate(this.ctx, Date.now())) {
+        send(server, OUTDATED);
+        server.close(4410, 'outdated');
+        return upgradeResponse(client);
+      }
       send(server, { t: 'error', code: 'notFound', message: 'Không có ván này.' });
       server.close(4404, 'not found');
       return upgradeResponse(client);
@@ -77,10 +123,14 @@ export class MatchDO extends DurableObject<Env> {
       return upgradeResponse(client);
     }
     await this.flush();
+    // Ván online đã xong mà người này giờ mới nối vào (vắng lúc ván xong): tin 'state' vừa gửi đã mang kết quả
+    // (result) — coi như đã biết, gỡ "ván đang chơi" để lần mở game sau không hỏi lại.
+    if (h.ended && !h.solo) await this.clearMatchOf([id.uid], h.rec.matchId);
     return upgradeResponse(client);
   }
 
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
+    if (tooFast(this.ctx, this.flood, ws, Date.now())) return;
     const id = who(ws);
     const msg = parse(data);
     const h = await this.load();
@@ -94,7 +144,7 @@ export class MatchDO extends DurableObject<Env> {
       case 'cmd': h.submit(id.uid, msg.cmd, now); break;
       case 'leave':
         h.leave(id.uid, now);
-        if (!h.solo) await this.env.PLAYER.get(this.env.PLAYER.idFromName(id.uid)).clearMatch(h.rec.matchId);
+        if (!h.solo) await this.clearMatchOf([id.uid], h.rec.matchId);
         break;
       default: return;
     }
@@ -119,18 +169,25 @@ export class MatchDO extends DurableObject<Env> {
   async alarm(): Promise<void> {
     const h = await this.load();
     if (this.outdated) { await this.dropOutdated(); return; }
-    if (h == null) return;
+    if (h == null) {
+      // Hẹn giờ xoá dấu "đã xoá vì cập nhật" (GONE_KEY) — chỉ còn mỗi dấu đó; còn hạn thì giữ.
+      if (!(await goneForUpdate(this.ctx, Date.now()))) await this.ctx.storage.deleteAll();
+      return;
+    }
     const now = Date.now();
     if (!h.expired(now)) h.tick(now);
     if (h.expired(now)) {
+      // Ván online hết hạn giữ: ai còn giữ "ván đang chơi" (người vắng chưa mở lại game) thì gỡ luôn, như dropOutdated.
+      if (!h.solo) await this.clearMatchOf(h.rec.seats.map(s => s.uid), h.rec.matchId);
       await this.ctx.storage.deleteAll();
+      this.gate.reset();
       this.host = null;
       return;
     }
     await this.flush();
   }
 
-  /** Gửi tin MatchHost vừa sinh, xoá "ván đang chơi" khi hết ván (online), lưu, hẹn giờ (chỉ khi đổi). */
+  /** Gửi tin MatchHost vừa sinh, gỡ "ván đang chơi" khi hết ván (online), lưu + hẹn giờ (đều chỉ khi đổi). */
   private async flush(): Promise<void> {
     const h = this.host!;
     const out = h.out;
@@ -144,11 +201,22 @@ export class MatchDO extends DurableObject<Env> {
     }
     if (h.justEnded) {
       h.justEnded = false;
-      if (!h.solo)
-        for (const s of h.rec.seats)
-          if (s.uid) await this.env.PLAYER.get(this.env.PLAYER.idFromName(s.uid)).clearMatch(h.rec.matchId);
+      // Chỉ người đang kết nối lúc ván xong (đã thấy kết quả ngay trong ván). Người vắng giữ "ván đang chơi" để mở lại
+      // game thì /v1/me còn trả matchId → /resume báo ended = true (gỡ ở index.ts), hoặc nối vào ván (gỡ ở fetch);
+      // không mở lại thì gỡ lúc ván hết hạn giữ (alarm).
+      if (!h.solo) await this.clearMatchOf(this.liveUids(h), h.rec.matchId);
     }
-    await this.ctx.storage.put('m', h.save());
+    await putIfChanged(this.ctx.storage, this.gate, 'm', { ...h.save(), deploy: this.deploy } satisfies MatchSaved);
     await setAlarm(this.ctx, h.nextWake());
+  }
+
+  /**
+   * Người thật đang kết nối THẬT: trong h.online (chưa Rời ván, chưa thấy đóng kết nối) VÀ có socket còn ping trong
+   * ALIVE_MS (common.socketAlive). Socket đã chết mà chưa đóng (mất mạng im lặng, app bị treo) không tính — người đó
+   * chưa thấy kết quả, giữ con trỏ "ván đang chơi" để mở lại game còn hiện hộp "Ván đã kết thúc".
+   */
+  private liveUids(h: MatchHost): string[] {
+    const now = Date.now();
+    return h.onlineUids().filter(uid => this.ctx.getWebSockets(uid).some(ws => socketAlive(this.ctx, ws, now)));
   }
 }

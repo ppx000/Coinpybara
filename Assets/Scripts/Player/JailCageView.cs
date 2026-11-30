@@ -101,9 +101,27 @@ namespace Coinpybara.Player
             foreach (var p in players)
             {
                 if (p == null) continue;
-                cages[p] = new Cage { player = p };
+                var c = new Cage { player = p };
+                cages[p] = c;
                 p.OnPlayerStatusChanged += HandleStatus;
+                // Vào lại ván / dựng lại bàn giữa lúc đang ở tù: trạng thái tù đã có sẵn từ ảnh chụp (báo đổi trạng thái
+                // phát trước lúc view này nghe) → lồng đứng sẵn, không chạy hoạt ảnh (30/11/2026).
+                if (p.IsInJail) ShowJailedNow(c);
             }
+        }
+
+        /// <summary>Lồng đứng sẵn ở góc, capy trong lồng, khoá đi lại — như lúc hoạt ảnh vào tù đã chạy xong.</summary>
+        private void ShowJailedNow(Cage c)
+        {
+            c.shown = true;   // như HandleStatus: lúc ra tù LiftRoutine nhấc lồng và mở khoá
+            if (!Lock(c) || !EnsureCage(c)) return;   // Lock / EnsureCage đã Debug.LogError
+            var a = c.anchor.position;
+            c.anchor.position = new Vector3(c.spot.x, a.y, c.spot.z);
+            c.pinned = true;
+            var t = c.root.transform;
+            t.position = new Vector3(c.spot.x, t.position.y, c.spot.z);
+            t.localScale = Vector3.one;
+            c.root.SetActive(true);
         }
 
         private void Untrack()

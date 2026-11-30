@@ -90,7 +90,7 @@ namespace Coinpybara.Login
             }
             if (!AuthText.IsEmail(e))
             {
-                Error("Email chưa đúng dạng, ví dụ: ten@gmail.com");
+                Error(AuthText.BadEmailText);
                 emailBox.SetError(true);
                 return;
             }
@@ -105,7 +105,7 @@ namespace Coinpybara.Login
                         break;
                     case AuthStatus.EmailUnverified:
                         screen.ToVerify(e, this);
-                        screen.Toast("Email chưa xác minh. Đã gửi mã mới tới " + AuthText.Mask(e));
+                        screen.Toast("Email chưa xác minh. Đã gửi thư xác minh tới " + AuthText.Mask(e));
                         break;
                     case AuthStatus.WrongCredentials:
                         // Lần sai thứ 3 trở đi (còn ≤ 2 lần) mới nói số lần còn lại.
@@ -121,7 +121,7 @@ namespace Coinpybara.Login
                         Refresh();
                         break;
                     default:
-                        Debug.LogError($"[Login] SignInEmail trả {r.status} — màn Email chưa xử lý.");
+                        screen.UnexpectedError("SignInEmail", r.status);
                         break;
                 }
             });

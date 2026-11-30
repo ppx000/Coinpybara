@@ -22,17 +22,29 @@ namespace Coinpybara.Account
 
         private static void OnLost(AuthStatus why)
         {
-            var box = NoticeDialog.Instance;
-            if (box == null) return;
-            void Back() => SceneManager.LoadScene(LoadingScene);
             if (why == AuthStatus.Banned)
             {
                 // Bản thật: ngày và email hỗ trợ do máy chủ trả về. Bản giả lấy chuỗi cố định trong FakeAuthConfig.
                 var cfg = FakeAuthConfigLink.Config;
-                box.ShowBanned(GameServices.Account.PlayerId, cfg != null ? cfg.bannedUntil : string.Empty,
-                               cfg != null ? cfg.supportEmail : string.Empty, Back);
+                ShowBanned(cfg != null ? cfg.bannedUntil : string.Empty);
+                return;
             }
-            else box.ShowKicked(Back);
+            var box = NoticeDialog.Instance;
+            if (box != null) box.ShowKicked(Back);
+        }
+
+        private static void Back() => SceneManager.LoadScene(LoadingScene);
+
+        /// <summary>
+        /// Hộp TÀI KHOẢN BỊ KHOÁ khi đang ở màn hình chính (lệnh tài khoản trả Banned — Cài đặt ▸ liên kết, Thêm email; Đợt 4):
+        /// ĐÃ HIỂU thì về scene Loading (ResumeSession báo khoá rồi đăng xuất).
+        /// </summary>
+        public static void ShowBanned(string until)
+        {
+            var box = NoticeDialog.Instance;
+            if (box == null) return;
+            var cfg = FakeAuthConfigLink.Config;
+            box.ShowBanned(GameServices.Account.PlayerId, until, cfg != null ? cfg.supportEmail : string.Empty, Back);
         }
     }
 }

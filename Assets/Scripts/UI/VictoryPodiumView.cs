@@ -111,13 +111,17 @@ namespace Coinpybara.UI
             foreach (var c in m.GetComponentsInChildren<Collider>(true)) Destroy(c);
         }
 
-        /// <summary>Người thắng đứng đầu; còn lại: nhiều bảo vật hơn, rồi nhiều xu hơn, rồi ghế nhỏ hơn.</summary>
+        /// <summary>
+        /// Người thắng đứng đầu; còn lại: nhiều bảo vật hơn, rồi nhiều xu hơn, rồi ghế nhỏ hơn — ván online xét số ghế MÁY CHỦ
+        /// (GameManager.TieBreakSeat) cho khớp máy chủ và mọi máy cùng bàn (Server/worker/src/game/matchHost.ts computeResult).
+        /// </summary>
         public static List<PlayerController> Rank(PlayerController winner, IEnumerable<PlayerController> players)
         {
+            var gm = GameManager.Instance;
             var rest = players.Where(p => p != null && p != winner)
                               .OrderByDescending(p => p.RelicCount)
                               .ThenByDescending(p => p.Coins)
-                              .ThenBy(p => p.playerId);
+                              .ThenBy(p => gm != null ? gm.TieBreakSeat(p.playerId) : p.playerId);
             var list = new List<PlayerController>();
             if (winner != null) list.Add(winner);
             list.AddRange(rest);

@@ -32,6 +32,12 @@ namespace Coinpybara.Net
     /// </summary>
     public sealed class MatchSession : IDisposable
     {
+        /// <summary>
+        /// Câu trong hộp "VÁN ĐÃ KẾT THÚC" khi máy chủ báo 'outdated' (máy chủ vừa cập nhật — mỗi lần deploy xoá ván dở, không
+        /// ghi nhận: user chốt 30/11/2026, Đợt 3) — trong ván (GameManager) và ở màn Loading (vào lại ván đã bị xoá).
+        /// </summary>
+        public const string OutdatedText = "Ván đã kết thúc do máy chủ vừa cập nhật.";
+
         public readonly MatchInfo info;
         /// <summary>Đổi ghế máy chủ ↔ ghế Unity. Mở ván chưa biết danh sách người (màn Hướng dẫn mở từ màn Loading) thì
         /// dựng lúc nhận tin 'state' đầu tiên, cùng lúc điền <see cref="MatchInfo.players"/>.</summary>
@@ -56,6 +62,14 @@ namespace Coinpybara.Net
         public JObject result;
         public bool HasState { get; private set; }
         public bool Connected => socket != null && socket.IsOpen;
+        /// <summary>
+        /// Đang mất kết nối: lần nối gần nhất hỏng, kể cả khi CHƯA nối được lần nào (30/11/2026). Khác <c>!Connected</c>:
+        /// lúc đang nối lần đầu thì Connected = false mà Lost cũng false — không báo "Đang kết nối lại…" oan.
+        /// Bên nghe ConnectionChanged đăng ký muộn (sau hàm dựng) thì đọc thuộc tính này ngay khi đăng ký.
+        /// </summary>
+        public bool Lost => up == false;
+        /// <summary>Đang chờ máy chủ xác nhận Rời ván (<see cref="LeftConfirmed"/>).</summary>
+        public bool Leaving { get; private set; }
         public int PingMs => socket?.PingMs ?? -1;
         /// <summary>Máy chủ báo ván không còn (outdated / notFound / notInMatch) — mã lỗi.</summary>
         public string GoneCode { get; private set; }
@@ -75,15 +89,28 @@ namespace Coinpybara.Net
         public event Action<int> PingChanged;
         /// <summary>Ván không còn trên máy chủ (mã lỗi).</summary>
         public event Action<string> Gone;
+        /// <summary>
+        /// Máy chủ đã xác nhận mình rời ván (chỉ phiên mở bằng <c>leave: true</c>, một lần): presence của mình left = true,
+        /// hoặc 'state' có ghế mình đã rời / có kết quả, hoặc 'over', hoặc ván không còn.
+        /// </summary>
+        public event Action LeftConfirmed;
 
         private ServerSocket socket;
-        private bool disposed, wasConnected;
+        private bool disposed;
+        /// <summary>Kết nối lần gần nhất: null = chưa biết (đang nối lần đầu), true = đã nối, false = hỏng.</summary>
+        private bool? up;
         private float retry = 1f;
         private bool loadedPending;
+        private bool leftConfirmed;
 
-        public MatchSession(MatchInfo info)
+        /// <param name="leave">
+        /// Phiên chỉ để Rời ván (NetMatchService.Leave, 30/11/2026): mỗi lần nối được là gửi 'leave', chờ máy chủ xác nhận
+        /// (<see cref="LeftConfirmed"/>). Mở kết nối MỚI cho việc này nên không phụ thuộc kết nối cũ có thể đã chết ngầm.
+        /// </param>
+        public MatchSession(MatchInfo info, bool leave = false)
         {
             this.info = info;
+            Leaving = leave;
             if (info.players.Count > 0) map = new SeatMap(info.players.Count, info.serverYou);
             Connect();
         }
@@ -91,12 +118,13 @@ namespace Coinpybara.Net
         private void Connect()
         {
             socket?.Dispose();
-            socket = new ServerSocket();
+            var sock = socket = new ServerSocket();
             socket.Opened += () =>
             {
                 retry = 1f;
-                if (!wasConnected) { wasConnected = true; ConnectionChanged?.Invoke(true); }
-                if (loadedPending) socket.Send(new { t = "loaded" });
+                if (up != true) { up = true; ConnectionChanged?.Invoke(true); }
+                if (loadedPending) sock.Send(new { t = "loaded" });
+                if (Leaving && !leftConfirmed) sock.Send(new { t = "leave" });
             };
             socket.Message += OnMessage;
             socket.Closed += OnClosed;
@@ -107,7 +135,8 @@ namespace Coinpybara.Net
         private void OnClosed(int code, string reason)
         {
             if (disposed || GoneCode != null) return;
-            if (wasConnected) { wasConnected = false; ConnectionChanged?.Invoke(false); }
+            // Cả lần nối đầu hỏng cũng báo (trước đây chỉ báo khi đã từng nối được → Loading đứng 80% / sân trống không chữ).
+            if (up != false) { up = false; ConnectionChanged?.Invoke(false); }
             Debug.LogWarning($"[Ván] Mất kết nối ({code} {reason}) — nối lại sau {retry:0} s.");
             float wait = retry;
             retry = Mathf.Min(10f, retry * 2f);
@@ -143,6 +172,7 @@ namespace Coinpybara.Net
                     HasState = true;
                     StateReceived?.Invoke();
                     if (result != null) Ended?.Invoke();
+                    if (Leaving && (result != null || SeatLeft(m))) ConfirmLeft();
                     return;
                 }
                 case "ev":
@@ -178,10 +208,16 @@ namespace Coinpybara.Net
                 case "over":
                     result = m["result"] as JObject;
                     Ended?.Invoke();
+                    if (Leaving) ConfirmLeft();
                     return;
                 case "presence":
-                    Presence?.Invoke(map.ToUnity(NetJson.Int(m["seat"])), (bool?)m["online"] ?? false, (bool?)m["left"] ?? false);
+                {
+                    int seat = map.ToUnity(NetJson.Int(m["seat"]));
+                    bool left = (bool?)m["left"] ?? false;
+                    Presence?.Invoke(seat, (bool?)m["online"] ?? false, left);
+                    if (Leaving && left && seat == 0) ConfirmLeft();
                     return;
+                }
                 case "reject":
                     Debug.LogWarning($"[Ván] Máy chủ từ chối lệnh: {(string)m["error"]}");
                     Rejected?.Invoke((string)m["error"]);
@@ -190,8 +226,28 @@ namespace Coinpybara.Net
                     GoneCode = (string)m["code"] ?? "error";
                     Debug.LogWarning($"[Ván] Máy chủ báo: {(string)m["message"]} ({GoneCode})");
                     Gone?.Invoke(GoneCode);
+                    // Ván không còn: máy chủ đã gỡ "ván đang chơi" (hoặc mình không ở ván này) — không còn gì để rời.
+                    if (Leaving) ConfirmLeft();
                     return;
             }
+        }
+
+        /// <summary>Tin 'state': ghế của mình (trường you) đã rời ván.</summary>
+        private static bool SeatLeft(JObject m)
+        {
+            int you = NetJson.Int(m["you"], -1);
+            if (!(m["seats"] is JArray seats)) return false;
+            foreach (var s in seats)
+                if (s is JObject o && NetJson.Int(o["seat"], -1) == you) return (bool?)o["left"] ?? false;
+            return false;
+        }
+
+        private void ConfirmLeft()
+        {
+            if (disposed || leftConfirmed) return;
+            leftConfirmed = true;
+            Debug.Log("[Ván] Máy chủ đã xác nhận Rời ván.");
+            LeftConfirmed?.Invoke();
         }
 
         /// <summary>
@@ -306,6 +362,10 @@ namespace Coinpybara.Net
             socket.Send(new JObject { ["t"] = "cmd", ["cmd"] = NetJson.Command(cmd, map) });
         }
 
+        /// <summary>
+        /// Gửi Rời ván rồi thôi, không chờ trả lời — chỉ cho ván một người (máy chủ xoá ván, không gửi xác nhận). Ván online
+        /// rời qua NetMatchService.Leave (phiên mới <c>leave: true</c>, chờ máy chủ xác nhận).
+        /// </summary>
         public void Leave() => socket?.Send(new { t = "leave" });
 
         public void Dispose()

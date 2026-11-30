@@ -171,14 +171,27 @@ namespace Coinpybara.Login
             string name = checkedName;
             screen.Run(startButton.label, "ĐANG TẠO NHÂN VẬT…", cb => GameServices.Account.CreateProfile(name, cb), r =>
             {
-                if (r.Ok) { screen.EnterGame(LoginDestination.Tutorial); return; }
-                if (r.status == AuthStatus.NameTaken)
+                switch (r.status)
                 {
-                    state = NameState.Taken;
-                    Refresh();
-                    return;
+                    case AuthStatus.Ok:
+                        screen.EnterGame(LoginDestination.Tutorial);
+                        break;
+                    case AuthStatus.NameTaken:
+                        state = NameState.Taken;
+                        Refresh();
+                        break;
+                    case AuthStatus.TooManyAttempts:
+                        screen.Toast(AuthText.TooManyText);
+                        break;
+                    case AuthStatus.SessionExpired:
+                    case AuthStatus.WrongCredentials:   // tài khoản không còn (UserNotFound)
+                        GameServices.Account.Logout();
+                        screen.ToHub("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại nhé.");
+                        break;
+                    default:
+                        screen.UnexpectedError("CreateProfile", r.status);
+                        break;
                 }
-                Debug.LogError($"[Login] CreateProfile trả {r.status} — màn Đặt tên chưa xử lý.");
             });
         }
 

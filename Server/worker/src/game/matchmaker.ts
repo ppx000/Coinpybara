@@ -4,19 +4,62 @@
 //   • bàn tìm người thật BOT_AFTER_MS (30 s, user chốt 28/11); chưa đủ thì bot giấu kín vào lần lượt từng ghế;
 //   • đủ người thì đếm CONFIRM_MS (15 s). Ai cũng sẵn sàng → mở ván. Hết giờ: người thật chưa bấm bị khoá ghép trận
 //     (SelfNotReady), người cùng nhóm với họ về (MateNotReady, không bị khoá), các nhóm còn lại ghép tiếp (requeued).
+//   • vé xong (mở ván / bị loại) thì nhớ đúng tin kết quả đã gửi cho từng người trong RESULT_KEEP_MS: máy rớt mạng ở màn
+//     xác nhận nối lại bằng vé cũ (join ticketId) thì nhận lại đúng tin đó (user chốt 30/11/2026).
+//   • rớt mạng (lúc tìm hay lúc xác nhận, đi một mình hay theo nhóm) KHÔNG làm mất vé (user chốt 30/11/2026): vé vẫn tìm,
+//     vẫn được xếp bàn, bàn quay lại tìm cũng không rút ra; máy tự nối lại bằng join(ticketId). Tới lượt xác nhận mà chưa
+//     về bấm SẴN SÀNG thì xử như hết giờ. Vé đang tìm có người mất kết nối quá OFFLINE_DROP_MS thì xoá (không khoá).
+//   • HUỶ GHÉP chủ động thì huỷ cả nhóm ('cancelled' kèm by = người bấm, phòng mở lại).
 import { Ban } from './bans';
-import { MmS2C, SeatsView } from './protocol';
+import { CancelReason, MmS2C, SeatsView } from './protocol';
 import { stranger } from './people';
 import { ExpelReason, Identity, MAX_SEATS, MIN_SEATS, OnlinePlayer, Rand, SeatInfo, newId, randInt } from './types';
 
 export const BOT_AFTER_MS = 30_000;
 export const BOT_GAP_MS = 1_500;
 export const CONFIRM_MS = 15_000;
+/** Giữ kết quả của vé vừa xong bấy lâu (user chốt 30/11/2026: khoảng 10 phút). Quá hạn thì nối lại bằng vé đó bị báo 'ticket'. */
+export const RESULT_KEEP_MS = 10 * 60_000;
+/**
+ * Dọn kết quả hết hạn theo đợt: thức dậy muộn hơn hạn sớm nhất bấy lâu, một lần dọn hết các vé đã quá hạn — đỡ một lần
+ * hẹn giờ + ghi bộ nhớ cho mỗi vé (gói Free tính theo dòng ghi). Hạn 10 phút vẫn tính đúng từng vé lúc nối lại.
+ */
+export const RESULT_PRUNE_SLACK_MS = 60_000;
+/**
+ * Người trong vé mất kết nối quá bấy lâu mà vé vẫn đang TÌM thì xoá vé, không khoá (user chốt 30/11/2026) — chỉ để bộ
+ * nhớ lưu không phình. Thường không tới: bàn đang tìm có bot vào sau 30 s rồi sang xác nhận, người vắng bị loại ở đó.
+ */
+export const OFFLINE_DROP_MS = 10 * 60_000;
+
+/** Tin kết quả của một người lúc vé của họ xong. */
+export interface MmSent {
+  /** Tin 'match' (mở ván) hoặc 'expelled' (hết giờ / bị loại, kèm mức khoá). */
+  msg: MmS2C;
+  /**
+   * false = một lần flush của Durable Object đang chạy dở mang tin này (còn đang tạo ván / ghi vi phạm) — tin trên đường
+   * sẽ tới mọi kết nối của người đó. Lần flush xong (kể cả ném lỗi) thì luôn thành true (settle): từ đó nối lại bằng vé
+   * cũ là nhận lại đúng tin này.
+   */
+  sent: boolean;
+}
+
+/** Kết quả một vé đã xong. */
+export interface MmResult {
+  /** Lúc vé xong. */
+  at: number;
+  /** uid người thật trong vé → tin kết quả của họ. */
+  to: Record<string, MmSent>;
+}
 
 export interface MmMember {
   /** null = bot (bot của phòng). */
   uid: string | null;
   player: OnlinePlayer;
+  /**
+   * Lúc người thật này mất kết nối màn ghép (không còn kết nối nào); không có = đang kết nối (bản lưu cũ cũng vậy).
+   * Nối lại (join / ready / queue về bàn cũ) thì xoá. Không gửi ra máy khách.
+   */
+  offlineAt?: number;
 }
 
 export interface MmTicket {
@@ -60,6 +103,12 @@ export type MmEffect =
 
 export class Matchmaker {
   effects: MmEffect[] = [];
+  /** ticketId → kết quả vé đã xong (giữ RESULT_KEEP_MS). Không nằm trong state: Durable Object lưu mỗi vé một khoá riêng. */
+  results: Record<string, MmResult> = {};
+  /** ticketId có kết quả vừa thêm / đổi / dọn — Durable Object lấy ra để ghi hoặc xoá khoá tương ứng. */
+  readonly changedResults = new Set<string>();
+  /** Kết quả vừa nhớ mà chưa lần flush nào nhận đi gửi: [ticketId, uid]. Không lưu. */
+  private unflushed: [string, string][] = [];
 
   constructor(public state: MmState, private readonly rand: Rand) {}
 
@@ -71,9 +120,19 @@ export class Matchmaker {
   //  VÀO / RA
   // ============================================================
 
-  /** Ghép nhanh một mình. Đang có vé thì huỷ vé cũ trước. */
+  /**
+   * Ghép nhanh một mình. Vé cũ còn ở bàn đang XÁC NHẬN (kể cả vé nhóm từ phòng): giữ nguyên, đưa người này về đúng màn
+   * xác nhận đó như join vé cũ — 'queued' mang ticketId CŨ rồi 'seats' (hạn chót còn lại, SẴN SÀNG đã bấm); bấm kịp thì
+   * vào ván, không bấm thì hết giờ bị khoá như thường (user chốt 30/11/2026). Không thì bỏ vé cũ (leaveOld) rồi xếp vé
+   * mới. Trả mã vé người này đang giữ.
+   */
   queue(me: Identity, size: number, now: number): string {
-    this.leaveSilently(me.uid, now);
+    const old = this.ticketOf(me.uid);
+    if (old && this.tableOf(old.id)?.phase === 'confirm') {
+      this.join(me.uid, old.id, now);
+      return old.id;
+    }
+    this.leaveOld(me.uid, null, now);
     const t: MmTicket = {
       id: newId(this.rand, 't_'), size: clampSize(size), room: null,
       members: [{ uid: me.uid, player: { id: me.uid, name: me.name, characterId: me.characterId, isBot: false, ready: false } }],
@@ -86,7 +145,7 @@ export class Matchmaker {
 
   /** Nhóm từ Phòng chờ (phòng gọi). Người trong nhóm kết nối sau rồi gửi join(ticketId). */
   enqueueGroup(code: string, size: number, members: MmMember[], now: number): string {
-    for (const m of members) if (m.uid) this.leaveSilently(m.uid, now);
+    for (const m of members) if (m.uid) this.leaveOld(m.uid, code, now);
     const t: MmTicket = {
       id: newId(this.rand, 't_'), size: clampSize(size), room: code,
       members: members.map(m => ({ uid: m.uid, player: { ...m.player, ready: false } })),
@@ -96,13 +155,34 @@ export class Matchmaker {
     return t.id;
   }
 
-  /** Người trong nhóm phòng kết nối vào màn ghép. false = không có trong vé đó. */
+  /**
+   * Kết nối vào màn ghép bằng vé có sẵn: người trong nhóm phòng, hoặc máy nối lại sau khi rớt mạng (cả vé Ghép nhanh,
+   * lúc tìm lẫn lúc xác nhận). Vé còn: thôi đánh dấu mất kết nối, gửi 'queued' + 'seats'. Vé đã xong trong
+   * RESULT_KEEP_MS: gửi lại đúng tin kết quả đã gửi lúc trước.
+   * false = vé không còn và không có kết quả cho người này (Durable Object báo lỗi 'ticket').
+   */
   join(uid: string, ticketId: string, now: number): boolean {
     const t = this.state.tickets[ticketId];
-    if (t == null || !t.members.some(m => m.uid === uid)) return false;
-    this.send(uid, { t: 'queued', ticketId: t.id, tableSize: t.size, group: t.members.map(m => m.player) });
+    const m = t?.members.find(x => x.uid === uid);
+    if (t == null || m == null) return this.replay(uid, ticketId, now);
+    delete m.offlineAt;
+    this.send(uid, { t: 'queued', ticketId: t.id, tableSize: t.size, group: t.members.map(x => x.player) });
     const table = this.tableOf(t.id);
     if (table) this.send(uid, { t: 'seats', seats: this.view(table, now) });
+    return true;
+  }
+
+  /**
+   * Vé đã xong: gửi lại tin kết quả của người này. false = không có (hoặc đã quá RESULT_KEEP_MS) → Durable Object báo
+   * lỗi 'ticket'. Tin chưa gửi xong (sent = false) = đúng là đang có một lần flush chạy dở mang tin đó (tạo ván / ghi vi
+   * phạm): tin sẽ tới mọi kết nối của người này, kể cả kết nối mới, nên không gửi trùng. Lần flush đó mà hỏng thì settle
+   * đã lật sent = true — không có chuyện im lặng mãi để màn ghép phía máy treo.
+   */
+  private replay(uid: string, ticketId: string, now: number): boolean {
+    this.pruneResults(now);
+    const slot = this.results[ticketId]?.to[uid];
+    if (slot == null) return false;
+    if (slot.sent) this.send(uid, slot.msg);
     return true;
   }
 
@@ -111,41 +191,108 @@ export class Matchmaker {
     const table = t ? this.tableOf(t.id) : null;
     if (t == null || table == null || table.phase !== 'confirm') return;
     const m = t.members.find(x => x.uid === uid)!;
+    delete m.offlineAt;
     if (m.player.ready) return;
     m.player.ready = true;
     this.afterConfirmChange(table, now);
   }
 
-  /** Huỷ chủ động — không tính vi phạm. Đi từ phòng thì cả nhóm về lại phòng. */
-  cancel(uid: string, now: number): void {
+  /**
+   * Huỷ chủ động — không tính vi phạm. Vé nhóm từ phòng: cả nhóm bị huỷ, mọi người nhận 'cancelled' kèm by = người bấm
+   * (máy hiện tên), phòng mở lại. Có `ticketId` thì chỉ huỷ khi vé đang giữ đúng là vé đó (lỗi soát Unity #4: lệnh huỷ
+   * gửi lại muộn không huỷ nhầm vé mới vừa xếp); không có (máy chưa nhận 'queued') thì huỷ vé đang giữ.
+   */
+  cancel(uid: string, now: number, ticketId?: string): void {
     const t = this.ticketOf(uid);
-    if (t == null) return;
-    for (const m of t.members) if (m.uid) this.send(m.uid, { t: 'cancelled' });
-    if (t.room) this.effects.push({ kind: 'roomBack', code: t.room });
-    this.removeTicket(t, now);
+    if (t == null || (ticketId && t.id !== ticketId)) return;
+    this.cancelTicket(t, { by: uid }, true, null, now);
+  }
+
+  /**
+   * Phòng `code` báo: `uid` vừa rời phòng lúc cả phòng đã XUẤT PHÁT (user chốt 30/11/2026). Chỉ xử lý khi vé của uid là
+   * vé nhóm của đúng phòng đó: huỷ cả nhóm như HUỶ GHÉP ('cancelled', by = uid, reason 'left'), không khoá ai.
+   * KHÔNG đẩy roomBack: phòng gọi hàm này tự mở lại khi nhận true (gọi ngược vào phòng đang chờ câu trả lời thì kẹt).
+   */
+  cancelFor(code: string, uid: string, now: number): boolean {
+    const t = this.ticketOf(uid);
+    if (t == null || t.room !== code) return false;
+    this.cancelTicket(t, { by: uid, reason: 'left' }, false, null, now);
+    return true;
   }
 
   /** Bị đẩy khỏi màn ghép ngoài ý muốn: rời hàng chờ VÀ tính một lần vi phạm (user chốt 27/11). */
   abandon(uid: string, now: number): void {
     const t = this.ticketOf(uid);
+    if (t) this.quit(t, uid, true, now);
+  }
+
+  /**
+   * Mất kết nối màn ghép (Durable Object gọi khi người đó không còn kết nối nào). KHÔNG huỷ vé (user chốt 30/11/2026):
+   * vé vẫn tìm, vẫn được xếp bàn; tới lượt xác nhận mà chưa về bấm SẴN SÀNG thì xử như hết giờ. Chỉ ghi lúc mất kết nối
+   * (vé đang tìm quá OFFLINE_DROP_MS thì xoá). true = trạng thái có đổi (cần lưu).
+   */
+  disconnect(uid: string, now: number): boolean {
+    const m = this.ticketOf(uid)?.members.find(x => x.uid === uid);
+    if (m == null || m.offlineAt != null) return false;
+    m.offlineAt = now;
+    return true;
+  }
+
+  /**
+   * Người này sắp vào vé mới (Ghép nhanh, hoặc nhóm của phòng `room` vừa XUẤT PHÁT): bỏ vé cũ nếu còn, có báo đủ người.
+   *  • vé cũ của chính phòng `room` (sót lại), hoặc vé một mình đang tìm: bỏ, không báo ai;
+   *  • vé nhóm đang tìm: cả nhóm bị huỷ — những người khác nhận 'cancelled' (by = người này), phòng của vé đó mở lại;
+   *  • vé ở bàn đang xác nhận (chỉ còn đường enqueueGroup — queue thì đưa về màn xác nhận cũ): như tự bỏ màn xác nhận —
+   *    chưa bấm SẴN SÀNG thì bị tính vi phạm, bạn cùng vé MateNotReady, phòng của vé đó mở lại, các vé khác ghép tiếp.
+   *    Khoá có hiệu lực từ lần ghép SAU: nhóm mới vẫn đi.
+   */
+  private leaveOld(uid: string, room: string | null, now: number): void {
+    const t = this.ticketOf(uid);
     if (t == null) return;
-    this.effects.push({ kind: 'expel', uid, reason: 'SelfNotReady', violation: true });
-    for (const m of t.members) if (m.uid && m.uid !== uid) this.effects.push({ kind: 'expel', uid: m.uid, reason: 'MateNotReady', violation: false });
+    if (t.room != null && t.room === room) { this.removeTicket(t, now); return; }
+    if (this.tableOf(t.id)?.phase === 'confirm') {
+      this.quit(t, uid, !t.members.find(m => m.uid === uid)!.player.ready, now);
+      return;
+    }
+    if (t.members.some(m => m.uid != null && m.uid !== uid)) this.cancelTicket(t, { by: uid }, true, uid, now);
+    else this.removeTicket(t, now);
+  }
+
+  /** uid tự bỏ màn ghép: uid SelfNotReady (violation tuỳ trường hợp), người khác trong vé MateNotReady, phòng mở lại. */
+  private quit(t: MmTicket, uid: string, violation: boolean, now: number): void {
+    this.expel(t.id, uid, 'SelfNotReady', violation, now);
+    for (const m of t.members) if (m.uid && m.uid !== uid) this.expel(t.id, m.uid, 'MateNotReady', false, now);
     if (t.room) this.effects.push({ kind: 'roomBack', code: t.room });
     this.removeTicket(t, now);
   }
 
-  /** Mất kết nối: đang tìm thì coi như huỷ; đang đếm xác nhận thì để nguyên — hết giờ mà chưa bấm thì bị tính như mọi người. */
-  disconnect(uid: string, now: number): void {
-    const t = this.ticketOf(uid);
-    const table = t ? this.tableOf(t.id) : null;
-    if (t == null || table?.phase === 'confirm') return;
-    this.cancel(uid, now);
+  /** Huỷ một vé, không khoá ai: mọi người thật trong vé (trừ `except`) nhận 'cancelled' kèm lý do; phòng mở lại nếu roomBack. */
+  private cancelTicket(t: MmTicket, why: { by?: string; reason?: CancelReason }, roomBack: boolean, except: string | null, now: number): void {
+    for (const m of t.members) if (m.uid && m.uid !== except) this.send(m.uid, { t: 'cancelled', ...why });
+    if (roomBack && t.room) this.effects.push({ kind: 'roomBack', code: t.room });
+    this.removeTicket(t, now);
   }
 
-  private leaveSilently(uid: string, now: number): void {
-    const t = this.ticketOf(uid);
-    if (t) this.removeTicket(t, now);
+  /**
+   * Máy chủ vừa cập nhật (mã deploy khác — src/game/deploy.ts): xoá mọi vé, bàn và kết quả vé đã nhớ; ai còn trong vé
+   * nhận 'cancelled' reason 'update' (tới kết nối đang có). Không roomBack, không khoá: phòng cũng bị xoá cùng lần deploy.
+   * Tin đó được nhớ như kết quả của từng vé bị xoá (lỗi soát Unity #2, 30/11/2026): lúc dọn thường chỉ một người đang
+   * kết nối (người nối tới đầu tiên), những người nối lại sau bằng vé cũ nhận lại đúng 'cancelled' update thay vì lỗi
+   * 'ticket' (máy đóng màn ghép im lặng).
+   */
+  dropForUpdate(now: number): void {
+    const tickets = Object.values(this.state.tickets);
+    this.state = { tickets: {}, tables: [] };
+    this.results = {};
+    this.changedResults.clear();
+    this.unflushed = [];
+    for (const t of tickets)
+      for (const m of t.members) {
+        if (!m.uid) continue;
+        const msg: MmS2C = { t: 'cancelled', reason: 'update' };
+        this.send(m.uid, msg);
+        this.remember(t.id, m.uid, msg, now);
+      }
   }
 
   // ============================================================
@@ -204,6 +351,8 @@ export class Matchmaker {
   }
 
   tick(now: number): void {
+    this.pruneResults(now);
+    this.dropLongOffline(now);
     for (const table of [...this.state.tables]) {
       if (table.phase === 'search') {
         if (table.nextBotAt != null && now >= table.nextBotAt && this.free(table) > 0) {
@@ -224,6 +373,18 @@ export class Matchmaker {
     }
   }
 
+  /** Vé đang tìm có người mất kết nối quá OFFLINE_DROP_MS: xoá vé, không khoá; vé nhóm báo cả nhóm, phòng mở lại. */
+  private dropLongOffline(now: number): void {
+    for (const table of [...this.state.tables]) {
+      if (table.phase !== 'search') continue;
+      for (const id of [...table.tickets]) {
+        const t = this.state.tickets[id];
+        const gone = t?.members.find(m => m.uid != null && m.offlineAt != null && now >= m.offlineAt + OFFLINE_DROP_MS);
+        if (gone) this.cancelTicket(t, { by: gone.uid!, reason: 'offline' }, true, null, now);
+      }
+    }
+  }
+
   private afterConfirmChange(table: MmTable, now: number): void {
     if (this.members(table).every(m => m.player.ready)) this.finish(table, now);
     else if (table.confirmDeadline != null && now >= table.confirmDeadline) this.timeout(table, now);
@@ -238,7 +399,7 @@ export class Matchmaker {
       for (const m of t.members) {
         if (m.uid == null) continue;
         const self = notReady.includes(m);
-        this.effects.push({ kind: 'expel', uid: m.uid, reason: self ? 'SelfNotReady' : 'MateNotReady', violation: self });
+        this.expel(id, m.uid, self ? 'SelfNotReady' : 'MateNotReady', self, now);
       }
       if (t.room) this.effects.push({ kind: 'roomBack', code: t.room });
       delete this.state.tickets[id];
@@ -256,13 +417,91 @@ export class Matchmaker {
     const seats: SeatInfo[] = all.map((m, i) => ({ seat: i, uid: m.uid, player: { ...m.player, ready: false } }));
     this.effects.push({ kind: 'createMatch', matchId, seats });
     const players = seats.map(s => s.player);
-    seats.forEach(s => { if (s.uid) this.send(s.uid, { t: 'match', matchId, players, you: s.seat }); });
+    const msgs: Record<string, MmS2C> = {};
+    for (const s of seats) if (s.uid) this.send(s.uid, (msgs[s.uid] = { t: 'match', matchId, players, you: s.seat }));
     for (const id of table.tickets) {
       const t = this.state.tickets[id];
+      for (const m of t.members) if (m.uid) this.remember(id, m.uid, msgs[m.uid], now);
       if (t.room) this.effects.push({ kind: 'roomMatched', code: t.room });
       delete this.state.tickets[id];
     }
     this.dropTable(table);
+  }
+
+  // ============================================================
+  //  KẾT QUẢ VÉ ĐÃ XONG (nối lại bằng vé cũ)
+  // ============================================================
+
+  /** Đuổi khỏi màn ghép (vé ticketId xong) và nhớ tin 'expelled' — mức khoá Durable Object điền lúc gửi (delivered). */
+  private expel(ticketId: string, uid: string, reason: ExpelReason, violation: boolean, now: number): void {
+    this.effects.push({ kind: 'expel', uid, reason, violation });
+    this.remember(ticketId, uid, expelledMsg(reason, null), now);
+  }
+
+  private remember(ticketId: string, uid: string, msg: MmS2C, now: number): void {
+    const r = (this.results[ticketId] ??= { at: now, to: {} });
+    r.to[uid] = { msg, sent: false };
+    this.changedResults.add(ticketId);
+    this.unflushed.push([ticketId, uid]);
+  }
+
+  /**
+   * Durable Object bắt đầu một lần flush: lấy hết hiệu ứng, cùng các kết quả vé đi kèm (tin 'match' / 'expelled' nằm
+   * trong các hiệu ứng đó). Lần flush xong — kể cả khi ném lỗi giữa chừng — thì gọi settle(results).
+   */
+  takeEffects(): { effects: MmEffect[]; results: [string, string][] } {
+    const out = { effects: this.effects, results: this.unflushed };
+    this.effects = [];
+    this.unflushed = [];
+    return out;
+  }
+
+  /**
+   * Lần flush đã xong. Tin kết quả nào trong đó vẫn chưa gửi được (lần flush ném lỗi trước khi tới lượt — vd tạo ván /
+   * ghi vi phạm hỏng) thì từ nay coi như đã gửi: máy nối lại bằng vé cũ nhận lại ĐÚNG tin đã nhớ (replay) thay vì bị im
+   * lặng mãi. Tin 'expelled' chưa kịp điền mức khoá thì gửi ban = null; tin 'match' của ván không tạo được thì máy sẽ
+   * gặp lỗi 'notFound' khi vào ván (lỗi giữa chừng 3.7 để sau).
+   */
+  settle(results: [string, string][]): void {
+    for (const [id, uid] of results) {
+      const slot = this.results[id]?.to[uid];
+      if (slot == null || slot.sent) continue;
+      slot.sent = true;
+      this.changedResults.add(id);
+    }
+  }
+
+  /**
+   * Durable Object vừa gửi tin kết quả cho uid ('match' sau khi tạo ván; 'expelled' sau khi ghi vi phạm, đã kèm mức khoá):
+   * nhớ đúng tin đó để gửi lại khi người này nối lại bằng vé cũ. Tin không khớp chỗ nào đang chờ (vd tin gửi lại) thì bỏ qua.
+   */
+  delivered(uid: string, msg: MmS2C): void {
+    for (const [id, r] of Object.entries(this.results)) {
+      const slot = r.to[uid];
+      if (slot == null || slot.sent || slot.msg.t !== msg.t) continue;
+      if (msg.t === 'match' && slot.msg.t === 'match' && slot.msg.matchId !== msg.matchId) continue;
+      r.to[uid] = { msg, sent: true };
+      this.changedResults.add(id);
+      return;
+    }
+  }
+
+  /**
+   * Durable Object vừa thức dậy: nạp lại một kết quả đã lưu. Tin chưa gửi xong lúc lưu thì bỏ — lần gửi đó mất theo lần
+   * chạy trước, nối lại thì báo vé không còn như trước giờ.
+   */
+  restoreResult(ticketId: string, r: MmResult): void {
+    for (const uid of Object.keys(r.to)) if (!r.to[uid].sent) delete r.to[uid];
+    this.results[ticketId] = r;
+  }
+
+  /** Dọn kết quả đã quá RESULT_KEEP_MS. */
+  private pruneResults(now: number): void {
+    for (const [id, r] of Object.entries(this.results)) {
+      if (now < r.at + RESULT_KEEP_MS) continue;
+      delete this.results[id];
+      this.changedResults.add(id);
+    }
   }
 
   // ============================================================
@@ -273,12 +512,18 @@ export class Matchmaker {
     let next: number | null = null;
     const take = (v: number | null | undefined) => { if (v != null && (next == null || v < next)) next = v; };
     for (const t of this.state.tables) {
-      if (t.phase === 'search') take(this.free(t) > 0 ? t.nextBotAt : null);
-      else {
+      if (t.phase === 'search') {
+        take(this.free(t) > 0 ? t.nextBotAt : null);
+        for (const m of this.members(t)) if (m.offlineAt != null) take(m.offlineAt + OFFLINE_DROP_MS);
+      } else {
         take(t.confirmDeadline);
         for (const m of this.members(t)) if (m.uid == null && !m.player.ready) take(t.botReadyAt[m.player.id]);
       }
     }
+    // Dọn kết quả vé đã quá hạn (cả trong bộ nhớ lưu) dù không còn ai ghép.
+    let oldest: number | null = null;
+    for (const r of Object.values(this.results)) if (oldest == null || r.at < oldest) oldest = r.at;
+    if (oldest != null) take(oldest + RESULT_KEEP_MS + RESULT_PRUNE_SLACK_MS);
     return next;
   }
 

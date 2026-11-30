@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BotBrain, Rng } from '../src/rules';
 import { LOAD_WAIT_MS, MatchHost, MatchRecord, drawNumbers, parseCommand, turnOrder } from '../src/game/matchHost';
-import { DECISION_MS, DRAW_PICK_MS, DRAW_REVEAL_MS, JAIL_IN_MS, JAIL_OUT_MS, jailMs } from '../src/game/pacing';
+import { DECISION_MS, DRAW_LEAD_MS, DRAW_PICK_MS, DRAW_REVEAL_MS, JAIL_IN_MS, JAIL_OUT_MS, jailMs } from '../src/game/pacing';
 import { DrawView } from '../src/game/protocol';
+import { soloRecord } from '../src/game/solo';
 import { SeatInfo } from '../src/game/types';
 import { T0, seededRand } from './helpers';
 
@@ -129,7 +130,24 @@ test('rớt mạng: tới lượt thì bot làm hộ; vào lại nhận đủ s�
   assert.ok(h.out.some(o => o.msg.t === 'presence'));
 });
 
-test('rời ván: bot đánh thay tới hết, người rời bị xếp chót', () => {
+/**
+ * Kết quả xếp đúng như bục thắng (VictoryPodiumView.Rank): mỗi ghế một dòng, hạng 1..n, người thắng đầu; còn lại nhiều
+ * bảo vật, rồi nhiều xu, rồi ghế nhỏ. Cờ left đúng với danh sách đã Rời ván.
+ */
+function assertPodiumRanks(h: MatchHost): void {
+  const r = h.getResult()!;
+  const players = h.engine.State.players;
+  assert.equal(r.ranks.length, players.length, 'số dòng hạng khác số ghế');
+  assert.equal(new Set(r.ranks.map(x => x.seat)).size, players.length, 'một ghế xuất hiện hai lần');
+  assert.deepEqual(r.ranks.map(x => x.rank), players.map((_, i) => i + 1));
+  const rest = players.filter(p => p.id !== r.winner)
+    .sort((a, b) => b.relicCount - a.relicCount || b.coins - a.coins || a.id - b.id).map(p => p.id);
+  assert.deepEqual(r.ranks.map(x => x.seat), [...(r.winner >= 0 ? [r.winner] : []), ...rest], 'thứ tự khác bục thắng');
+  for (const x of r.ranks) assert.equal(x.left, h.left.includes(x.seat), `cờ left của ghế ${x.seat} sai`);
+}
+
+test('rời ván: bot đánh thay tới hết; hạng vẫn xếp như bục thắng, người rời chỉ mang cờ left', () => {
+  // Luật cũ "rời ván xếp chót" đã bỏ (user chốt 30/11/2026). Seed 8: ghế 0 đã rời mà bot đánh thay vẫn thắng.
   const h = MatchHost.create(rec(['u1', 'u2', null]), T0, seededRand(8));
   h.connect('u1', T0);
   h.connect('u2', T0);
@@ -138,9 +156,32 @@ test('rời ván: bot đánh thay tới hết, người rời bị xếp chót',
   h.submit('u1', { kind: 'Pass' }, T0);
   assert.equal(h.out[0]?.msg.t, 'reject');
   runToEnd(h);
+  assertPodiumRanks(h);
   const r = h.getResult()!;
-  assert.equal(r.ranks[r.ranks.length - 1].seat, 0);
-  assert.ok(r.ranks[r.ranks.length - 1].left);
+  assert.equal(r.ranks.find(x => x.seat === 0)!.left, true);
+});
+
+test('người đã Rời ván mà thắng: hạng 1, đúng một dòng; số dòng hạng = số ghế', () => {
+  let leaverWon = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const n = 2 + (seed % 3);
+    const uids = Array.from({ length: n }, (_, i) => `u${i}`);
+    const h = MatchHost.create(rec(uids, seed), T0, seededRand(seed));
+    for (const u of uids) h.connect(u, T0);
+    for (const u of uids) h.leave(u, T0);   // cả bàn rời: bot đánh thay mọi ghế, ai thắng cũng là người đã rời
+    runToEnd(h);
+    assertPodiumRanks(h);
+    const r = h.getResult()!;
+    if (r.winner >= 0) {
+      leaverWon++;
+      assert.deepEqual([r.ranks[0].seat, r.ranks[0].rank, r.ranks[0].left], [r.winner, 1, true]);
+      assert.equal(r.ranks.filter(x => x.seat === r.winner).length, 1);
+    }
+    // Màn Vào lại lấy hạng theo từng ghế: không ai có hạng lớn hơn số ghế.
+    const info = h.resumeInfo('u0')!;
+    assert.deepEqual(info.seats.map(s => s.rank).sort(), Array.from({ length: n }, (_, i) => i + 1));
+  }
+  assert.ok(leaverWon > 0, '20 ván không ván nào có người thắng — không kiểm được');
 });
 
 test('lưu rồi dựng lại giữa ván: cùng sự kiện, cùng chỗ chờ, đánh tiếp ra y hệt', () => {
@@ -184,7 +225,7 @@ test('chờ load: đủ người thật báo loaded thì bốc thẻ ngay; chưa
   a.markLoaded('u2', T0 + 4_000);
   const d = lastMsg(a, 'draw');
   assert.ok(d, 'đủ người load xong mà chưa mở bốc thẻ');
-  assert.equal(d.draw.deadline, T0 + 4_000 + DRAW_PICK_MS);
+  assert.equal(d.draw.deadline, T0 + 4_000 + DRAW_LEAD_MS + DRAW_PICK_MS);
 
   const b = MatchHost.create(rec(['u1', 'u2']), T0, seededRand(22));
   b.connect('u1', T0);
@@ -216,7 +257,7 @@ test('số trên thẻ: hoán vị 1..n, cùng hạt giống ra cùng kết qu�
   assert.deepEqual(turnOrder(1, 2), [1, 0]);
 });
 
-test('bàn toàn bot: bot chọn trong 0,5–2,5 s, lật sớm; người số 1 đi đầu, cả ván theo vòng bàn từ người đó', () => {
+test('bàn toàn bot: bot chọn trong 0,5–2,5 s (sau đệm DRAW_LEAD_MS), lật sớm; người số 1 đi đầu, cả ván theo vòng bàn từ người đó', () => {
   const firsts = new Set<number>();
   for (let seed = 1; seed <= 40; seed++) {
     const n = 2 + (seed % 3);
@@ -225,7 +266,7 @@ test('bàn toàn bot: bot chọn trong 0,5–2,5 s, lật sớm; người số 1
     assert.equal(d0.numbers, null, 'lộ số trước lúc lật');
     let now = T0;
     while (h.drawView()!.revealedAt == null) { now = h.nextWake()!; h.tick(now); }
-    assert.ok(now >= T0 + 500 && now <= T0 + 2_500, `lật lúc ${now - T0} ms`);
+    assert.ok(now >= T0 + DRAW_LEAD_MS + 500 && now <= T0 + DRAW_LEAD_MS + 2_500, `lật lúc ${now - T0} ms`);
     const picks = h.out.filter(o => o.msg.t === 'drawPick').map(o => o.msg as { t: 'drawPick'; seat: number; slot: number });
     assert.equal(picks.length, n);
     assert.equal(new Set(picks.map(p => p.slot)).size, n, 'hai ghế cùng một thẻ');
@@ -293,9 +334,9 @@ test('hết 5 giây: ai chưa chọn thì máy chủ chọn hộ, rồi lật c�
   const h = MatchHost.create(rec(['u1', 'u2', 'u3']), T0, seededRand(41));
   for (const u of ['u1', 'u2', 'u3']) { h.connect(u, T0); h.markLoaded(u, T0); }
   h.pick('u2', 2, T0 + 1_000);
-  assert.equal(h.nextWake(), T0 + DRAW_PICK_MS);
+  assert.equal(h.nextWake(), T0 + DRAW_LEAD_MS + DRAW_PICK_MS);
   h.out = [];
-  h.tick(T0 + DRAW_PICK_MS);
+  h.tick(T0 + DRAW_LEAD_MS + DRAW_PICK_MS);
   const rv = lastMsg(h, 'drawReveal');
   assert.ok(rv);
   assert.equal(rv.draw.picks[1], 2);
@@ -348,4 +389,207 @@ test('nhịp lồng giam: vào tù cộng 1,22 s, ra tù 0,5 s, nhiều người
     seen += h.events.filter(e => e.type === 'StatusChanged' && e.status.inJail).length;
   }
   assert.ok(seen > 0, '20 ván không ai vào tù — không kiểm được');
+});
+
+// ============================================================
+//  RỚT MẠNG ĐÚNG LƯỢT MÌNH → NỐI LẠI KỊP THÌ GIÀNH LẠI LƯỢT
+// ============================================================
+
+/** Chạy hẹn giờ tới lượt Đặt giá đầu tiên do người thật tự quyết. Trả thời điểm lượt tới. */
+function toHumanBid(h: MatchHost): number {
+  let now = T0;
+  for (let i = 0; i < 5_000; i++) {
+    const t = h.turn();
+    if (t?.by === 'human' && t.pending.kind === 'Bid') return now;
+    now = Math.max(now, h.nextWake()!);
+    h.tick(now);
+  }
+  return assert.fail('không tới lượt Đặt giá của người thật');
+}
+
+test('rớt mạng giữa lượt Đặt giá: bot làm hộ; nối lại trước giờ bot quyết thì giành lại lượt, chạy tiếp tới hạn cũ', () => {
+  const h = MatchHost.create(rec(['u1', null]), T0, seededRand(5));
+  h.connect('u1', T0);
+  toHumanBid(h);
+  const deadline = h.turn()!.deadline!;
+  // Rớt mạng 2 s sau khi hoạt ảnh xong (còn ~16 s).
+  const dc = deadline - DECISION_MS.Bid + 2_000;
+  h.disconnect('u1', dc);
+  assert.deepEqual([h.turn()!.by, h.turn()!.deadline], ['bot', null], 'rớt mạng giữa lượt mà máy chủ không làm hộ');
+  const botAt = h.nextWake()!;
+  assert.ok(botAt >= dc + 3_000 && botAt <= dc + 5_000, `bot quyết sau ${botAt - dc} ms`);
+
+  // Nối lại 1 s sau — bot chưa quyết.
+  h.out = [];
+  assert.equal(h.connect('u1', dc + 1_000), 0);
+  assert.deepEqual(h.out.map(o => [o.to, o.msg.t]), [[0, 'state'], ['all', 'presence'], ['all', 'ev']],
+    "'state' cho người vừa nối phải đi trước 'ev' rỗng cho cả bàn");
+  const st = lastMsg(h, 'state');
+  assert.deepEqual([st.turn.by, st.turn.deadline], ['human', deadline], "'state' chưa mang lượt đã trả cho người thật");
+  const ev = lastMsg(h, 'ev');
+  assert.equal(ev.from, h.events.length);
+  assert.deepEqual(ev.events, []);
+  assert.deepEqual([ev.turn.by, ev.turn.deadline], ['human', deadline]);
+  assert.deepEqual([h.turn()!.by, h.turn()!.deadline], ['human', deadline], 'không cộng thêm giờ');
+  assert.equal(h.nextWake(), deadline, 'hẹn giờ chưa dời về hạn cũ');
+
+  // Giờ bot định quyết trôi qua: không còn gì xảy ra.
+  const before = h.cmds.length;
+  h.tick(botAt);
+  assert.equal(h.cmds.length, before, 'đã trả lượt mà bot vẫn làm hộ');
+
+  // Lệnh của chính người đó được nhận.
+  h.out = [];
+  h.submit('u1', { kind: 'Pass' }, botAt + 100);
+  assert.equal(lastMsg(h, 'reject'), undefined);
+  assert.equal(h.cmds.length, before + 1);
+  assert.deepEqual([h.cmds[before].player, h.cmds[before].kind, h.cmds[before].timeout], [0, 'Pass', false]);
+});
+
+test('rớt mạng giữa lượt Đặt giá, nối lại sau khi bot đã quyết: không đổi gì, lệnh bot giữ nguyên', () => {
+  const h = MatchHost.create(rec(['u1', null]), T0, seededRand(5));
+  h.connect('u1', T0);
+  toHumanBid(h);
+  const deadline = h.turn()!.deadline!;
+  h.disconnect('u1', deadline - DECISION_MS.Bid + 2_000);
+  const botAt = h.nextWake()!;
+  const before = h.cmds.length;
+  h.tick(botAt);
+  assert.equal(h.cmds.length, before + 1, 'tới giờ mà bot chưa làm hộ');
+  const botCmd = h.cmds[before];
+  assert.deepEqual([botCmd.player, botCmd.timeout], [0, false]);
+  assert.notEqual(h.turn()!.pending.player, 0, 'test giả định lượt kế không phải ghế 0');
+
+  const turn = JSON.stringify(h.turn());
+  const wake = h.nextWake();
+  h.out = [];
+  assert.ok(botAt + 500 < deadline);
+  h.connect('u1', botAt + 500);   // còn trước hạn cũ, nhưng bot đã đi
+  assert.deepEqual(h.out.map(o => o.msg.t), ['state', 'presence']);
+  assert.equal(JSON.stringify(h.turn()), turn);
+  assert.equal(h.nextWake(), wake);
+  assert.deepEqual(h.cmds.length, before + 1);
+  assert.deepEqual(h.cmds[before], botCmd);
+});
+
+test('rời ván / rớt mạng lúc còn ít giờ: bot quyết đúng hạn cũ; người Rời ván nối lại không giành lại lượt', () => {
+  // Rời ván lúc còn 1 s.
+  const a = MatchHost.create(rec(['u1', null]), T0, seededRand(5));
+  a.connect('u1', T0);
+  toHumanBid(a);
+  const deadline = a.turn()!.deadline!;
+  a.leave('u1', deadline - 1_000);
+  assert.equal(a.turn()!.by, 'bot');
+  assert.equal(a.nextWake(), deadline, 'bot quyết muộn hơn hạn cũ');
+  a.out = [];
+  assert.equal(a.connect('u1', deadline - 500), 0);
+  assert.deepEqual(a.out.map(o => o.msg.t), ['state'], 'người đã rời mà vẫn giành lại lượt');
+  assert.equal(lastMsg(a, 'state').turn.by, 'bot');
+  assert.equal(a.nextWake(), deadline);
+  a.out = [];
+  a.submit('u1', { kind: 'Pass' }, deadline - 400);
+  assert.equal(lastMsg(a, 'reject')?.error, 'Lượt này máy chủ đang làm hộ.');
+  const before = a.cmds.length;
+  a.tick(deadline);
+  assert.equal(a.cmds.length, before + 1);
+  assert.deepEqual([a.cmds[before].player, a.cmds[before].timeout], [0, false], 'phải là bot làm hộ, không phải hết giờ');
+
+  // Rớt mạng lúc còn 1 s: bot cũng quyết đúng hạn cũ, nhưng nối lại kịp thì vẫn giành lại.
+  const b = MatchHost.create(rec(['u1', null]), T0, seededRand(5));
+  b.connect('u1', T0);
+  toHumanBid(b);
+  const d2 = b.turn()!.deadline!;
+  b.disconnect('u1', d2 - 1_000);
+  assert.equal(b.nextWake(), d2);
+  b.connect('u1', d2 - 500);
+  assert.deepEqual([b.turn()!.by, b.turn()!.deadline], ['human', d2]);
+});
+
+test('người thật rớt mạng từ trước khi tới lượt: nối lại giữa lượt vẫn giành lại; bản lưu cũ thiếu humanAt thì bot làm nốt', () => {
+  // u1 không kết nối: chờ load hết 60 s rồi bot làm hộ mọi lượt của ghế 0.
+  const h = MatchHost.create(rec(['u1', null]), T0, seededRand(5));
+  let now = T0;
+  for (let i = 0; i < 5_000; i++) {
+    const t = h.turn();
+    if (t?.pending.player === 0 && t.pending.kind === 'Bid') break;
+    now = Math.max(now, h.nextWake()!);
+    h.tick(now);
+  }
+  assert.equal(h.turn()?.by, 'bot');
+  // Lưu rồi dựng lại (Durable Object thức dậy) trước giờ bot quyết; thêm một bản lưu kiểu cũ không có humanAt.
+  const saved = JSON.parse(JSON.stringify(h.save()));
+  const humanAt: number = saved.due.humanAt;
+  assert.equal(saved.due.kind, 'bot');
+  assert.ok(humanAt - now >= DECISION_MS.Bid, 'hạn chót lẽ ra phải là hoạt ảnh xong + 18 s');
+  assert.ok(saved.due.at <= humanAt);
+  const old = JSON.parse(JSON.stringify(saved));
+  delete old.due.humanAt;
+
+  const a = MatchHost.load(saved, seededRand(1));
+  a.connect('u1', now);
+  assert.deepEqual([a.turn()!.by, a.turn()!.deadline], ['human', humanAt]);
+  assert.equal(a.nextWake(), humanAt);
+
+  const b = MatchHost.load(old, seededRand(1));
+  b.connect('u1', now);
+  assert.equal(b.turn()!.by, 'bot');
+  assert.equal(b.nextWake(), saved.due.at);
+});
+
+// ============================================================
+//  ĐỆM TRƯỚC KHI ĐẾM GIỜ BỐC THẺ (ván online)
+// ============================================================
+
+test('bốc thẻ: ván online cộng đệm 1,5 s vào hạn chót và giờ máy chọn; ván một người (Chơi với máy) thì không', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const h = MatchHost.create(rec(['u1', null, null], seed), T0, seededRand(seed));
+    h.connect('u1', T0);
+    h.out = [];
+    const t = T0 + 3_000;
+    h.markLoaded('u1', t);   // cả bàn load xong → gửi 'draw' lúc t
+    const d = lastMsg(h, 'draw');
+    assert.equal(d.serverTime, t);
+    assert.equal(d.draw.deadline, t + DRAW_LEAD_MS + DRAW_PICK_MS);
+    const firstBot = h.nextWake()!;
+    assert.ok(firstBot >= t + DRAW_LEAD_MS + 500 && firstBot <= t + DRAW_LEAD_MS + 2_500, `máy chọn lúc ${firstBot - t} ms`);
+    h.out = [];
+    h.tick(t + DRAW_LEAD_MS + 499);
+    assert.equal(h.out.filter(o => o.msg.t === 'drawPick').length, 0, 'máy chọn thẻ trước khi hết đệm');
+  }
+  const me = { uid: 'u1', name: 'Bé Thử', characterId: 'char_capy_ca' };
+  for (let seed = 1; seed <= 20; seed++) {
+    const h = MatchHost.create(soloRecord('m_solo0000000', seed, me, { mode: 'bots', players: 3 }, T0), T0, seededRand(seed));
+    assert.equal(h.drawView()!.deadline, T0 + DRAW_PICK_MS, 'Chơi với máy không được cộng đệm');
+    const firstBot = h.nextWake()!;
+    assert.ok(firstBot >= T0 + 500 && firstBot <= T0 + 2_500, `Chơi với máy: máy chọn lúc ${firstBot - T0} ms`);
+  }
+});
+
+// ============================================================
+//  HẾT VÁN KHI NGƯỜI CHƠI VẮNG → CÒN GIỮ "VÁN ĐANG CHƠI"
+// ============================================================
+
+test('hết ván: chỉ người đang kết nối bị gỡ "ván đang chơi"; người vắng giữ, nối lại thì nhận kết quả (và được gỡ)', () => {
+  const h = MatchHost.create(rec(['u1', 'u2', 'u3', null]), T0, seededRand(5));
+  for (const u of ['u1', 'u2', 'u3']) { h.connect(u, T0); h.markLoaded(u, T0); }
+  h.disconnect('u2', T0 + 100);   // u2 rớt mạng / tắt game, không quay lại tới hết ván
+  h.leave('u3', T0 + 200);        // u3 Rời ván — matchDO gỡ con trỏ ngay lúc rời
+  // Như matchDO: mở ván thì mọi người thật có "ván đang chơi"; rời ván gỡ ngay; hết ván gỡ người trong onlineUids().
+  const pointers = new Set(['u1', 'u2']);
+  const end = runToEnd(h);
+  assert.ok(h.justEnded);
+  assert.deepEqual(h.onlineUids(), ['u1'], 'chỉ người đang kết nối lúc ván xong');
+  for (const uid of h.onlineUids()) pointers.delete(uid);
+  assert.deepEqual([...pointers], ['u2'], 'người vắng phải còn giữ "ván đang chơi" để /v1/me trả matchId');
+
+  // u2 mở lại game, đường /resume: ván đã xong (ended = true) kèm hạng → index.ts gỡ con trỏ.
+  const info = h.resumeInfo('u2')!;
+  assert.equal(info.ended, true);
+  assert.ok(info.seats.every(s => s.rank >= 1 && s.rank <= 4));
+
+  // Hoặc nối thẳng vào ván: 'state' mang kết quả; ván online đã xong nên matchDO.fetch gỡ con trỏ.
+  h.out = [];
+  assert.equal(h.connect('u2', end + 1_000), 1);
+  assert.deepEqual(lastMsg(h, 'state').result, h.getResult());
+  assert.ok(h.ended && !h.solo);
 });

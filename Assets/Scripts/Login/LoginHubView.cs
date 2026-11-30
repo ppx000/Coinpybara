@@ -68,8 +68,11 @@ namespace Coinpybara.Login
                         var box = NoticeDialog.Instance;
                         if (box != null) box.ShowEmailCollision(r.email, name, () => screen.ToEmail(r.email, true));
                         break;
+                    case AuthStatus.TooManyAttempts:
+                        screen.Toast(AuthText.TooManyText);
+                        break;
                     default:
-                        Debug.LogError($"[Login] SignIn({p}) trả {r.status} — màn chọn cách chưa xử lý.");
+                        screen.UnexpectedError($"SignIn({p})", r.status);
                         break;
                 }
             });
@@ -82,8 +85,20 @@ namespace Coinpybara.Login
             if (box == null) return;
             box.ShowGuestInfo(() => screen.Run(guestLabel, "ĐANG VÀO…", cb => GameServices.Account.SignIn(AuthProvider.Guest, cb), r =>
             {
-                if (r.Ok) screen.ToProfile(null);
-                else Debug.LogError($"[Login] SignIn(Guest) trả {r.status}.");
+                switch (r.status)
+                {
+                    case AuthStatus.Ok:
+                        // Máy đã có khách cũ đặt tên rồi (phiên lưu về chậm — Đợt 4): vào lại đúng khách đó, không qua Đặt tên.
+                        if (r.needsProfile) screen.ToProfile(null);
+                        else screen.EnterMainWelcome();
+                        break;
+                    case AuthStatus.TooManyAttempts:   // Firebase giới hạn số tài khoản khách tạo từ một địa chỉ mạng
+                        screen.Toast(AuthText.TooManyText);
+                        break;
+                    default:
+                        screen.UnexpectedError("SignIn(Guest)", r.status);
+                        break;
+                }
             }));
         }
     }

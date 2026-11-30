@@ -148,6 +148,14 @@ namespace Coinpybara.UI
                     "Coinpybara cần mạng để chơi. Kiểm tra Wi-Fi hoặc dữ liệu di động rồi thử lại.",
                     B("THỬ LẠI", Style.Blue, retry));
 
+        /// <summary>
+        /// Không khởi động được dịch vụ đăng nhập (Firebase — <see cref="AuthStatus.ServiceUnavailable"/>, Đợt 4, 30/11/2026).
+        /// THỬ LẠI khởi động lại Firebase rồi chạy lại lệnh. Cùng prefab, không cần dựng lại hộp báo.
+        /// </summary>
+        public void ShowServiceUnavailable(Action retry)
+            => Show(Icon.Download, C(0xFFB12E), "CHƯA ĐĂNG NHẬP ĐƯỢC", AuthText.ServiceUnavailableText,
+                    B("THỬ LẠI", Style.Blue, retry));
+
         public void ShowMaintenance(string until, Action retry)
             => Show(Icon.Wrench, C(0xFFB12E), "MÁY CHỦ ĐANG BẢO TRÌ",
                     "Dự kiến xong lúc " + until + ". Bạn quay lại sau nhé!",
@@ -168,6 +176,14 @@ namespace Coinpybara.UI
         public void ShowMatchGone(string bodyText, Action home)
             => Show(Icon.Cloud, C(0x5BBAF7), "VÁN ĐÃ KẾT THÚC", bodyText,
                     B("VỀ MÀN HÌNH CHÍNH", Style.Blue, home));
+
+        /// <summary>
+        /// Ván online đã kết thúc lúc mình vắng / chưa kịp vào bàn (dựng lại bàn, vào lại ván, mở lại game) — hiện ở màn hình
+        /// chính, không kết quả, không hạng (user chốt 30/11/2026). Cùng prefab, không cần dựng lại hộp báo.
+        /// </summary>
+        public void ShowMatchEnded(Action ok)
+            => Show(Icon.Cloud, C(0x5BBAF7), "VÁN ĐÃ KẾT THÚC", "Ván bạn đang chơi đã kết thúc.",
+                    B("ĐÃ HIỂU", Style.Blue, ok));
 
         /// <summary>Không mở được ván trên máy chủ (Chơi với máy / Hướng dẫn) — câu báo nói rõ lý do.</summary>
         public void ShowServerDown(string bodyText, Action retry, Action home)

@@ -16,7 +16,10 @@ namespace Coinpybara.Net
     /// <see cref="PingChanged"/>) bắn ở LUỒNG CHÍNH của Unity qua <see cref="OnlineRunner"/>.
     /// Ping: cứ <see cref="PingSeconds"/> gửi chuỗi trần "ping" — Cloudflare tự trả "pong" không đánh thức máy chủ.
     /// Quá <see cref="StallSeconds"/> không có pong (mạng lag làm kết nối "chết" mà không báo) → tự đóng và báo
-    /// <see cref="Closed"/> như rớt mạng, để bên dùng nối lại thay vì chờ mãi.
+    /// <see cref="Closed"/> như rớt mạng, để bên dùng nối lại thay vì chờ mãi. Không tính lúc app bị dừng (chuyển app,
+    /// máy treo tiến trình, đứng hình): hai nhịp cách nhau quá <see cref="PingSeconds"/> mà đang có ping chờ thì đếm lại
+    /// <see cref="StallSeconds"/> từ lúc chạy lại và gửi ngay một ping mới (user chốt 30/11/2026 — trước đây quay lại app
+    /// là bị ngắt oan khi pong chưa kịp về).
     /// Không tự nối lại: dịch vụ dùng nó (ván, phòng, ghép bàn) tự quyết vì mỗi nơi xử lý khác nhau.
     /// </summary>
     public sealed class ServerSocket : IDisposable
@@ -42,6 +45,8 @@ namespace Coinpybara.Net
         private float nextPingAt;
         /// <summary>Lúc gửi ping đầu tiên chưa có pong (OnlineRunner.Now); &lt; 0 = không có ping nào đang chờ.</summary>
         private float pingOutAt = -1f;
+        /// <summary>Lúc chạy nhịp <see cref="Pump"/> trước (OnlineRunner.Now); &lt; 0 = chưa chạy nhịp nào.</summary>
+        private float lastPumpAt = -1f;
         private bool disposed;
 
         public ServerSocket()
@@ -49,7 +54,10 @@ namespace Coinpybara.Net
             OnlineRunner.AddTick(Pump);
         }
 
-        /// <summary>Mở kết nối tới đường dẫn (vd "/v1/matches/m_x"), kèm vé + tên + nhân vật. Đang mở thì đóng cái cũ.</summary>
+        /// <summary>
+        /// Mở kết nối tới đường dẫn (vd "/v1/matches/m_x"), kèm vé (header Authorization) + tên + nhân vật (địa chỉ). Đang mở
+        /// thì đóng cái cũ.
+        /// </summary>
         public void Open(string path)
         {
             Close();
@@ -57,9 +65,11 @@ namespace Coinpybara.Net
             {
                 if (disposed) return;
                 if (string.IsNullOrEmpty(token)) { Closed?.Invoke(4401, "Chưa đăng nhập — không có vé gửi máy chủ."); return; }
-                string url = $"{ServerConfig.WsBase}{path}{(path.Contains("?") ? "&" : "?")}{ServerConfig.IdentityQuery(token)}";
+                string url = ServerConfig.Url(ServerConfig.WsBase, path);
                 cts = new CancellationTokenSource();
                 var socket = new ClientWebSocket();
+                // Vé ở header của lần bắt tay, không ở địa chỉ (lỗi 6.6).
+                socket.Options.SetRequestHeader("Authorization", ServerConfig.AuthHeader(token));
                 ws = socket;
                 _ = Run(url, socket, cts.Token);
             });
@@ -120,9 +130,22 @@ namespace Coinpybara.Net
                 try { a(); }
                 catch (Exception e) { UnityEngine.Debug.LogException(e); }
             }
+            float now = OnlineRunner.Now;
+            // Hai nhịp cách nhau quá PingSeconds = app vừa bị dừng / đứng hình. Ngưỡng chỉ cần nhỏ hơn hẳn StallSeconds; đổi
+            // chu kỳ ping thì xem lại ngưỡng này.
+            bool resumed = lastPumpAt >= 0f && now - lastPumpAt > PingSeconds;
+            lastPumpAt = now;
             if (!IsOpen) return;
             // Pong đã về (kể cả lúc app bị dừng) thì nằm trong hộp thư, được xử lý ở trên trước khi kiểm.
-            if (pingOutAt >= 0f && OnlineRunner.Now - pingOutAt > StallSeconds)
+            if (resumed && pingOutAt >= 0f)
+            {
+                // Không tính thời gian app bị dừng: đếm lại từ bây giờ và gửi ngay một ping mới. Pong của ping cũ về muộn
+                // thì PingMs hiện số nhỏ hơn thật đúng một lần — chấp nhận.
+                pingOutAt = now;
+                pingWatch.Restart();
+                nextPingAt = now;
+            }
+            if (pingOutAt >= 0f && now - pingOutAt > StallSeconds)
             {
                 Stall();
                 return;

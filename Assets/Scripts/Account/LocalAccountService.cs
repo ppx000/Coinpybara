@@ -19,7 +19,7 @@ namespace Coinpybara.Account
     /// <item>Liên kết Email bằng minhanh@gmail.com: email đã thuộc tài khoản khác.</item>
     /// </list>
     /// Phiên lưu ở PlayerPrefs <see cref="KSession"/> (JSON). Bản giả chỉ có MỘT bộ dữ liệu chơi trên máy
-    /// (<see cref="PlayerProfile"/>): "đăng nhập vào tài khoản đã có" hay "chuyển tài khoản" chỉ đổi phiên và tên.
+    /// (<see cref="PlayerProfile"/>): "đăng nhập vào tài khoản đã có" chỉ đổi phiên và tên.
     /// </summary>
     public class LocalAccountService : IAccountService
     {
@@ -60,8 +60,6 @@ namespace Coinpybara.Account
         // Đăng nhập Email sai liên tiếp → khoá 5 phút (máy chủ thật đếm).
         private int loginFails;
         private float lockedUntil;
-        // Lần Link gần nhất bị AccountTakenByOther — khách chọn CHUYỂN thì vào tài khoản đó.
-        private AuthProvider takenProvider;
 
         public LocalAccountService(LocalMailService mail)
         {
@@ -116,9 +114,14 @@ namespace Coinpybara.Account
             ServiceRunner.After(Delay, () => done?.Invoke(taken));
         }
 
-        public void Rename(string name)
+        /// <summary>Giả độ trễ máy chủ; FakeAuthConfig.offline → Offline, không đổi tên.</summary>
+        public void Rename(string name, Action<AuthResult> done)
         {
-            SetName(name);
+            Reply(done, () =>
+            {
+                SetName(name.Trim());
+                return AuthResult.Of(AuthStatus.Ok);
+            });
         }
 
         private void SetName(string name)
@@ -158,6 +161,7 @@ namespace Coinpybara.Account
                 if (!gate.Ok) return gate;
                 if (p == AuthProvider.Guest)
                 {
+                    // Bản giả luôn tạo phiên khách mới (chưa đặt tên) — bản Firebase vào lại khách đã lưu nếu có.
                     StartSession(guest: true, null, needsProfile: true);
                     return new AuthResult { status = AuthStatus.Ok, needsProfile = true };
                 }
@@ -290,11 +294,7 @@ namespace Coinpybara.Account
                 if (session == null) return AuthResult.Of(AuthStatus.SessionExpired);
                 var outcome = Cfg != null ? Cfg.providerOutcome : FakeAuthConfig.ProviderOutcome.NewAccount;
                 if (outcome == FakeAuthConfig.ProviderOutcome.Cancel) return AuthResult.Of(AuthStatus.Cancelled);
-                if (outcome == FakeAuthConfig.ProviderOutcome.TakenByOther)
-                {
-                    takenProvider = p;
-                    return AuthResult.Of(AuthStatus.AccountTakenByOther);
-                }
+                if (outcome == FakeAuthConfig.ProviderOutcome.TakenByOther) return AuthResult.Of(AuthStatus.AccountTakenByOther);
                 AddLink(ProviderLink(p));
                 return AuthResult.Of(AuthStatus.Ok);
             });
@@ -307,17 +307,6 @@ namespace Coinpybara.Account
                 string e = Norm(email);
                 if (e == TakenLinkEmail || e == ExistingEmail || e == UnverifiedEmail) return AuthResult.Of(AuthStatus.EmailTaken);
                 AddLink(EmailLink(e));
-                return AuthResult.Of(AuthStatus.Ok);
-            });
-        }
-
-        public void SwitchToTakenAccount(Action<AuthResult> done)
-        {
-            Reply(done, () =>
-            {
-                // Không có quà: tài khoản đó đã có sẵn. Bản giả chỉ đổi phiên + tên (một bộ dữ liệu trên máy).
-                StartSession(guest: false, ProviderLink(takenProvider), needsProfile: false);
-                SetName(ExistingName);
                 return AuthResult.Of(AuthStatus.Ok);
             });
         }

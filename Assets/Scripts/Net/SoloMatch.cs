@@ -23,7 +23,7 @@ namespace Coinpybara.Net
                 string id = code == 200 ? (string)NetJson.Parse(text)?["matchId"] : null;
                 if (string.IsNullOrEmpty(id))
                 {
-                    string why = Reason(code, tutorialLevel);
+                    string why = Reason(code, tutorialLevel, text);
                     UnityEngine.Debug.LogError($"[Ván một người] Không mở được ván ({code} {text}) — {ServerConfig.Label}");
                     done?.Invoke(null, why);
                     return;
@@ -116,9 +116,11 @@ namespace Coinpybara.Net
             Open(players, tutorialLevel, done);
         }
 
-        private static string Reason(long code, int tutorialLevel)
+        private static string Reason(long code, int tutorialLevel, string body)
         {
             if (code == ServerHttp.NoToken) return "Chưa đăng nhập nên chưa vào ván được. Về màn hình chính rồi đăng nhập lại.";
+            // Mở quá 10 ván một người trong 10 phút (lỗi 6.1 — máy chủ trả 429 kèm retryAfterMs).
+            if (code == 429) return TooManyText(string.IsNullOrEmpty(body) ? 0 : NetJson.Int(NetJson.Parse(body)?["retryAfterMs"]));
             if (code == 0)
                 return ServerConfig.UseLocal
                     ? "Máy chủ trên máy chưa chạy. Mở terminal ở thư mục Server/worker, chạy npm run dev rồi bấm THỬ LẠI."
@@ -128,6 +130,14 @@ namespace Coinpybara.Net
                     ? $"Máy chủ trên máy chưa có màn {tutorialLevel}. Chạy menu Coinpybara ▸ Công cụ lẻ ▸ Xuất kịch bản Hướng dẫn cho máy chủ, chạy lại npm run dev rồi bấm THỬ LẠI."
                     : $"Máy chủ chưa có màn {tutorialLevel}. Thử lại sau nhé!";
             return $"Máy chủ đang gặp lỗi (mã {code}). Thử lại sau nhé!";
+        }
+
+        /// <summary>"Bạn vừa mở nhiều ván quá. Chờ 45 giây / 3 phút rồi thử lại nhé!" — thời gian làm tròn lên.</summary>
+        private static string TooManyText(int retryAfterMs)
+        {
+            int s = Math.Max(1, (retryAfterMs + 999) / 1000);
+            string wait = s < 60 ? $"{s} giây" : $"{(s + 59) / 60} phút";
+            return $"Bạn vừa mở nhiều ván quá. Chờ {wait} rồi thử lại nhé!";
         }
     }
 }

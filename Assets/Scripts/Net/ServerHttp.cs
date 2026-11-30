@@ -16,8 +16,9 @@ namespace Coinpybara.Net
             ServerConfig.Token(token =>
             {
                 if (string.IsNullOrEmpty(token)) { done?.Invoke(NoToken, null); return; }
-                string url = $"{ServerConfig.BaseUrl}{path}{(path.Contains("?") ? "&" : "?")}{ServerConfig.IdentityQuery(token)}";
-                var req = new UnityWebRequest(url, method) { downloadHandler = new DownloadHandlerBuffer(), timeout = 15 };
+                var req = new UnityWebRequest(ServerConfig.Url(ServerConfig.BaseUrl, path), method) { downloadHandler = new DownloadHandlerBuffer(), timeout = 15 };
+                // Vé ở header, không ở địa chỉ (lỗi 6.6).
+                req.SetRequestHeader("Authorization", ServerConfig.AuthHeader(token));
                 if (jsonBody != null)
                 {
                     req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(jsonBody));
@@ -35,6 +36,38 @@ namespace Coinpybara.Net
         }
 
         public static void Get(string path, Action<long, string> done) => Send("GET", path, null, done);
+
+        /// <summary>
+        /// GET không kèm vé (GET /v1/health — giờ máy chủ, hỏi được cả khi chưa đăng nhập: màn Loading, Đợt 5).
+        /// done(mã HTTP — 0 = không kết nối được, nội dung trả về).
+        /// </summary>
+        public static void GetPublic(string path, Action<long, string> done) => Raw("GET", path, null, null, done);
+
+        /// <summary>
+        /// POST kèm vé ở header <c>Authorization: Bearer</c> (POST /v1/account/delete — Đợt 4). Vé do người gọi đưa: Firebase ID
+        /// token thật (máy chủ xoá đúng uid trong vé), kể cả khi đang dùng máy chủ trên máy.
+        /// </summary>
+        public static void PostBearer(string path, string idToken, string jsonBody, Action<long, string> done)
+            => Raw("POST", path, idToken, jsonBody ?? "{}", done);
+
+        private static void Raw(string method, string path, string bearer, string jsonBody, Action<long, string> done)
+        {
+            var req = new UnityWebRequest($"{ServerConfig.BaseUrl}{path}", method) { downloadHandler = new DownloadHandlerBuffer(), timeout = 15 };
+            if (!string.IsNullOrEmpty(bearer)) req.SetRequestHeader("Authorization", "Bearer " + bearer);
+            if (jsonBody != null)
+            {
+                req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(jsonBody));
+                req.SetRequestHeader("Content-Type", "application/json");
+            }
+            var op = req.SendWebRequest();
+            op.completed += _ =>
+            {
+                long code = req.result == UnityWebRequest.Result.ConnectionError ? 0 : req.responseCode;
+                string text = req.downloadHandler?.text;
+                req.Dispose();
+                done?.Invoke(code, text);
+            };
+        }
 
         /// <summary>
         /// "Làm ấm": gọi nhẹ GET /v1/health lúc vào màn hình chính (user chốt 29/11/2026) — lấy sẵn vé đăng nhập, phân giải

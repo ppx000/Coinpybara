@@ -12,6 +12,8 @@ namespace Coinpybara.Net
     /// Mình chọn thẻ thì chỉ gửi lên; thẻ nhô lên khi máy chủ xác nhận (drawPick của chính mình). Trùng thì máy chủ từ chối.
     /// Mọi lượt chọn hiện ĐÚNG lúc máy chủ báo — ván online lẫn Chơi với máy: bot chọn thật bên máy chủ ở 0,5–2,5 s, hết
     /// hạn chót thì máy chủ chọn hộ người chưa chọn (user chốt 29/11/2026: bot chọn như người thật, không diễn lại).
+    /// Nghe cả tin 'state' (nối lại giữa lúc bốc thẻ): máy chủ không gửi lại drawPick / drawReveal đã lỡ, nên đọc
+    /// picks + revealedAt trong 'state' mới (30/11/2026) — kẻo pop-up đứng mãi ở 0 giây.
     /// </summary>
     public sealed class ServerTurnDraw : ITurnDraw, IDisposable
     {
@@ -45,11 +47,21 @@ namespace Coinpybara.Net
             int n = NetJson.Int(s.draw?["cards"], s.info.players.Count);
             picks = new int[n];
             for (int i = 0; i < n; i++) picks[i] = -1;
-            if (s.draw?["picks"] is JArray arr)
-                for (int k = 0; k < n && k < arr.Count; k++)
-                    if (arr[k].Type == JTokenType.Integer) Arrive(k, (int)arr[k]);
+            Sync();
             s.DrawPicked += Arrive;
             s.DrawRevealed += OnReveal;
+            s.StateReceived += Sync;
+        }
+
+        /// <summary>
+        /// Đồng bộ theo s.draw hiện có: lượt chọn đã có (Tick bỏ qua người đã có thẻ nên gọi lại nhiều lần không sao),
+        /// và lật nếu máy chủ đã lật. Chạy lúc dựng và mỗi lần nhận 'state' (nối lại).
+        /// </summary>
+        private void Sync()
+        {
+            if (s.draw?["picks"] is JArray arr)
+                for (int k = 0; k < picks.Length && k < arr.Count; k++)
+                    if (arr[k].Type == JTokenType.Integer) Arrive(k, (int)arr[k]);
             if (s.draw?["revealedAt"] != null && s.draw["revealedAt"].Type != JTokenType.Null) OnReveal();
         }
 
@@ -103,6 +115,7 @@ namespace Coinpybara.Net
         {
             s.DrawPicked -= Arrive;
             s.DrawRevealed -= OnReveal;
+            s.StateReceived -= Sync;
         }
     }
 }

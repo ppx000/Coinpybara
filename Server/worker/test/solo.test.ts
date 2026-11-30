@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BotBrain, CardCatalog, Command, Pending, Rng } from '../src/rules';
+import { LOCAL_DEPLOY } from '../src/game/deploy';
 import { MatchHost, SOLO_IDLE_MS, SOLO_KEEP_ENDED_MS } from '../src/game/matchHost';
 import { parseSolo, soloRecord } from '../src/game/solo';
 import { TUTORIAL_LEVELS, TutorialLevel } from '../src/game/tutorial';
@@ -215,12 +216,38 @@ test('bỏ dở: 1 giờ không có lệnh thì xoá; còn chơi thì hẹn ki�
 
 test('phiên bản luật: bản lưu khác phiên bản đang chạy thì không phát lại', () => {
   const h = open({ mode: 'bots', players: 2 }, 8);
-  const saved = JSON.parse(JSON.stringify(h.save()));
-  assert.equal(MatchHost.outdated(saved), false);
+  // Như MatchDO.flush: lưu kèm mã deploy đang chạy (test Node không có binding → LOCAL_DEPLOY).
+  const saved = JSON.parse(JSON.stringify({ ...h.save(), deploy: LOCAL_DEPLOY }));
+  assert.equal(MatchHost.outdated(saved, LOCAL_DEPLOY), false);
   saved.rec.rulesVersion = RULES_VERSION + 1;
-  assert.equal(MatchHost.outdated(saved), true);
+  assert.equal(MatchHost.outdated(saved, LOCAL_DEPLOY), true);
   delete saved.rec.rulesVersion;   // bản ghi cũ = phiên bản 1
-  assert.equal(MatchHost.outdated(saved), (RULES_VERSION as number) !== 1);
+  assert.equal(MatchHost.outdated(saved, LOCAL_DEPLOY), (RULES_VERSION as number) !== 1);
+});
+
+test('6.4 bản lưu không phát lại được (lệnh hỏng giữa chuỗi — vd đổi luật / kịch bản mà quên tăng RULES_VERSION): restore không ném lỗi, báo replay kèm lỗi', () => {
+  for (const spec of [{ mode: 'bots', players: 3 } as const, { mode: 'tutorial', level: 2 } as const]) {
+    const h = open(spec, 21);
+    bocThe(h, T0);
+    playOut(h, 21, null, 6);
+    const good = JSON.parse(JSON.stringify({ ...h.save(), deploy: LOCAL_DEPLOY }));
+    const ok = MatchHost.restore(good, LOCAL_DEPLOY, seededRand(1));
+    assert.ok(ok.host, 'bản lưu tốt phải dựng lại được');
+    assert.equal(ok.host!.events.length, h.events.length);
+
+    const broken = JSON.parse(JSON.stringify(good));
+    broken.cmds.splice(Math.min(3, broken.cmds.length - 1), 0, { kind: 'ChooseRelic', player: 0, amount: 0, timeout: false, target: 0, relic: 999, buy: false });
+    assert.throws(() => MatchHost.load(broken, seededRand(1)), 'load vẫn ném lỗi như trước');
+    const r = MatchHost.restore(broken, LOCAL_DEPLOY, seededRand(1));
+    assert.equal(r.host, null);
+    assert.ok(!r.host && r.reason === 'replay' && r.error instanceof Error && /Phát lại ván/.test(r.error.message));
+  }
+  // Khác phiên bản luật / khác bản deploy: báo đúng lý do, không phát lại.
+  const h = open({ mode: 'bots', players: 2 }, 5);
+  const saved = JSON.parse(JSON.stringify({ ...h.save(), deploy: LOCAL_DEPLOY }));
+  assert.deepEqual(MatchHost.restore(saved, 'v-khac', seededRand(1)), { host: null, reason: 'deploy' });
+  saved.rec.rulesVersion = RULES_VERSION + 1;
+  assert.deepEqual(MatchHost.restore(saved, LOCAL_DEPLOY, seededRand(1)), { host: null, reason: 'version' });
 });
 
 test('ảnh chụp hiện trạng: khớp với chuỗi sự kiện ở nhiều thời điểm giữa ván (xu, bảo vật, tù, lượt, chồng bài)', () => {

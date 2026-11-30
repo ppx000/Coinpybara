@@ -17,7 +17,10 @@ namespace Coinpybara.Lobby
     ///     (−: đóng ghế đó, còn 2 ghế thì không đóng được; +: mở tới ghế đó), Mời ra (có hộp hỏi), Bỏ bot (không hỏi), + THÊM BOT.
     ///   • Chạm capy / bảng tên → Hồ sơ. Khung chat 4 dòng.
     ///   • Nút chính: chủ phòng XUẤT PHÁT (khoá khi còn người chưa sẵn sàng); người vào phòng SẴN SÀNG ↔ HUỶ SẴN SÀNG.
-    /// Phòng hết giờ / XUẤT PHÁT / vào trận → đóng scene, báo màn hình chính qua <see cref="LobbyExit"/>.
+    ///   • Người rớt mạng (Đợt 3, 30/11/2026): máy chủ giữ ghế, ghế hiện "Mất kết nối", chủ phòng vẫn Mời ra được; vương miện
+    ///     theo đúng chủ phòng máy chủ báo (chủ phòng vắng lâu thì máy chủ chuyển).
+    ///   • Vừa mở mà có thông báo chờ (OnlineSession.LobbyNotice — người cùng phòng huỷ ghép bàn) → thông báo nhỏ tự mờ.
+    /// Phòng hết giờ / đóng / XUẤT PHÁT / vào trận → đóng scene, báo màn hình chính qua <see cref="LobbyExit"/>.
     /// </summary>
     public class LobbyController : MonoBehaviour
     {
@@ -41,6 +44,8 @@ namespace Coinpybara.Lobby
         [Header("Hop")]
         public NavyDialog kickDialog;
         public JoinCodePopup joinPopup;
+        [Tooltip("Thong bao nho tu mo (vd. \"<ten> da huy ghep ban.\")")]
+        public FadeToast toast;
 
         public string menuScene = "MainMenu";
         public string loadingScene = "Loading";
@@ -106,11 +111,19 @@ namespace Coinpybara.Lobby
         {
             if (rooms.Current == null)
             {
-                // Mở thẳng scene trong Editor: tự mở một phòng để xem.
-                rooms.Create(_ => Refresh());
+                // Mở thẳng scene trong Editor: tự mở một phòng để xem. Mở chồng lên màn hình chính thì luôn đã có phòng
+                // (OnlineMenu chỉ mở Phòng chờ khi có) — không lặng lẽ tạo phòng mới (Đợt 3, 30/11/2026).
+                if (!LobbyScene.IsOpenAdditive) rooms.Create(_ => Refresh());
+                else Debug.LogError("[Phòng chờ] Mở Phòng chờ mà chưa có phòng.");
                 return;
             }
             Refresh();
+            string notice = OnlineSession.TakeLobbyNotice();
+            if (!string.IsNullOrEmpty(notice))
+            {
+                if (toast != null) toast.Show(notice);
+                else Debug.LogError($"[Phòng chờ] Thiếu thông báo nhỏ (toast) — chạy Coinpybara ▸ Dựng Phòng chờ. Không hiện được: {notice}");
+            }
         }
 
         // ============================================================
@@ -136,7 +149,9 @@ namespace Coinpybara.Lobby
                     var p = room.players[i];
                     bool isMe = p.id == me;
                     bool isHost = p.id == room.hostId;
-                    var bubble = isHost ? LobbySeatView.Bubble.None : p.ready ? LobbySeatView.Bubble.Ready : LobbySeatView.Bubble.Wait;
+                    // Rớt mạng (máy chủ giữ ghế): "Mất kết nối", kể cả chủ phòng.
+                    var bubble = !p.online ? LobbySeatView.Bubble.Offline
+                               : isHost ? LobbySeatView.Bubble.None : p.ready ? LobbySeatView.Bubble.Ready : LobbySeatView.Bubble.Wait;
                     v.ShowPlayer(p, isMe, isHost, host && !isMe, bubble);
                 }
                 else if (i < room.seatCount)
@@ -257,10 +272,7 @@ namespace Coinpybara.Lobby
                         SceneManager.LoadScene(loadingScene);
                         return;
                     case LobbyExitKind.Matchmaking: OnlineSession.MenuMatchmaking = exit.ticket; break;
-                    case LobbyExitKind.Closed:
-                        if (exit.reason == RoomClosedReason.Timeout) OnlineSession.MenuRoomClosed = true;
-                        else OnlineSession.MenuNotice = OnlineMenu.KickedText;
-                        break;
+                    case LobbyExitKind.Closed: OnlineSession.MenuRoomClosed = exit.reason; break;
                 }
             }
             LobbyScene.Close(menuScene, exit);

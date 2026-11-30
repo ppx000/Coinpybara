@@ -21,7 +21,12 @@ namespace Coinpybara.Account
         /// <summary>Cách đăng nhập này chưa làm (Google / Facebook / Apple — đợt 2).</summary>
         NotSupported,
         /// <summary>Lỗi khác từ máy chủ (đã log).</summary>
-        Failed
+        Failed,
+        /// <summary>
+        /// Không khởi động được Firebase trên máy (Google Play services cũ / thiếu, cấu hình hỏng — đã log). THỬ LẠI khởi động lại
+        /// Firebase, không cần tắt game (Đợt 4, 30/11/2026). Đặt CUỐI enum để không đổi số của các trạng thái cũ.
+        /// </summary>
+        ServiceUnavailable
     }
 
     public struct AuthResult
@@ -56,6 +61,20 @@ namespace Coinpybara.Account
     public static class AuthText
     {
         private static readonly Regex EmailPattern = new Regex(@"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$");
+
+        // ---------- Câu báo lỗi dùng chung (Đợt 4, 30/11/2026: màn hình không bao giờ im lặng khi lệnh lỗi) ----------
+
+        /// <summary>Lỗi lạ / chưa lường trước (đã ghi log).</summary>
+        public const string FailedText = "Có lỗi xảy ra, thử lại sau nhé";
+        /// <summary>Firebase chặn vì thao tác quá nhiều (TooManyRequests).</summary>
+        public const string TooManyText = "Bạn thao tác nhanh quá. Thử lại sau ít phút nhé";
+        /// <summary>Email sai dạng (gõ sai, hoặc Firebase từ chối email).</summary>
+        public const string BadEmailText = "Email chưa đúng dạng, ví dụ: ten@gmail.com";
+        public const string OfflineText = "Không có mạng. Kiểm tra Wi-Fi hoặc dữ liệu di động.";
+        /// <summary>Phiên hết hạn khi đang ở màn hình chính (Cài đặt) — không có màn Đăng nhập để quay về.</summary>
+        public const string SessionExpiredText = "Phiên đăng nhập đã hết hạn. Hãy đăng xuất rồi đăng nhập lại nhé";
+        /// <summary>Khởi động Firebase hỏng (<see cref="AuthStatus.ServiceUnavailable"/>).</summary>
+        public const string ServiceUnavailableText = "Không khởi động được dịch vụ đăng nhập. Hãy cập nhật Google Play services rồi thử lại.";
 
         public static string Name(AuthProvider p)
         {

@@ -18,7 +18,7 @@ namespace Coinpybara.Online
     ///   • Người khác rớt mạng / vào lại: viên xanh đậm giữa trên "Capy Xù mất kết nối..." / "Capy Xù đã vào lại" (tên vàng),
     ///     hiện 3 giây rồi tự ẩn. Bảng người đó không đổi gì.
     ///   • Mình rớt mạng: lớp tối + hộp "Đang kết nối lại…" có vòng xoay, không nút.
-    ///   • Rời ván: hộp "Rời bàn giữa chừng?" (Ở LẠI · RỜI VÁN) thay hộp hỏi của pop-up Cài đặt. Rời là rời hẳn, bị tính về chót.
+    ///   • Rời ván: hộp "Rời bàn giữa chừng?" (Ở LẠI · RỜI VÁN) thay hộp hỏi của pop-up Cài đặt. Rời là rời hẳn, máy chơi thay tới hết ván.
     ///   • Chạm bảng người chơi → Hồ sơ người đó (của mình: hồ sơ của mình, không có ĐỔI ĐỒ).
     /// Prefab Resources/Online/OnlineMatchHud (Canvas riêng), dựng bằng Coinpybara ▸ Dựng giao diện online. GameManager tạo lúc
     /// mở ván online.
@@ -94,6 +94,8 @@ namespace Coinpybara.Online
             {
                 net.gameObject.SetActive(false);
                 solo.ConnectionChanged += OnSoloConnection;
+                // Lần nối đầu hỏng trước lúc HUD đăng ký (ván Hướng dẫn mở sẵn ở Loading): đọc ngay, kẻo sân trống không chữ.
+                OnSoloConnection(!solo.Lost);
                 return;
             }
             // Đặt ở Start (không phải Awake): lúc Awake chưa biết là ván online hay ván một người. Pop-up Cài đặt hỏi
@@ -105,6 +107,8 @@ namespace Coinpybara.Online
             service.PlayerConnectionChanged += OnOtherConnection;
             MatchFeed.OnEvent += OnMatchEvent;
             net.Show(service.Connected, service.PingMs);
+            // Phiên đã mất kết nối trước lúc HUD đăng ký (dựng lại bàn: phiên mới hỏng lần đầu lúc nạp scene).
+            if (service.Lost) reconnect.Show();
             // Bảng góc chỉ có người sau khi máy chủ trả danh sách người chơi (PlayersReady) — gắn lúc đó (30/11/2026: trước gắn
             // ngay ở đây, bảng chưa có người → chỉ báo mạng nằm lại lớp HUD 620, đè thanh đặt giá và pop-up Cài đặt).
             if (!AttachToPanels()) waitingPanels = true;
@@ -218,9 +222,25 @@ namespace Coinpybara.Online
             net.Show(connected, service.PingMs);
             if (connected) reconnect.Hide();
             else reconnect.Show();
+            ApplyResyncCover();
         }
 
         private GameObject resyncCover;
+        /// <summary>Lớp "đang bày lại bàn" đang được bật (Rời ván đang chờ máy chủ xác nhận).</summary>
+        private bool resyncOn;
+
+        /// <summary>
+        /// Bật / tắt lớp mờ theo <see cref="resyncOn"/>. Hộp "Đang kết nối lại…" đang hiện thì TẠM TẮT lớp mờ (lỗi soát Đợt 1, A3:
+        /// lớp mờ nằm trên cùng che mất hộp) — hộp cũng có lớp tối chặn bấm và vòng xoay riêng. Nối lại được (hộp ẩn) thì bật lại
+        /// lớp mờ trên cùng như cũ.
+        /// </summary>
+        private void ApplyResyncCover()
+        {
+            if (resyncCover == null) return;
+            bool show = resyncOn && !reconnect.IsOpen;
+            if (show) resyncCover.transform.SetAsLastSibling();
+            resyncCover.SetActive(show);
+        }
 
         /// <summary>
         /// Lớp "đang bày lại bàn" (user chốt 29/11/2026): làm mờ cả màn hình, chặn bấm, vòng xoay giữa màn hình, KHÔNG chữ.
@@ -229,6 +249,7 @@ namespace Coinpybara.Online
         /// </summary>
         private void SetResyncing(bool on)
         {
+            resyncOn = on;
             if (resyncCover == null)
             {
                 if (!on || reconnect == null || reconnect.root == null) return;
@@ -253,14 +274,13 @@ namespace Coinpybara.Online
                 if (block == null) { block = resyncCover.AddComponent<Image>(); block.color = Color.clear; }
                 block.raycastTarget = true;
             }
-            if (on) resyncCover.transform.SetAsLastSibling();
-            resyncCover.SetActive(on);
+            ApplyResyncCover();
         }
 
         /// <summary>Bản sao lớp mờ + vòng xoay đặt dưới <paramref name="parent"/>, phủ kín (MatchRebuild giữ qua lúc nạp scene).</summary>
         public GameObject CloneResyncCover(Transform parent)
         {
-            bool wasOn = resyncCover != null && resyncCover.activeSelf;
+            bool wasOn = resyncOn;
             SetResyncing(true);
             if (resyncCover == null) return null;
             var copy = Instantiate(resyncCover, parent);
@@ -328,14 +348,23 @@ namespace Coinpybara.Online
             else Debug.LogError("[OnlineMatchHud] Không thấy bảng góc của ghế 0 kể cả sau khi có người chơi.");
         }
 
-        /// <summary>Bấm RỜI TRẬN ở pop-up Cài đặt trong ván online. Luôn true (hộp này lo phần hỏi).</summary>
+        /// <summary>
+        /// Bấm RỜI TRẬN ở pop-up Cài đặt trong ván online. Luôn true (hộp này lo phần hỏi).
+        /// RỜI VÁN: lớp mờ + vòng xoay chặn bấm, chờ máy chủ xác nhận đã rời rồi mới về màn hình chính (user chốt 30/11/2026 —
+        /// trước đây gửi xong về ngay, kết nối đang chết ngầm thì lệnh rời mất, lần mở game sau bị kéo về ván). Mất mạng thì
+        /// hộp "Đang kết nối lại…" hiện như thường, có mạng lại thì tự gửi lại.
+        /// </summary>
         public bool AskLeave()
         {
             leaveDialog.Show(null, null, () =>
             {
-                service.Leave();
-                if (TutorialManager.Instance != null) TutorialManager.Instance.GoToMenu();
-                else Debug.LogError("[OnlineMatchHud] Không có TutorialManager — không về được màn hình chính.");
+                SetResyncing(true);
+                service.Leave(() =>
+                {
+                    if (this == null) return;   // đã bị đẩy sang scene khác (đăng nhập máy khác…)
+                    if (TutorialManager.Instance != null) TutorialManager.Instance.GoToMenu();
+                    else Debug.LogError("[OnlineMatchHud] Không có TutorialManager — không về được màn hình chính.");
+                });
             });
             return true;
         }

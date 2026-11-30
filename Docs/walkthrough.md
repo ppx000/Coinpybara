@@ -2090,7 +2090,7 @@ Làm gộp đợt 2 (gacha Rung Cây: tab Giới hạn, Kết quả, Thông tin,
 **User chốt (12/11):**
 
 1. Nhóm "Nhân vật thường 13%" gồm Capy Cá, Capy Gà, Capy Cá Sấu, chia đều. Capy Cá ai cũng có nên lần nào ra cũng đổi thành 300 Quýt.
-2. Sự kiện 12 ngày tính từ ngày bắt đầu cố định trong `ShopCatalog.gachaStart`, mặc định `2026-11-12`. Giờ lấy ở một chỗ duy nhất là `ShopClock.Now` (giờ máy). Sau này có server thì chỉ cần thay chỗ đó. Quà mỗi ngày và đếm ngược ưu đãi cũng đã chuyển sang dùng `ShopClock`.
+2. Sự kiện 12 ngày tính từ ngày bắt đầu cố định trong `ShopCatalog.gachaStart`, mặc định `2026-11-12`. Giờ lấy ở một chỗ duy nhất là `ShopClock.Now` (giờ máy). Sau này có server thì chỉ cần thay chỗ đó. Quà mỗi ngày và đếm ngược ưu đãi cũng đã chuyển sang dùng `ShopClock`. **(Đổi 30/11/2026, lỗi 5.1–5.2: `ShopClock` nay là giờ máy chủ, theo giờ Việt Nam UTC+7. Cửa hàng, Nhiệm vụ, Chuỗi ngày, Rung Cây sang ngày lúc 0 giờ VN. Không có mạng thì không vào được game. Xem Phụ lục 60.)**
 3. Hết sự kiện thì tab Giới hạn báo "sắp ra mắt" như Trang phục / Mặt thẻ. Shop mở vào tab Giới hạn khi sự kiện đang chạy, ngoài thời gian đó thì vào Nổi bật.
 4. Nạp Ngọc chưa có IAP, bấm gói là cộng thẳng (`TopUpService.Purchase`, chỗ duy nhất phải thay khi làm thanh toán thật). Gói 100 được ×2 ở lần mua đầu, mua xong thì nhãn ẩn. Hai nút "Lịch sử nạp" / "Đặt giới hạn nạp" không dựng.
 5. Lịch sử quay giữ 100 lượt gần nhất (`gachaHistoryMax`). Số #N vẫn đếm tiếp.
@@ -2642,7 +2642,7 @@ Mỗi nút chỉ đăng ký một âm nên không bao giờ phát cả hai. Nút
 
 **Code sửa:**
 
-- `Audio/AudioService`: viết lại, gọi theo mã (`Play`, `PlayMusic`, `StopMusic`, `PushMusic` / `PopMusic`), bỏ `PlayMusic(clip)` / `PlaySfx(clip)` cũ;
+- `Audio/AudioService`: viết lại, gọi theo mã (`Play`, `PlayMusic`, `StopMusic`, `PushMusic` / `PopMusic`), bỏ `PlayMusic(clip)` / `PlaySfx(clip)` cũ; **(Đổi 30/11/2026, lỗi 7.1: gọi lại đúng bài đang tắt dần thì phát lại từ đầu, không còn bị bỏ qua làm nhạc im hẳn. Đã ghi vào kế hoạch FMOD.)**
 - `Loading/SettingsApplyStep`, `LoadingScreenController`, `LoadingBuilder`: thêm danh mục;
 - `GameManager`, `TutorialManager`, `MainMenuController`: gắn nhạc.
 
@@ -2808,11 +2808,11 @@ User chọn Firebase Authentication (gói Spark miễn phí). Project Firebase l
   - **Hộp Thêm email**, bước 2: "mở thư và bấm link" → XÁC MINH. Email được gắn vào tài khoản ngay ở bước 1, nhưng **quà liên kết chỉ gửi khi email đã xác minh**: bấm XÁC MINH thành công, hoặc lần mở game sau khi đã bấm link. Đóng hộp ở bước 2 chỉ báo "Xác minh email trong thư để hoàn tất liên kết và nhận quà" (sửa sau ảnh chụp 25/11: trước đây gửi quà ngay khi gắn email). Khách đã có tên mà chưa xác minh email vẫn vào game bình thường, không bị chặn ở màn Xác minh. **Email chưa xác minh không tính là đã liên kết**: ô Email vẫn "+ Thêm", vẫn là khách (nhãn + chấm đỏ). Thêm email lần nữa thì game gỡ email chưa xác minh ra (`UnlinkAsync("password")`) rồi gắn email mới — sửa được email gõ sai.
   - Bỏ `CodeInput` (ô mã 6 số) và `LoginKit.Code`.
 - Mở game khi tài khoản Email chưa xác minh → vào thẳng màn Xác minh.
-- **Tự đăng nhập lại (sửa sau lần chạy 25/11):** chờ Firebase nạp xong người dùng đã lưu (sự kiện `StateChanged` đầu tiên, tối đa 3 s) rồi mới hỏi. Trước đó đọc `CurrentUser` quá sớm nên tưởng không có phiên. Hỏi lại tài khoản bị lỗi thì log `[Firebase] ResumeSession: …` và chỉ kết thúc phiên khi tài khoản đã bị xoá (`UserNotFound`) hoặc phiên bị thu hồi (tài khoản không phải khách). Lỗi khác giữ phiên. Bị khoá: hộp TÀI KHOẢN BỊ KHOÁ.
+- **Tự đăng nhập lại (sửa sau lần chạy 25/11):** chờ Firebase nạp xong người dùng đã lưu (sự kiện `StateChanged` đầu tiên, tối đa 3 s) rồi mới hỏi. Trước đó đọc `CurrentUser` quá sớm nên tưởng không có phiên. Hỏi lại tài khoản bị lỗi thì log `[Firebase] ResumeSession: …` và chỉ kết thúc phiên khi tài khoản đã bị xoá (`UserNotFound`) hoặc phiên bị thu hồi (tài khoản không phải khách). Lỗi khác giữ phiên. Bị khoá: hộp TÀI KHOẢN BỊ KHOÁ. **(Đổi 30/11/2026, lỗi 4.2: chờ quá 3 s mà máy vẫn có khách đã đặt tên thì CHƠI NGAY vào lại đúng khách đó — "Chào mừng trở lại, <tên>!" — không tạo khách mới. Xem Phụ lục 60.)**
 - **Tài khoản mới (bấm BẮT ĐẦU CHƠI ở màn Đặt tên) xoá tiến độ chơi trên máy** (`PlayerProfile.ResetAll`: màn đã xong, Quýt, Ngọc, vật phẩm, thư). Cài đặt máy giữ nguyên. Lý do: dữ liệu chơi chưa tách theo tài khoản; trước đây tài khoản mới đọc phải tiến độ cũ và báo "đã nhận thưởng màn này" (ảnh chụp 25/11). Đăng nhập lại tài khoản ĐÃ CÓ thì không xoá, nhưng cũng chưa lấy được tiến độ của tài khoản đó (cần lưu đám mây).
 - Sai mật khẩu: Firebase không nói còn mấy lần, nên **game tự đếm trên máy**. Lần sai thứ 5 khoá 5 phút như thiết kế. Firebase tự chặn thêm khi bị dò quá nhiều (`TooManyRequests`).
 - Tài khoản bị vô hiệu hoá trong Firebase console → hộp TÀI KHOẢN BỊ KHOÁ. Không có ngày mở khoá nên câu bỏ phần "tới {ngày}".
-- Xoá tài khoản: Firebase chỉ cho xoá khi vừa đăng nhập gần đây. Nếu bị từ chối, game báo "Hãy đăng xuất rồi đăng nhập lại, sau đó xoá tài khoản".
+- Xoá tài khoản: Firebase chỉ cho xoá khi vừa đăng nhập gần đây. Nếu bị từ chối, game báo "Hãy đăng xuất rồi đăng nhập lại, sau đó xoá tài khoản". **(Đổi 30/11/2026, lỗi 4.3: máy chủ xoá hộ — `POST /v1/account/delete` — nên không còn điều kiện "vừa đăng nhập gần đây" và không còn câu báo này. Đăng xuất của khách cũng đi đường này. Xem Phụ lục 60.)**
 - ID hiển thị (1234-5678) suy ra cố định từ UID Firebase. Tên người chơi lưu ở `DisplayName` của Firebase.
 
 ### Vẫn là bản giả (đợt sau)
@@ -3092,7 +3092,7 @@ Vé lấy được đưa cho Firebase: `GoogleAuthProvider` / `FacebookAuthProvi
 
 **Sửa:**
 - `FirebaseAccountService`: `SignIn` / `Link` / `SwitchToTakenAccount` chạy thật với Google, Facebook. `Logout` và `DeleteAccount` thoát luôn Facebook trên điện thoại.
-- `SettingsPopup`: liên kết lỗi thì báo "Có lỗi xảy ra, thử lại sau nhé". CHUYỂN lỗi thì báo "Không chuyển được tài khoản, thử lại sau nhé". Trước đây chỉ ghi log.
+- `SettingsPopup`: liên kết lỗi thì báo "Có lỗi xảy ra, thử lại sau nhé". CHUYỂN lỗi thì báo "Không chuyển được tài khoản, thử lại sau nhé". Trước đây chỉ ghi log. **(Đổi 30/11/2026, lỗi 4.8: bỏ hẳn CHUYỂN. Xem Phụ lục 60.)**
 
 ### Việc bạn cần làm (theo thứ tự)
 
@@ -3111,7 +3111,7 @@ Vé lấy được đưa cho Firebase: `GoogleAuthProvider` / `FacebookAuthProvi
 
 **3. Google Cloud console** (cùng project `coinpybara-a7d66`), dùng cho Editor và bản Windows:
 - APIs & Services ▸ Credentials ▸ Create credentials ▸ OAuth client ID ▸ Application type **Desktop app** ▸ đặt tên "Coinpybara Desktop".
-- **Download JSON** → đổi tên thành `GoogleDesktopOAuth.json` → chép vào `Assets/Resources/`. Game đọc `installed.client_id` và `installed.client_secret`.
+- **Download JSON** → đổi tên thành `GoogleDesktopOAuth.json` → chép vào `Assets/Resources/`. Game đọc `installed.client_id` và `installed.client_secret`. **(Đổi 30/11/2026, lỗi 4.6: chép vào `Assets/Config/`, không phải `Resources/` — để file không bị đóng vào APK Android. Bản Windows tự chép file vào `<tên>_Data/` lúc build, `Editor/DesktopOAuthBuildCopy.cs`. Xem Phụ lục 60.)**
 - Google coi secret của client Desktop là không bí mật được (app cài trên máy ai cũng mở ra xem được), nên để trong repo riêng tư là bình thường.
 - Trình duyệt báo "Access blocked / app chưa được xác minh": xem OAuth consent screen. Ở trạng thái Testing thì phải thêm email Google của bạn vào Test users.
 
@@ -3146,25 +3146,25 @@ Không có. Không đổi giao diện dựng bằng builder.
 | Huỷ trên máy tính | Bấm Google, đóng trình duyệt, quay lại game → sau 3 giây hiện "Đã huỷ đăng nhập bằng Google". Không quay lại thì 3 phút |
 | Facebook trong Editor | Như Google. Trình duyệt mở trang Facebook, trả về `localhost:53682` |
 | Khách liên kết | Khách ▸ Cài đặt ▸ Tài khoản ▸ ô Google → đăng nhập → pop-up QUÀ LIÊN KẾT |
-| Đã có tài khoản khác | Khách liên kết một Google đã là tài khoản Coinpybara → "Đã có tài khoản khác" → CHUYỂN → về Loading → vào tài khoản đó |
+| Đã có tài khoản khác | Khách liên kết một Google đã là tài khoản Coinpybara → "Đã có tài khoản khác" → CHUYỂN → về Loading → vào tài khoản đó. **(Đổi 30/11/2026, lỗi 4.8: không còn CHUYỂN — hộp một nút "Không liên kết được", báo tài khoản Google / Facebook đã được liên kết với tài khoản khác.)** |
 | Không gộp | Tài khoản đã liên kết, liên kết một Google thuộc tài khoản khác → "Không liên kết được" |
 | Email trùng | Có tài khoản Email `x@…`, đăng nhập Facebook có cùng email → hộp EMAIL ĐÃ CÓ TÀI KHOẢN |
 | Android | Build APK → nút Google hiện bảng chọn tài khoản của hệ thống; nút Facebook mở app hoặc trang Facebook |
 
 ### Chỗ tự quyết
 
-- **Tài khoản mới tạo bằng Google/Facebook vẫn qua màn Đặt tên.** Firebase tự chép tên Google/Facebook vào `DisplayName`, nên game xoá tên đó đi. Tên đó chỉ dùng để điền sẵn ô tên. Thoát game ở màn Đặt tên thì lần sau vẫn vào màn Đặt tên, như Email.
+- **Tài khoản mới tạo bằng Google/Facebook vẫn qua màn Đặt tên.** Firebase tự chép tên Google/Facebook vào `DisplayName`, nên game xoá tên đó đi. Tên đó chỉ dùng để điền sẵn ô tên. Thoát game ở màn Đặt tên thì lần sau vẫn vào màn Đặt tên, như Email. **(Đổi 30/11/2026, lỗi 4.9: "chưa đặt tên" nay là cờ lưu trên máy theo từng tài khoản, `coinpybara.account.profilePending.<uid>`, không suy từ tên rỗng nữa — xoá tên Google hỏng vẫn vào màn Đặt tên. Xem Phụ lục 60.)**
   - Nhận biết "tài khoản mới" bằng giờ tạo ≈ giờ đăng nhập (lệch dưới 10 giây), vì bản Unity của Firebase không có `IsNewUser`.
   - Không đọc được hai mốc giờ đó thì log lỗi và coi là tài khoản cũ, để không bao giờ xoá tên của tài khoản đã có.
 - **Huỷ trên máy tính:** quay lại game mà trình duyệt chưa trả kết quả thì sau 3 giây coi là huỷ. Không quay lại thì sau 3 phút. Trình duyệt trả kết quả ở luồng nền, nên game tạm dừng khi mất focus cũng không bỏ lỡ.
 - **Liên kết bị từ chối vì email** (email của Google/Facebook đã thuộc một tài khoản khác) được coi như "đã có tài khoản khác".
 - **Quà chào mừng** ghi đúng cách tạo tài khoản (trước đây luôn ghi "Email").
-- **CHUYỂN** bỏ lại tài khoản khách ẩn danh trên Firebase, vì Firebase không cho xoá người dùng không đang đăng nhập. Dữ liệu chơi trên máy giữ nguyên, như đăng nhập tài khoản đã có.
+- **CHUYỂN** bỏ lại tài khoản khách ẩn danh trên Firebase, vì Firebase không cho xoá người dùng không đang đăng nhập. Dữ liệu chơi trên máy giữ nguyên, như đăng nhập tài khoản đã có. **(Đổi 30/11/2026, lỗi 4.8: đã bỏ CHUYỂN.)**
 
 ### Đã biết, chưa xử lý
 
 - **Lỗi user báo 25/11, chưa sửa:** trong Editor, bấm Google rồi đóng tab trình duyệt mà không đăng nhập, quay lại game thì treo ở "Đang mở Google…", không hiện "Đã huỷ" sau 3 giây. Editor.log không có dòng `[Google]` nào, tức nhánh huỷ khi quay lại game (`Application.focusChanged` trong `DesktopOAuth.Browse`) không chạy. Nghi trong Editor (Simulator view) sự kiện này không báo khi chuyển cửa sổ, chưa kiểm. Đợi đủ 3 phút thì vẫn tự huỷ.
-- Khách liên kết **Facebook** mà email Facebook trùng một tài khoản Email → hộp "Đã có tài khoản khác" → bấm CHUYỂN thì Firebase từ chối, game báo "Không chuyển được tài khoản".
+- Khách liên kết **Facebook** mà email Facebook trùng một tài khoản Email → hộp "Đã có tài khoản khác" → bấm CHUYỂN thì Firebase từ chối, game báo "Không chuyển được tài khoản". **(Đổi 30/11/2026, lỗi 4.8: đã bỏ CHUYỂN, hộp chỉ báo không liên kết được.)**
 - Mở lại game khi đang dở màn Đặt tên của tài khoản Google: ô tên không điền sẵn (`ResumeSession` không trả tên gợi ý).
 - Firebase ghi rõ bản SDK cho máy tính chỉ dùng để phát triển. Đăng nhập trên máy tính để thử, không phải để phát hành.
 - Apple: vẫn "sẽ có ở bản sau".
@@ -3228,7 +3228,7 @@ Cờ thử ở `Assets/Data/OnlineFakeConfig.asset`, sửa được cả lúc đ
 | Mạng chậm | `pingMs` ≥ 150 → chỉ báo vàng |
 | Rớt mạng | Trong ván online: **Coinpybara ▸ Giả lập ▸ Mình rớt mạng** / **Người khác rớt mạng** |
 | Rời ván | Cài đặt trong ván ▸ RỜI TRẬN → "Rời bàn giữa chừng?" → RỜI VÁN → màn hình chính, phong độ ghi hạng chót |
-| Vào lại | Đang ván online thì dừng Play → Play lại từ scene Loading → ĐANG ĐƯA BẠN VỀ BÀN → vào ván. `resumeEnded` = bật → VÁN ĐÃ KHÉP LẠI + VỀ MÀN HÌNH CHÍNH |
+| Vào lại | Đang ván online thì dừng Play → Play lại từ scene Loading → ĐANG ĐƯA BẠN VỀ BÀN → vào ván. `resumeEnded` = bật → VÁN ĐÃ KHÉP LẠI + VỀ MÀN HÌNH CHÍNH *(Đổi 30/11/2026, Phụ lục 57: không còn công tắc này; ván xong lúc vắng chỉ hiện hộp "Ván đã kết thúc")* |
 | Hồ sơ | Chạm avatar / bảng tên ở màn hình chính; chạm capy / bảng tên ở Phòng chờ; chạm bảng người chơi trong ván online |
 
 ### Chỗ tự quyết (ghi theo mục 7 của handoff)
@@ -3366,7 +3366,7 @@ Kết quả 28/11: `npm test` qua cả 4 test. Để chắc test không qua cho 
   - máy chủ chạy lõi luật TS, tự hẹn giờ: đặt giá 18 s, tung 5 s, Chợ đen 12 s, **chọn đối thủ / bảo vật 15 s** (mới, offline không giới hạn);
   - ghế bot, rớt mạng hay đã rời ván thì BotBrain đánh;
   - nối lại thì nhận toàn bộ sự kiện để tua;
-  - rời ván thì xếp chót.
+  - rời ván thì xếp chót. *(Đổi 30/11/2026, Phụ lục 57: hạng theo kết quả thật như bục thắng, "đã rời" chỉ là cờ.)*
 - **Bắt đầu ván:** ván mới **chờ mọi người vào bàn tối đa 15 s** (họ còn đang qua màn Loading), ai chưa vào kịp thì bot đánh hộ.
 - **Vào lại:** `/v1/me` cho biết ván đang chơi; `/v1/matches/{id}/resume` cho màn Vào lại (bảo vật, xu, hạng).
 - **Kiểm vé đăng nhập Firebase** ngay trên Cloudflare (JWT RS256, khoá công khai của Google).
@@ -3389,7 +3389,7 @@ Kết quả 28/11: `npm test` qua cả 4 test. Để chắc test không qua cho 
 ### Cần biết
 
 - Máy chủ **ước** thời gian hoạt ảnh theo nhịp chờ của `GameManager` (`Server/worker/src/game/pacing.ts`). Unity đổi nhịp (rút bài, xúc xắc, đồng xu…) thì sửa ở đó cho khớp. Đợt 4 chạy thật sẽ chỉnh lại số nếu thấy lệch.
-- Ván online **không có tạm dừng**. Mất kết nối giữa lượt thì lượt đó bot làm hộ.
+- Ván online **không có tạm dừng**. Mất kết nối giữa lượt thì lượt đó bot làm hộ. *(Đổi 30/11/2026, Phụ lục 56: có mạng lại trước khi bot quyết thì người đó giành lại lượt.)*
 - Phòng chờ: đang ở màn ghép bàn mà tắt kết nối phòng thì vẫn giữ chỗ. Ghép không thành, về lại phòng, ai đã thoát hẳn thì coi như rời phòng.
 - Chưa làm: hồ sơ người khác lấy từ máy chủ, thưởng cho ván online (đợt riêng sau).
 
@@ -3405,7 +3405,7 @@ Làm theo `Docs/HANDOFF_Coinpybara_BocTheChonLuot.md` (mockup `Docs/boc-the-mock
 - Mặt lưng thẻ: **lưng bạn đang diện** ở Cửa hàng; chưa diện bộ nào thì dùng `BACK_Normal`.
 - Bấm thẻ: **chờ máy chủ xác nhận** rồi thẻ mới nhô lên. Bản giả xác nhận ngay.
 - Rớt mạng rồi vào lại giữa lúc bốc: còn giờ thì thấy lại pop-up, đã lật thì vào thẳng ván.
-- Bot chọn thẻ ở thời điểm ngẫu nhiên **0,5–2,5 s**.
+- Bot chọn thẻ ở thời điểm ngẫu nhiên **0,5–2,5 s**. *(Đổi 30/11/2026, Phụ lục 57: ván online đếm sau khoảng đệm 1,5 s.)*
 - **Loading trước ván online:** load xong thì thanh dừng ở **80%**, không ghi thêm chữ gì. Cả bàn load xong thì chạy nốt lên 100%. Quá **60 s** mà còn người chưa xong thì vào luôn, kệ người đó. Bản giả: người khác coi như xong ngay.
 - **Chơi với máy** cũng đi qua màn Loading, thanh chạy thẳng lên 100%.
 
@@ -3870,3 +3870,218 @@ User chốt từng điểm rồi sửa một lượt (chưa chạy Unity; đã b
   - **Mở Cửa hàng / Nhân vật / Kho đồ / Thành tựu / Phòng chờ:** màn hình chính tắt hết ngay lúc bấm, mà scene chồng nạp không đồng bộ (vài khung) → các khung chờ không còn máy quay nào vẽ. Giờ lúc bấm chỉ chặn bấm (tắt EventSystem màn chính), màn hình chính vẫn hiện tới khi scene chồng nạp xong (`SceneManager.sceneLoaded`, chạy trước khung hình đầu của scene đó) mới tắt. Không cần chạy menu.
   - Đã xem, không lỗi: Phòng chờ (chỉ mở sau khi có dữ liệu phòng, vẽ lại ở Start), Vào lại ván (có dữ liệu mới hiện), Bốc thẻ (dựng xong trước khung đầu), số tiền màn hình chính (dữ liệu trên máy).
   - `AudioService.cs:327` NullReference (1455 dòng log): cả 7 đợt đều ngay sau "Reloading assemblies" giữa lúc Play (Unity biên dịch lại code khi đang chạy) — chỉ có trong Editor, người chơi không gặp.
+
+## Phụ lục 56 — Sửa lỗi đợt 2: Ván đấu + Hướng dẫn, chữ "bot" thành "máy" — 30/11/2026
+
+Rà lỗi toàn dự án ngày 30/11 ra 55 lỗi, chia 7 đợt (trang "Âm thanh Coinpybara", thẻ Sửa lỗi). Mỗi lỗi được hai tác tử kiểm chứng độc lập trước khi sửa. Đợt này làm Đợt 2: cả 10 lỗi là thật. User chốt từng câu cho 4 lỗi có lựa chọn. Đã biên dịch kiểm tra (0 lỗi) và chạy test máy chủ (59/59 đạt). **Chưa chạy thử trong Unity.** Máy chủ **đã deploy 30/11/2026** (bản `1d3acc8c`, `/v1/health` trả 200). Máy `d:\Coinpybara` đã đăng nhập Wrangler.
+
+### Unity
+- **Đồng hồ ván online theo hạn chót máy chủ.** Trước đây số giây còn lại tính một lần lúc mở bảng hỏi rồi trừ dần theo khung hình. Lúc app bị dừng (chuyển app, kéo thanh thông báo) không có khung hình nào, nên viền còn nhiều mà máy chủ đã Bỏ cuộc hộ. Giờ mỗi khung hình tính lại từ hạn chót (`deadlineAt − OnlineRunner.Now`): đặt giá (`GameManager.RestartBidTimer` / `Update`, trường `bidDeadlineAt`), mời tung (`DiceRollPrompt`), Chợ đen (`CardOfferPrompt`), viền chờ người khác (`PanelTimer.CountdownUntil`). Hàm chung `PanelTimer.Tick`. Ván không có hạn chót (một người, Hướng dẫn, lượt máy) vẫn đếm như cũ, kể cả đứng yên khi mở Cài đặt giữa Hướng dẫn.
+- **Bảng góc theo ghế ở mọi chế độ** (`TabletopUIManager.BindPlayers`). Ván 2 người ngồi ghế 0 và 2, ván 3 người ghế 0, 1, 3, nên gắn theo thứ tự danh sách thì đối thủ rơi vào bảng của ghế khác (sai góc, sai màu so với capy). Giờ bảng thứ i là bảng của ghế i như nhánh Hướng dẫn vốn làm. Người có số ghế không có bảng: `LogError`.
+- **Viền thời gian cũ dính sang ván / màn sau**: `PanelTimer` là static, sống qua lần nạp scene. Mọi người chơi mới đều gặp khi từ màn 1 sang màn 2. `GameManager.ResetForNewMatch` gọi thêm `PanelTimer.Hide()`.
+- **Lồng giam khi vào lại ván / dựng lại bàn giữa lúc ở tù**: trước không có lồng, capy đi lại được. `JailCageView.Track` giờ dựng lồng đứng sẵn ở góc, không hoạt ảnh, khoá di chuyển (`ShowJailedNow`).
+- **Bày bàn theo ảnh chụp giữa lúc giải thẻ** (user chốt: *bàn trống, không thêm dòng*). Lá trong ảnh chụp đã có người mua (có `AuctionWon` trong lượt đang dở) thì không dựng lại lá: giữa bàn trống, không bay ra, không phóng to. Dựng lại đèn chiếu theo các sự kiện của lượt (người mua lúc giải thẻ, người đang tung tìm bảo vật) bằng `GameManager.RestoreSpotlight`, gọi thẳng `TurnSpotlight`, không phát lại sự kiện nào (nhiệm vụ không bị đếm lại), không phát "Tới lượt" giả (không thêm dòng bảng tin, không rung). Lá đang đấu giá, lá Minigame vẫn dựng lại như cũ. Kèm: chồng bài vẽ lại mặt lưng theo ảnh chụp (trước đây chỉ đúng khi có dựng lại lá).
+- **Vạch thời gian đặt giá** tính tỉ lệ theo tổng cố định `GameManager.BidTimeoutSeconds` (như bảng mời tung, Chợ đen). Trước đây lấy số giây của tick đầu phiên làm tổng, vào lại ván giữa phiên thì sai tỉ lệ cả phiên.
+- **Màn Khám phá 4–9**: ghi màn xong + thưởng NGAY lúc hết bài (`TutorialManager.TryRecordWin`), không đợi bấm TIẾP TỤC. Người chơi thấy y như cũ.
+- **Hướng dẫn nhớ sự kiện mốc** (user chốt: *nhớ sự kiện*). `showAfter` giờ tính cả lần xảy ra từ lúc bước LIỀN TRƯỚC BẮT ĐẦU (kể cả lúc bước đó còn chờ đối tượng khoanh hiện ra), mỗi lần chỉ mở một bước (`triggerCounts`, `triggerUsed`, `doneMark` chụp ngay trong `Signal` / lúc bấm Tiếp). Trước đây màn 3 bước 14 chạy đúng chỉ nhờ sớm hơn 1 khung hình. Các màn 1–3 hiện y như cũ. Chú thích `TutorialTrigger` và Tooltip `showAfter` đã sửa theo nghĩa mới.
+- **Bảng BẮT ĐẦU luôn đúng tên máy** (user chốt: *tính tên theo ghế*). `TutorialManager.Format` lấy tên theo ghế bằng `GameManager.SeatName` (đổi từ `GetCapyName`, giờ public static) và tên tài khoản cho `{me}`, không chờ máy chủ, không còn chữ tạm "Bot" / "Bạn".
+
+### Máy chủ (cần deploy)
+- **Giành lại lượt khi có mạng lại** (user chốt). Rớt mạng đúng lượt mình thì máy làm hộ sau giờ nghĩ (đặt giá 3–5 s…) nhưng không muộn hơn hạn chót cũ. Có mạng lại trước khi máy quyết thì người đó giành lại lượt ngay, đồng hồ chạy tiếp tới đúng hạn cũ, không cộng giờ. Người rớt mạng từ trước, nối lại giữa lượt của mình, cũng giành lại được. Người bấm Rời ván thì không. `matchHost.ts`: `Due.humanAt`, `handOverIfTheirTurn`, `schedule`, `connect` (đổi lượt trước khi gửi 'state', gửi 'ev' rỗng cho cả bàn sau 'state'). Không tăng `RULES_VERSION`: bản lưu cũ thiếu `humanAt` thì máy làm nốt như trước. App cũ không cần cập nhật. Thêm 4 test (`matchHost.test.ts`).
+- Tên máy chủ phòng thêm ở Phòng chờ: "Bé Ong (máy)", "Bé Vịt (máy)" (`people.ts`).
+- Lệnh `npm test` gốc hỏng trên Node 24 (`node --test lib/test/` không nhận thư mục). Chạy: `npx tsc -p . && npx tsc -p tsconfig.worker.json && node --test "lib/test/*.test.js"`.
+
+### Chữ "bot" trên giao diện thành "máy" (user yêu cầu 30/11)
+"+ THÊM MÁY" (Phòng chờ), "Bỏ máy" (nút mời ra), "Đấu 3 máy ngay, không cần mạng." (thẻ Chơi với máy), lời giới thiệu màn 10 "3 máy", tên máy ở Phòng chờ. Chữ `{bot}` trong lời thoại Hướng dẫn là tên máy, không đổi.
+
+### Cần làm để áp dụng
+1. Unity: chạy lại **Coinpybara ▸ Dựng Phòng chờ**, **Coinpybara ▸ Dựng giao diện online**, **Coinpybara ▸ Công cụ lẻ ▸ Đặt lại dữ liệu Hướng dẫn về mặc định** (ghi đè 10 màn — chỉ đổi chữ màn 10; menu tự xuất `tutorialLevels.json`).
+2. Máy chủ: đã deploy (không cần làm gì thêm).
+
+### Cách thử
+- Ván online, tới lượt mình đặt giá: chuyển app ~8 s rồi quay lại — viền còn khoảng 8 s (không phải ~15 s) và về 0 đúng lúc máy chủ Bỏ cuộc hộ. Làm tương tự với bảng mời tung, Chợ đen.
+- Chơi với máy 2 người: bảng góc của đối thủ ở góc trên-phải, cùng màu với capy. Ván 3 người tương tự.
+- Hướng dẫn màn 1 → MÀN TIẾP → màn 2: bảng góc của mình không còn viền thời gian đứng yên.
+- Ván online đang ở tù, chuyển app ≥ 3 s rồi quay lại: lồng đứng sẵn, capy không đi được; vòng được ra thì lồng nhấc lên.
+- Ván online, quay lại app lúc đối thủ vừa mua lá và đang tung tìm bảo vật: giữa bàn trống, bảng của người đó sáng.
+- Màn 4: chơi hết bài, khi popup KHÁM PHÁ HOÀN TẤT! hiện thì dừng Play, Play lại: màn 4 đã xong, màn 5 mở.
+- Hướng dẫn màn 1, 2, 3: các bước "Vòng 2", "lá bài vừa rút", đồng hồ hiện đúng lúc như trước.
+- Sau deploy: ván online 2 máy, máy A tắt Wi-Fi 1–2 s đúng lượt đặt giá rồi bật lại — A bấm Đặt giá được, đồng hồ chạy tiếp đúng giờ còn lại.
+
+## Phụ lục 57 — Sửa lỗi đợt 1: Kẹt và lệch khi chơi online — 30/11/2026
+
+Đợt 1 của bản rà lỗi 30/11 (10 lỗi, đều đã được hai tác tử kiểm chứng là thật). User chốt từng câu. Unity: biên dịch kiểm tra 0 lỗi, **chưa chạy thử trong Unity**. Máy chủ: test 66/66, e2e chạy trên `wrangler dev` cục bộ qua hết; **chưa deploy**. RULES_VERSION vẫn là 2.
+
+### Quyết định của user
+| Lỗi | Chốt |
+|---|---|
+| Vào bàn theo ảnh chụp (dựng lại bàn / vào lại) mà ván đã xong | Về màn hình chính + hộp **"VÁN ĐÃ KẾT THÚC"**, không bục thắng, không tính nhiệm vụ / hạng gần đây. Lịch sử đấu user thiết kế sau. (Đã phản biện: người thắng chỉ vắng 3 s cũng mất bục thắng — user giữ lựa chọn.) |
+| Rớt mạng ở màn xác nhận ghép bàn | Giữ màn ghép, nối lại bằng vé cũ; **máy chủ nhớ kết quả vé 10 phút** |
+| Loading 80% mất kết nối | Chữ "Mất kết nối — đang kết nối lại…", không nút |
+| Rời app ≥ 3 s (ván online) | **Luôn dựng lại bàn** (đổi luật 29/11), trừ đang ở bục thắng |
+| Ngắt nhầm khi quay lại app | Không tính thời gian app bị dừng (phía máy); giữ ghế Phòng chờ làm ở Đợt 3 |
+| Hạng của người đã Rời ván | **Theo kết quả thật** như bục thắng; sau này làm xếp hạng thì không tính điểm ván đó |
+| Ván xong lúc vắng, mở lại game | Hộp "Ván đã kết thúc" như trên, không hiện hạng (bỏ màn VÁN ĐÃ KHÉP LẠI) |
+| Bốc thẻ ván online | Máy chủ chờ thêm **1,5 s** rồi mới đếm 5 s (ván một người giữ nguyên) |
+| Rời ván lúc kết nối đang chết | Chờ máy chủ xác nhận, lệnh rời gửi qua WebSocket mới mở song song, dưới lớp mờ |
+
+### Unity
+- `Net/ServerTurnDraw.cs`: `Sync()` chạy cả khi nhận 'state' lúc nối lại — máy chủ đã lật thì lật luôn (trước đây pop-up Bốc thẻ kẹt vĩnh viễn).
+- `Core/GameManager.cs`: `EndedWhileAway()` (vào theo ảnh chụp mà `s.result != null`) → `OnlineSession.MenuMatchEnded`, về màn hình chính; `MainMenuController.ShowArrivalPopup` hiện `NoticeDialog.ShowMatchEnded` trước quà / nhắc liên kết. `NoteAway` bỏ điều kiện "còn sự kiện chưa phát"; `Rebuild` không chạy khi đang ở bục thắng, đang Rời ván; dựng lại lúc bốc thẻ thì gỡ lớp mờ trước khi mở pop-up.
+- `Net/NetMatchmakingService.cs` (viết lại): rớt lúc xác nhận → `Reconnecting`, nối lại bằng `join` vé cũ mỗi 2 s, nút SẴN SÀNG đã bấm giữ "ĐÃ SẴN SÀNG", bấm lúc offline thì gửi lại khi có 'seats'; lỗi `ticket` → `/v1/me` → `/resume` → vào ván hoặc `Cancelled` (về phòng / màn chính). Thêm `IMatchmakingService.Reconnecting`, `Cancelled`.
+- `Net/MatchSession.cs`: `Lost` (`bool? up`), lần nối đầu hỏng cũng báo; cờ `Leaving`, sự kiện `LeftConfirmed`. `Loading/LoadingScreenController.cs`: chữ mất kết nối ở mốc 80%; chỉ báo `loaded` khi thanh đã đứng ở 80%. `OnlineMatchHud`: đọc `Lost` lúc Start (viên "Đang kết nối lại…" hiện cả khi chưa nối được lần nào).
+- `Net/ServerSocket.cs`: hai nhịp `Pump` cách nhau quá `PingSeconds` (app vừa bị dừng) mà đang chờ pong thì đặt lại mốc và ping ngay — không ngắt oan.
+- `Net/NetMatchService.cs`: `Leave(done)` mở phiên MỚI có cờ `leave` (chung đường `Replace` với dựng lại bàn), xong khi máy chủ xác nhận (presence left / seats[you].left / result / 'over'); `CheckUnfinished` bỏ `RecordRecentRank`, `FetchResume` dùng chung.
+- Hộp Rời ván (OnlineBuilder): "Rời rồi là không quay lại ván này được nữa, máy sẽ chơi thay bạn tới hết ván." (bỏ "bị tính về chót").
+
+### Máy chủ (chưa deploy)
+- **Nhớ kết quả vé** (`matchmaker.ts` `results` / `replay` / `remember`, `matchmakerDO.ts` khoá `r:<ticketId>`): `join` một vé đã xong trong 10 phút thì gửi lại đúng tin đã gửi — `{t:'match', matchId, players, you}` hoặc `{t:'expelled', reason, ban}`; không có thì `{t:'error', code:'ticket'}`. Dọn sau 10 phút (gộp hẹn giờ, trễ tối đa 1 phút).
+- **Hạng** (`matchHost.computeResult`): người thắng → bảo vật → xu → ghế, mỗi ghế một dòng, `left` chỉ là cờ.
+- **Ván xong lúc vắng** (`matchDO.ts`): hết ván chỉ gỡ con trỏ "ván đang chơi" của người đang kết nối; người vắng được gỡ khi `/resume` trả `ended: true` hoặc khi nối WS vào ván đã xong; alarm hết hạn 24 giờ gỡ của mọi ghế trước `deleteAll`.
+- **Bốc thẻ**: `pacing.DRAW_LEAD_MS = 1_500`, chỉ ván online.
+- 7 test mới; sửa test "rời ván xếp chót" và 3 test so hạn chót bốc thẻ. `e2e/run.mjs` thêm kiểm join vé cũ, hạn chót bốc thẻ.
+
+### Cần làm để áp dụng
+- Unity: không menu mới cho Đợt 1 ngoài **Dựng giao diện online** (chữ hộp Rời ván — đã có trong danh sách của Phụ lục 56).
+- Máy chủ: deploy (gộp với Đợt 3).
+
+### Cách thử
+- Pop-up Bốc thẻ đang mở thì tắt mạng tới khi Console in "[Ván] Mất kết nối", bật lại → thẻ lật, pop-up đóng.
+- Ván online sắp có người thắng: chuyển app ~30 s → về màn hình chính + hộp VÁN ĐÃ KẾT THÚC. Đang xem bục thắng mà chuyển app 5 s → vẫn ở bục thắng.
+- Hai máy ghép 2 người, A bấm SẴN SÀNG rồi tắt Wi-Fi → A đứng ở màn ghép "Mất kết nối — đang nối lại…", bật lại → vào Loading cùng ván.
+- Ván online: tắt mạng lúc Loading qua 55% → thanh đứng 80% với chữ mất kết nối, bật lại → vào ván.
+- Mạng tốt bấm RỜI VÁN → về màn chính gần như ngay; chặn mạng (clumsy) rồi bấm → lớp mờ, ~10 s sau "Đang kết nối lại…", bỏ chặn → về màn chính, mở lại không bị kéo về ván.
+
+## Phụ lục 58 — Sửa lỗi đợt 3: Phòng chờ, ghép bàn; mỗi lần deploy dọn sạch; sửa sau soát — 30/11/2026
+
+Đợt 3 của bản rà lỗi 30/11, kèm các lỗi do một tác tử soát độc lập tìm ra trong thay đổi Đợt 1–2. Unity: biên dịch kiểm tra 0 lỗi, **chưa chạy thử trong Unity**. Máy chủ: 87/87 test, e2e trên `wrangler dev` cục bộ qua; **chưa deploy**. RULES_VERSION vẫn là 2 (từ nay mỗi lần deploy đã xoá mọi ván, nên số này tạm không có tác dụng riêng).
+
+### Quyết định của user
+| Lỗi | Chốt |
+|---|---|
+| Nhập mã phòng sai | Thử mã trên kết nối thứ hai, giữ phòng cũ tới khi vào được |
+| Rớt mạng trong Phòng chờ | **Giữ ghế tới khi phòng tự đóng (10 phút)**; ghế hiện "Mất kết nối"; khách offline bỏ Sẵn sàng; chủ phòng offline quá 60 s mà còn người online thì **vương miện chuyển**, chủ cũ quay lại thành thành viên |
+| Rớt mạng lúc đang tìm bàn (một mình hay nhóm) | **Vé vẫn tìm, vẫn được xếp bàn**; tới vòng xác nhận mà chưa về bấm SẴN SÀNG thì bị khoá như hết giờ (đi một mình cũng vậy). Offline quá 10 phút khi đang tìm thì xoá vé, không khoá |
+| Bàn quay lại tìm khi có người đang rớt | Người đó vẫn nằm trong hàng tìm như mọi người (cùng luật trên) |
+| Ghép nhanh lại khi bàn cũ còn đang xác nhận | **Mở lại đúng màn xác nhận của bàn cũ** (giờ còn lại, SẴN SÀNG đã bấm) |
+| Thành viên bấm HUỶ GHÉP | Cả nhóm về Phòng chờ, thông báo nhỏ "<tên> đã huỷ ghép bàn." |
+| Khách rời phòng lúc đã XUẤT PHÁT | Cả nhóm về Phòng chờ, người rời không bị khoá |
+| MỞ PHÒNG thất bại | Nút "ĐANG MỞ…" xám khi chờ; lỗi thì ở lại bảng Chế độ với "Không mở được phòng. Kiểm tra mạng rồi thử lại." |
+| Máy chủ lỗi tạm giữa lúc báo kết quả ghép (3.7) | **Bản demo: mỗi lần deploy đưa mọi người ra, xoá ván / phòng / vé, không ghi nhận** (sẽ sửa sau). Lỗi 3.7 ở các trường hợp khác để sau. (Đã phản biện: deploy vốn không cần đóng máy chủ, ván tự dựng lại — user giữ lựa chọn cho giai đoạn thử nghiệm.) |
+
+### Máy chủ
+- **Mã deploy** (`src/game/deploy.ts`, `wrangler.jsonc` `version_metadata` → `env.CF_VERSION_METADATA.id`; unit test không có binding thì là `'local'`). MatchDO / RoomDO / MatchmakerDO lưu kèm mã; nạp lên mà mã khác thì dọn: ván → `error outdated`, gỡ con trỏ, `deleteAll` (`/resume` trả 404); phòng → `closed{reason:'Update'}`; ghép bàn → `cancelled{reason:'update'}`, xoá cả kết quả vé `r:`. ChatDO, PlayerDO giữ nguyên. **Không dùng gradual deployment** (chưa thử với cơ chế này).
+- **Ghép bàn** (`matchmaker.ts`): `disconnect` không huỷ vé nữa (`offlineAt`), `dropLongOffline` sau 10 phút; `cancel` / `cancelTicket` gửi `cancelled{by, reason?}` (`reason`: không có = bấm huỷ, `'left'` = rời phòng lúc đã xuất phát, `'offline'` = vắng quá 10 phút, `'update'` = deploy); `queue` khi vé cũ đang xác nhận → `queued` (vé cũ) + `seats` pha confirm; `leaveOld` thay `leaveSilently`; `cancelFor(code, uid)` cho phòng.
+- **Phòng** (`room.ts`, `roomDO.ts`): `offline`, `online` trong tin `room`, `HOST_AWAY_MS = 60_000`, `moveCrown` (kèm dòng chat hệ thống "X mất kết nối. Y giờ là chủ phòng."); `start()` đặt `departed` ngay mọi nhánh, `blockConcurrencyWhile` cho 'start', flush xếp hàng, không `put` sau khi phòng đã xoá; `leave` lúc đã xuất phát → `cancelGroup`.
+- **Sửa sau soát:** hết ván chỉ gỡ con trỏ của socket còn ping trong 15 s (`socketAlive`, `ALIVE_MS`); kết quả vé mà lần gửi trước hỏng thì `join` nhận lại được, không im lặng mãi (`takeEffects` / `settle`).
+
+### Unity
+- `Net/NetRoomService.cs` (viết lại): thử mã trên `joinSocket`, chỉ khi vào được mới rời phòng cũ; `JoinResult.NoConnection` ("Không kết nối được máy chủ."), `SameRoom` ("Bạn đang ở trong phòng này rồi."); nối lại phòng bị từ chối → `Closed(Lost)` ("Mất kết nối nên không vào lại được phòng."), `Closed(Update)` ("Máy chủ vừa cập nhật, phòng đã đóng.").
+- Phòng chờ: ghế `online == false` hiện bong bóng "Mất kết nối"; thông báo nhỏ trong Lobby (LobbyBuilder).
+- Ghép bàn: nối lại bằng `join(ticketId)` ở cả giai đoạn tìm lẫn xác nhận, ẩn HUỶ GHÉP khi đang nối lại mà máy chủ đã cấp vé; `Cancelled(kind, by)` → về Phòng chờ kèm "<tên> đã huỷ ghép bàn." (chính mình bấm thì đóng lặng lẽ); `update` → về màn chính, "Máy chủ vừa cập nhật, hãy tìm lại."; `StartQuick` bỏ vé cũ; vào giữa vòng xác nhận thì thanh thời gian tính trên đủ 15 s.
+- MỞ PHÒNG: `ModeSelectPopup.SetRoomBusy`, `OnlineMenu.CreateRoom`.
+- Loading: `/resume` 404 → hộp "Ván đã kết thúc do máy chủ vừa cập nhật." (`ResumeInfo.gone`).
+- **Sửa sau soát:** hộp "Ván này không còn" không hiện lại khi rời app (Rebuild thoát khi ván đã mất); HUD chỉ nghe phiên ván hiện tại (không còn "X mất kết nối" hai lần); lớp mờ Rời ván nhường chỗ cho hộp "Đang kết nối lại…"; bục thắng ván online hoà thì xếp theo ghế máy chủ (khớp mọi máy và máy chủ); vé hết mà `/resume` báo ván đã xong thì vẫn hiện hộp "Ván đã kết thúc".
+
+### Cần làm để áp dụng
+- Unity: chạy lại **Dựng giao diện online** (chữ nút MỞ PHÒNG), **Dựng Phòng chờ** (thông báo nhỏ). Chưa chạy thì Console báo LogError, nút không đổi chữ.
+- Máy chủ: deploy (gộp Đợt 1, 3, 4, 6). Sau deploy mọi người đang chơi bị đưa ra.
+
+### Cách thử
+- Ở phòng một mình nhập 000000 → báo lỗi, phòng vẫn dùng được; tắt mạng rồi bấm VÀO → "Không kết nối được máy chủ."
+- Phòng 2 máy, máy khách tắt mạng → ghế còn, hiện "Mất kết nối", bật lại → về đúng ghế. Chủ phòng tắt mạng hơn 60 s → vương miện sang người kia.
+- Ghép từ phòng, rút mạng một máy → màn ghép giữ "Mất kết nối — đang nối lại…"; máy kia bấm HUỶ GHÉP → cả nhóm về Phòng chờ với thông báo.
+- `npm run dev` hai lần liên tiếp cùng thư mục lưu: lần sau mọi phòng / vé / ván cũ bị dọn và máy nhận đúng hộp báo.
+
+---
+
+## Phụ lục 59 — Âm thanh: chép các âm user đã chọn vào project — 30/11/2026
+
+User nghe và chọn âm trên trang "Âm thanh Coinpybara" (https://claude.ai/artifact/9BZ2n5sq85gv2hWmwj4pAP). Bảng đầy đủ ở `Docs/AmThanh_LuaChon_30-11.md`.
+
+- **24 file** chép từ `D:\PlayableAds` vào `Assets/Audio/SFX/`, tên file = mã âm (`coin_gain.wav`, `game_win.mp3`…).
+- **Dùng lại âm có sẵn:** `ui_tab`, `ui_popup`, `ui_toggle` (tạm) → `ui_tap`; `auction_none` → `card_draw`.
+- **Bỏ:** `dice_result` (đã có giọng đọc số).
+- **Còn chờ:** `tut_clear` cần chọn một tiếng chiến thắng; 17 mục user thấy không cái nào hợp; mus_game_tense, amb_garden, mini_start, game_lose chưa chọn.
+- **Chưa làm:** thêm vào `SoundCatalog`, gắn vào sự kiện, cắt lặng, chuẩn độ to. 9 file .ogg / .mp3 chưa được builder âm thanh xử lý (builder chỉ quét `*.wav`).
+- Chưa mở Unity: file `.meta` sẽ do Unity tự sinh khi mở project.
+- **Kế hoạch FMOD** chép từ trang Âm thanh thành tài liệu `Docs/HANDOFF_Coinpybara_FMOD.md` để làm sau. User chưa chốt có chuyển hay không.
+
+---
+
+## Phụ lục 60 — Sửa lỗi đợt 4–7: đăng nhập, giờ máy chủ, chốt chặn máy chủ, nhạc; sửa sau soát Unity — 30/11/2026
+
+Đợt 4, 5, 6, 7 của bản rà lỗi 30/11, kèm các lỗi một tác tử soát độc lập tìm ra trong thay đổi Unity Đợt 3–7. Unity: biên dịch kiểm tra 0 lỗi, **chưa chạy thử trong Unity**. Máy chủ: 115/115 test, e2e trên `wrangler dev` cục bộ qua (kể cả giả một lần deploy bằng cách chạy lại); **chưa deploy, chưa đặt secret**. RULES_VERSION vẫn là 2.
+
+### Quyết định của user
+| Lỗi | Chốt |
+|---|---|
+| 4.1 Firebase khởi tạo hỏng, Loading treo | Hộp báo rõ + THỬ LẠI (khởi động lại Firebase, không phải tắt game) |
+| 4.2 Chờ phiên đã lưu quá 3 s thì tưởng chưa đăng nhập | CHƠI NGAY vào lại đúng khách cũ trên máy (đã đặt tên) |
+| 4.3 Khách Đăng xuất có thể kẹt | Máy chủ xoá tài khoản hộ |
+| 4.4 Lỗi đăng nhập chỉ ghi log | Báo đúng lỗi, lỗi lạ thì câu chung |
+| 4.5 Đổi tên báo thành công sai | Hộp chờ kết quả |
+| 4.6 File OAuth máy tính bị đóng vào APK | Dời ra khỏi bản Android |
+| 4.8 CHUYỂN tài khoản | Bỏ CHUYỂN; báo tài khoản Google / Facebook đã được liên kết với tài khoản khác |
+| 4.9 Thoát ở màn Đặt tên thì lần sau bỏ qua | Nhớ "chưa đặt tên" theo từng tài khoản |
+| 4.10 Email gắn khi chưa xác minh | Sửa cùng đợt lưu tiến độ lên máy chủ (ghi ở Server/README "Đã biết") |
+| 4.11 Cờ / kết nối không dọn khi mất phiên | Sửa ngay, màn tự dọn |
+| 5.1, 5.2 Ngày theo giờ máy | Chuyển sang giờ máy chủ ngay; không có mạng thì không vào game, báo lỗi mạng |
+| 6.1 Không giới hạn tần suất, tin nào cũng ghi | Bỏ ghi thừa + giới hạn tốc độ |
+| 6.2 Tên không qua lọc từ cấm | Chặn lúc đặt tên + máy chủ lọc |
+| 6.3 Lọc từ cấm lọt | Chặn ký tự vô hình như hiện tại; kiểu viết tách "đ.m" để sau |
+| 6.4 Ván không dựng lại được thì kẹt | Báo rồi xoá ván |
+| 6.5 Tin chat quá khổ | Chặn mọi tin lớn ngay lúc nhận |
+| 6.7 Máy "giấu kín" lộ trong gói tin | Chỉ giấu trên màn hình, ghi tài liệu |
+| 7.1 Gọi lại bài nhạc đang tắt dần thì im | Sửa + ghi vào kế hoạch FMOD |
+| 7.2 Âm bấm nút quét lại cả cây giao diện | Để nguyên |
+
+Sửa luôn không hỏi: 4.7 (câu "mã 6 số"), 5.4 (chạm đúp nút ←), 6.6 (vé đăng nhập), 6.8 (`npm test` trên Node 24). 5.3 bị bác khi kiểm lại.
+
+### Máy chủ (Đợt 4.3 + Đợt 6)
+- **Xoá tài khoản** `POST /v1/account/delete` (`src/game/firebaseAdmin.ts`): chỉ nhận vé ở header (không nhận vé chạy thử `dev:`), xoá uid trên Firebase Auth bằng service account (secret `FIREBASE_SERVICE_ACCOUNT`, ký JWT RS256 bằng WebCrypto, access token nhớ tới khi còn 5 phút), rồi `PlayerDO.wipe()`. Trả 200 `{ok:true}` / 401 / 405 / 503 `not_configured` / 502 `upstream`.
+- **Chốt chặn** (`saveGate.ts`, `rateLimit.ts`): ván / phòng / ghép bàn chỉ ghi khi đổi; tin WebSocket quá 5 tin/giây (dồn tối đa 20) → đóng 4429; mở quá 10 ván một người hoặc 10 phòng trong 10 phút → 429 `{error:'tooMany', retryAfterMs}`; tin lớn hơn 8 KB bị bỏ; chat cắt thô 2000 ký tự trước khi làm sạch.
+- **Tên** (`types.cleanName`): bỏ ký tự điều khiển, ký tự vô hình, `<` `>`, cắt 24 ký tự, lọc từ cấm. Chat và tên bỏ ký tự vô hình trước khi lọc.
+- **Ván không phát lại được** (`MatchHost.restore`): ghi `console.error` rồi xử như ván lỗi thời (`outdated`, xoá).
+- **Vé:** đọc header trước `?token=`; kid lạ thì tải lại khoá Google, tối đa 1 lần/phút.
+
+### Unity (Đợt 4, 5, 6.2, 7.1)
+- **4.1** `AuthStatus.ServiceUnavailable`, `NoticeDialog.ShowServiceUnavailable`: hộp "CHƯA ĐĂNG NHẬP ĐƯỢC" ở Loading / màn Đăng nhập, THỬ LẠI khởi động lại Firebase.
+- **4.2** CHƠI NGAY khi máy còn khách đã đặt tên → "Chào mừng trở lại, <tên>!", vào thẳng màn chính, không hỏi "Vào lại ván".
+- **4.3** `FirebaseAccountService.DeleteAccount` gọi máy chủ; chỉ khi 200 kèm `ok:true` mới xoá dữ liệu trên máy và đăng xuất. Lỗi thì không xoá gì.
+- **4.4** mọi màn Đăng nhập / Cài đặt / Thêm email báo lỗi riêng (thao tác nhiều, email sai, phiên hết hạn, tài khoản đã xoá, bị khoá); lỗi lạ "Có lỗi xảy ra, thử lại sau nhé".
+- **4.5** `IAccountService.Rename(name, done)`: hộp Đổi tên "Đang lưu…", chờ Firebase lưu xong mới đổi tên khắp nơi; lỗi thì giữ chữ đã gõ, báo đỏ.
+- **4.6** `GoogleDesktopOAuth.json` dời sang `Assets/Config/` (git mv); bản Windows tự chép lúc build (`DesktopOAuthBuildCopy`), APK không có file này.
+- **4.8** bỏ CHUYỂN (`SwitchToTakenAccount`, vé `taken`).
+- **4.9** cờ `coinpybara.account.profilePending.<uid>`.
+- **4.11 + 5.4** Cửa hàng, Nhân vật, Kho đồ, Thành tựu, Phòng chờ: cờ `closing` (bấm ← lần hai bỏ qua), bị gỡ ngoài ý muốn thì tự hạ cờ; Phòng chờ bị gỡ thì rời phòng. Khoá ghép trận gắn uid (`banUid`), hỏi lại `/v1/me` mỗi lần vào màn chính.
+- **5.1 + 5.2** `ShopClock` (viết lại), `Net/ServerClock.cs`, `Loading/ServerClockStep.cs` (bước bắt buộc, không có mạng → hộp MẤT KẾT NỐI). Quà ngày, Nhiệm vụ, Chuỗi ngày, Rung Cây theo giờ VN; ngày đã lưu ở tương lai thì giữ tiến độ, không cho nhận lặp. Quay lại từ nền thì hỏi lại giờ.
+- **6.2** `NameRules`: chép danh sách từ cấm từ `chatFilter.ts` (hai nơi phải giữ khớp), báo "Tên có từ không phù hợp".
+- **7.1** `AudioService`: tắt nhạc hẳn thì `cur.id = null`, gọi lại bài đó phát lại từ đầu.
+
+### Sửa sau soát Unity
+Tác tử soát chỉ đọc code, tìm 6 lỗi. Đã kiểm lại từng lỗi trước khi sửa:
+1. **Rời phòng lúc kết nối phòng đang chết để lại "ghế ma"** (từ Đợt 3, rớt mạng giữ ghế): máy chủ thêm `POST /v1/rooms/{mã}/leave` (`RoomDO.leaveBy`); `NetRoomService` rời phòng bằng HTTP (RỜI PHÒNG, chuyển phòng khi nhập mã, bỏ lượt thử mã mà phòng đó đã nhận mình). Không tới được máy chủ thì 2 s sau gửi lại, thôi khi máy chủ trả lời hoặc mình vào lại đúng phòng đó.
+2. **Sau deploy chỉ người nối tới đầu tiên nhận đúng lý do "cập nhật"**: phòng / ván để lại khoá `gone` 10 phút (`markGoneForUpdate` ở `do/common.ts`), người tới sau nhận `closed Update` / `error outdated`. Ghép bàn nhớ mỗi vé bị xoá như một kết quả vé, `join` vé cũ nhận lại `cancelled update`. Chạy thử còn thấy lỗi này nặng hơn soát báo: hẹn giờ của Matchmaker (bàn có hẹn thêm máy sau 30 s) chạy trước khi ai nối tới, nên trước đây **không ai** nhận lý do cập nhật.
+3. **Đang nối lại ghép bàn (đã có vé) không có lối ra khi mất mạng lâu**: user chốt giữ như cũ — game chỉ chơi được khi có mạng, không nối lại được thì về màn chính cũng không chơi được. Mất mạng quá 10 phút lúc đang tìm thì máy chủ xoá vé; có mạng lại thì màn ghép tự đóng.
+4. **HUỶ GHÉP gửi vào kết nối đã chết**: máy chủ thêm `POST /v1/mm/cancel {ticketId?}` (có mã thì chỉ huỷ đúng vé đó — lệnh gửi lại muộn không huỷ nhầm vé mới); `NetMatchmakingService.Cancel` gửi bằng HTTP, mất mạng thì gửi lại tới khi mở lượt ghép mới.
+5. **Quà liên kết lọt sang tài khoản khác**: soát báo sai đường (xoá tài khoản đã dọn cờ qua `PlayerProfile.ResetAll`), lỗi thật ở Đăng xuất tài khoản đã liên kết rồi đăng nhập tài khoản khác. Cờ đổi sang theo uid `coinpybara.link.pendingGift.<uid>`; cờ cũ dùng chung bị bỏ.
+6. **Người cùng phòng mất kết nối quá 10 phút bị báo "đã huỷ ghép bàn"**: `MatchCancelKind.MateOffline` → "<tên> mất kết nối quá lâu nên ghép bàn đã huỷ."
+
+Ba việc nhỏ theo báo cáo máy chủ: vé đăng nhập chỉ gửi ở header `Authorization` (HTTP lẫn WebSocket — `ServerConfig.ProfileQuery` / `AuthHeader` / `Url`); mở ván một người bị 429 → "Bạn vừa mở nhiều ván quá. Chờ … rồi thử lại nhé!"; đóng 4429 vốn đã được mọi dịch vụ coi như rớt mạng và tự nối lại, không cần sửa.
+
+### Câu chữ mới chờ user duyệt
+User chốt 30/11/2026: duyệt khi chạy thử game. Danh sách đầy đủ (khi nào hiện, nằm ở file nào, cột Duyệt / Sửa thành) ở `Docs/CauChu_ChoDuyet_30-11.md`. Tóm tắt:
+"CHƯA ĐĂNG NHẬP ĐƯỢC"; "Không khởi động được dịch vụ đăng nhập. Hãy cập nhật Google Play services rồi thử lại."; "Tài khoản này không còn, đăng ký lại nhé"; "Phiên đăng nhập đã hết hạn. Hãy đăng xuất rồi đăng nhập lại nhé"; "Không đổi được tên. Kiểm tra mạng rồi thử lại."; "Tên có từ không phù hợp"; "<tên> mất kết nối quá lâu nên ghép bàn đã huỷ." / "Bạn cùng phòng mất kết nối quá lâu nên ghép bàn đã huỷ."; "Bạn vừa mở nhiều ván quá. Chờ 45 giây / 3 phút rồi thử lại nhé!"; cùng các câu Đợt 3 ở Phụ lục 58.
+
+### Cần làm để áp dụng
+- Unity: không có menu dựng nào phải chạy lại cho đợt này. Mở Unity để tự sinh `.meta` cho `Net/ServerClock.cs`, `Loading/ServerClockStep.cs`, `Editor/DesktopOAuthBuildCopy.cs`, rồi commit cùng `Assets/Config.meta`. `Assets/StreamingAssets/google-services-desktop.json.meta` bị đổi GUID (có lẽ Firebase tự tạo lại), vô hại nếu không có gì tham chiếu GUID đó.
+- Máy chủ: đặt secret `FIREBASE_SERVICE_ACCOUNT` (Server/README "Xoá tài khoản") rồi `npm run deploy` (gộp Đợt 1, 3, 4, 6 và các sửa sau soát). Đặt secret cũng tạo phiên bản Worker mới, nên cũng đưa mọi người ra như một lần deploy. App mới dùng `POST /v1/rooms/{mã}/leave`, `POST /v1/mm/cancel` và lệnh xoá tài khoản: chưa deploy thì rời phòng / huỷ ghép / xoá tài khoản báo lỗi (Console có LogError).
+
+### Cách thử
+- Tắt Wi-Fi rồi mở game → hộp MẤT KẾT NỐI ở Loading; bật lại, THỬ LẠI → vào game. Chỉnh ngày / múi giờ điện thoại → quà ngày không nhận lại được.
+- Khách ▸ Đăng xuất ▸ VẪN THOÁT (sau khi deploy + đặt secret) → về màn Đăng nhập, Firebase console không còn người dùng đó.
+- Phòng 2 máy: máy khách tắt Wi-Fi rồi bấm RỜI PHÒNG ngay → bật lại Wi-Fi trong vài giây → chủ phòng thấy ghế trống, không còn "Mất kết nối".
+- Ghép nhanh rồi rút mạng, bấm HUỶ GHÉP khi màn còn nút → cắm lại mạng → không bị xếp bàn, không bị khoá.
+- Chạy `npm run dev` hai lần cùng thư mục lưu, giữa hai lần có hai máy cùng phòng: cả hai máy đều thấy "Máy chủ vừa cập nhật, phòng đã đóng.".
+- Chơi với máy liên tục 11 ván trong 10 phút → ván thứ 11 báo chờ.

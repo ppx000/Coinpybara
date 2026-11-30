@@ -4,6 +4,9 @@ import type { MatchDO } from './matchDO';
 import type { MatchmakerDO } from './matchmakerDO';
 import type { PlayerDO } from './playerDO';
 import type { RoomDO } from './roomDO';
+import { GONE_KEEP_MS, GONE_KEY, goneStill } from '../game/deploy';
+import { CLOSE_TOO_FAST, CLOSE_TOO_FAST_REASON, c2sTooBig } from '../game/protocol';
+import { RateLimiter } from '../game/rateLimit';
 import { Identity, cleanCharacter, cleanName } from '../game/types';
 
 export interface Env {
@@ -15,6 +18,17 @@ export interface Env {
   FIREBASE_PROJECT_ID: string;
   /** "1" chỉ khi chạy thử trên máy (.dev.vars). */
   DEV_AUTH?: string;
+  /**
+   * Thông tin phiên bản Worker (wrangler.jsonc "version_metadata"): `id` đổi mỗi lần deploy — mã deploy của
+   * src/game/deploy.ts. `wrangler dev` cấp id ngẫu nhiên mỗi lần chạy.
+   */
+  CF_VERSION_METADATA?: WorkerVersionMetadata;
+  /**
+   * SECRET — khoá service account Firebase (nguyên file JSON tải ở Firebase Console ▸ Project settings ▸ Service
+   * accounts). Đặt bằng `npx wrangler secret put FIREBASE_SERVICE_ACCOUNT`, KHÔNG ghi vào wrangler.jsonc / git.
+   * Chỉ dùng cho POST /v1/account/delete (src/game/firebaseAdmin.ts). Chưa đặt thì lệnh đó trả 503 'not_configured'.
+   */
+  FIREBASE_SERVICE_ACCOUNT?: string;
 }
 
 /** Worker đã kiểm vé rồi mới chuyển tới Durable Object, kèm danh tính trong header (Durable Object không mở ra ngoài). */
@@ -28,12 +42,18 @@ export function identityFrom(req: Request): Identity | null {
   return { uid, name: cleanName(decodeURIComponent(req.headers.get(H_NAME) ?? '')), characterId: cleanCharacter(req.headers.get(H_CHAR)) };
 }
 
+/** Gắn vào mỗi socket: danh tính + lúc nhận kết nối. */
+interface Attached extends Identity {
+  /** Lúc nhận kết nối (ms). Socket nhận trước khi có trường này thì không có. */
+  at?: number;
+}
+
 /** Nhận kết nối: gắn danh tính vào socket (còn nguyên sau khi Durable Object ngủ đông rồi thức dậy), tag = uid. */
 export function accept(ctx: DurableObjectState, who: Identity): { client: WebSocket; server: WebSocket } {
   const pair = new WebSocketPair();
   const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
   ctx.acceptWebSocket(server, [who.uid]);
-  server.serializeAttachment(who);
+  server.serializeAttachment({ ...who, at: Date.now() } satisfies Attached);
   return { client, server };
 }
 
@@ -68,6 +88,22 @@ export function hasOtherSocket(ctx: DurableObjectState, uid: string, except: Web
   return ctx.getWebSockets(uid).some(ws => ws !== except && ws.readyState === WebSocket.OPEN);
 }
 
+/**
+ * Coi một kết nối là còn sống nếu ping tự trả lời gần nhất (getWebSocketAutoResponseTimestamp — máy khách gửi chuỗi
+ * "ping" 4 s một lần, Cloudflare tự trả "pong", xem autoPong) cách đây không quá bấy lâu.
+ */
+export const ALIVE_MS = 15_000;
+
+/**
+ * Kết nối còn sống thật (không chỉ "chưa đóng"): socket chết mà chưa đóng (mất mạng im lặng) vẫn có readyState OPEN,
+ * nhưng không còn ping. Chưa ping lần nào (vừa nối, hoặc máy cũ gửi { t: 'ping' } JSON) thì tính theo lúc nhận kết nối.
+ */
+export function socketAlive(ctx: DurableObjectState, ws: WebSocket, now: number): boolean {
+  if (ws.readyState !== WebSocket.OPEN) return false;
+  const last = ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? (ws.deserializeAttachment() as Attached | null)?.at;
+  return last != null && now - last <= ALIVE_MS;
+}
+
 export function closeAll(ctx: DurableObjectState, uid: string | null, code: number, reason: string): void {
   for (const ws of uid == null ? ctx.getWebSockets() : ctx.getWebSockets(uid)) {
     try {
@@ -78,8 +114,25 @@ export function closeAll(ctx: DurableObjectState, uid: string | null, code: numb
   }
 }
 
-/** Đọc tin JSON từ máy người chơi; không phải JSON / không có `t` thì null. */
+/**
+ * Chốt tốc độ (lỗi 6.1): mỗi tin WebSocket lấy một token của uid người gửi (xô riêng của từng Durable Object, gộp mọi
+ * kết nối của uid đó). Hết token = gửi quá ~5 tin/giây kéo dài → đóng MỌI kết nối của người đó ở đây bằng mã 4429,
+ * trả true (bỏ tin, không xử lý). Gọi ĐẦU TIÊN trong webSocketMessage, trước cả parse.
+ */
+export function tooFast(ctx: DurableObjectState, limiter: RateLimiter, ws: WebSocket, now: number): boolean {
+  const id = who(ws);
+  if (limiter.take(id?.uid ?? '', now)) return false;
+  if (id) closeAll(ctx, id.uid, CLOSE_TOO_FAST, CLOSE_TOO_FAST_REASON);
+  else { try { ws.close(CLOSE_TOO_FAST, CLOSE_TOO_FAST_REASON); } catch { /* đã đóng */ } }
+  return true;
+}
+
+/**
+ * Đọc tin JSON từ máy người chơi; không phải JSON / không có `t` thì null. Tin quá protocol.MAX_C2S_BYTES (8 KB) bỏ luôn,
+ * không đọc (lỗi 6.5).
+ */
 export function parse(data: string | ArrayBuffer): Record<string, unknown> | null {
+  if (c2sTooBig(data)) return null;
   try {
     const o = JSON.parse(typeof data === 'string' ? data : new TextDecoder().decode(data));
     return o != null && typeof o === 'object' && typeof o.t === 'string' ? o : null;
@@ -104,6 +157,17 @@ export function newSeed(): number {
 /**
  * Đặt / xoá hẹn giờ — chỉ khi thật sự đổi: mỗi lần setAlarm tính một dòng ghi (hạn mức gói Free 100.000 dòng/ngày).
  */
+/** Ghi dấu "đã xoá vì máy chủ cập nhật" (src/game/deploy.ts GONE_KEY) + hẹn giờ xoá dấu. Gọi SAU deleteAll. */
+export async function markGoneForUpdate(ctx: DurableObjectState, now: number): Promise<void> {
+  await ctx.storage.put(GONE_KEY, now);
+  await ctx.storage.setAlarm(now + GONE_KEEP_MS);
+}
+
+/** Có dấu "đã xoá vì máy chủ cập nhật" còn hạn. */
+export async function goneForUpdate(ctx: DurableObjectState, now: number): Promise<boolean> {
+  return goneStill(await ctx.storage.get<number>(GONE_KEY), now);
+}
+
 export async function setAlarm(ctx: DurableObjectState, at: number | null): Promise<void> {
   const cur = await ctx.storage.getAlarm();
   if (at == null) { if (cur != null) await ctx.storage.deleteAlarm(); }

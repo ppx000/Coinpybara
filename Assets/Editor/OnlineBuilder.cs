@@ -157,13 +157,14 @@ namespace Coinpybara.EditorTools
             Desc(room, 295, "#0F3558", "Mở ngay một phòng riêng, rủ bạn bè hoặc ghép thêm người.");
             // Chỉ nút MỞ PHÒNG bấm được và xám khi bấm, như TÌM VÁN / CHƠI NGAY (user chốt 30/11/2026 — trước cả thẻ là nút,
             // bấm nền thẻ cũng mở phòng và nền thẻ xám).
-            p.roomCard = CardButton(room, "NutMoPhong", "MỞ PHÒNG", "#2A7FC0", "#144678");
+            // Đang chờ máy chủ mở phòng thì chữ thành "ĐANG MỞ…" và nút xám (ModeSelectPopup.SetRoomBusy — Đợt 3, 30/11/2026).
+            p.roomCard = CardButton(room, "NutMoPhong", "MỞ PHÒNG", "#2A7FC0", "#144678", out p.roomLabel);
 
             var bots = Card(panel, "ChoiVoiMay", 56 + 940, "#C4F5DF", "#7EE0B5", "#4FC896", "#2F9C6C");
             Picture(bots, "Anh", 145, 52, 150, 150, Existing("Assets/Sprites/UI/MainMenu/Mode_Normal.png", "Dựng màn hình chính"));
             Centered(bots, "Ten", 0, 218 + 28.6f, 440, 52, true, White, "Chơi với máy", true);
-            p.bots.description = Desc(bots, 283, "#0E4A31", "Đấu 3 bot ngay,\nkhông cần mạng.");
-            p.bots.descriptionFormat = "Đấu {0} bot ngay,\nkhông cần mạng.";
+            p.bots.description = Desc(bots, 283, "#0E4A31", "Đấu 3 máy ngay,\nkhông cần mạng.");
+            p.bots.descriptionFormat = "Đấu {0} máy ngay,\nkhông cần mạng.";
             p.bots.inkOff = Hex("#0E4A31");
             Picker(bots, p.bots, 362, p.optionOff);
             p.playBotsButton = CardButton(bots, "NutChoiNgay", "CHƠI NGAY", "#2F9C6C", "#145A3C");
@@ -218,10 +219,13 @@ namespace Coinpybara.EditorTools
 
         /// <summary>Nút trắng đáy thẻ: cách đáy 26, trái/phải 30, cao 70, bo 24, độ dày 5.</summary>
         private static Button CardButton(RectTransform card, string name, string label, string ink, string shade)
+            => CardButton(card, name, label, ink, shade, out _);
+
+        private static Button CardButton(RectTransform card, string name, string label, string ink, string shade, out TextMeshProUGUI text)
         {
             var bg = Bake($"OnCardBtn_{shade.Substring(1)}", 60, 70, Slice.Horizontal,
                           SP.Raised(RR(0, 0, 60, 70, 24, Solid("#FFFFFF")), shade, 0.35f, 5));
-            return Button(card, name, 30, 540 - 26 - 70, 380, 70, bg, label, 32, Hex(ink), out _);
+            return Button(card, name, 30, 540 - 26 - 70, 380, 70, bg, label, 32, Hex(ink), out text);
         }
 
         // ---------- GHÉP BÀN (GhepNhanh.dc.html): 1400×780 tại (372, 92) ----------
@@ -520,7 +524,7 @@ namespace Coinpybara.EditorTools
                                    "Đừng lo, ván vẫn chạy và capy của bạn đang được đánh hộ. Có mạng lại là bạn cầm lái ngay.", 28,
                                    null, 0, 36, 44);
             hud.leaveDialog = Dialog(root, "Hop_RoiVan", 800, 0.55f, false, "Rời bàn giữa chừng?", 52,
-                                     "Rời rồi là không quay lại ván này được nữa, và bạn bị tính về chót.", 28,
+                                     "Rời rồi là không quay lại ván này được nữa, máy sẽ chơi thay bạn tới hết ván.", 28,
                                      new[] { ("Ở LẠI", Kind.Orange), ("RỜI VÁN", Kind.Gray) }, 32, 34, 40);
             SavePrefab<OnlineMatchHud>(root.gameObject, $"{PrefabDir}/OnlineMatchHud.prefab");
         }

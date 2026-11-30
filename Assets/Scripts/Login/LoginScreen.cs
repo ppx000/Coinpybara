@@ -244,7 +244,8 @@ namespace Coinpybara.Login
         /// <summary>
         /// Gửi một lệnh: đang chờ thì <paramref name="label"/> đổi thành <paramref name="busyText"/>, mọi nút gửi khác
         /// không nhận bấm (ô nhập vẫn gõ được). Offline → hộp MẤT KẾT NỐI, THỬ LẠI chạy lại đúng lệnh này.
-        /// Bảo trì / cập nhật / bị khoá → hộp tương ứng. Còn lại → <paramref name="handle"/>.
+        /// Bảo trì / cập nhật / bị khoá / không khởi động được Firebase → hộp tương ứng. Còn lại → <paramref name="handle"/>.
+        /// Mỗi màn tự báo lỗi biết trước của nó; lỗi lạ dùng <see cref="UnexpectedError"/> (Đợt 4: không bao giờ im lặng).
         /// </summary>
         public void Run(TextMeshProUGUI label, string busyText, Action<Action<AuthResult>> call, Action<AuthResult> handle,
                         bool isRetry = false)
@@ -275,8 +276,12 @@ namespace Coinpybara.Login
                     case AuthStatus.Banned:
                         if (box != null) box.ShowBanned(Account.PlayerId, r.until, SupportEmail(), () => ToHub());
                         return;
+                    case AuthStatus.ServiceUnavailable:
+                        // Không khởi động được Firebase (Đợt 4): cùng hộp với màn Loading, THỬ LẠI khởi động lại rồi chạy lại lệnh.
+                        if (box != null) box.ShowServiceUnavailable(() => Run(label, busyText, call, handle, true));
+                        return;
                     case AuthStatus.Failed:
-                        Toast("Có lỗi xảy ra, thử lại sau nhé");
+                        Toast(AuthText.FailedText);
                         return;
                 }
                 handle(r);
@@ -293,6 +298,13 @@ namespace Coinpybara.Login
         public void Toast(string message)
         {
             if (toast != null) toast.Show(message);
+        }
+
+        /// <summary>Kết quả màn <paramref name="where"/> chưa lường trước: ghi log VÀ báo câu chung (Đợt 4 — màn hình không im lặng).</summary>
+        public void UnexpectedError(string where, AuthStatus status)
+        {
+            Debug.LogError($"[Login] {where} trả {status} — chưa có câu báo riêng, báo câu chung.");
+            Toast(AuthText.FailedText);
         }
 
         // ============================================================

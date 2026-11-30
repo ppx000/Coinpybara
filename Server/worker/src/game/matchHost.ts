@@ -7,12 +7,13 @@
 // Đầu ván có hai giai đoạn trước lõi luật:
 //   1. Chờ load: mọi người thật báo 'loaded' (thanh Loading dừng ở 80% chờ), tối đa LOAD_WAIT_MS — quá thì bắt đầu luôn.
 //   2. Bốc thẻ chọn lượt (HANDOFF_Coinpybara_BocTheChonLuot): n thẻ úp số 1..n (chia theo hạt giống), mọi người chọn cùng
-//      lúc trong DRAW_PICK_MS, ai tới trước được thẻ; cả bàn chọn xong hoặc hết giờ thì lật. Người bốc số 1 đi đầu, rồi
-//      theo vòng bàn: lõi luật tạo SAU khi lật, với seats xoay cho người đó đứng đầu.
+//      lúc trong DRAW_PICK_MS (tính sau đệm DRAW_LEAD_MS kể từ tin 'draw', để máy kịp mở pop-up), ai tới trước được thẻ;
+//      cả bàn chọn xong hoặc hết giờ thì lật. Người bốc số 1 đi đầu, rồi theo vòng bàn: lõi luật tạo SAU khi lật, với
+//      seats xoay cho người đó đứng đầu.
 //
 // Lưu trữ: cấu hình + lượt bốc thẻ + chuỗi lệnh (+ trạng thái máy ngẫu nhiên của bot). Thức dậy thì phát lại chuỗi lệnh
-// để dựng ván — lõi luật tất định nên ra đúng y ván cũ. Ván mang phiên bản luật khác (src/game/version.ts) thì không phát
-// lại được nữa: Durable Object báo "đã kết thúc do cập nhật" và xoá.
+// để dựng ván — lõi luật tất định nên ra đúng y ván cũ. Ván mang phiên bản luật khác (src/game/version.ts), hoặc phát lại
+// hỏng giữa chừng (MatchHost.restore), thì không dùng tiếp được: Durable Object báo "đã kết thúc do cập nhật" và xoá.
 //
 // Ván MỘT NGƯỜI (mode 'solo' — Chơi với máy, Hướng dẫn; HANDOFF_Coinpybara_LuatChayMayChu mục 4.1) chạy theo nhịp máy khách:
 //   • bot quyết NGAY: chạy lõi một mạch tới chỗ đầu tiên cần người thật, gửi cả loạt sự kiện trong một tin 'ev';
@@ -22,7 +23,8 @@
 //   • rớt mạng thì ván đứng chờ; không ghi "ván đang chơi", không khoá ghép; 1 giờ không có lệnh nào thì xoá (user chốt
 //     29/11/2026), ván xong giữ SOLO_KEEP_ENDED_MS.
 import { BotBrain, Command, CommandKind, MatchConfig, MatchEngine, MatchEvent, Pending, Rng, matchConfig } from '../rules';
-import { DECISION_MS, DRAW_PICK_MS, DRAW_REVEAL_MS, botThinkMs, drawBotMs, jailMs, presentationMs } from './pacing';
+import { staleDeploy } from './deploy';
+import { DECISION_MS, DRAW_LEAD_MS, DRAW_PICK_MS, DRAW_REVEAL_MS, botThinkMs, drawBotMs, jailMs, presentationMs } from './pacing';
 import { BotAsk, DrawView, MatchRank, MatchResult, MatchS2C, SeatView, TurnInfo } from './protocol';
 import { SnapshotPlayer, snapshotPlayers, takeSnapshot } from './snapshot';
 import { tutorialBotBid, tutorialConfig, tutorialLevel } from './tutorial';
@@ -51,6 +53,12 @@ interface Due {
    * 'deadline' = hạn chót của người thật; 'bot' = lúc bot gửi lệnh.
    */
   kind: 'load' | 'draw' | 'deadline' | 'bot';
+  /**
+   * Chỉ có khi kind = 'bot' và bot đang làm hộ một người thật RỚT MẠNG (không phải đã Rời ván): hạn chót lẽ ra của người
+   * đó. Nối lại trước giờ này thì người đó giành lại lượt, đồng hồ chạy tiếp tới đúng hạn này (connect). Bản lưu cũ
+   * không có trường này: bot làm nốt như trước.
+   */
+  humanAt?: number;
 }
 
 /** Ván mới chờ người thật load xong (thanh Loading dừng ở 80%) tối đa bấy lâu; ai chưa xong thì kệ, ván vẫn bắt đầu. */
@@ -81,6 +89,8 @@ export interface MatchSaved {
   lastActivity?: number;
   idleCheckAt?: number;
   abandoned?: boolean;
+  /** Mã bản deploy lúc ghi (src/game/deploy.ts) — Durable Object điền khi lưu. Bản lưu cũ không có = bản deploy khác. */
+  deploy?: string;
 }
 
 /** Tin cần gửi: 'all' = mọi người đang kết nối, số = người ở ghế đó. */
@@ -89,7 +99,10 @@ export interface MatchOut {
   msg: MatchS2C;
 }
 
-/** Giữ ván đã xong thêm bấy lâu để người rớt mạng mở lại game còn xem được kết quả (màn Vào lại). */
+/**
+ * Giữ ván online đã xong thêm bấy lâu để người vắng lúc ván xong (rớt mạng / tắt game) mở lại game còn biết ván đã kết
+ * thúc (/v1/me vẫn trả matchId, /resume trả ended = true). Hết hạn thì gỡ "ván đang chơi" của mọi ghế rồi xoá (matchDO.alarm).
+ */
 export const KEEP_ENDED_MS = 24 * 3600_000;
 
 /** Ván một người: không có lệnh nào trong bấy lâu thì coi như bỏ dở và xoá (user chốt 29/11/2026: 1 giờ). */
@@ -127,7 +140,10 @@ export class MatchHost {
   readonly online = new Set<number>();
   /** Tin cần gửi đi sau mỗi thao tác — Durable Object lấy ra rồi gửi (test thì đọc trực tiếp). */
   out: MatchOut[] = [];
-  /** Vừa hết ván ở thao tác này (Durable Object xoá "ván đang chơi" của từng người). */
+  /**
+   * Vừa hết ván ở thao tác này. Durable Object gỡ "ván đang chơi" CHỈ của người đang kết nối (onlineUids); người vắng giữ
+   * lại tới khi mở lại game (/resume hoặc nối vào ván) hoặc tới lúc ván bị xoá sau KEEP_ENDED_MS.
+   */
   justEnded = false;
 
   private eng: MatchEngine | null = null;
@@ -165,9 +181,28 @@ export class MatchHost {
     return this.rec.mode === 'solo';
   }
 
-  /** Bản lưu mang phiên bản luật khác bản đang chạy — không phát lại được. */
-  static outdated(saved: MatchSaved): boolean {
-    return (saved.rec.rulesVersion ?? 1) !== RULES_VERSION;
+  /**
+   * Bản lưu không dùng tiếp được: mang phiên bản luật khác bản đang chạy (không phát lại được), hoặc ghi ở bản deploy
+   * khác `deploy` (user chốt 30/11/2026: mỗi lần deploy xoá mọi ván đang chơi, không ghi nhận — src/game/deploy.ts).
+   */
+  static outdated(saved: MatchSaved, deploy: string): boolean {
+    return (saved.rec.rulesVersion ?? 1) !== RULES_VERSION || staleDeploy(saved.deploy, deploy);
+  }
+
+  /**
+   * Dựng lại ván từ bản lưu cho Durable Object — KHÔNG BAO GIỜ ném lỗi (lỗi 6.4). Không dùng được thì trả lý do:
+   * 'version' (phiên bản luật khác), 'deploy' (bản deploy khác), 'replay' (phát lại chuỗi lệnh hỏng — vd đổi luật / kịch
+   * bản Hướng dẫn mà quên tăng RULES_VERSION; kèm lỗi để ghi log). Cả ba đều xử như ván lỗi thời: báo 'outdated', gỡ
+   * "ván đang chơi", xoá — thay vì hẹn giờ / /resume ném lỗi mãi.
+   */
+  static restore(saved: MatchSaved, deploy: string, rand: Rand): { host: MatchHost } | { host: null; reason: 'version' | 'deploy' | 'replay'; error?: unknown } {
+    if ((saved.rec.rulesVersion ?? 1) !== RULES_VERSION) return { host: null, reason: 'version' };
+    if (staleDeploy(saved.deploy, deploy)) return { host: null, reason: 'deploy' };
+    try {
+      return { host: MatchHost.load(saved, rand) };
+    } catch (error) {
+      return { host: null, reason: 'replay', error };
+    }
   }
 
   /**
@@ -259,6 +294,11 @@ export class MatchHost {
     return this.rec.seats[seat]?.uid ?? null;
   }
 
+  /** Uid những người thật đang kết nối (người đã Rời ván không tính). */
+  onlineUids(): string[] {
+    return this.rec.seats.filter(s => s.uid != null && this.online.has(s.seat)).map(s => s.uid!);
+  }
+
   // ============================================================
   //  NGƯỜI CHƠI
   // ============================================================
@@ -274,9 +314,18 @@ export class MatchHost {
     if (seat < 0) return -1;
     const wasOnline = this.online.has(seat);
     if (!this.left.includes(seat)) this.online.add(seat);
+    // Lượt đang chờ chính người này mà bot đang định làm hộ (vì rớt mạng) và chưa quá hạn chót cũ: trả lượt cho người đó
+    // ngay, đồng hồ chạy tiếp tới đúng hạn cũ (không cộng thêm giờ). Đổi trước khi gửi 'state' để tin đó đã mang
+    // by = 'human' + hạn chót. Người đã Rời ván không giành lại được (không có trong online). Đọc eng chứ không đọc
+    // engine: connect còn được gọi lúc chờ load / bốc thẻ, khi chưa có lõi luật.
+    const p = this.eng?.Pending;
+    const humanAt = this.due?.kind === 'bot' ? this.due.humanAt : undefined;
+    const reclaim = humanAt != null && humanAt > now && p != null && !p.isOver && p.player === seat && this.humanControls(seat);
+    if (reclaim) this.due = { at: humanAt, kind: 'deadline' };
     this.out.push({ to: seat, msg: this.stateFor(seat, now) });
     if (!wasOnline && this.online.has(seat)) this.presence(seat);
-    // Lượt đang chờ chính người này mà bot đang định làm hộ: để bot làm nốt lần này, từ lượt sau người đó tự quyết.
+    // Gửi SAU 'state': máy vừa nối lại đã có đủ sự kiện nên tin rỗng này không bị coi là hụt; các máy khác vẽ lại đồng hồ.
+    if (reclaim) this.out.push({ to: 'all', msg: { t: 'ev', from: this.events.length, events: [], turn: this.turn(), serverTime: now } });
     return seat;
   }
 
@@ -294,7 +343,7 @@ export class MatchHost {
     this.handOverIfTheirTurn(seat, now);
   }
 
-  /** Bấm Rời ván: bot đánh thay tới hết, không vào lại được, bị tính về chót. */
+  /** Bấm Rời ván: bot đánh thay tới hết, không vào lại được. Hạng vẫn tính theo bảo vật / xu như mọi người. */
   leave(uid: string, now: number): void {
     const seat = this.seatOf(uid);
     if (this.solo) {
@@ -312,10 +361,18 @@ export class MatchHost {
     if (this.due?.kind === 'load' && this.allHumansLoaded()) this.startDraw(now);
   }
 
+  /**
+   * Người ở ghế này vừa rớt mạng / Rời ván đúng lượt mình: bot làm hộ sau botThinkMs, nhưng không muộn hơn hạn chót cũ.
+   * Rớt mạng thì giữ hạn cũ ở humanAt để nối lại kịp còn giành lại lượt (connect); Rời ván thì không.
+   */
   private handOverIfTheirTurn(seat: number, now: number): void {
     const p = this.eng?.Pending;
     if (p == null || p.isOver || p.player !== seat || this.due?.kind !== 'deadline') return;
-    this.due = { at: now + botThinkMs(p, this.rand), kind: 'bot' };
+    const humanAt = this.due.at;
+    this.due = {
+      at: Math.min(now + botThinkMs(p, this.rand), humanAt), kind: 'bot',
+      ...(this.left.includes(seat) ? {} : { humanAt }),
+    };
     this.out.push({ to: 'all', msg: { t: 'ev', from: this.events.length, events: [], turn: this.turn(), serverTime: now } });
   }
 
@@ -417,13 +474,18 @@ export class MatchHost {
   //  BỐC THẺ CHỌN LƯỢT
   // ============================================================
 
-  /** Mở pop-up bốc thẻ: bot chọn ở thời điểm ngẫu nhiên, người thật tự chọn trước hạn chót. */
+  /**
+   * Mở pop-up bốc thẻ: bot chọn ở thời điểm ngẫu nhiên, người thật tự chọn trước hạn chót. Ván online cộng thêm
+   * DRAW_LEAD_MS (máy còn đi từ màn Loading vào sân rồi mới mở pop-up) vào cả hạn chót lẫn giờ bot chọn; ván một người
+   * thì không.
+   */
   private startDraw(now: number): void {
     const n = this.rec.seats.length;
+    const opensAt = now + (this.solo ? 0 : DRAW_LEAD_MS);
     this.draw = {
       picks: Array<number | null>(n).fill(null),
-      botAt: this.rec.seats.map(s => (s.uid == null ? now + drawBotMs(this.rand) : null)),
-      deadline: now + DRAW_PICK_MS,
+      botAt: this.rec.seats.map(s => (s.uid == null ? opensAt + drawBotMs(this.rand) : null)),
+      deadline: opensAt + DRAW_PICK_MS,
       revealedAt: null,
     };
     this.scheduleDraw();
@@ -588,12 +650,19 @@ export class MatchHost {
     }
   }
 
-  /** Hẹn giờ cho chỗ chờ hiện tại: hoạt ảnh xong lúc readyAt, rồi người thật nghĩ DECISION_MS hoặc bot nghĩ botThinkMs. */
+  /**
+   * Hẹn giờ cho chỗ chờ hiện tại: hoạt ảnh xong lúc readyAt, rồi người thật nghĩ DECISION_MS hoặc bot nghĩ botThinkMs.
+   * Ghế người thật đang rớt mạng (chưa Rời ván): bot làm hộ, nhưng vẫn ghi hạn chót lẽ ra của người đó (humanAt) để nối
+   * lại kịp thì giành lại lượt.
+   */
   private schedule(readyAt: number): void {
     const p = this.engine.Pending!;
-    if (p.isOver) this.due = null;
-    else if (this.humanControls(p.player)) this.due = { at: readyAt + DECISION_MS[p.kind as keyof typeof DECISION_MS], kind: 'deadline' };
-    else this.due = { at: readyAt + botThinkMs(p, this.rand), kind: 'bot' };
+    if (p.isOver) { this.due = null; return; }
+    const humanAt = readyAt + DECISION_MS[p.kind as keyof typeof DECISION_MS];
+    if (this.humanControls(p.player)) { this.due = { at: humanAt, kind: 'deadline' }; return; }
+    const botAt = readyAt + botThinkMs(p, this.rand);
+    const offlineHuman = this.uidOf(p.player) != null && !this.left.includes(p.player);
+    this.due = offlineHuman ? { at: Math.min(botAt, humanAt), kind: 'bot', humanAt } : { at: botAt, kind: 'bot' };
   }
 
   turn(): TurnInfo | null {
@@ -609,15 +678,15 @@ export class MatchHost {
   // ============================================================
 
   /**
-   * Người thắng hạng 1; còn lại: nhiều bảo vật hơn, rồi nhiều xu hơn, rồi ghế nhỏ hơn (như VictoryPodiumView.Rank).
-   * Người đã rời ván xếp cuối cùng, ai rời trước đứng sau.
+   * Xếp hạng y hệt bục thắng (VictoryPodiumView.Rank): người thắng hạng 1; còn lại nhiều bảo vật hơn, rồi nhiều xu hơn,
+   * rồi ghế nhỏ hơn. Người đã Rời ván xếp như mọi người (user chốt 30/11/2026: bỏ luật "rời ván xếp chót"), `left` chỉ
+   * còn là cờ đánh dấu trên dòng của họ. Mỗi ghế đúng một dòng.
    */
   private computeResult(): MatchResult {
     const s = this.engine.State;
     const winner = s.winner;
-    const stay = s.players.filter(p => p.id !== winner && !this.left.includes(p.id))
-      .sort((a, b) => b.relicCount - a.relicCount || b.coins - a.coins || a.id - b.id);
-    const order = [...(winner >= 0 ? [s.player(winner)!] : []), ...stay, ...[...this.left].reverse().map(id => s.player(id)!)];
+    const order = [...s.players].sort((a, b) =>
+      +(b.id === winner) - +(a.id === winner) || b.relicCount - a.relicCount || b.coins - a.coins || a.id - b.id);
     const ranks: MatchRank[] = order.map((p, i) => ({
       seat: p.id, rank: i + 1, relics: p.relicCount, coins: p.coins, left: this.left.includes(p.id),
     }));

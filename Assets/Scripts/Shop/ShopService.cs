@@ -48,6 +48,7 @@ namespace Coinpybara.Shop
 
         // ============================================================
         //  QUÀ MỖI NGÀY — chuỗi 7 ngày; lỡ một ngày thì về ngày 1; xong ngày 7 thì quay về ngày 1.
+        //  Ngày theo giờ máy chủ, sang ngày lúc 0 giờ giờ Việt Nam (ShopClock — Đợt 5).
         // ============================================================
 
         public struct DailyState
@@ -60,23 +61,31 @@ namespace Coinpybara.Shop
 
         public static DailyState Daily()
         {
-            var today = ShopClock.Today;
-            var last = ParseDay(PlayerProfile.DailyLastClaim);
             int count = PlayerProfile.DailyCount;
+            // Chưa có giờ máy chủ (mở thẳng scene trong Editor — ShopClock đã log): không cho nhận.
+            if (!ShopClock.TryToday(out var today)) return new DailyState { dayIndex = count % 7, canClaim = false };
+            var last = ParseDay(PlayerProfile.DailyLastClaim);
+            if (last > today)
+            {
+                // Ngày nhận đã lưu nằm SAU hôm nay (lưu theo giờ điện thoại chạy sai, trước Đợt 5): giữ chuỗi, coi như chưa sang
+                // ngày mới — hôm nay đã nhận; ghi lại ngày nhận là hôm nay để mai nhận tiếp ngày kế.
+                PlayerProfile.SetDailyClaim(count, FormatDay(today));
+                last = today;
+            }
 
             if (last == today) return new DailyState { dayIndex = count % 7, canClaim = false };
             if (last == today.AddDays(-1)) return new DailyState { dayIndex = count % 7, canClaim = true };
             return new DailyState { dayIndex = 0, canClaim = true };   // chưa nhận bao giờ hoặc lỡ ngày
         }
 
-        /// <summary>Nhận quà hôm nay. Trả số Quýt đã cộng, 0 nếu hôm nay đã nhận.</summary>
+        /// <summary>Nhận quà hôm nay. Trả số Quýt đã cộng, 0 nếu hôm nay đã nhận (hoặc chưa có giờ máy chủ).</summary>
         public static int ClaimDaily(ShopCatalog catalog)
         {
             var st = Daily();
-            if (!st.canClaim) return 0;
+            if (!st.canClaim || !ShopClock.TryToday(out var today)) return 0;
             int amount = DailyAmount(catalog, st.dayIndex);
             PlayerProfile.AddQuyt(amount);
-            PlayerProfile.SetDailyClaim(st.dayIndex + 1, FormatDay(ShopClock.Today));
+            PlayerProfile.SetDailyClaim(st.dayIndex + 1, FormatDay(today));
             return amount;
         }
 
@@ -91,7 +100,7 @@ namespace Coinpybara.Shop
         public static int OfferDaysLeft(ShopCatalog catalog)
         {
             int period = Math.Max(1, catalog.offerPeriodDays);
-            var today = ShopClock.Today;
+            if (!ShopClock.TryToday(out var today)) return period;   // chưa có giờ máy chủ (ShopClock đã log): không ghi gì
             var start = ParseDay(PlayerProfile.OfferStart);
             if (start == DateTime.MinValue || start > today)
             {

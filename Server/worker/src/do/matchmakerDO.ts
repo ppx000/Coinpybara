@@ -1,22 +1,55 @@
 // Ghép bàn — một Durable Object chung ("global") bọc Matchmaker (src/game/matchmaker.ts).
+// Lưu trữ: 'mm' = vé + bàn đang ghép (kèm mã deploy); 'r:<ticketId>' = kết quả một vé đã xong (giữ RESULT_KEEP_MS, mỗi
+// vé một khoá để khoá 'mm' không phình theo số vé đã xong).
 import { DurableObject } from 'cloudflare:workers';
-import { MmEffect, MmMember, MmState, Matchmaker, expelledMsg } from '../game/matchmaker';
-import { Env, accept, hasOtherSocket, identityFrom, newSeed, parse, pong, send, sendTo, setAlarm, upgradeResponse, who, autoPong } from './common';
+import { deployId, staleDeploy } from '../game/deploy';
+import { MmEffect, MmMember, MmResult, MmState, Matchmaker, expelledMsg } from '../game/matchmaker';
+import { RateLimiter } from '../game/rateLimit';
+import { SaveGate, putIfChanged } from '../game/saveGate';
+import { Env, accept, hasOtherSocket, identityFrom, newSeed, parse, pong, send, sendTo, setAlarm, tooFast, upgradeResponse, who, autoPong } from './common';
+
+const RESULT_KEY = 'r:';
+/** Mỗi lần ghi / xoá nhiều khoá tối đa 128 khoá. */
+const STORAGE_BATCH = 128;
+
+/** Khoá 'mm': trạng thái Matchmaker + mã deploy lúc ghi (src/game/deploy.ts). */
+type Stored = MmState & { deploy?: string };
 
 export class MatchmakerDO extends DurableObject<Env> {
+  private readonly deploy: string;
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     autoPong(ctx);
+    this.deploy = deployId(env.CF_VERSION_METADATA);
   }
 
   private mm: Matchmaker | null = null;
+  /** Khoá 'mm' chỉ ghi khi đổi (lỗi 6.1): nối lại, bấm Sẵn sàng lần hai… không tốn dòng ghi. */
+  private readonly gate = new SaveGate();
+  /** Chốt tốc độ tin của từng người (lỗi 6.1) — trong bộ nhớ; tự dọn người đã im lâu nên Map không phình. */
+  private readonly flood = new RateLimiter();
 
   private async load(): Promise<Matchmaker> {
     if (this.mm == null) {
-      const s = await this.ctx.storage.get<MmState>('mm');
-      this.mm = new Matchmaker(s ?? { tickets: {}, tables: [] }, Math.random);
+      const s = await this.ctx.storage.get<Stored>('mm');
+      const mm = new Matchmaker(s ?? { tickets: {}, tables: [] }, Math.random);
+      if (s != null && staleDeploy(s.deploy, this.deploy)) {
+        // Máy chủ vừa cập nhật (user chốt 30/11/2026): xoá mọi vé đang tìm / xác nhận và các kết quả vé 'r:' cũ; ai đang
+        // nối nhận 'cancelled' reason 'update', người nối lại sau bằng vé cũ cũng vậy (kết quả vé mới ghi ở flush dưới).
+        // Không roomBack — phòng cũng bị xoá theo cùng lần deploy.
+        mm.dropForUpdate(Date.now());
+        await this.ctx.storage.deleteAll();
+        this.gate.reset();
+        this.mm = mm;
+        await this.flush();
+      } else {
+        this.gate.loaded(s);
+        for (const [key, r] of await this.ctx.storage.list<MmResult>({ prefix: RESULT_KEY })) mm.restoreResult(key.slice(RESULT_KEY.length), r);
+        this.mm = mm;
+      }
     }
-    return this.mm;
+    return this.mm!;
   }
 
   /** Phòng chờ gọi khi XUẤT PHÁT còn ghế trống. Trả mã vé để cả phòng kết nối vào. */
@@ -27,16 +60,43 @@ export class MatchmakerDO extends DurableObject<Env> {
     return id;
   }
 
+  /**
+   * Phòng `code` báo: `uid` rời phòng lúc cả phòng đã XUẤT PHÁT (user chốt 30/11/2026) → huỷ ghép cả nhóm ('cancelled',
+   * by = uid, reason 'left'), không khoá ai. true = đã huỷ, phòng tự mở lại (không gọi ngược room.back()).
+   * Người đó còn kết nối ghép bàn đang mở thì bỏ qua: máy của họ tự lo (HUỶ GHÉP / 'abandon' — app bị đóng giữa lúc ghép
+   * gửi cả 'abandon' lẫn rời phòng; tin rời phòng tới trước mà huỷ luôn thì thoát mất lần vi phạm).
+   */
+  async cancelFor(code: string, uid: string): Promise<boolean> {
+    const mm = await this.load();
+    if (this.ctx.getWebSockets(uid).some(ws => ws.readyState === WebSocket.OPEN)) return false;
+    const done = mm.cancelFor(code, uid, Date.now());
+    if (done) await this.flush();
+    return done;
+  }
+
+  /**
+   * POST /v1/mm/cancel (lỗi soát Unity #4, 30/11/2026): HUỶ GHÉP không cần kết nối ghép bàn còn sống — kết nối lúc bấm có
+   * thể đang nối lại (chưa có mã vé) hoặc chết ngầm; lệnh huỷ gửi trên đó bị mất thì vé vẫn tìm (offline), được xếp bàn,
+   * hết giờ xác nhận là bị khoá ghép trận.
+   */
+  async cancelBy(uid: string, ticketId: string | undefined): Promise<void> {
+    const mm = await this.load();
+    mm.cancel(uid, Date.now(), ticketId);
+    await this.flush();
+  }
+
   async fetch(req: Request): Promise<Response> {
     const id = identityFrom(req);
     if (id == null) return new Response('missing identity', { status: 400 });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
-    await this.load();
+    // Nhận kết nối TRƯỚC khi nạp: bản lưu thuộc bản deploy cũ thì chính kết nối này cũng nhận 'cancelled' (update).
     const { client } = accept(this.ctx, id);
+    await this.load();
     return upgradeResponse(client);
   }
 
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
+    if (tooFast(this.ctx, this.flood, ws, Date.now())) return;
     const id = who(ws);
     const msg = parse(data);
     if (id == null || msg == null) return;
@@ -50,6 +110,7 @@ export class MatchmakerDO extends DurableObject<Env> {
         mm.queue(id, Number(msg.size), now);
         break;
       }
+      // Nhóm từ phòng, hoặc máy nối lại bằng vé cũ: vé đã xong thì gửi lại đúng tin kết quả ('match' / 'expelled').
       case 'join':
         if (!mm.join(id.uid, String(msg.ticketId), now)) {
           send(ws, { t: 'error', code: 'ticket', message: 'Vé ghép bàn không còn.' });
@@ -57,7 +118,7 @@ export class MatchmakerDO extends DurableObject<Env> {
         }
         break;
       case 'ready': mm.ready(id.uid, now); break;
-      case 'cancel': mm.cancel(id.uid, now); break;
+      case 'cancel': mm.cancel(id.uid, now, typeof msg.ticketId === 'string' ? msg.ticketId : undefined); break;
       case 'abandon': mm.abandon(id.uid, now); break;
       default: return;
     }
@@ -68,8 +129,8 @@ export class MatchmakerDO extends DurableObject<Env> {
     try { ws.close(code, reason); } catch { /* đã đóng */ }
     const id = who(ws);
     if (id == null || hasOtherSocket(this.ctx, id.uid, ws)) return;
-    (await this.load()).disconnect(id.uid, Date.now());
-    await this.flush();
+    // Rớt mạng không làm mất vé: chỉ ghi lúc mất kết nối (đổi mới lưu).
+    if ((await this.load()).disconnect(id.uid, Date.now())) await this.flush();
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
@@ -83,22 +144,44 @@ export class MatchmakerDO extends DurableObject<Env> {
 
   private async flush(): Promise<void> {
     const mm = this.mm!;
-    const effects = mm.effects;
-    mm.effects = [];
-    for (const e of effects) await this.apply(e);
-    await this.ctx.storage.put('mm', mm.state);
+    const { effects, results } = mm.takeEffects();
+    try {
+      for (const e of effects) await this.apply(mm, e);
+    } finally {
+      // Lần này hỏng giữa chừng thì tin kết quả chưa kịp gửi vẫn được gửi lại khi máy nối lại bằng vé cũ (lỗi A2).
+      mm.settle(results);
+    }
+    await putIfChanged(this.ctx.storage, this.gate, 'mm', { ...mm.state, deploy: this.deploy } satisfies Stored);
+    await this.saveResults(mm);
     await setAlarm(this.ctx, mm.nextWake());
   }
 
-  private async apply(e: MmEffect): Promise<void> {
+  /** Ghi / xoá khoá 'r:<ticketId>' của các kết quả vé vừa thêm, đổi hoặc hết hạn. */
+  private async saveResults(mm: Matchmaker): Promise<void> {
+    const put: [string, MmResult][] = [];
+    const del: string[] = [];
+    for (const id of mm.changedResults) {
+      const r = mm.results[id];
+      if (r) put.push([RESULT_KEY + id, r]);
+      else del.push(RESULT_KEY + id);
+    }
+    mm.changedResults.clear();
+    for (let i = 0; i < put.length; i += STORAGE_BATCH) await this.ctx.storage.put(Object.fromEntries(put.slice(i, i + STORAGE_BATCH)));
+    for (let i = 0; i < del.length; i += STORAGE_BATCH) await this.ctx.storage.delete(del.slice(i, i + STORAGE_BATCH));
+  }
+
+  private async apply(mm: Matchmaker, e: MmEffect): Promise<void> {
     const now = Date.now();
     switch (e.kind) {
       case 'send':
         sendTo(this.ctx, e.uid, e.msg);
+        if (e.msg.t === 'match') mm.delivered(e.uid, e.msg);
         return;
       case 'expel': {
         const ban = e.violation ? await this.env.PLAYER.get(this.env.PLAYER.idFromName(e.uid)).violation(now) : null;
-        sendTo(this.ctx, e.uid, expelledMsg(e.reason, ban));
+        const msg = expelledMsg(e.reason, ban);
+        sendTo(this.ctx, e.uid, msg);
+        mm.delivered(e.uid, msg);
         return;
       }
       case 'createMatch':

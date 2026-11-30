@@ -17,6 +17,12 @@ export const DECISION_MS: Record<Exclude<PendingKind, 'GameOver' | 'Halted'>, nu
 // Bốc thẻ chọn lượt đầu ván (HANDOFF_Coinpybara_BocTheChonLuot mục 3) — như TurnDrawPopup phía Unity.
 /** Giờ chọn thẻ, chung cho cả bàn. */
 export const DRAW_PICK_MS = 5_000;
+/**
+ * CHỈ ván online: máy chủ chờ thêm bấy lâu sau khi gửi tin 'draw' rồi mới tính DRAW_PICK_MS và giờ bot chọn thẻ (user
+ * chốt 30/11/2026: 1,5 s). Lý do: nhận 'draw' xong máy còn chạy nốt thanh Loading 80% → 100%, giữ chữ "Sẵn sàng!" 0,3 s,
+ * kích hoạt scene ván, dựng người chơi rồi mới mở pop-up. Ván một người (Chơi với máy, Hướng dẫn) không cộng.
+ */
+export const DRAW_LEAD_MS = 1_500;
 /** Giữ pop-up sau lúc lật (tính từ lúc bắt đầu lật, gồm 0,6 s lật). */
 export const DRAW_HOLD_MS = 1_000;
 /** Hiệu ứng đóng pop-up. */
@@ -24,7 +30,10 @@ export const DRAW_CLOSE_MS = 550;
 /** Từ lúc lật tới lúc pop-up tắt hẳn — xong mới phát các sự kiện mở ván. */
 export const DRAW_REVEAL_MS = DRAW_HOLD_MS + DRAW_CLOSE_MS;
 
-/** Bot chọn thẻ lúc nào, tính từ lúc mở pop-up (user chốt 29/11: ngẫu nhiên 0,5–2,5 s). */
+/**
+ * Bot chọn thẻ lúc nào, tính từ lúc mở pop-up (user chốt 29/11: ngẫu nhiên 0,5–2,5 s). Ván online "lúc mở pop-up" =
+ * lúc gửi 'draw' + DRAW_LEAD_MS.
+ */
 export function drawBotMs(rand: Rand): number {
   return Math.round(500 + rand() * 2_000);
 }

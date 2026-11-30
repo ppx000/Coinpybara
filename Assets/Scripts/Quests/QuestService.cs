@@ -6,11 +6,13 @@ using Coinpybara.Tutorial;
 namespace Coinpybara.Quests
 {
     /// <summary>
-    /// Luật nhiệm vụ (HANDOFF Nhiệm vụ mục 2, 5): cộng dồn bộ đếm, làm mới Hằng ngày lúc 0 giờ (ShopClock),
-    /// điểm + hộp quà, nhận thưởng Hành trình. Lưu qua PlayerProfile (khoá coinpybara.quest.*). Thưởng là Ngọc,
-    /// cộng NGAY lúc bấm (hiệu ứng Ngọc bay chỉ để nhìn).
+    /// Luật nhiệm vụ (HANDOFF Nhiệm vụ mục 2, 5): cộng dồn bộ đếm, làm mới Hằng ngày lúc 0 giờ giờ Việt Nam theo giờ máy chủ
+    /// (ShopClock — Đợt 5), điểm + hộp quà, nhận thưởng Hành trình. Lưu qua PlayerProfile (khoá coinpybara.quest.*). Thưởng là
+    /// Ngọc, cộng NGAY lúc bấm (hiệu ứng Ngọc bay chỉ để nhìn).
     ///
     /// Sang ngày mới: bộ đếm Hằng ngày và hộp đã mở về 0; hộp đủ điểm mà chưa mở thì MẤT (user chốt 24/11).
+    /// Ngày đã lưu nằm SAU hôm nay (lưu theo giờ điện thoại chạy sai, trước Đợt 5): giữ tiến độ, chỉ ghi lại ngày là hôm nay.
+    /// Chưa có giờ máy chủ (mở thẳng scene trong Editor): phần Hằng ngày đứng yên, bộ đếm tích luỹ vẫn cộng.
     /// </summary>
     public static class QuestService
     {
@@ -24,21 +26,23 @@ namespace Coinpybara.Quests
         /// <summary>QuestEvents.Report gọi vào đây.</summary>
         internal static void Add(QuestStat stat, int amount)
         {
-            Prepare();
-            var daily = ReadCounts(FDaily);
-            daily[stat] = Get(daily, stat) + amount;
-            WriteCounts(FDaily, daily);
+            bool dayKnown = Prepare();
+            if (dayKnown)
+            {
+                var daily = ReadCounts(FDaily);
+                daily[stat] = Get(daily, stat) + amount;
+                WriteCounts(FDaily, daily);
+            }
             var total = ReadCounts(FTotal);
             total[stat] = Get(total, stat) + amount;
             WriteCounts(FTotal, total);
-            CountDailyCompletions(QuestCatalogLink.Catalog);
+            if (dayKnown) CountDailyCompletions(QuestCatalogLink.Catalog);
         }
 
         /// <summary>Gọi trước khi đọc trạng thái để hiện (pop-up, số đỏ): làm mới ngày, cập nhật các bộ đếm tự tính.</summary>
         public static void Sync(QuestCatalog catalog)
         {
-            Prepare();
-            CountDailyCompletions(catalog);
+            if (Prepare()) CountDailyCompletions(catalog);
             // "Trang bị nhân vật khác Capy Cá" tính cả trạng thái hiện tại; đã đạt thì giữ (đổi lại Capy Cá không mất).
             string ch = PlayerProfile.GetEquipped(ShopService.Slot(ShopCategory.Character));
             if (!string.IsNullOrEmpty(ch) && ch != ShopIds.CapyCa)
@@ -52,7 +56,8 @@ namespace Coinpybara.Quests
             }
         }
 
-        private static void Prepare()
+        /// <summary>Chuyển đổi lần đầu + làm mới ngày. false = chưa có giờ máy chủ (ShopClock đã log) — không đụng phần Hằng ngày.</summary>
+        private static bool Prepare()
         {
             // Lần đầu có hệ thống nhiệm vụ: đã sở hữu món không phải mặc định thì "Mua món đầu tiên" coi như xong.
             if (PlayerProfile.QuestGet(FMigrated) != "1")
@@ -66,12 +71,21 @@ namespace Coinpybara.Quests
                 }
             }
 
-            string today = ShopClock.FormatDay(ShopClock.Today);
-            if (PlayerProfile.QuestGet(FDay) == today) return;
+            if (!ShopClock.TryToday(out var todayDay)) return false;
+            string today = ShopClock.FormatDay(todayDay);
+            string saved = PlayerProfile.QuestGet(FDay);
+            if (saved == today) return true;
+            if (ShopClock.TryParseDay(saved, out var savedDay) && savedDay > todayDay)
+            {
+                // Ngày đã lưu sau hôm nay (giờ điện thoại cũ chạy sai): giữ điểm + hộp, coi như chưa sang ngày mới.
+                PlayerProfile.QuestSet(FDay, today);
+                return true;
+            }
             PlayerProfile.QuestSet(FDay, today);
             PlayerProfile.QuestSet(FDaily, string.Empty);
             PlayerProfile.QuestSet(FChests, string.Empty);
             PlayerProfile.QuestSet(FDailyCounted, string.Empty);
+            return true;
         }
 
         /// <summary>Nhiệm vụ Hằng ngày nào vừa đạt mục tiêu thì +1 cho "Hoàn thành 20 nhiệm vụ hằng ngày" (mỗi ngày một lần).</summary>
@@ -165,10 +179,11 @@ namespace Coinpybara.Quests
             return ReadyChests(catalog) + ClaimableJourney(catalog);
         }
 
-        /// <summary>Còn bao lâu tới lần làm mới (0 giờ theo giờ máy).</summary>
-        public static TimeSpan UntilReset => ShopClock.Today.AddDays(1) - ShopClock.Now;
+        /// <summary>Còn bao lâu tới lần làm mới (0 giờ giờ Việt Nam theo giờ máy chủ). Chưa có giờ máy chủ → 0.</summary>
+        public static TimeSpan UntilReset => ShopClock.TryNow(out var now) ? now.Date.AddDays(1) - now : TimeSpan.Zero;
 
-        public static string Today => ShopClock.FormatDay(ShopClock.Today);
+        /// <summary>Hôm nay dạng yyyy-MM-dd (giờ máy chủ). Chưa có giờ máy chủ → rỗng.</summary>
+        public static string Today => ShopClock.TryToday(out var d) ? ShopClock.FormatDay(d) : string.Empty;
 
         // ============================================================
         //  NHẬN THƯỞNG (cộng Ngọc ngay)

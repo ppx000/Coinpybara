@@ -225,6 +225,13 @@ namespace Coinpybara.Menu
 
         private void ShowArrivalPopup()
         {
+            // Ván online vừa kết thúc lúc vắng (dựng lại bàn / vào lại ván / mở lại game — user chốt 30/11/2026): báo trước,
+            // bấm ĐÃ HIỂU rồi mới tới quà / nhắc liên kết như thường.
+            if (Coinpybara.Online.OnlineSession.TakeMenuMatchEnded())
+            {
+                var ended = Coinpybara.UI.NoticeDialog.Instance;
+                if (ended != null) { ended.ShowMatchEnded(ShowArrivalPopup); return; }
+            }
             if (Coinpybara.Account.GameServices.Mail.PendingGiftPopup != null) { ShowPendingGift(); return; }
             if (!LinkReminder.ShouldRemindOnMenu()) return;
             var box = Coinpybara.UI.NoticeDialog.Instance;

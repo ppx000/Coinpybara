@@ -20,7 +20,9 @@ namespace Coinpybara.Loading
     /// <see cref="authAt"/> cho tới khi có kết quả. Có phiên → nạp màn hình chính (bắt đầu nạp ngay khi biết có phiên).
     /// Không có / hết hạn / chưa đặt tên → thanh chạy hết, ẩn thanh + chữ, logo trượt lên, hiện <see cref="LoginScreen"/>;
     /// đăng nhập xong mới nạp scene đích (màn hình chính, hoặc màn Hướng dẫn 1–3 đầu tiên chưa thắng).
-    /// Mất mạng / bảo trì / cập nhật / bị khoá → hộp <see cref="NoticeDialog"/>.
+    /// Mất mạng / bảo trì / cập nhật / bị khoá / không khởi động được Firebase → hộp <see cref="NoticeDialog"/>.
+    /// Giờ máy chủ (<see cref="ServerClockStep"/>, Đợt 5): bắt buộc, chưa có thì thanh đứng ở mốc đăng nhập; lỗi thì hộp
+    /// MẤT KẾT NỐI (chung một hộp với đăng nhập mất mạng), không vào game.
     /// Vào ván online mới: load xong scene ván thì thanh dừng ở <see cref="waitOthersAt"/> chờ cả bàn load xong
     /// (IMatchService.ReportLoaded; máy chủ chờ tối đa 60 s rồi vào luôn). Chơi với máy cũng qua đây, thanh chạy thẳng 100%.
     /// Scene dựng bằng Coinpybara ▸ Dựng màn Loading + Đăng nhập (LoadingBuilder).
@@ -69,6 +71,8 @@ namespace Coinpybara.Loading
         [SerializeField] private string signingInLabel = "Đang đăng nhập…";
         [SerializeField] private string offlineLabel = "Không kết nối được máy chủ";
         [SerializeField] private string enteringLabel = "Đang vào game…";
+        [Tooltip("Vào ván online: phiên ván mất kết nối lúc thanh đứng chờ ở mốc waitOthersAt (mạng về thì tự vào ván).")]
+        [SerializeField] private string lostLabel = "Mất kết nối — đang kết nối lại…";
 
         [Header("Giai đoạn load chạy ngầm — đang là step giả, thay bằng bản thật khi project có")]
         [Tooltip("Khởi tạo: config, save, SDK.")]
@@ -99,9 +103,13 @@ namespace Coinpybara.Loading
         private IEnumerator Start()
         {
             var auth = new AuthStep();
+            // Giờ máy chủ (Đợt 5, user chốt 30/11/2026) — bắt buộc: chưa có thì thanh dừng ở mốc đăng nhập, lỗi thì hộp MẤT KẾT
+            // NỐI (chung với đăng nhập mất mạng), không vào game.
+            var clock = new ServerClockStep();
             steps.Add(new SettingsApplyStep(audioMixer, soundCatalog));   // âm lượng, chất lượng, khung hình trước khi vào màn hình chính
             steps.Add(new FakeTimedStep(initSeconds));
             steps.Add(new FakeTimedStep(assetSeconds));
+            steps.Add(clock);
             steps.Add(auth);
             foreach (var step in steps) StartCoroutine(step.Run());
 
@@ -156,7 +164,7 @@ namespace Coinpybara.Loading
                         }
                         else if (!resumeAsked || resumeKnown)
                         {
-                            bool back = resume != null && !resume.ended;
+                            bool back = resume != null && !resume.ended && !resume.gone;
                             if (back)
                             {
                                 OnlineSession.PendingMatch = resume.match;
@@ -174,6 +182,27 @@ namespace Coinpybara.Loading
                         sceneStep = new SceneLoadStep(target, 0f);
                         steps.Add(sceneStep);
                         StartCoroutine(sceneStep.Run());
+                    }
+                }
+
+                // Mất mạng — giờ máy chủ chưa lấy được và / hoặc đăng nhập trả Offline: MỘT hộp MẤT KẾT NỐI, THỬ LẠI hỏi lại mọi
+                // bước đang hỏng (Đợt 5: không có giờ máy chủ thì không vào game, kể cả khi chưa có phiên).
+                bool authOffline = !handled && auth.Done && auth.Result.status == AuthStatus.Offline;
+                if (!waitingBox && bar.Shown >= authAt - 0.001f && (clock.Failed || authOffline))
+                {
+                    LockStatus(offlineLabel);
+                    waitingBox = true;
+                    var box = NoticeDialog.Instance;
+                    if (box != null)
+                    {
+                        box.ShowOffline(() =>
+                        {
+                            waitingBox = false;
+                            retried = true;
+                            if (clock.Failed) clock.Retry();
+                            if (!handled && auth.Done && auth.Result.status == AuthStatus.Offline) auth.Retry();
+                        });
+                        if (retried) box.Toast("Vẫn chưa có mạng");
                     }
                 }
 
@@ -198,13 +227,11 @@ namespace Coinpybara.Loading
                                 handled = needLogin = true;
                                 break;
                             case AuthStatus.Offline:
-                                LockStatus(offlineLabel);
+                                break;   // hộp MẤT KẾT NỐI chung ở trên
+                            case AuthStatus.ServiceUnavailable:
+                                // Không khởi động được Firebase (Đợt 4): hộp riêng, THỬ LẠI khởi động lại Firebase — không cần tắt game.
                                 waitingBox = true;
-                                if (box != null)
-                                {
-                                    box.ShowOffline(() => { waitingBox = false; retried = true; auth.Retry(); });
-                                    if (retried) box.Toast("Vẫn chưa có mạng");
-                                }
+                                if (box != null) box.ShowServiceUnavailable(() => { waitingBox = false; auth.Retry(); });
                                 break;
                             case AuthStatus.Maintenance:
                                 waitingBox = true;
@@ -228,14 +255,29 @@ namespace Coinpybara.Loading
                     }
                 }
 
-                if (!reported && sceneStep != null && sceneStep.Done && !needLogin)
+                // Ván online: chỉ báo 'loaded' khi thanh đã thật sự dừng ở mốc chờ (user chốt 30/11/2026) — máy chủ đếm 5 s bốc
+                // thẻ từ lúc cả bàn báo, khúc thanh 80% → 100% + "Sẵn sàng!" + kích hoạt scene khi đó gần như cố định (máy chủ
+                // cộng sẵn một khoảng đệm). Trước đây báo ngay lúc scene nạp xong, thanh có khi mới ~50%, pop-up mở ra đã mất giờ.
+                if (!reported && sceneStep != null && sceneStep.Done && !needLogin
+                    && (waitFor == null || bar.Shown >= waitOthersAt - 0.001f))
                 {
                     reported = true;
-                    GameServices.Matches.ReportLoaded(waitFor, () => othersReady = true);
+                    GameServices.Matches.ReportLoaded(waitFor, () =>
+                    {
+                        othersReady = true;
+                        GameServices.Matches.ConnectionChanged -= OnMatchConnection;
+                    });
+                    if (waitFor != null && !othersReady)
+                    {
+                        // Phiên ván mất kết nối lúc thanh đứng chờ: đổi dòng chữ, mạng về thì trả chữ cũ và tự vào ván (không nút,
+                        // không hẹn giờ — user chốt 30/11/2026). Đọc ngay trạng thái: lần nối đầu có thể hỏng trước lúc đăng ký.
+                        GameServices.Matches.ConnectionChanged += OnMatchConnection;
+                        if (GameServices.Matches.Lost) OnMatchConnection(false);
+                    }
                 }
 
                 float timed = fillSeconds > 0f ? elapsed / fillSeconds : 1f;
-                float cap = !handled ? authAt : AllDone() ? 1f : holdAt;
+                float cap = !handled || !clock.Done ? authAt : AllDone() ? 1f : holdAt;
                 if ((!othersReady || !TutorialReady()) && !needLogin) cap = Mathf.Min(cap, waitOthersAt);
                 bar.SetTarget(Mathf.Min(timed, cap));
                 yield return null;
@@ -257,18 +299,34 @@ namespace Coinpybara.Loading
             }
 
             statusLocked = true;
+            if (resume != null && resume.ended)
+            {
+                // Ván đã kết thúc lúc vắng (user chốt 30/11/2026): không hiện màn có hạng (ResumeMatchView.ShowEnded), không ghi
+                // hạng gần đây — vào màn hình chính (scene đích đã là màn hình chính), ở đó hiện hộp "Ván đã kết thúc".
+                Debug.Log($"[Loading] Ván {resume.match?.matchId} đã kết thúc lúc vắng — vào màn hình chính, báo \"Ván đã kết thúc\".");
+                OnlineSession.MenuMatchEnded = true;
+                resume = null;
+            }
+            if (resume != null && resume.gone)
+            {
+                // Ván dở đã bị máy chủ xoá (máy chủ vừa cập nhật — Đợt 3, 30/11/2026; /resume trả 404 nên không có lỗi 'outdated'
+                // nào tới máy): báo ngay ở màn Loading bằng đúng hộp trong ván, bấm VỀ MÀN HÌNH CHÍNH rồi mới vào màn hình chính.
+                Debug.Log("[Loading] Ván dở không còn trên máy chủ (máy chủ vừa cập nhật) — báo rồi vào màn hình chính.");
+                resume = null;
+                var box = NoticeDialog.Instance;
+                if (box != null)
+                {
+                    bool home = false;
+                    box.ShowMatchGone(Coinpybara.Net.MatchSession.OutdatedText, () => home = true);
+                    while (!home) yield return null;
+                }
+            }
             if (resume != null)
             {
                 // Ván dở dang: pop-up Vào lại đè lên màn Loading, không có nút khi ván còn chạy.
                 statusText.Set(readyLabel);
                 var view = ResumeMatchView.Create();
                 if (view == null) { Activate(sceneStep); yield break; }
-                if (resume.ended)
-                {
-                    var step = sceneStep;
-                    view.ShowEnded(resume, () => Activate(step));
-                    yield break;
-                }
                 var loading = sceneStep;
                 yield return view.Run(resume, () => loading.Done);
                 Activate(sceneStep);
@@ -369,7 +427,40 @@ namespace Coinpybara.Loading
         private void LockStatus(string text)
         {
             statusLocked = true;
+            lockedText = text;
             statusText.Swap(text);
+        }
+
+        /// <summary>Chữ đang khoá ở dòng trạng thái (LockStatus) — để trả lại sau khi hết báo mất kết nối.</summary>
+        private string lockedText;
+        private bool showingLost, lostWasLocked;
+        private string beforeLost;
+
+        /// <summary>Ván online đang chờ ở mốc 80%: phiên ván mất / có lại kết nối.</summary>
+        private void OnMatchConnection(bool connected)
+        {
+            if (!connected)
+            {
+                if (showingLost) return;
+                showingLost = true;
+                lostWasLocked = statusLocked;
+                beforeLost = lockedText;
+                LockStatus(lostLabel);
+                return;
+            }
+            if (!showingLost) return;
+            showingLost = false;
+            if (lostWasLocked && beforeLost != null) LockStatus(beforeLost);
+            else
+            {
+                statusLocked = false;
+                NextStatus(false);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (GameServices.Matches != null) GameServices.Matches.ConnectionChanged -= OnMatchConnection;
         }
 
         private void Update()

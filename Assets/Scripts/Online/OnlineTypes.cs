@@ -6,7 +6,7 @@ namespace Coinpybara.Online
     /// <summary>
     /// Một người trong phòng / bàn ghép / ván online (Docs/HANDOFF_Coinpybara_ChoiOnline_v2.md mục 3.1).
     /// Bot giấu kín máy chủ cho vào Ghép nhanh: tên người, không nhãn, <see cref="isBot"/> = false.
-    /// <see cref="isBot"/> = true chỉ cho bot chủ phòng thêm ở Phòng chờ (tên kiểu "Bé Ong (bot)").
+    /// <see cref="isBot"/> = true chỉ cho bot chủ phòng thêm ở Phòng chờ (tên kiểu "Bé Ong (máy)").
     /// </summary>
     [Serializable]
     public class OnlinePlayer
@@ -17,6 +17,11 @@ namespace Coinpybara.Online
         public string characterId;
         public bool isBot;
         public bool ready;
+        /// <summary>
+        /// Phòng chờ: người này còn kết nối với phòng không (Đợt 3, 30/11/2026 — máy chủ giữ ghế người rớt mạng tới khi phòng
+        /// tự đóng, ghế hiện "Mất kết nối"). Máy chủ bản cũ không gửi trường này → mặc định true.
+        /// </summary>
+        public bool online = true;
 
         public OnlinePlayer Copy() => (OnlinePlayer)MemberwiseClone();
     }
@@ -58,10 +63,50 @@ namespace Coinpybara.Online
         public bool system;
     }
 
-    public enum RoomClosedReason { Timeout, Kicked }
+    /// <summary>Phòng chờ đóng vì sao. Thứ tự / tên khớp Server/worker/src/game/types.ts, trừ giá trị ghi "chỉ máy khách".</summary>
+    public enum RoomClosedReason
+    {
+        /// <summary>Quá 10 phút chưa xuất phát.</summary>
+        Timeout,
+        /// <summary>Chủ phòng mời mình ra.</summary>
+        Kicked,
+        /// <summary>Máy chủ vừa cập nhật (deploy): mọi phòng bị đóng (user chốt 30/11/2026, Đợt 3).</summary>
+        Update,
+        /// <summary>
+        /// CHỈ MÁY KHÁCH (máy chủ không gửi): rớt mạng rồi nối lại vào phòng thì bị từ chối (phòng không còn / hết ghế / đã vào
+        /// trận) — NetRoomService tự đóng phòng (Đợt 3).
+        /// </summary>
+        Lost,
+    }
 
-    /// <summary>Kết quả nhập mã phòng (HANDOFF mục 5.3).</summary>
-    public enum JoinResult { Ok, NotFound, Full, Started, Kicked }
+    /// <summary>
+    /// Kết quả nhập mã phòng (HANDOFF mục 5.3). Ok … Kicked khớp Server/worker/src/game/types.ts; các giá trị sau là CHỈ MÁY
+    /// KHÁCH (máy chủ không bao giờ gửi, nên máy chủ và app cũ không bị ảnh hưởng — Đợt 3, 30/11/2026).
+    /// </summary>
+    public enum JoinResult
+    {
+        Ok, NotFound, Full, Started, Kicked,
+        /// <summary>Chỉ máy khách: không nối được máy chủ (mất mạng…) lúc thử mã.</summary>
+        NoConnection,
+        /// <summary>Chỉ máy khách: mã vừa nhập là mã phòng mình đang ở.</summary>
+        SameRoom,
+    }
+
+    /// <summary>Vì sao màn ghép bàn đóng mà mình không bấm HUỶ GHÉP (IMatchmakingService.Cancelled).</summary>
+    public enum MatchCancelKind
+    {
+        /// <summary>Vé không còn trên máy chủ và mình không có ván nào (Đợt 1, 30/11/2026).</summary>
+        TicketGone,
+        /// <summary>Người cùng phòng bấm HUỶ GHÉP (tin 'cancelled' kèm by = uid người đó; máy chủ cũ không gửi by).</summary>
+        Mate,
+        /// <summary>
+        /// Người cùng phòng (by) mất kết nối quá 10 phút lúc đang tìm, máy chủ huỷ vé nhóm (tin 'cancelled' reason 'offline' —
+        /// lỗi soát #6, 30/11/2026: trước đây báo nhầm "… đã huỷ ghép bàn").
+        /// </summary>
+        MateOffline,
+        /// <summary>Máy chủ vừa cập nhật (tin 'cancelled' reason 'update'): phòng cũng đã đóng, về màn hình chính.</summary>
+        ServerUpdate,
+    }
 
     /// <summary>Vé vào hàng chờ ghép bàn: cỡ bàn + nhóm đi cùng (Ghép nhanh: chỉ mình; từ phòng: cả phòng, gồm bot).</summary>
     public class MatchTicket
@@ -142,8 +187,13 @@ namespace Coinpybara.Online
     public class ResumeInfo
     {
         public MatchInfo match;
-        /// <summary>true = ván đã kết thúc trước khi kịp vào lại (mình bị tính về chót).</summary>
+        /// <summary>true = ván đã kết thúc trước khi kịp vào lại (máy đã chơi thay tới hết ván).</summary>
         public bool ended;
+        /// <summary>
+        /// true = máy chủ không còn ván này (/resume trả 404 — máy chủ vừa cập nhật nên ván dở bị xoá, không ghi nhận: Đợt 3,
+        /// 30/11/2026). Khi đó <see cref="match"/> = null, <see cref="seats"/> rỗng.
+        /// </summary>
+        public bool gone;
         public readonly List<ResumeSeat> seats = new List<ResumeSeat>();
     }
 

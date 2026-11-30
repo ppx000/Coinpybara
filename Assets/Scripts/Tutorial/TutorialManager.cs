@@ -61,9 +61,18 @@ namespace Coinpybara.Tutorial
         private bool stepDisplayed;
         private bool stepDone;
         private int stepProgress;
-        private TutorialTrigger pendingTrigger;
-        private bool triggerFired;
         private bool levelOver;
+
+        // Mốc của showAfter (30/11/2026). Trước đây bước chỉ nhận sự kiện xảy ra SAU khi nó bắt đầu chờ, nên sự kiện tới
+        // trong lúc bước liền trước còn chờ đối tượng hiện ra (ván chưa bị giữ) là mất luôn — màn 3 bước 14 chạy đúng
+        // chỉ nhờ sớm hơn 1 khung hình. Giờ đếm số lần mỗi loại đã xảy ra và so với mốc lúc bước liền trước BẮT ĐẦU.
+        private static readonly int TriggerKinds = System.Enum.GetValues(typeof(TutorialTrigger)).Length;
+        /// <summary>Số lần mỗi loại sự kiện mốc đã xảy ra trong màn.</summary>
+        private readonly int[] triggerCounts = new int[TriggerKinds];
+        /// <summary>Lần thứ mấy của mỗi loại đã được một bước dùng rồi — một sự kiện chỉ mở một bước.</summary>
+        private readonly int[] triggerUsed = new int[TriggerKinds];
+        /// <summary>Chụp số đếm NGAY lúc bước đang chạy xong (trong Signal / lúc nhận cú bấm Tiếp) — đó là lúc bước kế bắt đầu.</summary>
+        private int[] doneMark = new int[TriggerKinds];
 
         // ============================================================
         //  CỔNG STATIC CHO CODE VÁN THƯỜNG
@@ -243,22 +252,31 @@ namespace Coinpybara.Tutorial
             // Đọc xong popup mở đầu rồi mới bắt đầu dắt tay.
             while (overlay.IsPopupOpen) yield return null;
 
+            doneMark = (int[])triggerCounts.Clone();
+            int[] prevStart = doneMark;   // mốc lúc bước liền trước bắt đầu (bước đầu: lúc vào dắt tay)
             var steps = level.steps;
             for (int i = 0; i < steps.Count; i++)
             {
                 var s = steps[i];
                 if (s == null) continue;
 
+                int[] curStart = doneMark;   // bước này bắt đầu đúng lúc bước trước xong
                 stepDone = false;
                 stepProgress = 0;
                 stepDisplayed = false;
                 armedStep = null;
                 overlay.HideCoach();
 
-                // 1. Chờ chuyện cần xảy ra trước (vd "Vòng 2 rồi!" thì phải đợi vòng 2 bắt đầu).
-                pendingTrigger = s.showAfter;
-                triggerFired = s.showAfter == TutorialTrigger.None;
-                while (!triggerFired) yield return null;
+                // 1. Chờ chuyện cần xảy ra trước (vd "Vòng 2 rồi!" thì phải đợi vòng 2 bắt đầu): tính cả lần xảy ra từ lúc
+                // bước liền trước bắt đầu, trừ lần đã mở một bước khác.
+                if (s.showAfter != TutorialTrigger.None)
+                {
+                    int t = (int)s.showAfter;
+                    int mark = Mathf.Max(prevStart[t], triggerUsed[t]);
+                    while (triggerCounts[t] <= mark) yield return null;
+                    triggerUsed[t] = mark + 1;
+                }
+                prevStart = curStart;
                 armedStep = s;
 
                 // 2. Chờ đối tượng cần chỉ hiện ra. Trong lúc chờ, ván đấu vẫn chạy bình thường.
@@ -281,7 +299,10 @@ namespace Coinpybara.Tutorial
                     Debug.Log($"[Tutorial] Buoc {i + 1}/{steps.Count}: cho {s.waitFor}");
 
                     if (s.waitFor == TutorialWaitFor.NextButton)
+                    {
                         while (!overlay.ConsumeNextClicked()) yield return null;
+                        doneMark = (int[])triggerCounts.Clone();   // ván đứng yên tới cú bấm nên chụp ở đây là đúng lúc
+                    }
                     else
                         while (!stepDone) yield return null;
                 }
@@ -298,9 +319,11 @@ namespace Coinpybara.Tutorial
         private string Format(string text)
         {
             if (string.IsNullOrEmpty(text)) return string.Empty;
-            var bot = GameManager.Instance.Players.Find(p => p != null && p.isAI);
-            return text.Replace("{me}", human != null ? human.playerName : "Bạn")
-                       .Replace("{bot}", bot != null ? bot.playerName : "Bot");
+            // Tên tính trên máy theo ghế, đúng như GameManager đặt cho ván một người (tin 'state' không mang tên) — bảng
+            // BẮT ĐẦU mở trước khi máy chủ trả ván (chậm > 20 s, mở hỏng rồi THỬ LẠI) vẫn đúng tên (30/11/2026).
+            var seats = SeatsFor(level.botCount);
+            return text.Replace("{me}", Coinpybara.Account.GameServices.Account.DisplayName)
+                       .Replace("{bot}", GameManager.SeatName(seats[1]));
         }
 
         /// <summary>Một sự kiện xảy ra. Chỉ tính cho bước đang nhận sự kiện và đúng loại nó chờ.</summary>
@@ -328,12 +351,12 @@ namespace Coinpybara.Tutorial
             }
 
             stepDone = true;
+            // Chụp mốc ngay trong sự kiện, không đợi coroutine chạy lại (sự kiện kế có thể tới cùng khung hình).
+            doneMark = (int[])triggerCounts.Clone();
         }
 
-        private void Trigger(TutorialTrigger t)
-        {
-            if (!triggerFired && pendingTrigger == t) triggerFired = true;
-        }
+        /// <summary>Một sự kiện mốc của showAfter vừa xảy ra.</summary>
+        private void Count(TutorialTrigger t) => triggerCounts[(int)t]++;
 
         // ============================================================
         //  KIỂM TRA THAO TÁC CỦA NGƯỜI CHƠI
@@ -389,12 +412,15 @@ namespace Coinpybara.Tutorial
 
             if (level.winCondition == TutorialWinCondition.ScriptedDeckExhausted)
             {
-                levelOver = true;
                 Debug.Log("[Tutorial] Het chong bai kich ban -> kham pha hoan tat.");
+                // Ghi màn xong + thưởng NGAY lúc hết bài, không đợi bấm TIẾP TỤC — app bị tắt khi popup còn mở vẫn giữ
+                // tiến độ (30/11/2026). Nút TIẾP TỤC chỉ còn mở bảng kết quả.
+                if (!TryRecordWin(out var reward)) return;
                 if (overlay != null)
                     overlay.ShowPopup("KHÁM PHÁ HOÀN TẤT!",
-                        "Bạn đã xem hết các lá bài của màn này.", "TIẾP TỤC", Win);
-                else Win();
+                        "Bạn đã xem hết các lá bài của màn này.", "TIẾP TỤC",
+                        () => StartCoroutine(ShowResultAfterDelay(true, null, reward)));
+                else StartCoroutine(ShowResultAfterDelay(true, null, reward));
             }
             else
             {
@@ -414,12 +440,19 @@ namespace Coinpybara.Tutorial
 
         private void Win()
         {
-            if (resultShown) return;
+            if (TryRecordWin(out var reward)) StartCoroutine(ShowResultAfterDelay(true, null, reward));
+        }
+
+        /// <summary>Chốt thắng màn (một lần): dừng ván, lưu NGAY tiến trình + thưởng. false = đã chốt kết quả rồi.</summary>
+        private bool TryRecordWin(out string reward)
+        {
+            reward = null;
+            if (resultShown) return false;
             resultShown = true;
             levelOver = true;
             // Lưu NGAY lúc thắng, không đợi bảng kết quả — thoát game giữa chừng vẫn giữ tiến trình.
-            string reward = GrantWinRewards();
-            StartCoroutine(ShowResultAfterDelay(true, null, reward));
+            reward = GrantWinRewards();
+            return true;
         }
 
         private void Lose(PlayerController winner)
@@ -599,13 +632,13 @@ namespace Coinpybara.Tutorial
         {
             switch (e)
             {
-                case AuctionStarted _: Trigger(TutorialTrigger.AuctionOpened); break;
-                case RoundStarted _:   Trigger(TutorialTrigger.RoundStarted); break;
-                case CardDrawn _:      Trigger(TutorialTrigger.CardDrawn); break;
-                case AuctionCancelled _: Trigger(TutorialTrigger.AuctionClosed); break;
+                case AuctionStarted _: Count(TutorialTrigger.AuctionOpened); break;
+                case RoundStarted _:   Count(TutorialTrigger.RoundStarted); break;
+                case CardDrawn _:      Count(TutorialTrigger.CardDrawn); break;
+                case AuctionCancelled _: Count(TutorialTrigger.AuctionClosed); break;
 
                 case AuctionWon w:
-                    Trigger(TutorialTrigger.AuctionClosed);
+                    Count(TutorialTrigger.AuctionClosed);   // đếm TRƯỚC Signal: lần đóng này không mở bước sau
                     if (IsHuman(w.player)) Signal(TutorialWaitFor.AuctionWon, w.cardId);
                     break;
 

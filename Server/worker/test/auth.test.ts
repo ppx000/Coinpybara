@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { AuthConfig, Jwk, verifyIdToken } from '../src/game/auth';
+import { AuthConfig, Jwk, KEY_REFRESH_GAP_MS, KeySet, bearerToken, keyStore, verifyIdToken } from '../src/game/auth';
 
 const PROJECT = 'coinpybara-a7d66';
 const enc = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -45,6 +45,64 @@ test('vé Firebase: hợp lệ → uid; sai dự án / hết hạn / sai chữ k
   t[1] = enc(good({ sub: 'ke_mao_danh' }));
   assert.equal(await verifyIdToken(t.join('.'), cfg, at), null);
   assert.equal(await verifyIdToken('rac', cfg, at), null);
+});
+
+test('6.6 kid lạ: tải lại bộ khoá Google một lần (Google vừa xoay khoá) rồi nhận vé; kid bịa dồn dập không làm tải dồn', async () => {
+  const a = await keyPair('k1');
+  const b = await keyPair('k2');
+  let clock = nowS * 1000;
+  let loads = 0;
+  let published: Jwk[] = [a.jwk as Jwk];
+  const store = keyStore(async (): Promise<KeySet> => { loads++; return { keys: published, maxAgeS: 6 * 3600 }; }, () => clock);
+  const cfg: AuthConfig = { projectId: PROJECT, devAuth: false, keys: store };
+
+  assert.equal(await verifyIdToken(await sign(a.priv, 'k1', good()), cfg, clock), 'uid_abc');
+  assert.equal(loads, 1);
+  // Google xoay khoá: k2 mới công bố. Lần tải trước đã cũ hơn KEY_REFRESH_GAP_MS → gặp kid k2 thì tải lại một lần.
+  published = [a.jwk as Jwk, b.jwk as Jwk];
+  clock += KEY_REFRESH_GAP_MS + 1_000;
+  assert.equal(await verifyIdToken(await sign(b.priv, 'k2', good()), cfg, clock), 'uid_abc', 'kid mới sau khi tải lại');
+  assert.equal(loads, 2);
+  // kid đã biết: không tải.
+  assert.equal(await verifyIdToken(await sign(b.priv, 'k2', good()), cfg, clock), 'uid_abc');
+  assert.equal(loads, 2);
+  // Kẻ xấu gửi 20 vé mang kid bịa ngay sau đó (cả cùng lúc): không tải thêm lần nào.
+  const c = await keyPair('bia');
+  const fakes = await Promise.all(Array.from({ length: 20 }, () => sign(c.priv, 'bia', good())));
+  const res = await Promise.all(fakes.map(t => verifyIdToken(t, cfg, clock)));
+  assert.ok(res.every(r => r === null));
+  assert.equal(loads, 2, 'chặn tải dồn trong KEY_REFRESH_GAP_MS');
+  // Qua khoảng chặn: nhiều vé kid lạ cùng lúc chỉ tải MỘT lần.
+  clock += KEY_REFRESH_GAP_MS;
+  await Promise.all(fakes.slice(0, 10).map(t => verifyIdToken(t, cfg, clock)));
+  assert.equal(loads, 3);
+});
+
+test('6.6 kid lạ mà tải lại hỏng: vẫn dùng bộ khoá cũ (vé kid cũ vẫn nhận); hết hạn cache thì tải như thường', async () => {
+  const a = await keyPair('k1');
+  let clock = nowS * 1000;
+  let fail = false, loads = 0;
+  const store = keyStore(async () => { loads++; if (fail) throw new Error('mất mạng'); return { keys: [a.jwk as Jwk], maxAgeS: 3600 }; }, () => clock);
+  const cfg: AuthConfig = { projectId: PROJECT, devAuth: false, keys: store };
+  assert.equal(await verifyIdToken(await sign(a.priv, 'k1', good()), cfg, clock), 'uid_abc');
+  fail = true;
+  clock += KEY_REFRESH_GAP_MS + 1;
+  assert.deepEqual(await store(true), [a.jwk], 'tải lại hỏng → khoá cũ');
+  assert.equal(await verifyIdToken(await sign(a.priv, 'k1', good()), cfg, clock), 'uid_abc');
+  assert.equal(loads, 2);
+  fail = false;
+  clock += 3600_000;   // hết hạn cache (max-age 1 giờ)
+  assert.deepEqual(await store(false), [a.jwk]);
+  assert.equal(loads, 3);
+});
+
+test('6.6 vé ở header Authorization (mọi đường, kể cả WebSocket): "Bearer <vé>", không phân biệt hoa thường', () => {
+  assert.equal(bearerToken('Bearer abc.def.ghi'), 'abc.def.ghi');
+  assert.equal(bearerToken('bearer   dev:u1 '), 'dev:u1');
+  assert.equal(bearerToken('Basic abc'), null);
+  assert.equal(bearerToken('Bearer '), null);
+  assert.equal(bearerToken('Bearer a b'), null);
+  assert.equal(bearerToken(null), null);
 });
 
 test('vé chạy thử "dev:<uid>" chỉ nhận khi bật devAuth', async () => {

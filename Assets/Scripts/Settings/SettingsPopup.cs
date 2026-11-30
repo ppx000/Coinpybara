@@ -150,6 +150,16 @@ namespace Coinpybara.Settings
 
         private void Awake() => Wire();
 
+        private void OnDestroy()
+        {
+            if (wired) GameServices.Account.NameChanged -= OnNameChanged;
+        }
+
+        private void OnNameChanged()
+        {
+            if (this != null && IsOpen && tab == Tab.Account) RefreshAccount();
+        }
+
         private void Wire()
         {
             if (wired) return;
@@ -216,12 +226,10 @@ namespace Coinpybara.Settings
                 toast.Show("Đã sao chép ID: " + id);
             });
             renameButton.onClick.AddListener(() => renameDialog.Show(GameServices.Account.DisplayName));
-            renameDialog.Saved += name =>
-            {
-                GameServices.Account.Rename(name);
-                RefreshAccount();
-                toast.Show("Đã đổi tên thành " + name);
-            };
+            // Hộp Đổi tên chỉ phát Saved khi máy chủ đã lưu xong (Đợt 4). Tên ở thẻ Tài khoản đổi theo NameChanged — kể cả khi
+            // bấm HUỶ / đóng pop-up lúc đang lưu mà máy chủ vẫn lưu xong.
+            renameDialog.Saved += name => toast.Show("Đã đổi tên thành " + name);
+            GameServices.Account.NameChanged += OnNameChanged;
             logoutButton.onClick.AddListener(() =>
             {
                 if (GameServices.Account.IsGuest)
@@ -282,17 +290,13 @@ namespace Coinpybara.Settings
                         toast.Show("Liên kết " + name + " sẽ có ở bản sau");
                         break;
                     case AuthStatus.Failed:
-                        toast.Show("Có lỗi xảy ra, thử lại sau nhé");
+                        toast.Show(AuthText.FailedText);
                         break;
                     case AuthStatus.AccountTakenByOther:
-                        if (wasGuest)
-                            confirmDialog.Show("Đã có tài khoản khác",
-                                "Tài khoản " + name + " này đã có dữ liệu Coinpybara. Chuyển sang đó thì tài khoản khách trên máy này sẽ mất.",
-                                "HUỶ", "CHUYỂN", SwitchAccount);
-                        else
-                            // Không gộp hai tài khoản.
-                            confirmDialog.ShowSingle("Không liên kết được",
-                                "Tài khoản " + name + " này đã gắn với một tài khoản Coinpybara khác. Hãy chọn tài khoản khác.", "ĐÃ HIỂU");
+                        // Không gộp, không chuyển (Đợt 4, user chốt 30/11/2026: bỏ nút CHUYỂN) — khách hay đã liên kết đều chỉ báo.
+                        confirmDialog.ShowSingle("Không liên kết được",
+                            "Tài khoản " + name + " này đã được liên kết với một tài khoản khác. Muốn dùng tài khoản đó, hãy Đăng xuất rồi đăng nhập bằng " + name + ".",
+                            "ĐÃ HIỂU");
                         break;
                     case AuthStatus.Offline:
                         var box = Coinpybara.UI.NoticeDialog.Instance;
@@ -300,8 +304,19 @@ namespace Coinpybara.Settings
                         box.ShowOffline(() => LinkProvider(p, true));
                         if (isRetry) box.Toast("Vẫn chưa có mạng");
                         break;
+                    case AuthStatus.TooManyAttempts:
+                        toast.Show(AuthText.TooManyText);
+                        break;
+                    case AuthStatus.SessionExpired:
+                        toast.Show(AuthText.SessionExpiredText);
+                        break;
+                    case AuthStatus.Banned:
+                        Close();
+                        SessionLostWatcher.ShowBanned(r.until);
+                        break;
                     default:
-                        Debug.LogError($"[SettingsPopup] Link({p}) trả {r.status} — chưa xử lý.");
+                        Debug.LogError($"[SettingsPopup] Link({p}) trả {r.status} — chưa có câu báo riêng, báo câu chung.");
+                        toast.Show(AuthText.FailedText);
                         break;
                 }
             });
@@ -314,16 +329,6 @@ namespace Coinpybara.Settings
             // Khách liên kết lần đầu → pop-up QUÀ LIÊN KẾT; còn lại báo nhanh.
             if (wasGuest && GameServices.Mail.PendingGiftPopup != null) LinkGiftReady?.Invoke();
             else toast.Show("Đã liên kết " + AuthText.Name(p));
-        }
-
-        private void SwitchAccount()
-        {
-            GameServices.Account.SwitchToTakenAccount(r =>
-            {
-                if (r.Ok) { SceneManager.LoadScene(loadingScene); return; }
-                Debug.LogError($"[SettingsPopup] SwitchToTakenAccount trả {r.status}.");
-                if (this != null) toast.Show("Không chuyển được tài khoản, thử lại sau nhé");
-            });
         }
 
         /// <summary>Thanh trượt + vòng icon (mục 4.1): vòng bật/tắt tiếng, giữ con số; kéo thì tự bỏ tắt tiếng.</summary>
@@ -446,6 +451,7 @@ namespace Coinpybara.Settings
         /// <summary>
         /// Đăng xuất / Xoá tài khoản → về scene Loading (không còn phiên nên rơi vào màn Đăng nhập), mang theo
         /// thông báo nhanh qua <see cref="Coinpybara.Login.LoginScreen.PendingToast"/>.
+        /// Xoá (kể cả Đăng xuất của khách): máy chủ xoá hộ (Đợt 4) — lỗi thì ở lại, không xoá gì, báo đúng lỗi.
         /// </summary>
         private void LeaveToLoading(bool deleteAccount, string message)
         {
@@ -463,15 +469,18 @@ namespace Coinpybara.Settings
                     case AuthStatus.Ok:
                         GoLoading(message);
                         break;
-                    case AuthStatus.SessionExpired:
-                        // Máy chủ chỉ cho xoá khi vừa đăng nhập gần đây.
-                        toast.Show("Hãy đăng xuất rồi đăng nhập lại, sau đó xoá tài khoản");
-                        break;
                     case AuthStatus.Offline:
-                        toast.Show("Không có mạng. Kiểm tra Wi-Fi hoặc dữ liệu di động.");
+                        toast.Show(AuthText.OfflineText);
+                        break;
+                    case AuthStatus.TooManyAttempts:
+                        toast.Show(AuthText.TooManyText);
+                        break;
+                    case AuthStatus.Failed:
+                        toast.Show(AuthText.FailedText);   // đã log ở FirebaseAccountService
                         break;
                     default:
-                        toast.Show("Có lỗi xảy ra, thử lại sau nhé");
+                        Debug.LogError($"[SettingsPopup] DeleteAccount trả {r.status} — chưa có câu báo riêng, báo câu chung.");
+                        toast.Show(AuthText.FailedText);
                         break;
                 }
             });

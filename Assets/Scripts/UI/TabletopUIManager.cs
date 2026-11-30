@@ -281,28 +281,25 @@ namespace Coinpybara.UI
 
         public void BindPlayers(List<PlayerController> players)
         {
-            if (playerSlots == null) return;
+            if (playerSlots == null || players == null)
+            {
+                Debug.LogError("[TabletopUIManager] Thieu bang goc hoac danh sach nguoi choi — chay lai Coinpybara ▸ Dựng Canvas UI.");
+                return;
+            }
+            // Bảng thứ i là bảng của GHẾ i (CanvasBuilder dựng theo ghế: màu nền, vòng sáng, góc màn hình), cho MỌI chế độ.
+            // Ván 2 người ngồi ghế 0 và 2, ván 3 người ghế 0, 1, 3 (MatchLayout) — gắn theo thứ tự danh sách thì đối thủ
+            // rơi vào bảng của ghế khác, sai góc sai màu so với capy (30/11/2026).
+            foreach (var p in players)
+                if (p != null && (p.playerId < 0 || p.playerId >= playerSlots.Count))
+                {
+                    Debug.LogError($"[TabletopUIManager] {p.playerName} ngoi ghe {p.playerId} nhung chi co {playerSlots.Count} bang goc.");
+                    return;
+                }
             for (int i = 0; i < playerSlots.Count; i++)
             {
-                // Màn hướng dẫn xếp theo GHẾ: bot duy nhất ngồi ghế 2 (trên), nên bảng thứ i gắn
-                // với người có playerId = i chứ không phải người thứ i trong danh sách.
-                if (Tutorial.TutorialManager.IsActive)
-                {
-                    var seated = players.Find(p => p != null && p.playerId == i);
-                    playerSlots[i].gameObject.SetActive(seated != null);
-                    if (seated != null) playerSlots[i].Bind(seated);
-                    continue;
-                }
-
-                if (i < players.Count)
-                {
-                    playerSlots[i].gameObject.SetActive(true);
-                    playerSlots[i].Bind(players[i]);
-                }
-                else
-                {
-                    playerSlots[i].gameObject.SetActive(false);
-                }
+                var seated = players.Find(p => p != null && p.playerId == i);
+                playerSlots[i].gameObject.SetActive(seated != null);
+                if (seated != null) playerSlots[i].Bind(seated);
             }
         }
 

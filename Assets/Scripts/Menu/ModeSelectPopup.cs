@@ -7,7 +7,8 @@ namespace Coinpybara.Menu
 {
     /// <summary>
     /// Pop-up CHẾ ĐỘ (HANDOFF Chơi online bản 2 mục 5.1, mockup Main.dc.html) — mở từ nút "Chế độ Thường" ở màn hình chính.
-    /// 3 thẻ: Ghép nhanh (chọn 2 / 3 / 4 người + TÌM VÁN), Lập đội (cả thẻ bấm được), Chơi với máy (2 / 3 / 4 + CHƠI NGAY).
+    /// 3 thẻ: Ghép nhanh (chọn 2 / 3 / 4 người + TÌM VÁN), Lập đội (MỞ PHÒNG; đang chờ máy chủ thì "ĐANG MỞ…" xám —
+    /// <see cref="SetRoomBusy"/>), Chơi với máy (2 / 3 / 4 + CHƠI NGAY).
     /// Mỗi thẻ nhớ lựa chọn số người riêng (PlayerPrefs), mặc định 4. Có bị khoá ghép trận hay không là việc của OnlineMenu.
     /// </summary>
     public class ModeSelectPopup : MonoBehaviour
@@ -33,7 +34,10 @@ namespace Coinpybara.Menu
         public Button outsideButton;
         public SizePicker quick = new SizePicker();
         public Button findButton;
+        [Tooltip("Nut MO PHONG cua the Lap doi")]
         public Button roomCard;
+        [Tooltip("Chu tren nut MO PHONG (doi thanh DANG MO… khi cho may chu)")]
+        public TextMeshProUGUI roomLabel;
         public SizePicker bots = new SizePicker();
         public Button playBotsButton;
         [Tooltip("Nen lua chon dang chon / chua chon")]
@@ -48,8 +52,26 @@ namespace Coinpybara.Menu
         public event Action<int> PlayBotsRequested;
 
         private bool wired;
+        /// <summary>Chữ builder đặt trên nút MỞ PHÒNG (trả lại sau khi hết chờ).</summary>
+        private string roomIdleText;
 
         public bool IsOpen => root != null && root.activeSelf;
+
+        /// <summary>
+        /// Đang chờ máy chủ mở phòng (Đợt 3, 30/11/2026): nút MỞ PHÒNG đổi chữ "ĐANG MỞ…", xám (màu khoá mặc định của Button) và
+        /// không bấm được; xong thì trả lại như cũ.
+        /// </summary>
+        public void SetRoomBusy(bool busy)
+        {
+            Wire();
+            roomCard.interactable = !busy;
+            if (roomLabel == null)
+            {
+                Debug.LogError("[ModeSelectPopup] Thiếu chữ nút MỞ PHÒNG (roomLabel) — chạy Coinpybara ▸ Dựng giao diện online.");
+                return;
+            }
+            roomLabel.text = busy ? "ĐANG MỞ…" : roomIdleText;
+        }
 
         public void Open()
         {
@@ -70,6 +92,7 @@ namespace Coinpybara.Menu
         {
             if (wired) return;
             wired = true;
+            roomIdleText = roomLabel != null ? roomLabel.text : null;
             closeButton.onClick.AddListener(Close);
             if (outsideButton != null) outsideButton.onClick.AddListener(Close);
             for (int i = 0; i < 3; i++)

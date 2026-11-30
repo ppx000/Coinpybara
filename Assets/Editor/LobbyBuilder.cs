@@ -21,7 +21,7 @@ namespace Coinpybara.EditorTools
     /// Dựng scene Phòng chờ (Assets/Scenes/Lobby.unity) — menu Coinpybara ▸ Dựng Phòng chờ. Theo
     /// Docs/HANDOFF_Coinpybara_ChoiOnline_v2.md mục 5.3 + 5.4 và mockup PhongCho / PhongBanBe (khung 2145×965).
     ///   • Nền: ảnh màn hình chính làm mờ (BG_Lobby_Blur, tự tạo từ BG_MainMenu) + phủ gradient xanh.
-    ///   • Thanh trên, 4 vị trí (capy 3D qua CapyPortrait), khung chat, nút chính, hộp Mời ra, pop-up Nhập mã bạn bè.
+    ///   • Thanh trên, 4 vị trí (capy 3D qua CapyPortrait), khung chat, nút chính, hộp Mời ra, pop-up Nhập mã bạn bè, thông báo nhỏ.
     /// Dải 4 vị trí rộng 2000 tự thu nhỏ khi màn hẹp hơn 20:9 (FitToWidth). Phần bám mép nằm trong vùng an toàn.
     /// Cần có trước: Coinpybara ▸ Dựng giao diện online (prefab CapyRig), font, ảnh màn hình chính / Cài đặt.
     /// </summary>
@@ -97,6 +97,8 @@ namespace Coinpybara.EditorTools
                                   "Bạn ấy sẽ rời phòng ngay và không vào lại phòng này được nữa.", 27,
                                   new[] { ("THÔI", Kind.Gray), ("MỜI RA", Kind.Pink) }, 30, 34, 40);
             c.joinPopup = BuildJoinPopup(root);
+            // Thông báo nhỏ tự mờ (Đợt 3, 30/11/2026): "<tên> đã huỷ ghép bàn." khi về lại Phòng chờ từ màn ghép bàn.
+            c.toast = Toast(Frame(root, "KhungThongBao"));
         }
 
         // ---------- Nền: ảnh màn hình chính làm mờ + phủ gradient ----------
@@ -311,7 +313,7 @@ namespace Coinpybara.EditorTools
                 v.kickLabel = SB.HText(k, "Chu", "Mời ra", 20, true, Hex("#C2405E"), null);
 
                 v.addBotButton = HugButton(col, "NutThemBot", 0, 0, 58, new Vector2(0.5f, 1f), bot, 26, 0, out var b, fit: false);
-                SB.HText(b, "Chu", "+ THÊM BOT", 26, true, White, GS.NavyOutline);
+                SB.HText(b, "Chu", "+ THÊM MÁY", 26, true, White, GS.NavyOutline);
 
                 c.seats[i] = v;
             }

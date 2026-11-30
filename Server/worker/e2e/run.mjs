@@ -203,12 +203,23 @@ async function scenarioQuickMatch() {
   check(match.you === 0 && match.players.length === 2, `vào ván ${match.matchId}`);
   check((await http('GET', '/v1/me', Q.uid)).body.matchId === match.matchId, '/v1/me ghi ván đang chơi');
   Q.close();
+  // Nối lại màn ghép bằng vé cũ (như máy rớt mạng lúc xác nhận): máy chủ gửi lại đúng tin 'match'.
+  await Q.open('/v1/mm');
+  Q.send({ t: 'join', ticketId: q.ticketId });
+  const again = await Q.wait(m => m.t === 'match' || m.t === 'error', 3000, 'match gửi lại');
+  check(JSON.stringify(again) === JSON.stringify(match), 'join vé đã mở ván: nhận lại đúng tin match');
+  Q.send({ t: 'join', ticketId: 't_khongcove0000' });
+  const bad = await Q.wait(m => m.t === 'error', 3000, 'error');
+  check(bad.code === 'ticket', 'join vé không có: lỗi ticket');
+  Q.close();
   await Q.open(`/v1/matches/${match.matchId}`);
   const st = await Q.wait(m => m.t === 'state', 5000, 'state');
   check(st.seats[1].human === false, 'ghế kia do máy chủ đánh');
   Q.send({ t: 'loaded' });
-  await Q.wait(m => m.t === 'draw', 5000, 'draw');
-  const botPick = await Q.wait(m => m.t === 'drawPick' && m.seat === 1, 4000, 'bot chọn thẻ');
+  const draw = await Q.wait(m => m.t === 'draw', 5000, 'draw');
+  check(draw.draw.deadline - draw.serverTime === 6500, `hạn chót bốc thẻ = 'draw' + 1,5 s đệm + 5 s (${draw.draw.deadline - draw.serverTime} ms)`);
+  // Máy chọn ở 0,5–2,5 s sau đệm 1,5 s.
+  const botPick = await Q.wait(m => m.t === 'drawPick' && m.seat === 1, 6000, 'bot chọn thẻ');
   check(botPick != null, 'bot giấu kín tự chọn thẻ');
   Q.send({ t: 'leave' });
   Q.close();
@@ -224,10 +235,91 @@ async function scenarioBan() {
   const left = (ex.ban.until - Date.now()) / 60_000;
   check(left > 4.9 && left <= 5, `khoá còn ${left.toFixed(2)} phút`);
   check((await http('GET', '/v1/me', D.uid)).body.ban?.level === 1, '/v1/me báo đang bị khoá');
+  // Nối lại bằng vé cũ (như máy rớt mạng lúc xác nhận): máy chủ gửi lại đúng tin 'expelled' kèm khoá.
+  const dq = D.msgs.find(m => m.t === 'queued');
+  D.msgs = [];
+  D.send({ t: 'join', ticketId: dq.ticketId });
+  const exAgain = await D.wait(m => m.t === 'expelled' || m.t === 'error', 3000, 'expelled gửi lại');
+  check(JSON.stringify(exAgain) === JSON.stringify(ex), 'join vé đã bị loại: nhận lại đúng tin expelled');
   D.send({ t: 'queue', size: 2 });
   const b = await D.wait(m => m.t === 'banned', 3000, 'banned');
   check(b.ban.level === 1, 'đang khoá thì không vào hàng chờ được');
   D.close();
+}
+
+async function scenarioRoomHold() {
+  log('6. Phòng chờ giữ ghế khi rớt mạng; HUỶ GHÉP kèm by; rời phòng lúc đã XUẤT PHÁT → huỷ ghép cả nhóm');
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  const A = new Client('Chủ phòng 2', `ra_${run}`);
+  const B = new Client('Khách 2', `rb_${run}`);
+  const { body } = await http('POST', '/v1/rooms', A.uid, A.name);
+  const code = body.code;
+  await A.open(`/v1/rooms/${code}`);
+  await A.wait(m => m.t === 'joined', 3000, 'joined');
+  A.send({ t: 'seats', count: 3 });
+  await A.wait(m => m.t === 'room' && m.room.seatCount === 3, 3000, 'phòng 3 ghế');
+  await B.open(`/v1/rooms/${code}`);
+  await B.wait(m => m.t === 'room' && m.room.players.length === 2, 3000, 'phòng 2 người');
+  B.send({ t: 'ready', ready: true });
+  await A.wait(m => m.t === 'room' && m.room.players[1]?.ready, 3000, 'khách sẵn sàng');
+
+  // Khách rớt mạng: giữ ghế, online = false, bị bỏ sẵn sàng → chưa xuất phát được.
+  A.msgs = [];
+  B.close();
+  const off = await A.wait(m => m.t === 'room' && m.room.players[1]?.online === false, 5000, 'khách rớt mạng');
+  check(off.room.players.length === 2 && off.room.players[1].id === B.uid && !off.room.players[1].ready,
+    'khách rớt mạng: vẫn giữ ghế, online = false, bỏ sẵn sàng');
+  A.send({ t: 'start' });
+  await pause(500);
+  check(!A.msgs.some(m => m.t === 'goMatchmaking'), 'khách rớt mạng thì chưa xuất phát được');
+  await B.open(`/v1/rooms/${code}`);
+  check((await B.wait(m => m.t === 'joined', 3000, 'joined')).result === 'Ok', 'nối lại bằng mã: Ok');
+  const on = await A.wait(m => m.t === 'room' && m.room.players[1]?.online === true, 3000, 'khách nối lại');
+  check(on.room.players[1].id === B.uid, 'nối lại đúng ghế cũ, cả phòng thấy online = true');
+
+  // HUỶ GHÉP trong nhóm: cả nhóm nhận cancelled kèm by = người bấm, phòng mở lại.
+  B.send({ t: 'ready', ready: true });
+  await A.wait(m => m.t === 'room' && m.room.players[1]?.ready, 3000, 'khách sẵn sàng');
+  A.send({ t: 'start' });
+  const go = await A.wait(m => m.t === 'goMatchmaking', 5000, 'goMatchmaking');
+  await B.wait(m => m.t === 'goMatchmaking', 3000, 'goMatchmaking');
+  const AM = new Client(A.name, A.uid);
+  const BM = new Client(B.name, B.uid);
+  await AM.open('/v1/mm');
+  await BM.open('/v1/mm');
+  AM.send({ t: 'join', ticketId: go.ticketId });
+  BM.send({ t: 'join', ticketId: go.ticketId });
+  await AM.wait(m => m.t === 'seats', 3000, 'seats');
+  await BM.wait(m => m.t === 'seats', 3000, 'seats');
+  A.msgs = [];
+  BM.send({ t: 'cancel' });
+  const ca = await AM.wait(m => m.t === 'cancelled', 3000, 'cancelled');
+  check(ca.by === B.uid && ca.reason === undefined, 'HUỶ GHÉP: bạn cùng nhóm nhận cancelled, by = người bấm');
+  await A.wait(m => m.t === 'back', 3000, 'back');
+  check(true, 'phòng mở lại (back)');
+  AM.close();
+  BM.close();
+
+  // Rời phòng ngay sau XUẤT PHÁT (chưa kịp vào màn ghép): huỷ ghép cả nhóm, người rời không bị khoá.
+  B.send({ t: 'ready', ready: true });
+  await A.wait(m => m.t === 'room' && m.room.players[1]?.ready, 3000, 'khách sẵn sàng');
+  A.msgs = [];
+  A.send({ t: 'start' });
+  const go2 = await A.wait(m => m.t === 'goMatchmaking', 5000, 'goMatchmaking');
+  const AM2 = new Client(A.name, A.uid);
+  await AM2.open('/v1/mm');
+  AM2.send({ t: 'join', ticketId: go2.ticketId });
+  await AM2.wait(m => m.t === 'seats', 3000, 'seats');
+  B.send({ t: 'leave' });
+  const c2 = await AM2.wait(m => m.t === 'cancelled', 5000, 'cancelled');
+  check(c2.by === B.uid && c2.reason === 'left', 'khách rời phòng lúc đã xuất phát: cả nhóm nhận cancelled (reason left)');
+  await A.wait(m => m.t === 'back', 5000, 'back');
+  const solo = await A.wait(m => m.t === 'room' && m.room.players.length === 1, 3000, 'phòng còn mình chủ');
+  check(solo.room.players[0].id === A.uid, 'phòng mở lại, ghế người rời đã trống');
+  check((await http('GET', '/v1/me', B.uid)).body.ban === null, 'người rời không bị khoá');
+  AM2.close();
+  A.close();
+  B.close();
 }
 
 /** Lệnh đơn giản cho lượt của mình (ván một người không có hạn chót ở máy chủ). */
@@ -239,6 +331,12 @@ function simpleCmd(p, timeout = false) {
     : { kind: p.kind };
 }
 
+/**
+ * Nhịp gửi lệnh khi tự đánh ván một người: máy chủ chặn quá ~5 tin/giây kéo dài (đóng 4429 — rateLimit.ts), người thật
+ * bấm theo nhịp hoạt ảnh chậm hơn nhiều. 250 ms = 4 tin/giây.
+ */
+const SOLO_PACE_MS = 250;
+
 /** Tự đánh lượt của mình tới khi hết ván hoặc đủ maxCmds lệnh. Trả { played, over, noDeadline }. */
 async function soloAutoplay(c, firstTurn, maxCmds, ms) {
   let played = 0, noDeadline = true, over = false, timeoutSent = false;
@@ -247,8 +345,8 @@ async function soloAutoplay(c, firstTurn, maxCmds, ms) {
     if (turn.deadline != null) noDeadline = false;
     const useTimeout = !timeoutSent && turn.pending.kind === 'Bid';
     if (useTimeout) timeoutSent = true;
-    c.send({ t: 'cmd', cmd: simpleCmd(turn.pending, useTimeout) });
     played++;
+    setTimeout(() => c.send({ t: 'cmd', cmd: simpleCmd(turn.pending, useTimeout) }), SOLO_PACE_MS);
   };
   c.onMessage = m => {
     if (m.t === 'over') over = true;
@@ -323,15 +421,95 @@ async function scenarioSolo() {
   await T.open(`/v1/matches/${tr.body.matchId}`);
   const ts = await T.wait(m => m.t === 'state', 5000, 'state');
   check(ts.draw === null && ts.events.length > 0 && ts.turn?.pending.player === 0, 'Hướng dẫn: không bốc thẻ, mình đi trước');
-  const b = await soloAutoplay(T, ts.turn, 60, 30_000);
+  const b = await soloAutoplay(T, ts.turn, 60, 45_000);
   check(b.over, `màn 2 chạy tới hết (${b.played} lệnh)`);
+  check(!T.closed, 'tự đánh 4 lệnh/giây không bị ngắt vì gửi quá nhanh');
   T.close();
 }
 
+/** Mở WebSocket trần, chờ mở / đóng; ghi lại tin và mã đóng. */
+function rawSocket(url, opts) {
+  return new Promise(resolve => {
+    const ws = new WebSocket(url, opts);
+    ws.msgs = [];
+    ws.closeCode = null;
+    ws.onmessage = e => ws.msgs.push(e.data);
+    ws.onopen = () => resolve(ws);
+    ws.onclose = e => { ws.closeCode = e.code; ws.closeReason = e.reason; resolve(ws); };
+    ws.onerror = () => {};
+  });
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function scenarioGuards() {
+  log('7. Chốt chặn đợt 6: xoá tài khoản, gửi tin quá nhanh (4429), tin quá khổ, mở quá nhiều ván (429), tên có từ cấm, vé ở header');
+  // Xoá tài khoản: chỉ POST, vé chỉ ở header, không nhận vé chạy thử.
+  const del = async (method, headers) => {
+    const res = await fetch(`${BASE}/v1/account/delete`, { method, headers });
+    return { status: res.status, body: await res.json().catch(() => null) };
+  };
+  const d1 = await del('GET', {});
+  check(d1.status === 405 && d1.body?.code === 'method_not_allowed', `GET /v1/account/delete → ${d1.status} ${d1.body?.code}`);
+  const d2 = await del('POST', {});
+  check(d2.status === 401 && d2.body?.ok === false && d2.body?.code === 'unauthorized', `xoá không vé → ${d2.status} ${d2.body?.code}`);
+  const d3 = await del('POST', { Authorization: `Bearer dev:g_${run}` });
+  check(d3.status === 401, `xoá bằng vé chạy thử → ${d3.status} (chỉ nhận vé Firebase thật)`);
+
+  // Gửi tin quá nhanh: 40 tin liền → máy chủ đóng 4429.
+  const spam = await rawSocket(`${WS}/v1/chat?${qs(`g1_${run}`, 'Spam')}`);
+  for (let i = 0; i < 40; i++) spam.send(JSON.stringify({ t: 'ping', c: i }));
+  for (let i = 0; i < 30 && spam.closeCode == null; i++) await sleep(100);
+  check(spam.closeCode === 4429, `40 tin liền → đóng mã ${spam.closeCode} "${spam.closeReason ?? ''}"`);
+  // Ping trần "ping" (Cloudflare tự trả lời) không tính: 40 lần vẫn không bị đóng.
+  const pinger = await rawSocket(`${WS}/v1/chat?${qs(`g2_${run}`, 'Ping')}`);
+  for (let i = 0; i < 40; i++) pinger.send('ping');
+  await sleep(1000);
+  check(pinger.closeCode == null && pinger.msgs.filter(m => m === 'pong').length === 40, `40 ping trần → 40 pong, không bị đóng`);
+  pinger.close();
+
+  // Tin quá khổ (9 KB) bị bỏ trước khi đọc; tên có từ cấm và < > bị lọc.
+  const C = await rawSocket(`${WS}/v1/chat?${qs(`g3_${run}`, 'Đéo <b>Capy</b>')}`);
+  C.send(JSON.stringify({ t: 'chat', text: 'x'.repeat(9 * 1024) }));
+  await sleep(500);
+  C.send(JSON.stringify({ t: 'chat', text: `chào ${run}` }));
+  await sleep(800);
+  const lines = C.msgs.map(m => JSON.parse(m)).filter(m => m.t === 'chat');
+  check(lines.length === 1 && lines[0].line.text === `chào ${run}`, 'tin chat 9 KB bị bỏ, tin thường sau đó vẫn tới (không bị coi là gửi nhanh)');
+  check(lines[0]?.line.who === '*** bCapy/b', `tên "Đéo <b>Capy</b>" người khác thấy là "${lines[0]?.line.who}"`);
+  C.close();
+
+  // Vé ở header Authorization cho WebSocket (không có ?token=).
+  try {
+    const H = await rawSocket(`${WS}/v1/chat?name=Header&char=char_capy_ca`, { headers: { Authorization: `Bearer dev:g4_${run}` } });
+    await sleep(500);
+    check(H.closeCode == null && H.msgs.some(m => JSON.parse(m).t === 'history'), 'WebSocket nhận vé ở header Authorization');
+    H.close();
+  } catch (e) {
+    log('  (bỏ qua: WebSocket của Node này không gửi được header —', e.message, ')');
+  }
+
+  // Mở quá 10 ván một người trong 10 phút → 429.
+  const uid = `g5_${run}`;
+  const solo = () => fetch(`${BASE}/v1/solo?${qs(uid, 'Mo Van')}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'bots', players: 2 }),
+  });
+  const codes = [];
+  for (let i = 0; i < 11; i++) codes.push((await solo()).status);
+  check(codes.slice(0, 10).every(c => c === 200), `10 ván đầu: ${codes.slice(0, 10).join(',')}`);
+  const r11 = await solo();
+  const b11 = await r11.json().catch(() => null);
+  check(codes[10] === 429 && r11.status === 429 && b11?.error === 'tooMany' && b11.retryAfterMs > 0 && Number(r11.headers.get('retry-after')) > 0,
+    `ván thứ 11 → ${codes[10]}, lần nữa → ${r11.status} ${b11?.error} chờ ${Math.round((b11?.retryAfterMs ?? 0) / 1000)} s`);
+  const room = await http('POST', '/v1/rooms', uid, 'Mo Van');
+  check(room.status === 200, 'đếm riêng: vẫn mở phòng được');
+}
+
 try {
+  await scenarioGuards();
   await scenarioSolo();
   await scenarioBasics();
   await scenarioRoomToMatch();
+  await scenarioRoomHold();
   // Hai kịch bản chờ lâu chạy song song (khác cỡ bàn nên không ghép chung).
   await Promise.all([scenarioQuickMatch(), scenarioBan()]);
 } catch (e) {

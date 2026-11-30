@@ -17,9 +17,6 @@ namespace Coinpybara.UI
         [Tooltip("Con duoi bao nhieu giay thi vien chuyen sang mau gap (TimedUrgent)")]
         [SerializeField] private float urgentThreshold = 3f;
 
-        private float totalSeconds = 1f;
-        private bool running;
-
         private void Start()
         {
             if (GameManager.Instance == null) return;
@@ -38,19 +35,11 @@ namespace Coinpybara.UI
 
         private void HandleTick(PlayerController bidder, float secondsLeft)
         {
-            // Tick đầu của lượt này → ghi nhớ tổng thời gian để tính độ dài viền.
-            if (!running)
-            {
-                totalSeconds = Mathf.Max(0.01f, secondsLeft);
-                running = true;
-            }
-            PanelTimer.Show(bidder, secondsLeft, totalSeconds, urgentThreshold);
+            // Tỉ lệ viền theo tổng cố định của một lượt (như bảng mời tung, Chợ đen). Trước đây lấy số giây của tick
+            // đầu phiên làm tổng, nên vào lại ván giữa phiên (còn 6 s) thì cả phiên viền sai tỉ lệ (30/11/2026).
+            PanelTimer.Show(bidder, secondsLeft, GameManager.Instance.BidTimeoutSeconds, urgentThreshold);
         }
 
-        private void HandleStopped()
-        {
-            running = false;
-            PanelTimer.Hide();
-        }
+        private void HandleStopped() => PanelTimer.Hide();
     }
 }

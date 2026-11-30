@@ -45,9 +45,11 @@ for (;;) {
   const s = info.seats.map(x => `${x.player.name}: ${x.relics} bảo vật, ${x.coins} xu${x.rank ? `, hạng ${x.rank}` : ''}`).join(' | ');
   log(`${((Date.now() - start) / 60000).toFixed(1)} phút · ${info.ended ? 'XONG' : 'đang chơi'} · ${s}`);
   if (info.ended) {
+    // Hạng xếp như bục thắng (người rời ván không còn bị đẩy xuống chót): mỗi ghế đúng một hạng 1..n.
     const me = info.seats[info.you];
-    const ok = me.rank === 2;
-    log(ok ? '✔ ván chạy tới hết; người rời ván xếp chót' : `✖ người rời ván xếp hạng ${me.rank}, phải là chót`);
+    const ranks = info.seats.map(x => x.rank).sort((a, b) => a - b);
+    const ok = ranks.join() === info.seats.map((_, i) => i + 1).join();
+    log(ok ? `✔ ván chạy tới hết; người rời ván hạng ${me.rank} (xếp theo bảo vật / xu)` : `✖ hạng sai: ${ranks.join(', ')}`);
     process.exit(ok ? 0 : 1);
   }
   if (Date.now() - start > 40 * 60_000) { log('✖ quá 40 phút chưa xong'); process.exit(1); }

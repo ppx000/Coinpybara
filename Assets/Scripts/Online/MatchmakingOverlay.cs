@@ -16,13 +16,31 @@ namespace Coinpybara.Online
     /// | Ghép lại         | ĐANG GHÉP LẠI…  | như trên         | Có người chưa sẵn sàng, đang tìm người mới…     | HUỶ GHÉP      |
     /// | Đủ người         | ĐÃ ĐỦ N CAPY!   | Còn 12 giây (≤5 đỏ) | Bấm Sẵn sàng trước khi hết giờ… · x/N sẵn sàng | SẴN SÀNG → ĐÃ SẴN SÀNG |
     /// | Cả bàn sẵn sàng  | VÀO TRẬN THÔI!  | Đang vào…        | Cả bàn đã sẵn sàng!                             | (tự sang Loading) |
+    /// Mất kết nối (30/11/2026 — Đợt 1 lúc xác nhận, Đợt 3 cả lúc đang tìm): giữ màn, dòng trạng thái "Mất kết nối — đang nối
+    /// lại…", nút SẴN SÀNG chưa bấm thì ẩn, không có nút HUỶ (trừ khi máy chủ chưa cấp vé — IMatchmakingService.CanCancel);
+    /// máy chủ trả gì thì làm nấy (IMatchmakingService.Reconnecting). Máy chủ huỷ vé mà mình không bấm
+    /// (IMatchmakingService.Cancelled): vé không còn → như HUỶ GHÉP; người cùng phòng huỷ → <see cref="Outcome.MateCancelled"/>
+    /// (<see cref="CancelledBy"/>); máy chủ vừa cập nhật → <see cref="Outcome.ServerUpdate"/>.
     /// Kết thúc (hết giờ, huỷ, vào trận) báo qua <see cref="Finished"/>; OnlineMenu quyết đi đâu.
     /// </summary>
     public class MatchmakingOverlay : MonoBehaviour
     {
-        public enum Outcome { Cancelled, SelfNotReady, MateNotReady, Match }
+        public enum Outcome
+        {
+            /// <summary>Mình bấm HUỶ GHÉP, hoặc vé không còn trên máy chủ (không có ván).</summary>
+            Cancelled,
+            SelfNotReady,
+            MateNotReady,
+            Match,
+            /// <summary>Người cùng phòng bấm HUỶ GHÉP (uid ở <see cref="CancelledBy"/>, null nếu máy chủ không gửi) — Đợt 3.</summary>
+            MateCancelled,
+            /// <summary>Máy chủ vừa cập nhật, vé bị huỷ (phòng cũng đã đóng) — Đợt 3.</summary>
+            ServerUpdate,
+        }
 
         private const float CardW = 292f, CardGap = 30f, RowX = 70f, RowW = 1260f, RowY = 200f;
+        /// <summary>Lượt xác nhận dài bao nhiêu giây — khớp CONFIRM_MS (15 s) ở Server/worker/src/game/matchmaker.ts.</summary>
+        private const float ConfirmFullSeconds = 15f;
 
         public GameObject root;
         public TextMeshProUGUI title;
@@ -47,12 +65,24 @@ namespace Coinpybara.Online
         /// <summary>Kết quả + ván (khi vào trận) + vé (để biết đi từ phòng hay Ghép nhanh).</summary>
         public event Action<Outcome, MatchInfo, MatchTicket> Finished;
 
+        /// <summary>Lần đóng gần nhất là <see cref="Outcome.MateCancelled"/>: uid người cùng phòng đã huỷ (null = không rõ).</summary>
+        public string CancelledBy { get; private set; }
+        /// <summary>
+        /// Lần đóng gần nhất là <see cref="Outcome.MateCancelled"/> vì người đó mất kết nối quá lâu (không phải bấm HUỶ GHÉP) —
+        /// lỗi soát #6.
+        /// </summary>
+        public bool CancelledOffline { get; private set; }
+
         private IMatchmakingService mm;
         private MatchTicket ticket;
         private bool going;
-        private float confirmTotal = 15f;
+        private float confirmTotal = ConfirmFullSeconds;
 
-        private void OnConfirm(float seconds) => confirmTotal = Mathf.Max(0.01f, seconds);
+        /// <summary>
+        /// Bắt đầu lượt xác nhận, còn <paramref name="seconds"/> giây. Vào giữa lượt (nối lại / Ghép nhanh lại khi bàn cũ còn đếm —
+        /// Đợt 3) thì thanh vẫn tính trên cả 15 giây, không đầy lại từ đầu.
+        /// </summary>
+        private void OnConfirm(float seconds) => confirmTotal = Mathf.Max(0.01f, Mathf.Max(seconds, ConfirmFullSeconds));
 
         public bool IsOpen => root != null && root.activeSelf;
 
@@ -64,6 +94,9 @@ namespace Coinpybara.Online
 
         public void StartQuick(int tableSize)
         {
+            // Bỏ vé của lần ghép trước (Đợt 3, 3.9): không thì màn ghép vẽ theo vé cũ (sai số ghế, cả hình bạn cùng phòng cũ) cho
+            // tới khi máy chủ trả 'queued', và huỷ sớm thì bị đưa về Phòng chờ theo vé phòng cũ.
+            ticket = null;
             Open();
             mm.Queue(tableSize, t => ticket = t);
             Refresh();
@@ -81,10 +114,12 @@ namespace Coinpybara.Online
         {
             mm = GameServices.Matchmaking;
             going = false;
+            CancelledBy = null;
             mm.SeatsChanged += OnSeats;
             mm.Expelled += OnExpelled;
             mm.MatchReady += OnMatchReady;
             mm.ConfirmStarted += OnConfirm;
+            mm.Cancelled += OnCancelled;
             root.SetActive(true);
         }
 
@@ -96,6 +131,7 @@ namespace Coinpybara.Online
                 mm.Expelled -= OnExpelled;
                 mm.MatchReady -= OnMatchReady;
                 mm.ConfirmStarted -= OnConfirm;
+                mm.Cancelled -= OnCancelled;
             }
             root.SetActive(false);
         }
@@ -128,6 +164,25 @@ namespace Coinpybara.Online
             Finished?.Invoke(r == ExpelReason.SelfNotReady ? Outcome.SelfNotReady : Outcome.MateNotReady, null, ticket);
         }
 
+        /// <summary>
+        /// Máy chủ huỷ vé mà mình không bấm: vé không còn, không có ván (30/11/2026) → như HUỶ GHÉP; người cùng phòng huỷ →
+        /// MateCancelled; máy chủ vừa cập nhật → ServerUpdate (Đợt 3). OnlineMenu quyết về Phòng chờ hay màn hình chính.
+        /// </summary>
+        private void OnCancelled(MatchCancelKind kind, string by)
+        {
+            Close();
+            Outcome o;
+            CancelledOffline = kind == MatchCancelKind.MateOffline;
+            switch (kind)
+            {
+                case MatchCancelKind.Mate:
+                case MatchCancelKind.MateOffline: o = Outcome.MateCancelled; CancelledBy = by; break;
+                case MatchCancelKind.ServerUpdate: o = Outcome.ServerUpdate; break;
+                default: o = Outcome.Cancelled; break;
+            }
+            Finished?.Invoke(o, null, ticket);
+        }
+
         private void OnMatchReady(MatchInfo info)
         {
             going = true;
@@ -155,6 +210,7 @@ namespace Coinpybara.Online
             var s = CurrentSeats();
             int n = s.tableSize;
             bool confirm = mm.Confirming;
+            bool reconnecting = mm.Reconnecting;
 
             // Ghế căn giữa trong dải 1260 (x 70, y 200).
             float w = n * CardW + (n - 1) * CardGap;
@@ -180,21 +236,26 @@ namespace Coinpybara.Online
             else if (confirm)
             {
                 title.text = $"ĐÃ ĐỦ {n} CAPY!";
-                hint.text = "Bấm Sẵn sàng trước khi hết giờ để vào trận.";
+                // Mất kết nối lúc xác nhận: giữ màn ghép, nối lại bằng vé cũ (30/11/2026). Không có nút HUỶ.
+                hint.text = reconnecting ? "Mất kết nối — đang nối lại…" : "Bấm Sẵn sàng trước khi hết giờ để vào trận.";
                 counter.text = $"{s.Ready}/{n} sẵn sàng";
             }
             else
             {
                 bool again = mm.Round > 1;
                 title.text = again ? "ĐANG GHÉP LẠI…" : "ĐANG GHÉP BÀN";
-                hint.text = again ? "Có người chưa sẵn sàng, đang tìm người mới thay vào…" : "Đang tìm bạn cùng bàn xứng tầm…";
+                // Mất kết nối lúc đang tìm (Đợt 3, 30/11/2026): vé vẫn tìm trên máy chủ, giữ màn ghép như lúc xác nhận.
+                hint.text = reconnecting ? "Mất kết nối — đang nối lại…"
+                          : again ? "Có người chưa sẵn sàng, đang tìm người mới thay vào…" : "Đang tìm bạn cùng bàn xứng tầm…";
                 counter.text = $"{s.Filled}/{n} người";
             }
 
-            cancelButton.gameObject.SetActive(!confirm && !going);
-            readyButton.gameObject.SetActive(confirm && !going);
+            // Đang nối lại mà máy chủ đã có vé: không có nút HUỶ (lệnh huỷ không tới máy chủ, vé vẫn tìm tiếp).
+            cancelButton.gameObject.SetActive(!confirm && !going && mm.CanCancel);
             bool done = mm.MeReady;
-            readyButton.interactable = !done;
+            // Đang nối lại: nút SẴN SÀNG chưa bấm thì ẩn (gửi đi cũng không tới); đã bấm thì vẫn hiện "ĐÃ SẴN SÀNG".
+            readyButton.gameObject.SetActive(confirm && !going && (!reconnecting || done));
+            readyButton.interactable = !done && !reconnecting;
             readyBackground.sprite = done ? readyDone : readyOn;
             readyLabel.text = done ? "ĐÃ SẴN SÀNG" : "SẴN SÀNG";
             RefreshClock();

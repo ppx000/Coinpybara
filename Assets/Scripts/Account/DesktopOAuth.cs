@@ -1,6 +1,7 @@
 ﻿#if UNITY_EDITOR || UNITY_STANDALONE
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
@@ -17,8 +18,10 @@ namespace Coinpybara.Account
     /// Đăng nhập Google / Facebook trên máy tính (Editor + bản Windows): mở trình duyệt tới trang đăng nhập, trình duyệt
     /// trả kết quả về một cổng trên máy (HttpListener), game lấy vé rồi đưa cho Firebase.
     /// <list type="bullet">
-    /// <item>Google: OAuth client loại Desktop app (file <c>Assets/Resources/GoogleDesktopOAuth.json</c> tải từ Google Cloud),
-    /// mã + PKCE, cổng 127.0.0.1 ngẫu nhiên.</item>
+    /// <item>Google: OAuth client loại Desktop app (file <c>Assets/Config/GoogleDesktopOAuth.json</c> tải từ Google Cloud),
+    /// mã + PKCE, cổng 127.0.0.1 ngẫu nhiên. File nằm NGOÀI Resources (Đợt 4, 30/11/2026) nên không bị đóng vào APK: Editor đọc
+    /// thẳng file trong Assets/Config; bản Windows đọc bản chép trong thư mục dữ liệu &lt;tên&gt;_Data (script build
+    /// DesktopOAuthBuildCopy chép lúc build). Bản Mac / Linux chưa có bước chép — bấm Google sẽ báo thiếu file.</item>
     /// <item>Facebook: App ID lấy từ Facebook ▸ Edit Settings (Facebook SDK), vé trả trong phần # của địa chỉ
     /// <c>http://localhost:53682/</c> → trang nhỏ chuyển nó thành query để game đọc được.</item>
     /// </list>
@@ -27,8 +30,26 @@ namespace Coinpybara.Account
     /// </summary>
     public static class DesktopOAuth
     {
-        /// <summary>Tên file trong Resources (không đuôi): JSON tải về từ Google Cloud ▸ Credentials ▸ OAuth client Desktop.</summary>
-        public const string GoogleClientResource = "GoogleDesktopOAuth";
+        /// <summary>Tên file JSON tải về từ Google Cloud ▸ Credentials ▸ OAuth client Desktop.</summary>
+        public const string GoogleClientFile = "GoogleDesktopOAuth.json";
+        /// <summary>Thư mục chứa file trong project (dưới Assets/, ngoài Resources — không vào bản build nào).</summary>
+        public const string GoogleClientEditorFolder = "Config";
+
+        /// <summary>
+        /// Chỗ đọc file: Editor → Assets/Config/…; bản máy tính → thư mục dữ liệu của bản build (Application.dataPath, bản
+        /// Windows là &lt;tên&gt;_Data cạnh file exe — DesktopOAuthBuildCopy chép vào lúc build).
+        /// </summary>
+        public static string GoogleClientPath
+        {
+            get
+            {
+#if UNITY_EDITOR
+                return Path.Combine(Application.dataPath, GoogleClientEditorFolder, GoogleClientFile);
+#else
+                return Path.Combine(Application.dataPath, GoogleClientFile);
+#endif
+            }
+        }
         /// <summary>Cổng cố định cho Facebook: <c>http://localhost:53682/</c> phải có trong Valid OAuth Redirect URIs của app Meta.</summary>
         public const int FacebookPort = 53682;
         private const string GraphVersion = "v21.0";
@@ -41,23 +62,30 @@ namespace Coinpybara.Account
         //  GOOGLE
         // ============================================================
 
-        [Serializable] private class GoogleClientFile { public GoogleClient installed; }
+        [Serializable] private class GoogleClientJson { public GoogleClient installed; }
         [Serializable] private class GoogleClient { public string client_id; public string client_secret; }
         [Serializable] private class GoogleTokens { public string id_token; public string access_token; }
         [Serializable] private class IdClaims { public string email; public string name; }
 
         public static Task<ProviderToken> Google()
         {
-            var file = Resources.Load<TextAsset>(GoogleClientResource);
-            if (file == null)
+            string path = GoogleClientPath;
+            if (!File.Exists(path))
             {
-                Debug.LogError($"[Google] Thiếu Assets/Resources/{GoogleClientResource}.json (OAuth client loại Desktop app tải từ Google Cloud). Xem walkthrough Phụ lục 41.");
+                Debug.LogError($"[Google] Thiếu {path} (OAuth client loại Desktop app tải từ Google Cloud, đặt ở Assets/{GoogleClientEditorFolder}/{GoogleClientFile}; " +
+                               "bản Windows chép lúc build). Xem walkthrough Phụ lục 41.");
                 return Task.FromResult(ProviderToken.Of(AuthStatus.Failed));
             }
-            var client = JsonUtility.FromJson<GoogleClientFile>(file.text)?.installed;
+            GoogleClient client;
+            try { client = JsonUtility.FromJson<GoogleClientJson>(File.ReadAllText(path))?.installed; }
+            catch (Exception e)
+            {
+                Debug.LogError($"[Google] Không đọc được {path}: {e.Message}");
+                return Task.FromResult(ProviderToken.Of(AuthStatus.Failed));
+            }
             if (client == null || string.IsNullOrEmpty(client.client_id) || string.IsNullOrEmpty(client.client_secret))
             {
-                Debug.LogError($"[Google] {GoogleClientResource}.json không có installed.client_id / client_secret — phải là client loại Desktop app.");
+                Debug.LogError($"[Google] {GoogleClientFile} không có installed.client_id / client_secret — phải là client loại Desktop app.");
                 return Task.FromResult(ProviderToken.Of(AuthStatus.Failed));
             }
 

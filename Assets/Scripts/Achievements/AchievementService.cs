@@ -120,22 +120,29 @@ namespace Coinpybara.Achievements
             if (coins > ReadInt(FCoinsMax)) PlayerProfile.AchSet(FCoinsMax, coins.ToString());
         }
 
-        /// <summary>
-        /// Mỗi lần vào màn hình chính (theo ShopClock.Today): hôm qua đã vào → chuỗi +1; cách hơn 1 ngày → về 1;
-        /// cùng ngày → giữ. Tiến độ "Chăm Ghé Hồ" là chuỗi dài nhất từng có.
-        /// </summary>
         /// <summary>Chuỗi ngày vào game liên tiếp hiện tại (pop-up Hồ sơ: "Ngày ghé liên tiếp").</summary>
         public static int CurrentStreak => ReadInt(FStreak);
 
+        /// <summary>
+        /// Mỗi lần vào màn hình chính (ngày theo giờ máy chủ, 0 giờ giờ Việt Nam — ShopClock, Đợt 5): hôm qua đã vào → chuỗi +1;
+        /// cách hơn 1 ngày → về 1; cùng ngày → giữ. Ngày đã lưu sau hôm nay (giờ điện thoại cũ chạy sai) → giữ chuỗi, chỉ ghi lại
+        /// ngày. Tiến độ "Chăm Ghé Hồ" là chuỗi dài nhất từng có. Chưa có giờ máy chủ thì không ghi gì (ShopClock đã log).
+        /// </summary>
         public static void RecordVisit()
         {
-            var today = ShopClock.Today;
+            if (!ShopClock.TryToday(out var today)) return;
             string todayText = ShopClock.FormatDay(today);
             string last = PlayerProfile.AchGet(FLastDay);
             if (last == todayText) return;
 
+            bool hasLast = ShopClock.TryParseDay(last, out var lastDay);
+            if (hasLast && lastDay > today)
+            {
+                PlayerProfile.AchSet(FLastDay, todayText);
+                return;
+            }
             int streak = ReadInt(FStreak);
-            streak = ShopClock.TryParseDay(last, out var lastDay) && lastDay.AddDays(1) == today ? streak + 1 : 1;
+            streak = hasLast && lastDay.AddDays(1) == today ? streak + 1 : 1;
             PlayerProfile.AchSet(FLastDay, todayText);
             PlayerProfile.AchSet(FStreak, streak.ToString());
             if (streak > ReadInt(FStreakBest)) PlayerProfile.AchSet(FStreakBest, streak.ToString());

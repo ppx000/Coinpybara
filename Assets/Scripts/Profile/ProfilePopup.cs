@@ -108,11 +108,14 @@ namespace Coinpybara.Profile
             closeButton.onClick.AddListener(Close);
             if (outsideButton != null) outsideButton.onClick.AddListener(Close);
             renameButton.onClick.AddListener(() => renameDialog.Show(GameServices.Account.DisplayName));
+            // Hộp Đổi tên chỉ phát Saved khi máy chủ đã lưu xong (Đợt 4). Tên trên hồ sơ đổi theo NameChanged — kể cả khi bấm
+            // HUỶ / đóng hồ sơ lúc đang lưu mà máy chủ vẫn lưu xong.
             renameDialog.Saved += n =>
             {
-                GameServices.Account.Rename(n);
-                nameText.text = GameServices.Account.DisplayName;
+                var box = Coinpybara.UI.NoticeDialog.Instance;
+                if (box != null) box.Toast("Đã đổi tên thành " + n);
             };
+            GameServices.Account.NameChanged += OnNameChanged;
             idButton.onClick.AddListener(() => GUIUtility.systemCopyBuffer = idText.text.Replace("ID ", string.Empty));
             changeOutfitButton.onClick.AddListener(() =>
             {
@@ -126,7 +129,16 @@ namespace Coinpybara.Profile
 
         private void OnDestroy()
         {
+            GameServices.Account.NameChanged -= OnNameChanged;
             if (instance == this) instance = null;
+        }
+
+        /// <summary>Tên của mình vừa đổi (máy chủ đã lưu): đang xem hồ sơ của mình thì đổi tên theo.</summary>
+        private void OnNameChanged()
+        {
+            if (this == null || !root.activeSelf) return;
+            bool self = showing == null || showing.id == Coinpybara.Net.ServerConfig.MyUid;
+            if (self) nameText.text = GameServices.Account.DisplayName;
         }
 
         private void Show(OnlinePlayer player, Action onChangeOutfit)

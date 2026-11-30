@@ -92,7 +92,7 @@ namespace Coinpybara.Tutorial
         }
 
         // ============================================================
-        //  QUÀ MỖI NGÀY + ƯU ĐÃI (ngày theo giờ máy, dạng yyyy-MM-dd)
+        //  QUÀ MỖI NGÀY + ƯU ĐÃI (ngày giờ Việt Nam theo giờ máy chủ — ShopClock; dạng yyyy-MM-dd)
         // ============================================================
 
         /// <summary>Số ngày đã nhận trong chuỗi hiện tại (1..7) tính tới lần nhận gần nhất.</summary>
@@ -293,7 +293,7 @@ namespace Coinpybara.Tutorial
             }
         }
 
-        /// <summary>Ghi hạng một ván vừa xong (rời ván online = hạng chót).</summary>
+        /// <summary>Ghi hạng một ván vừa xong (hạng theo kết quả thật, kể cả ván đã rời — 30/11/2026).</summary>
         public static void RecordRecentRank(int rank)
         {
             var list = RecentRanks;

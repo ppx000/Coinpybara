@@ -1,11 +1,12 @@
 // Kiểu dữ liệu online dùng chung — khớp Assets/Scripts/Online/OnlineTypes.cs (bản giả phía Unity).
+import { filterChat, replaceControls, stripInvisible } from './chatFilter';
 
 /** Một người trong phòng / bàn ghép / ván online. Bot giấu kín của Ghép nhanh: tên người, isBot = false. */
 export interface OnlinePlayer {
   id: string;
   name: string;
   characterId: string;
-  /** true chỉ cho bot chủ phòng thêm ở Phòng chờ (tên kiểu "Bé Ong (bot)"). */
+  /** true chỉ cho bot chủ phòng thêm ở Phòng chờ (tên kiểu "Bé Ong (máy)"). */
   isBot: boolean;
   ready: boolean;
 }
@@ -25,7 +26,8 @@ export interface SeatInfo {
 }
 
 export type JoinResult = 'Ok' | 'NotFound' | 'Full' | 'Started' | 'Kicked';
-export type RoomClosedReason = 'Timeout' | 'Kicked';
+/** 'Update' = máy chủ vừa cập nhật (deploy), phòng bị xoá (src/game/deploy.ts). Máy cũ không biết giá trị này. */
+export type RoomClosedReason = 'Timeout' | 'Kicked' | 'Update';
 export type ExpelReason = 'SelfNotReady' | 'MateNotReady';
 
 export const MIN_SEATS = 2;
@@ -44,10 +46,20 @@ export function newId(rand: Rand, prefix: string): string {
   return s;
 }
 
-/** Tên người chơi gửi lên: cắt khoảng trắng, tối đa 24 ký tự, trống thì "Capybara". */
+/** Tên dài nhất (ký tự thật — emoji tính 1). */
+export const NAME_MAX = 24;
+
+/**
+ * Tên người chơi gửi lên (?name=… — mọi chỗ tên đi tới người khác đều qua đây: chat Thế giới, Phòng chờ, bàn ghép, ván):
+ * bỏ ký tự điều khiển, ký tự vô hình và dấu < > (chặn thẻ định dạng của TextMeshPro như <size=900>), cắt khoảng trắng,
+ * trống thì "Capybara", tối đa NAME_MAX ký tự, rồi lọc từ cấm như chat (lỗi 6.2, user chốt 30/11/2026: từ cấm thành ***).
+ * Unity chặn từ lúc đặt tên; máy chủ vẫn lọc để chặn app cũ / app bị sửa. Chạy hai lần vẫn ra đúng kết quả lần đầu
+ * (Worker lọc, Durable Object lọc lại).
+ */
 export function cleanName(name: unknown): string {
-  const s = typeof name === 'string' ? name.replace(/[\u0000-\u001f]/g, '').trim() : '';
-  return s.length === 0 ? 'Capybara' : Array.from(s).slice(0, 24).join('');
+  const s = typeof name === 'string' ? replaceControls(stripInvisible(name), '').replace(/[<>]/g, '').normalize('NFC').trim() : '';
+  const cut = Array.from(s).slice(0, NAME_MAX).join('').trim();
+  return cut.length === 0 ? 'Capybara' : filterChat(cut);
 }
 
 /** Mã nhân vật gửi lên: chỉ chữ, số, gạch dưới; sai thì nhân vật mặc định. */

@@ -11,7 +11,9 @@ namespace Coinpybara.Loading
     /// Mở lại game khi ván online còn chạy (HANDOFF Chơi online bản 2 mục 5.8, mockup VaoLai) — chỉ khi rớt mạng / tắt game
     /// giữa ván, không áp dụng khi đã bấm Rời ván. Pop-up rộng 1300, cao vừa nội dung, giữa màn hình, không có nút:
     ///   ĐANG ĐƯA BẠN VỀ BÀN · thẻ từng người (avatar, tên thật, "x bảo vật · y xu") · vòng xoay + bước tải · thanh · dòng nhỏ.
-    /// Ván đã kết thúc trước khi kịp vào: VÁN ĐÃ KHÉP LẠI, nhãn "Hạng n" trên từng thẻ (mình hạng chót), nút VỀ MÀN HÌNH CHÍNH.
+    /// Ván đã kết thúc trước khi kịp vào: KHÔNG dùng màn này nữa (user chốt 30/11/2026) — Loading vào màn hình chính và hiện hộp
+    /// "Ván đã kết thúc", không hạng; lịch sử đấu sẽ thiết kế sau. <see cref="ShowEnded"/> (VÁN ĐÃ KHÉP LẠI, nhãn "Hạng n",
+    /// nút VỀ MÀN HÌNH CHÍNH) giữ lại cùng prefab nhưng hiện không ai gọi.
     /// Prefab Resources/Online/ResumeMatch, dựng bằng Coinpybara ▸ Dựng giao diện online; LoadingScreenController tạo khi cần.
     /// </summary>
     public class ResumeMatchView : MonoBehaviour
@@ -85,7 +87,7 @@ namespace Coinpybara.Loading
             barFill.anchorMax = Vector2.one;
         }
 
-        /// <summary>Ván đã kết thúc: hạng trên từng thẻ + VỀ MÀN HÌNH CHÍNH.</summary>
+        /// <summary>Ván đã kết thúc: hạng trên từng thẻ + VỀ MÀN HÌNH CHÍNH. Hiện không dùng (30/11/2026 — xem đầu lớp).</summary>
         public void ShowEnded(ResumeInfo info, Action home)
         {
             Bind(info);

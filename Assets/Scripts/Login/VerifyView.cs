@@ -70,12 +70,8 @@ namespace Coinpybara.Login
                         message.text = "Email chưa được xác minh. Mở thư và bấm link trước nhé";
                         message.color = MessageColors.Error;
                         break;
-                    case AuthStatus.SessionExpired:
-                        screen.ToEmail(address, true);
-                        screen.Toast("Đăng nhập lại bằng email này nhé");
-                        break;
                     default:
-                        Debug.LogError($"[Login] CheckEmailVerified trả {r.status} — màn Xác minh chưa xử lý.");
+                        CommonError("CheckEmailVerified", r.status);
                         break;
                 }
             });
@@ -86,11 +82,36 @@ namespace Coinpybara.Login
             if (screen.Busy || !resend.Ready) return;
             screen.Run(null, null, cb => GameServices.Account.ResendVerification(cb), r =>
             {
-                if (!r.Ok) { Debug.LogError($"[Login] ResendVerification trả {r.status}."); return; }
+                if (!r.Ok) { CommonError("ResendVerification", r.status); return; }
                 message.text = string.Empty;
                 resend.Restart();
                 screen.Toast("Đã gửi lại thư tới " + AuthText.Mask(address));
             });
+        }
+
+        /// <summary>Lỗi chung của TÔI ĐÃ XÁC MINH và Gửi lại thư (Đợt 4: báo đúng từng lỗi, lỗi lạ vẫn có câu chung).</summary>
+        private void CommonError(string what, AuthStatus status)
+        {
+            switch (status)
+            {
+                case AuthStatus.SessionExpired:
+                    screen.ToEmail(address, true);
+                    screen.Toast("Đăng nhập lại bằng email này nhé");
+                    break;
+                case AuthStatus.WrongCredentials:
+                    // Tài khoản không còn (bị xoá — UserNotFound): đăng nhập lại cũng sai → về Đăng ký với email này.
+                    GameServices.Account.Logout();
+                    screen.ToRegister(address);
+                    screen.Toast("Tài khoản này không còn, đăng ký lại nhé");
+                    break;
+                case AuthStatus.TooManyAttempts:
+                    message.text = AuthText.TooManyText;
+                    message.color = MessageColors.Error;
+                    break;
+                default:
+                    screen.UnexpectedError(what, status);
+                    break;
+            }
         }
     }
 }

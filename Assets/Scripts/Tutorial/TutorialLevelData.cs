@@ -29,8 +29,10 @@ namespace Coinpybara.Tutorial
     }
 
     /// <summary>
-    /// Bước chỉ HIỆN RA sau khi chuyện này xảy ra (tính từ lúc bước trước xong).
-    /// Cần cho lời thoại kiểu "Vòng 2 rồi!" — nếu hiện ngay thì nói trước khi vòng 2 bắt đầu.
+    /// Bước chỉ HIỆN RA sau khi chuyện này xảy ra, tính từ lúc bước LIỀN TRƯỚC BẮT ĐẦU (kể cả lúc bước đó còn chờ đối
+    /// tượng khoanh hiện ra). Mỗi lần xảy ra chỉ mở một bước: hai bước liền nhau cùng chờ "rút bài" thì bước sau chờ
+    /// lá rút kế. Cần cho lời thoại kiểu "Vòng 2 rồi!" — nếu hiện ngay thì nói trước khi vòng 2 bắt đầu.
+    /// Lưu ý waitFor: sự kiện của bước chỉ được tính khi bước đó đang chạy (sự kiện tới trước khi bước bắt đầu thì mất).
     /// </summary>
     public enum TutorialTrigger { None, RoundStarted, CardDrawn, AuctionOpened, AuctionClosed }
 
@@ -78,7 +80,7 @@ namespace Coinpybara.Tutorial
         [Tooltip("AuctionWon / CardResolved: ma the, vd ART_02. De trong = la nao cung duoc")]
         public string cardId;
 
-        [Tooltip("Chi hien buoc nay sau khi chuyen nay xay ra")]
+        [Tooltip("Chi hien buoc nay sau khi chuyen nay xay ra, tinh tu luc buoc LIEN TRUOC bat dau. Moi lan xay ra chi mo mot buoc.")]
         public TutorialTrigger showAfter = TutorialTrigger.None;
 
         [Tooltip("Đẩy dòng này vào Bảng tin đúng lúc hiện bước (vd màn 1 khoanh Bảng tin khi chưa có tin nào). Để trống = không đẩy.")]

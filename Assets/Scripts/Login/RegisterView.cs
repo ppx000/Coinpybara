@@ -57,7 +57,7 @@ namespace Coinpybara.Login
             if (screen.Busy) return;
             string e = emailBox.Text.Trim();
             string pw = password.box.Text;
-            if (!AuthText.IsEmail(e)) { Error("Email chưa đúng dạng, ví dụ: ten@gmail.com"); emailBox.SetError(true); return; }
+            if (!AuthText.IsEmail(e)) { Error(AuthText.BadEmailText); emailBox.SetError(true); return; }
             if (!PasswordRules.Ok(pw)) { Error(PasswordRules.NotOkMessage); password.box.SetError(true); return; }
 
             screen.Run(createButton.label, "ĐANG TẠO…", cb => GameServices.Account.RegisterEmail(e, pw, cb), r =>
@@ -66,15 +66,22 @@ namespace Coinpybara.Login
                 {
                     case AuthStatus.Ok:
                         screen.ToVerify(e, this);
-                        screen.Toast("Đã gửi mã 6 số tới " + AuthText.Mask(e));
+                        screen.Toast("Đã gửi thư xác minh tới " + AuthText.Mask(e));
                         break;
                     case AuthStatus.EmailTaken:
                         Error("Email này đã có tài khoản.");
                         emailBox.SetError(true);
                         useEmailLink.gameObject.SetActive(true);
                         break;
+                    case AuthStatus.TooManyAttempts:   // Firebase giới hạn số tài khoản tạo từ một địa chỉ mạng
+                        Error(AuthText.TooManyText);
+                        break;
+                    case AuthStatus.WrongCredentials:   // Firebase từ chối email (InvalidEmail)
+                        Error(AuthText.BadEmailText);
+                        emailBox.SetError(true);
+                        break;
                     default:
-                        Debug.LogError($"[Login] RegisterEmail trả {r.status} — màn Đăng ký chưa xử lý.");
+                        screen.UnexpectedError("RegisterEmail", r.status);
                         break;
                 }
             });

@@ -3,7 +3,11 @@
 //   • mở phòng 2 ghế, người mở là chủ; chủ phòng đổi số ghế (2–4, không bớt ghế đang có người), thêm / bỏ bot, mời ra;
 //   • người vào bằng mã 6 số; bị mời ra thì không vào lại được phòng đó (Kicked); phòng đã xuất phát → Started; hết ghế → Full;
 //   • chủ phòng rời → vương miện sang người thật ngồi kế tiếp, có dòng chat hệ thống; không còn người thật → phòng giải tán;
+//   • rớt mạng KHÔNG rời phòng (user chốt 30/11/2026): giữ ghế tới khi phòng tự đóng, `online` = false trong tin 'room';
+//     khách rớt mạng bị bỏ Sẵn sàng (chủ phòng chưa XUẤT PHÁT được, vẫn mời ra được); chủ phòng rớt quá HOST_AWAY_MS mà
+//     còn người thật khác đang kết nối thì vương miện sang người đó; nối lại bằng mã → đúng ghế cũ;
 //   • XUẤT PHÁT khi mọi người (trừ chủ) đã sẵn sàng: còn ghế trống → cả phòng sang ghép bàn; đủ ghế → vào ván luôn;
+//     rời phòng lúc đã xuất phát → huỷ ghép cả nhóm, mọi người về phòng, người rời không bị khoá;
 //   • quá ROOM_TIMEOUT_MS chưa xuất phát thì tự đóng (đang ghép bàn không tính; ghép không thành về lại phòng thì đếm lại).
 import { cleanChat } from './chatFilter';
 import { ChatLine, RoomS2C, RoomView } from './protocol';
@@ -12,6 +16,8 @@ import { Identity, JoinResult, MAX_SEATS, MIN_SEATS, OnlinePlayer, Rand, SeatInf
 import { MmMember } from './matchmaker';
 
 export const ROOM_TIMEOUT_MS = 10 * 60_000;
+/** Chủ phòng rớt mạng quá bấy lâu (mà còn người thật khác đang kết nối) thì vương miện chuyển (user chốt 30/11/2026). */
+export const HOST_AWAY_MS = 60_000;
 const MAX_CHAT = 200;
 
 export interface RoomState {
@@ -23,9 +29,14 @@ export interface RoomState {
   /** uid bị mời ra khỏi phòng này. */
   kicked: string[];
   openedAt: number;
-  /** Đã bấm XUẤT PHÁT, cả phòng đang ở màn ghép bàn. */
+  /**
+   * Đã bấm XUẤT PHÁT: còn ghế trống thì cả phòng đang ở màn ghép bàn; đủ ghế thì đang tạo ván, phòng sắp giải tán.
+   * Đặt ngay lúc bấm ở cả hai nhánh — lần bấm thứ hai bị bỏ qua.
+   */
   departed: boolean;
   botSerial: number;
+  /** uid người thật đang rớt mạng (không còn kết nối phòng nào) → lúc rớt. Bản lưu cũ không có = mọi người đang kết nối. */
+  offline?: Record<string, number>;
 }
 
 export type RoomEffect =
@@ -36,6 +47,11 @@ export type RoomEffect =
   | { kind: 'enqueueGroup'; size: number; members: MmMember[] }
   /** Đủ ghế: tạo ván — làm TRƯỚC các tin goMatch đi sau. */
   | { kind: 'createMatch'; matchId: string; seats: SeatInfo[] }
+  /**
+   * `uid` vừa rời phòng lúc cả phòng đã XUẤT PHÁT: Durable Object gọi Matchmaker.cancelFor(mã phòng, uid) — huỷ ghép cả
+   * nhóm; trả true thì gọi back() để cả phòng về lại phòng.
+   */
+  | { kind: 'cancelGroup'; uid: string }
   /** Phòng giải tán: xoá trạng thái, đóng mọi kết nối. */
   | { kind: 'close' };
 
@@ -66,6 +82,15 @@ export class RoomLogic {
     return this.s.players.filter(p => !p.isBot);
   }
 
+  private isOnline(p: OnlinePlayer): boolean {
+    return p.isBot || this.s.offline?.[p.id] == null;
+  }
+
+  /** Người thật đang kết nối, theo thứ tự ghế. */
+  private onlineHumans(): OnlinePlayer[] {
+    return this.humans().filter(p => this.isOnline(p));
+  }
+
   private emptySeats(): number {
     return Math.max(0, this.s.seatCount - this.s.players.length);
   }
@@ -74,11 +99,12 @@ export class RoomLogic {
   //  VÀO / RA
   // ============================================================
 
-  /** Kết nối vào phòng (cả lần nối lại). */
+  /** Kết nối vào phòng (cả lần nối lại: người đã có ghế — kể cả đang rớt mạng — nhận lại đúng ghế, cả phòng được báo). */
   join(who: Identity): JoinResult {
     if (this.find(who.uid)) {
+      if (this.s.offline) delete this.s.offline[who.uid];
       this.send(who.uid, { t: 'joined', result: 'Ok' });
-      this.send(who.uid, { t: 'room', room: this.view() });
+      this.broadcastRoom();
       return 'Ok';
     }
     let r: JoinResult = 'Ok';
@@ -92,13 +118,29 @@ export class RoomLogic {
     return 'Ok';
   }
 
+  /**
+   * Mất kết nối phòng (Durable Object gọi khi người đó không còn kết nối nào): KHÔNG rời phòng (user chốt 30/11/2026) —
+   * giữ ghế, `online` = false. Khách bị bỏ Sẵn sàng (trừ lúc đang ghép bàn: về phòng thì đằng nào cũng bỏ). true = có đổi.
+   */
+  disconnect(uid: string, now: number): boolean {
+    const p = this.find(uid);
+    if (p == null || p.isBot || !this.isOnline(p)) return false;
+    (this.s.offline ??= {})[uid] = now;
+    if (!this.s.departed && !this.isHost(uid)) p.ready = false;
+    this.broadcastRoom();
+    return true;
+  }
+
+  /** Bấm RỜI PHÒNG. Rời lúc cả phòng đã XUẤT PHÁT: huỷ ghép cả nhóm, mọi người về phòng, người rời không bị khoá. */
   leave(uid: string): void {
     const p = this.find(uid);
     if (p == null) return;
     this.s.players = this.s.players.filter(x => x !== p);
+    if (this.s.offline) delete this.s.offline[uid];
+    if (this.s.departed) this.effects.push({ kind: 'cancelGroup', uid });
     if (this.humans().length === 0) { this.effects.push({ kind: 'close' }); return; }
     if (this.isHost(uid)) {
-      const next = this.humans()[0];
+      const next = this.onlineHumans()[0] ?? this.humans()[0];
       this.s.hostId = next.id;
       next.ready = false;
       this.chatAll({ whoId: null, who: null, text: `${p.name} đã rời phòng. ${next.name} giờ là chủ phòng.`, system: true });
@@ -137,17 +179,23 @@ export class RoomLogic {
     const p = this.find(target);
     if (p == null || p.isBot || p.id === this.s.hostId) return;
     this.s.players = this.s.players.filter(x => x !== p);
+    if (this.s.offline) delete this.s.offline[p.id];
     this.s.kicked.push(p.id);
     this.send(p.id, { t: 'closed', reason: 'Kicked' });
     this.effects.push({ kind: 'drop', uid: p.id });
     this.broadcastRoom();
   }
 
+  /** Bấm XUẤT PHÁT lúc này có tác dụng không: là chủ phòng, chưa xuất phát, mọi khách đã sẵn sàng. */
+  canStart(uid: string): boolean {
+    return this.isHost(uid) && !this.s.departed && !this.s.players.some(p => p.id !== this.s.hostId && !p.ready);
+  }
+
   start(uid: string): void {
-    if (!this.isHost(uid) || this.s.departed) return;
-    if (this.s.players.some(p => p.id !== this.s.hostId && !p.ready)) return;
+    if (!this.canStart(uid)) return;
+    // Đặt cờ NGAY, ở cả hai nhánh (lỗi 3.5): lần bấm thứ hai dừng ở canStart, không ra hai ván / hai vé.
+    this.s.departed = true;
     if (this.emptySeats() > 0) {
-      this.s.departed = true;
       this.effects.push({
         kind: 'enqueueGroup', size: this.s.seatCount,
         members: this.s.players.map(p => ({ uid: p.isBot ? null : p.id, player: { ...p } })),
@@ -201,15 +249,55 @@ export class RoomLogic {
     if (!this.s.departed && now >= this.s.openedAt + ROOM_TIMEOUT_MS) {
       for (const p of this.humans()) this.send(p.id, { t: 'closed', reason: 'Timeout' });
       this.effects.push({ kind: 'close' });
+      return;
     }
+    const crown = this.crownDueAt();
+    if (crown != null && now >= crown) this.moveCrown();
   }
 
+  /**
+   * Lúc vương miện phải chuyển: chủ phòng đang rớt mạng + HOST_AWAY_MS, khi còn người thật khác đang kết nối và chưa xuất
+   * phát; null = không. Có thể đã qua (người khác vừa nối lại khi chủ đã vắng quá lâu) — hẹn giờ chạy ngay.
+   */
+  private crownDueAt(): number | null {
+    const since = this.s.offline?.[this.s.hostId];
+    if (since == null || this.s.departed || !this.onlineHumans().some(p => p.id !== this.s.hostId)) return null;
+    return since + HOST_AWAY_MS;
+  }
+
+  /** Vương miện sang người thật đang kết nối ngồi kế tiếp. Chủ cũ giữ ghế, thành người thường (chưa sẵn sàng). */
+  private moveCrown(): void {
+    const old = this.find(this.s.hostId)!;
+    const next = this.onlineHumans().find(p => p.id !== old.id)!;
+    this.s.hostId = next.id;
+    next.ready = false;
+    old.ready = false;
+    this.chatAll({ whoId: null, who: null, text: `${old.name} mất kết nối. ${next.name} giờ là chủ phòng.`, system: true });
+    this.broadcastRoom();
+  }
+
+  /** Hẹn giờ kế tiếp: phòng tự đóng (10 phút), hoặc chuyển vương miện — cái nào sớm hơn. Đang ghép bàn thì không có. */
   nextWake(): number | null {
-    return this.s.departed ? null : this.s.openedAt + ROOM_TIMEOUT_MS;
+    if (this.s.departed) return null;
+    const close = this.s.openedAt + ROOM_TIMEOUT_MS;
+    const crown = this.crownDueAt();
+    return crown == null ? close : Math.min(close, crown);
+  }
+
+  /**
+   * Máy chủ vừa cập nhật (mã deploy khác — src/game/deploy.ts; user chốt 30/11/2026): báo mọi người 'closed' lý do
+   * 'Update' rồi giải tán phòng.
+   */
+  closeForUpdate(): void {
+    for (const p of this.humans()) this.send(p.id, { t: 'closed', reason: 'Update' });
+    this.effects.push({ kind: 'close' });
   }
 
   view(): RoomView {
-    return { code: this.s.code, hostId: this.s.hostId, seatCount: this.s.seatCount, players: this.s.players };
+    return {
+      code: this.s.code, hostId: this.s.hostId, seatCount: this.s.seatCount,
+      players: this.s.players.map(p => ({ ...p, online: this.isOnline(p) })),
+    };
   }
 
   private broadcastRoom(): void {

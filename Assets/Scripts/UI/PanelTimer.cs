@@ -45,21 +45,30 @@ namespace Coinpybara.UI
         }
 
         /// <summary>
-        /// Viền cho lượt bot: bắt đầu đầy như của người thật (tổng <paramref name="totalSeconds"/>),
-        /// giảm dần trong <paramref name="thinkSeconds"/> giây bot suy nghĩ, rồi tắt.
+        /// Số giây còn lại của một đồng hồ. Có hạn chót máy chủ (<paramref name="deadlineAt"/> ≥ 0, theo
+        /// <see cref="Coinpybara.Online.OnlineRunner.Now"/>) thì tính lại từ hạn chót mỗi khung hình — lúc app bị dừng
+        /// (chuyển app, kéo thanh thông báo) không có khung hình nào, trừ dần theo khung hình sẽ chậm hơn máy chủ.
+        /// Không có hạn chót thì trừ dần theo khung hình như cũ.
         /// </summary>
-        /// <summary>
-        /// Ván máy chủ: viền của người khác (người thật hay bot) chạy tới khi <paramref name="until"/> đúng (sự kiện của họ đã
-        /// về). <paramref name="secondsLeft"/> = giờ còn lại tới hạn chót máy chủ; viền đứng ở 0 nếu họ quyết muộn hơn.
-        /// </summary>
-        public static IEnumerator CountdownUntil(PlayerController who, Func<bool> until, float secondsLeft, float totalSeconds, float urgentBelow)
+        public static float Tick(float left, float deadlineAt, bool paused)
         {
-            float left = secondsLeft;
+            if (deadlineAt >= 0f) return deadlineAt - Coinpybara.Online.OnlineRunner.Now;
+            return paused ? left : left - Time.deltaTime;
+        }
+
+        /// <summary>
+        /// Ván máy chủ: viền của người khác (người thật hay máy) chạy tới khi <paramref name="until"/> đúng (sự kiện của họ đã
+        /// về). <paramref name="deadlineAt"/> = hạn chót máy chủ (&lt; 0 = không có — lượt máy: đếm từ đủ
+        /// <paramref name="totalSeconds"/>); viền đứng ở 0 nếu họ quyết muộn hơn.
+        /// </summary>
+        public static IEnumerator CountdownUntil(PlayerController who, Func<bool> until, float deadlineAt, float totalSeconds, float urgentBelow)
+        {
+            float left = deadlineAt >= 0f ? deadlineAt - Coinpybara.Online.OnlineRunner.Now : totalSeconds;
             try
             {
                 while (!until())
                 {
-                    left -= Time.deltaTime;
+                    left = Tick(left, deadlineAt, paused: false);
                     Show(who, Mathf.Max(0f, left), totalSeconds, urgentBelow);
                     yield return null;
                 }
@@ -70,6 +79,10 @@ namespace Coinpybara.UI
             }
         }
 
+        /// <summary>
+        /// Viền cho lượt máy: bắt đầu đầy như của người thật (tổng <paramref name="totalSeconds"/>),
+        /// giảm dần trong <paramref name="thinkSeconds"/> giây máy suy nghĩ, rồi tắt.
+        /// </summary>
         public static IEnumerator BotCountdown(PlayerController bot, float thinkSeconds, float totalSeconds, float urgentBelow)
         {
             float elapsed = 0f;

@@ -61,18 +61,21 @@ namespace Coinpybara.Shop
             return true;
         }
 
+        /// <summary>
+        /// Sự kiện đang mở. Ngày bắt đầu / kết thúc hiểu là 0 giờ giờ Việt Nam, so với giờ máy chủ (ShopClock — Đợt 5). Chưa có
+        /// giờ máy chủ → coi như chưa mở (ShopClock đã log).
+        /// </summary>
         public static bool IsActive(ShopCatalog catalog)
         {
-            if (!TryGetWindow(catalog, out var start, out var end)) return false;
-            var now = ShopClock.Now;
+            if (!TryGetWindow(catalog, out var start, out var end) || !ShopClock.TryNow(out var now)) return false;
             return now >= start && now < end;
         }
 
-        /// <summary>Số ngày còn lại, làm tròn lên (còn 3 tiếng vẫn là "CÒN 1 NGÀY"). Hết hạn → 0.</summary>
+        /// <summary>Số ngày còn lại, làm tròn lên (còn 3 tiếng vẫn là "CÒN 1 NGÀY"). Hết hạn / chưa có giờ máy chủ → 0.</summary>
         public static int DaysLeft(ShopCatalog catalog)
         {
-            if (!TryGetWindow(catalog, out _, out var end)) return 0;
-            double left = (end - ShopClock.Now).TotalDays;
+            if (!TryGetWindow(catalog, out _, out var end) || !ShopClock.TryNow(out var now)) return 0;
+            double left = (end - now).TotalDays;
             return left <= 0 ? 0 : (int)Math.Ceiling(left);
         }
 
@@ -114,7 +117,7 @@ namespace Coinpybara.Shop
         /// </summary>
         public static List<GachaResult> Spin(ShopCatalog catalog, int count)
         {
-            if (count <= 0 || !IsActive(catalog)) return null;
+            if (count <= 0 || !IsActive(catalog) || !ShopClock.TryNow(out var now)) return null;
             if (!Validate(catalog)) return null;
             if (!PlayerProfile.TrySpendNgoc(Cost(catalog, count))) return null;
 
@@ -128,7 +131,7 @@ namespace Coinpybara.Shop
                 var r = Roll(catalog, pity >= catalog.gachaPity);
                 if (r.IsLimited) pity = 0;
                 r.number = spins;
-                r.time = ShopClock.Now;
+                r.time = now;
                 Grant(catalog, ref r);
                 results.Add(r);
             }

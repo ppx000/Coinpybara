@@ -105,11 +105,11 @@ namespace Coinpybara.UI
         /// Người thật bấm nút; bot trả lời bằng <paramref name="botWants"/> (lệnh bot đã gửi bên máy chủ). Không có bảng
         /// trong scene thì dùng câu trả lời kiểu bot cho cả hai, và cảnh báo một lần để biết đường chạy lại trình dựng Canvas.
         /// </summary>
-        /// <param name="seconds">Ván máy chủ: giờ còn lại tới hạn chót (&lt; 0 = đủ <see cref="humanSeconds"/>).</param>
+        /// <param name="deadlineAt">Ván máy chủ: hạn chót theo OnlineRunner.Now (&lt; 0 = không có, đếm đủ <see cref="humanSeconds"/>).</param>
         /// <param name="until">Ván máy chủ: đúng = máy chủ đã đi tiếp (người khác đã quyết / máy chủ bỏ qua hộ) → đóng bảng.
         /// Có <paramref name="until"/> thì lượt người khác chờ tới lúc đó; kết quả lấy từ sự kiện máy chủ, không hỏi <paramref name="botWants"/>.</param>
         public static IEnumerator Ask(PlayerController buyer, CardData card, int price, Func<bool> botWants, Action<bool> onResult,
-                                      float seconds = -1f, Func<bool> until = null)
+                                      float deadlineAt = -1f, Func<bool> until = null)
         {
             if (Instance == null)
             {
@@ -123,11 +123,11 @@ namespace Coinpybara.UI
                 yield break;
             }
 
-            yield return Instance.Run(buyer, card, price, botWants, onResult, seconds, until);
+            yield return Instance.Run(buyer, card, price, botWants, onResult, deadlineAt, until);
         }
 
         private IEnumerator Run(PlayerController buyer, CardData card, int price, Func<bool> botWants, Action<bool> onResult,
-                                float seconds, Func<bool> until)
+                                float deadlineAt, Func<bool> until)
         {
             if (panel == null || buyer == null || card == null)
             {
@@ -168,14 +168,14 @@ namespace Coinpybara.UI
             {
                 answered = false;
                 answerWasBuy = false;
-                float left = seconds >= 0f ? seconds : humanSeconds;
+                float left = deadlineAt >= 0f ? deadlineAt - Coinpybara.Online.OnlineRunner.Now : humanSeconds;
                 // Thời gian còn lại hiện bằng viền quanh bảng góc của người được hỏi (Figma Gameplay_BlackMarket);
                 // bảng đó được nhấc lên trên lớp phủ tối.
                 try
                 {
                     while (left > 0f && !answered && (until == null || !until()))
                     {
-                        if (!Tutorial.TutorialManager.ClocksPaused) left -= Time.deltaTime;   // mở Cài đặt giữa Hướng dẫn: đứng yên
+                        left = PanelTimer.Tick(left, deadlineAt, Tutorial.TutorialManager.ClocksPaused);   // mở Cài đặt giữa Hướng dẫn: đứng yên
                         PanelTimer.Show(buyer, Mathf.Max(0f, left), humanSeconds, urgentThreshold);
                         if (countdownText != null)
                         {
@@ -196,7 +196,7 @@ namespace Coinpybara.UI
             {
                 // Ván máy chủ, lượt người khác: chờ tới khi họ quyết xong (sự kiện về), viền chạy theo hạn chót máy chủ.
                 if (countdownText != null) countdownText.text = string.Empty;
-                yield return PanelTimer.CountdownUntil(buyer, until, seconds >= 0f ? seconds : humanSeconds, humanSeconds, urgentThreshold);
+                yield return PanelTimer.CountdownUntil(buyer, until, deadlineAt, humanSeconds, urgentThreshold);
                 buy = false;
             }
             else

@@ -65,13 +65,22 @@ namespace Coinpybara.Net
             acc.GetIdToken(done);
         }
 
-        /// <summary>Phần truy vấn danh tính: vé + tên + nhân vật đang diện (máy chủ tự làm sạch).</summary>
-        public static string IdentityQuery(string token)
+        /// <summary>
+        /// Phần truy vấn hồ sơ: tên + nhân vật đang diện (máy chủ tự làm sạch). Vé KHÔNG nằm ở đây mà ở header
+        /// <see cref="AuthHeader"/> (lỗi 6.6, 30/11/2026: vé trong địa chỉ dễ lọt vào nhật ký máy chủ / proxy).
+        /// </summary>
+        public static string ProfileQuery()
         {
             string ch = EquippedCharacter.CurrentId;
             if (string.IsNullOrEmpty(ch)) ch = ShopIds.CapyCa;
-            return $"token={Uri.EscapeDataString(token)}&name={Uri.EscapeDataString(GameServices.Account.DisplayName ?? "")}&char={Uri.EscapeDataString(ch)}";
+            return $"name={Uri.EscapeDataString(GameServices.Account.DisplayName ?? "")}&char={Uri.EscapeDataString(ch)}";
         }
+
+        /// <summary>Giá trị header <c>Authorization</c> mang vé (HTTP lẫn WebSocket — máy chủ đọc header trước ?token=).</summary>
+        public static string AuthHeader(string token) => "Bearer " + token;
+
+        /// <summary>Địa chỉ đầy đủ: <paramref name="baseUrl"/> + <paramref name="path"/> + phần hồ sơ.</summary>
+        public static string Url(string baseUrl, string path) => $"{baseUrl}{path}{(path.Contains("?") ? "&" : "?")}{ProfileQuery()}";
 
         /// <summary>Vé dev: chỉ chữ, số, gạch dưới (máy chủ kiểm định dạng uid).</summary>
         private static string Clean(string id)

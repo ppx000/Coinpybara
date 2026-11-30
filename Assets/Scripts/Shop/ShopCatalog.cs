@@ -101,9 +101,9 @@ namespace Coinpybara.Shop
         public string[] bannerLines = new string[3];
 
         [Header("Rung Cay — su kien gioi han")]
-        [Tooltip("Ngay bat dau, dang yyyy-MM-dd (gio may — xem ShopClock)")]
+        [Tooltip("Ngay bat dau, dang yyyy-MM-dd — mo luc 0 gio gio Viet Nam (UTC+7), so voi gio may chu (xem ShopClock)")]
         public string gachaStart = "2026-11-12";
-        [Tooltip("So ngay mo su kien, tinh tu ngay bat dau")]
+        [Tooltip("So ngay mo su kien, tinh tu ngay bat dau — dong luc 0 gio gio Viet Nam cua ngay bat dau + so ngay")]
         public int gachaDays = 12;
         public int gachaCostOne = 100;
         public int gachaCostTen = 900;
