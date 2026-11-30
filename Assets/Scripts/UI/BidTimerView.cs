@@ -33,13 +33,29 @@ namespace Coinpybara.UI
             GameManager.Instance.OnBidTimerStopped -= HandleStopped;
         }
 
+        /// <summary>Người và giây (làm tròn lên) của lần kêu tích tắc trước — mỗi giây một tiếng.</summary>
+        private PlayerController tickBidder;
+        private int tickSecond = -1;
+
         private void HandleTick(PlayerController bidder, float secondsLeft)
         {
             // Tỉ lệ viền theo tổng cố định của một lượt (như bảng mời tung, Chợ đen). Trước đây lấy số giây của tick
             // đầu phiên làm tổng, nên vào lại ván giữa phiên (còn 6 s) thì cả phiên viền sai tỉ lệ (30/11/2026).
             PanelTimer.Show(bidder, secondsLeft, GameManager.Instance.BidTimeoutSeconds, urgentThreshold);
+
+            // Tích tắc mỗi khi sang giây mới (âm bid_tick, user chọn 30/11/2026); đổi người đặt giá thì đếm lại.
+            int s = Mathf.CeilToInt(secondsLeft);
+            if (s <= 0 || (bidder == tickBidder && s == tickSecond)) return;
+            tickBidder = bidder;
+            tickSecond = s;
+            Coinpybara.Audio.MatchAudio.BidTick(bidder, s);
         }
 
-        private void HandleStopped() => PanelTimer.Hide();
+        private void HandleStopped()
+        {
+            PanelTimer.Hide();
+            tickBidder = null;
+            tickSecond = -1;
+        }
     }
 }

@@ -47,6 +47,7 @@ namespace Coinpybara.Shop
             if (picture != null) picture.sprite = item.image;
             if (nameText != null) nameText.text = item.displayName;
             if (root != null) root.SetActive(true);
+            Coinpybara.Audio.AudioService.Play("shop_buy");   // "ka-ching" mua thành công (user chọn 30/11/2026)
         }
 
         private void Close(Action then)

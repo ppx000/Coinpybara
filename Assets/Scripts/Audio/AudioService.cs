@@ -163,11 +163,15 @@ namespace Coinpybara.Audio
 
         /// <summary>
         /// Phát âm theo mã. <paramref name="extraDb"/> cộng thêm vào âm lượng của mục (vd −6 dB cho ghế khác);
-        /// <paramref name="delay"/> giây theo đồng hồ âm thanh (PlayScheduled).
+        /// <paramref name="delay"/> giây theo đồng hồ âm thanh (PlayScheduled); <paramref name="pitch"/> nhân vào cao độ (sau
+        /// lệch ngẫu nhiên) — âm "cao dần" như đặt giá, Ngọc bay, bục trao giải (<see cref="Semitones"/>).
         /// </summary>
-        public static void Play(string id, float extraDb = 0f, double delay = 0d) => Get()?.PlayInternal(id, extraDb, delay);
+        public static void Play(string id, float extraDb = 0f, double delay = 0d, float pitch = 1f) => Get()?.PlayInternal(id, extraDb, delay, pitch);
 
-        private void PlayInternal(string id, float extraDb, double delay)
+        /// <summary>Hệ số cao độ của <paramref name="n"/> nửa cung (12 nửa cung = gấp đôi).</summary>
+        public static float Semitones(float n) => Mathf.Pow(2f, n / 12f);
+
+        private void PlayInternal(string id, float extraDb, double delay, float pitch)
         {
             var def = Def(id);
             if (def == null) return;
@@ -191,7 +195,7 @@ namespace Coinpybara.Audio
             src.clip = clip;
             src.volume = Linear(def.volumeDb + extraDb);
             float j = def.pitchJitter / 100f;
-            src.pitch = j > 0f ? Random.Range(1f - j, 1f + j) : 1f;
+            src.pitch = (j > 0f ? Random.Range(1f - j, 1f + j) : 1f) * pitch;
             v.id = id;
             v.started = now;
             if (delay > 0d) src.PlayScheduled(AudioSettings.dspTime + delay);

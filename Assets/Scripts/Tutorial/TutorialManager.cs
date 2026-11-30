@@ -437,6 +437,8 @@ namespace Coinpybara.Tutorial
         }
 
         private bool resultShown;
+        /// <summary>Lần thắng này có thưởng Quýt (lần đầu qua màn) — bảng kết quả hiện thì kêu quyt_gain.</summary>
+        private bool quytRewarded;
 
         private void Win()
         {
@@ -479,6 +481,7 @@ namespace Coinpybara.Tutorial
             {
                 PlayerProfile.AddQuyt(r.quyt);
                 lines.Add($"+{r.quyt} Quýt");
+                quytRewarded = true;   // tiếng nhận Quýt phát lúc bảng kết quả hiện (ShowResultAfterDelay)
             }
             if (r != null && PlayerProfile.UnlockItem(r.unlockItemId))
                 lines.Add($"Mở khoá: {PlayerProfile.DisplayName(r.unlockItemId)}");
@@ -519,6 +522,7 @@ namespace Coinpybara.Tutorial
             if (overlay != null) overlay.HideCoach();
             yield return new WaitForSeconds(resultDelay);
             Coinpybara.Audio.AudioService.StopMusic(Coinpybara.Audio.MatchAudio.GameMusicFadeOut);   // bảng kết quả màn
+            if (won && quytRewarded) Coinpybara.Audio.AudioService.Play("quyt_gain");   // user chọn âm 30/11/2026
             if (overlay == null) yield break;
 
             string subtitle = $"Màn {level.levelIndex} · {level.title}";

@@ -312,6 +312,7 @@ namespace Coinpybara.Quests
             if (amount <= 0) return;
             Vector3 src = view.body != null ? view.body.position : view.transform.position;
             view.Pop();
+            Coinpybara.Audio.AudioService.Play("chest_open");   // mở hộp quà, Ngọc bay ra kêu gem_fly (user chọn 30/11/2026)
             if (gems != null) gems.Sparkle(src);
             Refresh();
             FlyGems(src, amount, 0f);

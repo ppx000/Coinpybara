@@ -9,9 +9,11 @@ namespace Coinpybara.EditorTools
 {
     /// <summary>
     /// Âm thanh đợt 1 (Docs/HANDOFF_Coinpybara_AmThanh_Dot1.md):
-    ///   • Coinpybara ▸ Âm thanh ▸ Dựng danh mục âm thanh — thiết lập import (Music: Streaming + Vorbis 70;
-    ///     SFX / Voice: Decompress On Load + ADPCM + Force To Mono + Preload), DSP Buffer = Best latency, kiểm tra
-    ///     khoảng lặng đầu file, tạo Assets/Data/SoundCatalog.asset lần đầu (chạy lại KHÔNG ghi đè).
+    ///   • Coinpybara ▸ Âm thanh ▸ Dựng danh mục âm thanh — đổi .ogg / .mp3 trong SFX / Voice sang .wav (30/11/2026), thiết lập
+    ///     import (Music: Streaming + Vorbis 70; SFX / Voice: Decompress On Load + ADPCM + Force To Mono + Preload), DSP Buffer =
+    ///     Best latency, kiểm tra khoảng lặng đầu file, tạo Assets/Data/SoundCatalog.asset lần đầu. Chạy lại KHÔNG ghi đè mục
+    ///     đã có (âm lượng user chỉnh tay giữ nguyên); chỉ THÊM mục còn thiếu trong <see cref="UserPicks"/> (âm user chọn
+    ///     30/11/2026 — Docs/AmThanh_LuaChon_30-11.md).
     ///   • Coinpybara ▸ Âm thanh ▸ Cắt khoảng lặng — cắt lặng đầu file SFX / Voice (trên 10 ms, chừa 3 ms). Không cắt nhạc.
     /// </summary>
     internal static class SoundBuilder
@@ -35,6 +37,8 @@ namespace Coinpybara.EditorTools
         [MenuItem("Coinpybara/Âm thanh/Dựng danh mục âm thanh", false, 29)]
         private static void BuildCatalogMenu()
         {
+            int converted = ConvertToWav();
+            if (converted > 0) Debug.Log($"[{Who}] Đổi {converted} file .ogg / .mp3 sang .wav (SFX / Voice).");
             ApplyImportSettings();
             SetBestLatency();
             ReportLeadSilence();
@@ -67,6 +71,80 @@ namespace Coinpybara.EditorTools
             {
                 if (!Directory.Exists(dir)) continue;
                 foreach (var f in Directory.GetFiles(dir, "*.wav")) yield return f.Replace('\\', '/');
+            }
+        }
+
+        /// <summary>
+        /// Đổi .ogg / .mp3 trong SFX / Voice sang .wav PCM 16 bit cùng tên (giải mã bằng Unity — máy không có ffmpeg), rồi xoá
+        /// file gốc. Để mọi âm hiệu ứng đi chung một đường: cắt khoảng lặng đầu file, đặt import, đo độ to. Trả số file đã đổi.
+        /// Đã có .wav cùng tên thì không đổi (báo lỗi). Nhạc không đổi (Streaming + Vorbis đọc thẳng .ogg / .mp3 được).
+        /// </summary>
+        private static int ConvertToWav()
+        {
+            int n = 0;
+            foreach (var dir in new[] { SfxDir, VoiceDir })
+            {
+                if (!Directory.Exists(dir)) continue;
+                var files = new List<string>();
+                files.AddRange(Directory.GetFiles(dir, "*.ogg"));
+                files.AddRange(Directory.GetFiles(dir, "*.mp3"));
+                foreach (var f in files)
+                {
+                    string src = f.Replace('\\', '/');
+                    string dst = Path.ChangeExtension(src, ".wav").Replace('\\', '/');
+                    if (File.Exists(dst)) { Debug.LogError($"[{Who}] Đã có {dst} — không đổi {src}. Xoá một trong hai file."); continue; }
+                    var ai = AssetImporter.GetAtPath(src) as AudioImporter;
+                    if (ai == null) { Debug.LogError($"[{Who}] {src} không phải file âm thanh Unity nhận được."); continue; }
+                    // Giải mã nguyên vẹn: PCM, giữ số kênh (Force To Mono đặt sau, ở file .wav).
+                    var s = ai.defaultSampleSettings;
+                    s.loadType = AudioClipLoadType.DecompressOnLoad;
+                    s.compressionFormat = AudioCompressionFormat.PCM;
+                    s.preloadAudioData = true;
+                    ai.defaultSampleSettings = s;
+                    ai.forceToMono = false;
+                    ai.loadInBackground = false;
+                    ai.SaveAndReimport();
+                    var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(src);
+                    var data = clip != null && clip.LoadAudioData() ? new float[clip.samples * clip.channels] : null;
+                    if (data == null || !clip.GetData(data, 0))
+                    {
+                        Debug.LogError($"[{Who}] Không giải mã được {src} — đổi tay sang .wav rồi chạy lại.");
+                        continue;
+                    }
+                    // Đọc thông số TRƯỚC khi xoá file gốc: xoá xong thì clip bị huỷ (MissingReferenceException — lần chạy
+                    // đầu 30/11/2026 dừng cả menu sau file đầu tiên).
+                    string info = $"{clip.length:0.00} s, {clip.channels} kênh, {clip.frequency} Hz";
+                    WriteWav16(dst, data, clip.channels, clip.frequency);
+                    AssetDatabase.ImportAsset(dst);
+                    AssetDatabase.DeleteAsset(src);
+                    Debug.Log($"[{Who}] {Path.GetFileName(src)} → {Path.GetFileName(dst)} ({info}).");
+                    n++;
+                }
+            }
+            return n;
+        }
+
+        /// <summary>Ghi WAV PCM 16 bit từ mẫu float (−1…1, xen kẽ các kênh).</summary>
+        private static void WriteWav16(string path, float[] samples, int channels, int rate)
+        {
+            int len = samples.Length * 2;
+            using (var fs = new FileStream(path, FileMode.Create))
+            using (var bw = new BinaryWriter(fs))
+            {
+                bw.Write(System.Text.Encoding.ASCII.GetBytes("RIFF"));
+                bw.Write(36 + len);
+                bw.Write(System.Text.Encoding.ASCII.GetBytes("WAVE"));
+                bw.Write(System.Text.Encoding.ASCII.GetBytes("fmt "));
+                bw.Write(16);
+                bw.Write((short)1);
+                bw.Write((short)channels);
+                bw.Write(rate);
+                bw.Write(rate * channels * 2);
+                bw.Write((short)(channels * 2));
+                bw.Write((short)16);
+                bw.Write(System.Text.Encoding.ASCII.GetBytes("data"));
+                bw.Write(len);
+                foreach (float v in samples) bw.Write((short)Mathf.RoundToInt(Mathf.Clamp(v, -1f, 1f) * 32767f));
             }
         }
 
@@ -163,12 +241,156 @@ namespace Coinpybara.EditorTools
                       $"nhạc minigame {MinigameMusicDb} dB).");
         }
 
+        // ------------------------------------------------------------
+        //  ÂM USER CHỌN 30/11/2026 (Docs/AmThanh_LuaChon_30-11.md)
+        // ------------------------------------------------------------
+
+        /// <summary>Một âm hiệu ứng thêm vào danh mục.</summary>
+        private sealed class Pick
+        {
+            public string id, file;
+            /// <summary>
+            /// Độ to mong muốn so với tiếng rút thẻ (card_draw, dB). null = dùng lại file của âm khác: lấy luôn
+            /// <see cref="db"/>, không đo.
+            /// </summary>
+            public float? rel;
+            public float db, jitter, cooldown;
+            public int max;
+        }
+
+        private static Pick P(string id, float rel, float jitter, float cooldown, int max)
+            => new Pick { id = id, file = id, rel = rel, jitter = jitter, cooldown = cooldown, max = max };
+
+        private static Pick Reuse(string id, string file, float db, float jitter, float cooldown, int max)
+            => new Pick { id = id, file = file, rel = null, db = db, jitter = jitter, cooldown = cooldown, max = max };
+
+        /// <summary>
+        /// Độ to tương đối, lệch cao độ (±%), cooldown, số bản chồng — mặc định ban đầu, user chỉnh tiếp trong Inspector
+        /// (chạy lại menu không ghi đè). Khoảnh khắc lớn (thắng, Huyền thoại) bằng tiếng rút thẻ; âm lặp nhiều (xu, Ngọc,
+        /// tích tắc) nhỏ hơn. Số bản chồng: xu 4, Ngọc 6 (LIMIT trên trang Âm thanh), bục trao giải 4 bậc.
+        /// </summary>
+        private static readonly Pick[] UserPicks =
+        {
+            P("quyt_gain", -3f, 4f, 0.05f, 2),
+            P("gem_fly", -6f, 0f, 0f, 6),
+            P("shop_buy", -2f, 0f, 0.2f, 1),
+            P("gacha_shake", -4f, 0f, 0f, 1),
+            P("gacha_drop", -5f, 5f, 0.03f, 4),
+            P("gacha_rare", -1f, 0f, 0f, 1),
+            P("gacha_legend", 0f, 0f, 0f, 1),
+            P("chest_open", -2f, 0f, 0.2f, 1),
+            P("medal", -2f, 0f, 0.1f, 2),
+            P("dice_throw", -4f, 5f, 0.05f, 2),
+            P("coin_flip", -4f, 4f, 0.05f, 2),
+            P("auction_open", -3f, 0f, 0.2f, 1),
+            P("bid_place", -4f, 0f, 0.05f, 2),
+            P("bid_tick", -9f, 0f, 0.3f, 1),
+            P("coin_gain", -6f, 4f, 0.03f, 4),
+            P("coin_lose", -5f, 4f, 0.1f, 2),
+            P("relic_gain", -2f, 0f, 0.1f, 2),
+            P("relic_lose", -2f, 0f, 0.2f, 1),
+            P("claw", -4f, 0f, 0.3f, 1),
+            P("freeze", -3f, 0f, 0.1f, 2),
+            P("jail_in", -2f, 0f, 0.1f, 2),
+            P("mini_lose", -3f, 0f, 0.5f, 1),
+            P("game_win", 0f, 0f, 1f, 1),
+            P("podium_step", -4f, 0f, 0f, 4),
+            // Dùng lại file sẵn có (user chọn): tab, công tắc (tạm) = tiếng bấm nút; không ai mua = tiếng rút thẻ.
+            Reuse("ui_tab", "ui_tap", -6f, 4f, 0.05f, 1),
+            Reuse("ui_toggle", "ui_tap", -6f, 4f, 0.05f, 1),
+            Reuse("auction_none", "card_draw", -3f, 4f, 0.05f, 2),
+        };
+
+        /// <summary>Âm lượng nhỏ nhất builder tự đặt (file quá to so với tiếng rút thẻ).</summary>
+        private const float MinAutoDb = -24f;
+        /// <summary>Cửa sổ đo độ to: RMS lớn nhất trên mỗi 50 ms (âm hiệu ứng ngắn — đo cả file thì đuôi dài kéo số xuống).</summary>
+        private const float LoudWindow = 0.05f;
+
+        /// <summary>
+        /// Thêm vào danh mục các âm trong <see cref="UserPicks"/> chưa có (mục đã có giữ nguyên). Âm lượng ban đầu = độ to của
+        /// tiếng rút thẻ (đo + âm lượng của mục card_draw) + rel − độ to đo được của file, kẹp trong [−24, 0] dB.
+        /// </summary>
+        private static void AddUserPicks(SoundCatalog cat)
+        {
+            float? cardLoud = Loudness($"{SfxDir}/card_draw.wav");
+            var card = cat.Find("card_draw");
+            float? reference = cardLoud.HasValue ? cardLoud.Value + (card != null ? card.volumeDb : -3f) : (float?)null;
+            if (reference == null) Debug.LogError($"[{Who}] Không đo được {SfxDir}/card_draw.wav — âm mới để 0 dB, chỉnh tay trong Inspector.");
+
+            var added = new List<string>();
+            var missing = new List<string>();
+            foreach (var p in UserPicks)
+            {
+                if (cat.Find(p.id) != null) continue;
+                string path = $"{SfxDir}/{p.file}.wav";
+                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                if (clip == null) { missing.Add(path); continue; }
+                float db = p.db;
+                if (p.rel.HasValue)
+                {
+                    float? loud = Loudness(path);
+                    if (reference.HasValue && loud.HasValue)
+                    {
+                        float want = reference.Value + p.rel.Value - loud.Value;
+                        // Âm lượng trong danh mục tối đa 0 dB: file nhỏ quá thì khuếch đại thẳng vào file (một lần, lúc thêm
+                        // mục), giữ đỉnh ≤ −1 dBFS cho khỏi vỡ tiếng.
+                        if (want > 0f && Boost(path, want, out float got))
+                        {
+                            want -= got;
+                            clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                            if (want > 0.5f) Debug.LogWarning($"[{Who}] {p.id}: đã khuếch đại hết mức ({got:0.0} dB), vẫn nhỏ hơn mong muốn {want:0.0} dB.");
+                        }
+                        db = Mathf.Clamp(Mathf.Round(want * 2f) / 2f, MinAutoDb, 0f);
+                    }
+                    else db = 0f;
+                }
+                cat.sounds.Add(new SoundDef { id = p.id, clips = new[] { clip }, group = SoundGroup.SFX, voice = false, volumeDb = db,
+                                              pitchJitter = p.jitter, cooldown = p.cooldown, maxInstances = p.max });
+                added.Add($"{p.id} ({db:0.#} dB)");
+            }
+            if (missing.Count > 0) Debug.LogError($"[{Who}] Thiếu file, chưa thêm vào danh mục: {string.Join(", ", missing)}");
+            if (added.Count == 0) return;
+            EditorUtility.SetDirty(cat);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[{Who}] {CatalogPath}: thêm {added.Count} âm — {string.Join(", ", added)}. Chỉnh âm lượng trong Inspector nếu cần.");
+        }
+
+        /// <summary>Đỉnh tối đa sau khi khuếch đại (dBFS).</summary>
+        private const float BoostCeilingDb = -1f;
+
+        /// <summary>
+        /// Khuếch đại file WAV thêm tối đa <paramref name="wantDb"/> dB, không để đỉnh vượt −1 dBFS; ghi đè file rồi nạp lại.
+        /// <paramref name="gotDb"/> = số dB đã tăng. false = không đọc được hoặc không còn chỗ tăng.
+        /// </summary>
+        private static bool Boost(string path, float wantDb, out float gotDb)
+        {
+            gotDb = 0f;
+            var w = Wav.Read(path);
+            if (w == null) return false;
+            gotDb = Mathf.Min(wantDb, BoostCeilingDb - w.PeakDb());
+            if (gotDb < 0.1f) { gotDb = 0f; return false; }
+            w.Gain(gotDb);
+            w.WriteFrom(path, 0);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            Debug.Log($"[{Who}] {Path.GetFileName(path)}: khuếch đại {gotDb:0.0} dB (đỉnh ≤ {BoostCeilingDb} dBFS).");
+            return true;
+        }
+
+        /// <summary>Độ to của file WAV (dBFS): RMS lớn nhất trên cửa sổ 50 ms, trộn các kênh. null = không đọc được.</summary>
+        private static float? Loudness(string path)
+        {
+            if (!File.Exists(path)) return null;
+            var w = Wav.Read(path);
+            return w?.PeakRmsDb(LoudWindow);
+        }
+
         private static SoundCatalog EnsureCatalog()
         {
             var cat = AssetDatabase.LoadAssetAtPath<SoundCatalog>(CatalogPath);
             if (cat != null)
             {
                 FillMissing(cat);
+                AddUserPicks(cat);
                 return cat;
             }
 
@@ -212,6 +434,7 @@ namespace Coinpybara.EditorTools
             AssetDatabase.CreateAsset(cat, CatalogPath);
             AssetDatabase.SaveAssets();
             Debug.Log($"[{Who}] Tạo {CatalogPath} theo bàn giao — sửa âm lượng / cooldown trong Inspector.");
+            AddUserPicks(cat);
             return cat;
         }
 
@@ -311,6 +534,61 @@ namespace Coinpybara.EditorTools
                     case 24: return ((data[o] << 8 | data[o + 1] << 16 | data[o + 2] << 24) >> 8) / 8388608f;
                     default: return BitConverter.ToSingle(data, o);
                 }
+            }
+
+            /// <summary>Đỉnh tuyệt đối của mọi mẫu (dBFS).</summary>
+            public float PeakDb()
+            {
+                int n = Frames * channels;
+                float peak = 0f;
+                for (int i = 0; i < n; i++) peak = Mathf.Max(peak, Mathf.Abs(Sample(i)));
+                return peak <= 0f ? -96f : 20f * Mathf.Log10(peak);
+            }
+
+            /// <summary>Nhân mọi mẫu với <paramref name="db"/> dB (giữ định dạng; kẹp ở ±1).</summary>
+            public void Gain(float db)
+            {
+                float g = Mathf.Pow(10f, db / 20f);
+                int n = Frames * channels;
+                for (int i = 0; i < n; i++)
+                {
+                    float v = Mathf.Clamp(Sample(i) * g, -1f, 1f);
+                    int o = i * bits / 8;
+                    switch (bits)
+                    {
+                        case 16:
+                            short s16 = (short)Mathf.RoundToInt(v * 32767f);
+                            data[o] = (byte)s16; data[o + 1] = (byte)(s16 >> 8);
+                            break;
+                        case 24:
+                            int s24 = Mathf.RoundToInt(v * 8388607f);
+                            data[o] = (byte)s24; data[o + 1] = (byte)(s24 >> 8); data[o + 2] = (byte)(s24 >> 16);
+                            break;
+                        default:
+                            var f = BitConverter.GetBytes(v);
+                            Array.Copy(f, 0, data, o, 4);
+                            break;
+                    }
+                }
+            }
+
+            /// <summary>RMS lớn nhất (dBFS) trên các cửa sổ <paramref name="windowSeconds"/> giây, trộn các kênh về một.</summary>
+            public float PeakRmsDb(float windowSeconds)
+            {
+                int frames = Frames;
+                if (frames <= 0) return -96f;
+                int win = Mathf.Clamp(Mathf.RoundToInt(windowSeconds * sampleRate), 1, frames);
+                var sq = new double[frames + 1];   // tổng cộng dồn bình phương
+                for (int f = 0; f < frames; f++)
+                {
+                    float m = 0f;
+                    for (int c = 0; c < channels; c++) m += Sample(f * channels + c);
+                    m /= channels;
+                    sq[f + 1] = sq[f] + (double)m * m;
+                }
+                double best = 0d;
+                for (int f = win; f <= frames; f++) best = Math.Max(best, (sq[f] - sq[f - win]) / win);
+                return best <= 1e-10 ? -96f : 10f * (float)Math.Log10(best);
             }
 
             /// <summary>Số khung đầu file còn dưới ngưỡng −40 dB so với đỉnh.</summary>

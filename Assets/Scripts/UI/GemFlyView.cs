@@ -176,6 +176,9 @@ namespace Coinpybara.UI
                         int part = last ? left : portion;
                         left -= part;
                         bumpT = 0f;
+                        // Mỗi viên chạm ô Ngọc một tiếng "ting" (gem_fly, user chọn 30/11/2026), viên sau cao hơn nửa cung
+                        // (tối đa 7 nửa cung); tối đa 6 tiếng chồng (danh mục).
+                        Coinpybara.Audio.AudioService.Play("gem_fly", 0f, 0d, Coinpybara.Audio.AudioService.Semitones(Mathf.Min(landed - 1, 7)));
                         arrived?.Invoke(part, last);
                     }
                 }

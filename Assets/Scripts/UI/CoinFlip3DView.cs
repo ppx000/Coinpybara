@@ -55,6 +55,9 @@ namespace Coinpybara.UI
         /// <summary>SẤP = mặt 1 (−Z), NGỬA = mặt 2 (+Z).</summary>
         private static int FaceOf(CoinSide side) => (side == CoinSide.Heads) ? 1 : 2;
 
+        /// <summary>Tiếng xu bật lên (coin_flip) đúng khung đồng xu rời tay.</summary>
+        protected override void BeforeThrow(PlayerController player) => Coinpybara.Audio.MatchAudio.Thrown(player, true);
+
         // ============================================================
         //  SU KIEN
         // ============================================================

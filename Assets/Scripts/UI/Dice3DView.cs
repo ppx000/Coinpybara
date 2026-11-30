@@ -63,6 +63,7 @@ namespace Coinpybara.UI
         /// </summary>
         protected override void BeforeThrow(PlayerController player)
         {
+            Coinpybara.Audio.MatchAudio.Thrown(player, false);   // tiếng tung (dice_throw) đúng khung xúc xắc rời tay
             if (modelRenderer == null)
             {
                 modelRenderer = model != null ? model.GetComponentInChildren<Renderer>(true) : null;

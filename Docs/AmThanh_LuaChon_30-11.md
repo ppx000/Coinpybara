@@ -3,7 +3,7 @@
 User nghe và chọn trên trang https://claude.ai/artifact/9BZ2n5sq85gv2hWmwj4pAP (lựa chọn lưu ở `picks/main` trong cơ sở dữ liệu của trang).
 Ứng viên lấy từ các dự án trong `D:\PlayableAds`.
 
-**Trạng thái:** 24 file đã chép vào `Assets/Audio/SFX/`, đặt tên theo mã âm. **Chưa** thêm vào `SoundCatalog`, **chưa** gắn vào sự kiện nào trong game, **chưa** cắt lặng đầu, **chưa** chuẩn độ to.
+**Trạng thái (cập nhật 30/11/2026, tối):** 24 file đã chép vào `Assets/Audio/SFX/` và **đã gắn vào game** (code), xem mục 6 và walkthrough Phụ lục 61. Thêm vào `SoundCatalog`, đổi .ogg / .mp3 sang .wav, đặt âm lượng ban đầu: chạy menu **Coinpybara ▸ Âm thanh ▸ Dựng danh mục âm thanh**, rồi **Cắt khoảng lặng**. Chưa chạy thử trong Unity.
 
 ## 1. Âm đã chọn file — đã chép vào project
 
@@ -60,3 +60,30 @@ User nghe và chọn trên trang https://claude.ai/artifact/9BZ2n5sq85gv2hWmwj4p
 - **9 file không phải .wav**: `gem_fly`, `shop_buy`, `bid_tick`, `relic_gain` là .ogg; `gacha_shake`, `gacha_drop`, `gacha_rare`, `freeze`, `game_win` là .mp3. Menu **Âm thanh ▸ Dựng danh mục âm thanh** và **Cắt khoảng lặng** hiện chỉ quét `*.wav`, nên các file này chưa được đặt import SFX (Decompress On Load, ADPCM, mono) và chưa được cắt lặng đầu. Cần đổi sang .wav hoặc mở rộng builder.
 - **Giấy phép:** các file từ `Feel/NiceVibrations` (coin_flip, auction_open, bid_place) và `Puzzle_Game` (gacha_legend, claw) thuộc gói mua trên Asset Store cho dự án khác; `level-win-6416.mp3` (game_win) có vẻ từ Pixabay. Các file còn lại chưa rõ nguồn. Kiểm giấy phép trước khi phát hành.
 - `gacha_legend.wav` (819 KB) và `claw.wav` (485 KB) khá dài so với âm hiệu ứng; nên xem lại độ dài khi gắn.
+
+## 6. Đã gắn (30/11/2026)
+
+| Mã | Phát lúc | Ghi chú |
+|---|---|---|
+| dice_throw, coin_flip | Xúc xắc / đồng xu rời tay (`Dice3DView`, `CoinFlip3DView.BeforeThrow`) | Ghế khác nhỏ hơn 6 dB |
+| coin_lose / coin_gain | Luồng xu rời bảng góc / mỗi đồng xu bay tới bảng góc (`CoinFlowView`) | Phía ngân hàng giữa sân không kêu; ghế khác −6 dB |
+| auction_open, auction_none | `AuctionStarted`, `AuctionCancelled` | |
+| bid_place | `BidPlaced` | Người khác −4 dB; giá cao hơn giá sàn bao nhiêu thì cao bấy nhiêu nửa cung, tối đa +4 |
+| bid_tick | Đồng hồ đặt giá sang giây mới (`BidTimerView`) | Không phải lượt mình −8 dB; 3 giây cuối cao dần |
+| relic_gain / relic_lose | `RelicChanged` có thêm / `RelicStolen` từ mình | Ghế khác −6 dB (relic_gain) |
+| freeze, claw | `IncomeFrozenApplied`; bảng tin Máy gắp (`ClawHit`, `ClawFull`) | |
+| jail_in | Lồng sập xuống (`JailCageView`, cùng khung bụi tung) | Ghế khác −6 dB |
+| mini_lose | Hết minigame mà xu và bảo vật của mình không tăng | Luật tự đặt |
+| podium_step, game_win | Bục trao giải hiện: mỗi bậc một tiếng, hạng thấp trước, cao dần 2 nửa cung; mình về nhất thì game_win sau 0,6 s (lúc nhạc ván tắt xong) | |
+| gem_fly | Mỗi viên Ngọc chạm ô Ngọc (`GemFlyView`) | Viên sau cao nửa cung, tối đa 7 nửa cung, 6 tiếng chồng |
+| shop_buy | `ShopReceivedPopup` hiện | |
+| gacha_shake, gacha_drop | Cây bắt đầu lắc; mỗi quả chạm cỏ (`GachaTree`) | |
+| gacha_legend / gacha_rare / quyt_gain | Màn Kết quả Rung Cây, theo món quý nhất: nhân vật giới hạn / nhân vật thường / chỉ Quýt | |
+| chest_open | Mở hộp quà Nhiệm vụ (`QuestPopup.OpenChest`) | |
+| medal | Nhận bậc Thành tựu (`AchievementScreen`) | Cao độ 0,9 / 1,0 / 1,12 theo đồng / bạc / vàng; Nhận tất cả: một tiếng theo huy chương cao nhất |
+| quyt_gain | Nhận Quà mỗi ngày; bảng kết quả Hướng dẫn có thưởng Quýt | Chưa có chỗ "bán đồ" trong game |
+| ui_tab, ui_toggle | Nút tab (lựa chọn Cài đặt, tab Cửa hàng, khu Thành tựu) / công tắc Cài đặt (`UiClickSound`) | Cùng file ui_tap; mã riêng để sau đổi file |
+
+**Không gắn:** `ui_popup`. Pop-up nào cũng mở bằng một lần bấm nút, nút đã kêu `ui_tap`; thêm `ui_popup` cùng file thì thành hai tiếng chồng nhau. Khi có file riêng cho pop-up thì gắn.
+
+**Âm lượng ban đầu** (builder tự đặt khi thêm mục, chỉnh tiếp trong Inspector): đo độ to từng file (RMS lớn nhất trên cửa sổ 50 ms), đặt cho bằng tiếng rút thẻ cộng một mức tương đối (khoảnh khắc lớn bằng tiếng rút thẻ, xu / Ngọc / tích tắc nhỏ hơn 6–9 dB). File quá nhỏ (podium_step, coin_flip, auction_open, bid_place, relic_lose, mini_lose, gacha_legend) được khuếch đại thẳng vào file, giữ đỉnh ≤ −1 dBFS.

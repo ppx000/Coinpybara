@@ -283,6 +283,7 @@ namespace Coinpybara.Player
                 }
                 t.position = ground;
                 Effects.ArenaFx.JailSlam(ground);
+                Coinpybara.Audio.MatchAudio.Jailed(c.player);   // lồng sập (jail_in), cùng khung bụi tung
 
                 // Nảy một cái rồi đứng yên, kèm bẹp nhẹ.
                 const float bounce = 0.22f;

@@ -46,6 +46,22 @@ namespace Coinpybara.Shop
             if (results.Count > cards.Length)
                 Debug.LogError($"[Shop] {results.Count} kết quả nhưng màn Kết quả chỉ có {cards.Length} ô.");
             if (root != null) root.SetActive(true);
+            Coinpybara.Audio.AudioService.Play(RevealSound(results));
+        }
+
+        /// <summary>
+        /// Âm lúc lộ kết quả (user chọn 30/11/2026), theo món quý nhất: có nhân vật giới hạn → gacha_legend; có nhân vật thường →
+        /// gacha_rare; chỉ ra Quýt → quyt_gain.
+        /// </summary>
+        private static string RevealSound(List<GachaResult> results)
+        {
+            bool character = false;
+            foreach (var r in results)
+            {
+                if (r.IsLimited) return "gacha_legend";
+                if (r.kind != GachaKind.Quyt) character = true;
+            }
+            return character ? "gacha_rare" : "quyt_gain";
         }
 
         private void Close()

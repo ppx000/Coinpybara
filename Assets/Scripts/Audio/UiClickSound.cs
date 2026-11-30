@@ -7,7 +7,8 @@ namespace Coinpybara.Audio
     /// <summary>
     /// Âm bấm nút (HANDOFF Âm thanh đợt 1 mục 3): gắn vào Canvas gốc, tự đăng ký onClick của mọi Button con
     /// (kể cả nút sinh sau — quét lại khi số Transform trong cây đổi). Nút thường phát <c>ui_tap</c>; nút đóng / quay lại /
-    /// huỷ phát <c>ui_back</c> thay vào (không bao giờ cả hai). Nút bị khoá không bắn onClick nên không phát.
+    /// huỷ phát <c>ui_back</c> thay vào (không bao giờ cả hai); nút tab phát <c>ui_tab</c>, công tắc Cài đặt <c>ui_toggle</c>.
+    /// Nút bị khoá không bắn onClick nên không phát.
     ///
     /// Không gắn tay: AudioService tự gắn vào mọi Canvas gốc khi nạp scene và mỗi giây quét Canvas mới sinh.
     /// </summary>
@@ -16,6 +17,12 @@ namespace Coinpybara.Audio
     {
         public const string TapId = "ui_tap";
         public const string BackId = "ui_back";
+        /// <summary>
+        /// Đổi tab (lựa chọn Cài đặt, tab Cửa hàng, khu Thành tựu) và công tắc Cài đặt — mã riêng để sau đổi file trong danh
+        /// mục (user chọn 30/11/2026: tạm dùng chung file ui_tap).
+        /// </summary>
+        public const string TabId = "ui_tab";
+        public const string ToggleId = "ui_toggle";
 
         /// <summary>
         /// Tên GameObject của nút "quay lại" (so khớp phần đầu tên): tên tiếng Anh theo bàn giao + tên tiếng Việt mà các
@@ -50,9 +57,19 @@ namespace Coinpybara.Audio
             foreach (var b in GetComponentsInChildren<Button>(true))
             {
                 if (!hooked.Add(b)) continue;
-                string id = IsBack(b) ? BackId : TapId;
+                string id = IdFor(b);
                 b.onClick.AddListener(() => AudioService.Play(id));
             }
+        }
+
+        private static string IdFor(Button b)
+        {
+            if (IsBack(b)) return BackId;
+            if (b.GetComponentInParent<Coinpybara.Settings.SettingsSwitch>(true) != null) return ToggleId;
+            if (b.GetComponentInParent<Coinpybara.Settings.SettingsSegment>(true) != null
+                || b.GetComponentInParent<Coinpybara.Shop.ShopTabView>(true) != null
+                || b.GetComponentInParent<Coinpybara.Achievements.AreaTab>(true) != null) return TabId;
+            return TapId;
         }
 
         private static bool IsBack(Button b)

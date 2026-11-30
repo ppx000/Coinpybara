@@ -93,7 +93,9 @@ namespace Coinpybara.Shop
         private void Claim()
         {
             int amount = ShopService.ClaimDaily(controller.Catalog);
-            if (amount > 0) controller.RefreshAll();
+            if (amount <= 0) return;
+            Coinpybara.Audio.AudioService.Play("quyt_gain");   // nhận Quà mỗi ngày (user chọn 30/11/2026)
+            controller.RefreshAll();
         }
     }
 }

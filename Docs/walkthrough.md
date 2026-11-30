@@ -4087,3 +4087,34 @@ User chốt 30/11/2026: duyệt khi chạy thử game. Danh sách đầy đủ (
 - Ghép nhanh rồi rút mạng, bấm HUỶ GHÉP khi màn còn nút → cắm lại mạng → không bị xếp bàn, không bị khoá.
 - Chạy `npm run dev` hai lần cùng thư mục lưu, giữa hai lần có hai máy cùng phòng: cả hai máy đều thấy "Máy chủ vừa cập nhật, phòng đã đóng.".
 - Chơi với máy liên tục 11 ván trong 10 phút → ván thứ 11 báo chờ.
+
+---
+
+## Phụ lục 61 — Âm thanh: gắn 24 âm user chọn vào game — 30/11/2026
+
+Tiếp Phụ lục 59. Unity biên dịch kiểm tra 0 lỗi, **chưa chạy thử trong Unity**. Bảng chỗ gắn từng âm: `Docs/AmThanh_LuaChon_30-11.md` mục 6. Luật nhỏ / to / cao dần lấy theo cột kỹ thuật trên trang Âm thanh.
+
+### Code
+- `Audio/AudioService.Play` thêm tham số `pitch` (nhân sau lệch ngẫu nhiên) và `Semitones(n)`.
+- `Audio/MatchAudio`: âm đấu giá, bảo vật, đóng băng, máy gắp, thua minigame, thắng ván; hàm cho view gọi đúng khung hoạt ảnh: `Thrown`, `CoinsLeft`, `CoinArrived`, `BidTick`, `Jailed`, `Podium`. Âm phát trễ (bục trao giải, tiếng thắng) hẹn bằng `OnlineRunner.After`, không dùng `PlayScheduled` (nguồn đã hẹn mà chưa kêu có thể bị âm khác lấy mất).
+- View: `Dice3DView`, `CoinFlip3DView`, `CoinFlowView`, `BidTimerView`, `JailCageView`, `VictoryPodiumView`, `GemFlyView`, `ShopReceivedPopup`, `GachaTree`, `GachaResultPopup`, `QuestPopup`, `AchievementScreen`, `ShopFeaturedPage`, `TutorialManager` (Quýt phát lúc bảng kết quả hiện), `UiClickSound` (mã `ui_tab` / `ui_toggle`).
+- `Editor/SoundBuilder` (menu **Dựng danh mục âm thanh**): đổi .ogg / .mp3 trong SFX / Voice sang .wav PCM 16 bit bằng bộ giải mã của Unity (máy không có ffmpeg) rồi xoá file gốc; thêm vào danh mục các mục còn thiếu trong `UserPicks` (mục đã có giữ nguyên); âm lượng ban đầu đo theo độ to so với tiếng rút thẻ; file quá nhỏ thì khuếch đại thẳng vào file (đỉnh ≤ −1 dBFS).
+
+### Chỗ tự quyết
+- **ui_popup không gắn:** mở pop-up luôn đi kèm một lần bấm nút (đã kêu `ui_tap`), thêm cùng file thì thành hai tiếng chồng.
+- **mini_lose:** "bạn không được gì" = hết minigame mà xu và bảo vật của mình không tăng.
+- **Bục trao giải:** bục hiện cùng lúc (không có hoạt ảnh từng bậc), nên các tiếng trống phát nối nhau 0,12 s, hạng thấp trước; tiếng thắng theo sau ở 0,6 s.
+- **Âm của người khác nhỏ hơn** như giọng đọc (−6 dB): tung xúc xắc / đồng xu, xu, bảo vật, đóng băng, vào tù. Đặt giá −4 dB, tích tắc −8 dB theo trang Âm thanh.
+- **Kết quả Rung Cây:** một tiếng theo món quý nhất (nhân vật giới hạn = Huyền thoại, nhân vật thường = Hiếm, chỉ Quýt = nhận Quýt).
+- Chưa làm các kỹ thuật DUCK (hạ nhạc khi phát âm lớn) trên trang Âm thanh — để đợt trộn âm / FMOD.
+
+### Cần làm để áp dụng
+1. Unity: **Coinpybara ▸ Âm thanh ▸ Dựng danh mục âm thanh**. Console liệt kê file đã đổi sang .wav, file đã khuếch đại, và 27 mục đã thêm kèm âm lượng. Chưa chạy thì mỗi lần phát âm mới Console báo "SoundCatalog không có âm …".
+2. **Coinpybara ▸ Âm thanh ▸ Cắt khoảng lặng** (sau bước 1, để cắt cả các file vừa đổi từ .mp3 — bộ giải mã mp3 thêm một đoạn lặng ngắn ở đầu).
+3. Commit cả file .wav mới, file .ogg / .mp3 đã xoá, `Assets/Data/SoundCatalog.asset`.
+
+### Cách thử
+- Chơi với máy: tung xúc xắc / đồng xu, đấu giá (đếm giây, đặt giá cao dần), xu bay, vào tù, máy gắp, minigame thua, thắng ván (bục trao giải + tiếng thắng).
+- Cửa hàng: Quà mỗi ngày, mua đồ, Rung Cây 1 lần và 10 lần. Nhiệm vụ: mở hộp quà (Ngọc bay kêu cao dần). Thành tựu: nhận một bậc, Nhận tất cả.
+- Cài đặt: bấm công tắc, đổi lựa chọn; Cửa hàng đổi tab.
+- Nghe thấy âm nào quá to / nhỏ thì chỉnh `volumeDb` của mục đó trong `Assets/Data/SoundCatalog.asset`.

@@ -247,12 +247,23 @@ namespace Coinpybara.Achievements
         //  NHẬN THƯỞNG + NGỌC BAY
         // ============================================================
 
+        /// <summary>
+        /// Tiếng "keng" nhận huy chương (medal, user chọn 30/11/2026): đồng / bạc / vàng (1 / 2 / 3) cùng file, cao độ
+        /// 0,9 / 1,0 / 1,12 như trang Âm thanh.
+        /// </summary>
+        private static void PlayMedal(int level)
+        {
+            float pitch = level >= 3 ? 1.12f : level == 2 ? 1f : 0.9f;
+            Coinpybara.Audio.AudioService.Play("medal", 0f, 0d, pitch);
+        }
+
         private void Claim(AchievementCard card)
         {
             if (card.Def == null) return;
             Vector3 src = card.claimButton != null ? card.claimButton.transform.position : card.transform.position;
             int amount = AchievementService.Claim(card.Def);
             if (amount <= 0) return;
+            PlayMedal(AchievementService.MedalLevel(card.Def));
             Refresh();
             FlyGems(src, amount, 0f);
             Toast("+" + amount + " Ngọc");
@@ -269,7 +280,7 @@ namespace Coinpybara.Achievements
                 if (card.gameObject.activeSelf && card.Def != null && AchievementService.CanClaim(card.Def))
                     sources.Add((card.Def, ClaimAllSource(card)));
 
-            int total = 0;
+            int total = 0, medal = 0;
             float delay = 0f;
             foreach (var (def, pos) in sources)
             {
@@ -282,10 +293,12 @@ namespace Coinpybara.Achievements
                 }
                 if (sum <= 0) continue;
                 total += sum;
+                medal = Mathf.Max(medal, AchievementService.MedalLevel(def));
                 FlyGems(pos, sum, delay);
                 delay += claimAllStagger;
             }
             if (total <= 0) return;
+            PlayMedal(medal);   // một tiếng cho cả lượt, theo huy chương cao nhất vừa nhận
             Refresh();
             Toast("Nhận tất cả: +" + total + " Ngọc");
         }

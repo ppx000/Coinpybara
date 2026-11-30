@@ -177,6 +177,7 @@ namespace Coinpybara.UI
             podiumCamera.enabled = true;
             panel.SetActive(true);
             PlaceLabels();
+            Coinpybara.Audio.MatchAudio.Podium(shownRanks);   // mỗi bậc một tiếng trống, hạng thấp trước (podium_step)
         }
 
         /// <summary>Dời máy quay ngang cho cụm bục đang dùng nằm giữa (bục thừa bị ẩn khi ván ít người).</summary>

@@ -128,6 +128,7 @@ namespace Coinpybara.Shop
             var pick = PickFruits(count, gold);
             SpawnBurst(leafTemplate, leafCount, true);
             SpawnBurst(sparkleTemplate, sparkleCount, false);
+            Coinpybara.Audio.AudioService.Play("gacha_shake");   // lá xào xạc suốt lúc lắc (user chọn 30/11/2026)
 
             int dropped = 0;
             float lastLand = 0f;
@@ -181,6 +182,7 @@ namespace Coinpybara.Shop
                 f.localRotation = Quaternion.Euler(0f, 0f, rot0 + spin * t);
                 yield return null;
             }
+            Coinpybara.Audio.AudioService.Play("gacha_drop");   // quả chạm cỏ (user chọn 30/11/2026)
             // Nảy nhẹ một lần rồi nằm yên.
             const float bounce = 0.35f, height = 26f;
             for (float t = 0f; t < bounce; t += Time.unscaledDeltaTime)
