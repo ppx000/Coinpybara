@@ -43,6 +43,16 @@ namespace Coinpybara.Account
         /// <summary>EmailUsedByOtherMethod: email bị trùng. SignIn bằng nhà cung cấp: tên nhà cung cấp trả về (điền sẵn ô tên).</summary>
         public string email;
         public string suggestedName;
+        /// <summary>
+        /// LinkEmail: email đã xác minh từ trước (bấm link rồi mới mở lại hộp Thêm email) nên đã gắn xong luôn — không cần bước
+        /// XÁC MINH (lỗi 4.10, 02/12/2026).
+        /// </summary>
+        public bool linked;
+        /// <summary>
+        /// Banned: tài khoản bị khoá là tài khoản nào, để hộp TÀI KHOẢN BỊ KHOÁ ghi đúng (rà lỗi 02/12 #8): "ID 1234-5678" (đã
+        /// đăng nhập — đọc trước khi đăng xuất), hoặc cách đăng nhập + email khi đăng nhập hỏng ("Google an@gmail.com").
+        /// </summary>
+        public string bannedWho;
 
         public bool Ok => status == AuthStatus.Ok;
 
@@ -61,6 +71,12 @@ namespace Coinpybara.Account
     public static class AuthText
     {
         private static readonly Regex EmailPattern = new Regex(@"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$");
+
+        /// <summary>Tên khi tài khoản chưa có tên (chuyển từ bản giả LocalAccountService, 02/12/2026).</summary>
+        public const string DefaultName = "Người chơi";
+
+        /// <summary>Đăng nhập Apple chỉ có trên iOS: hiện nút Apple (màn Đăng nhập) và ô Apple (Cài đặt ▸ Liên kết).</summary>
+        public static bool AppleAvailable => UnityEngine.Application.platform == UnityEngine.RuntimePlatform.IPhonePlayer;
 
         // ---------- Câu báo lỗi dùng chung (Đợt 4, 30/11/2026: màn hình không bao giờ im lặng khi lệnh lỗi) ----------
 

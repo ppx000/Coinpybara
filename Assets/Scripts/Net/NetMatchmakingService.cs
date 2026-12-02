@@ -44,7 +44,7 @@ namespace Coinpybara.Net
         private float searchStartedAt, confirmEndsAt;
         private Action<MatchTicket> started;
 
-        public MatchBan Ban => ban != null && banUid == ServerConfig.MyUid && ban.until > DateTime.Now ? ban : null;
+        public MatchBan Ban => ban != null && banUid == ServerConfig.MyUid && ban.Left > TimeSpan.Zero ? ban : null;
         public bool Active => active;
         public MatchTicket Ticket => ticket;
         public MatchSeats Seats => seats;
@@ -88,6 +88,9 @@ namespace Coinpybara.Net
             banUid = uid;
         }
 
+        /// <summary>Máy chủ báo mình đang bị khoá ghép ở chỗ khác (Phòng chờ từ chối XUẤT PHÁT — rà lỗi 02/12 #18).</summary>
+        public void NoteBan(MatchBan b) => SetBan(b, ServerConfig.MyUid);
+
         public void Queue(int tableSize, Action<MatchTicket> onStarted)
         {
             started = onStarted;
@@ -123,7 +126,9 @@ namespace Coinpybara.Net
             socket?.Dispose();
             var s = new ServerSocket();
             socket = s;
-            s.Opened += () => s.Send(first);
+            // Kết nối đã bị bỏ (HUỶ GHÉP ngay sau TÌM VÁN, mở xong trong lúc chờ đóng) thì không gửi gì — kẻo xếp vé sau lệnh huỷ
+            // bằng HTTP, ra vé mồ côi rồi bị khoá oan (rà lỗi 02/12 #16).
+            s.Opened += () => { if (s == socket) s.Send(first); };
             s.Message += text => OnMessage(s, text);
             s.Closed += (code, reason) => OnClosed(s, code, reason);
             s.Open("/v1/mm");

@@ -167,10 +167,20 @@ namespace Coinpybara.UI
                     "Cập nhật Coinpybara lên bản mới nhất để tiếp tục chơi trực tuyến.",
                     B("CẬP NHẬT", Style.Green, () => LegalLinks.Open(LegalLinks.StoreUrl, "trang game trên cửa hàng"), keepOpen: true));
 
-        public void ShowBanned(string id, string until, string supportEmail, Action ok)
-            => Show(Icon.Lock, C(0xF25C5C), "TÀI KHOẢN BỊ KHOÁ",
-                    "Tài khoản ID " + id + " bị khoá" + (string.IsNullOrEmpty(until) ? "" : " tới " + until) + ". Cần hỗ trợ, gửi email tới " + supportEmail + " kèm ID này.",
-                    B("ĐÃ HIỂU", Style.Gray, ok));
+        /// <summary>
+        /// TÀI KHOẢN BỊ KHOÁ. <paramref name="who"/>: "ID 1234-5678", hoặc cách đăng nhập + email khi chưa có ID ("Google
+        /// an@gmail.com" — rà lỗi 02/12 #8); rỗng = "của bạn". <paramref name="until"/> rỗng = không ghi "tới …" (tài khoản bị khoá
+        /// trên Firebase không có ngày); <paramref name="supportEmail"/> rỗng = bỏ câu "Cần hỗ trợ…" (máy chủ chưa đặt SUPPORT_EMAIL).
+        /// </summary>
+        public void ShowBanned(string who, string until, string supportEmail, Action ok)
+        {
+            bool known = !string.IsNullOrEmpty(who);
+            string attach = !known ? "" : who.StartsWith("ID ") ? " kèm ID này" : " kèm thông tin tài khoản này";
+            Show(Icon.Lock, C(0xF25C5C), "TÀI KHOẢN BỊ KHOÁ",
+                 "Tài khoản " + (known ? who : "của bạn") + " bị khoá" + (string.IsNullOrEmpty(until) ? "" : " tới " + until) + "."
+                 + (string.IsNullOrEmpty(supportEmail) ? "" : " Cần hỗ trợ, gửi email tới " + supportEmail + attach + "."),
+                 B("ĐÃ HIỂU", Style.Gray, ok));
+        }
 
         /// <summary>Ván trên máy chủ không còn (máy chủ vừa cập nhật / ván đã xoá) — về màn hình chính.</summary>
         public void ShowMatchGone(string bodyText, Action home)

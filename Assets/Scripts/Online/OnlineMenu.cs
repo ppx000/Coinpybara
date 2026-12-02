@@ -196,6 +196,9 @@ namespace Coinpybara.Online
                     return;
                 case MatchmakingOverlay.Outcome.SelfNotReady:
                     if (fromRoom) GameServices.Rooms.Leave();
+                    // Bị khoá (không xác nhận kịp, hoặc máy chủ từ chối xếp vé vì đang bị khoá mà máy chưa biết — rà lỗi 02/12 #18):
+                    // báo câu khoá kèm thời gian còn lại, không đóng màn ghép lặng lẽ.
+                    Banned();
                     return;
                 case MatchmakingOverlay.Outcome.MateNotReady:
                     GameServices.Rooms.Leave();

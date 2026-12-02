@@ -27,6 +27,7 @@ Server/
       bans.ts               mức khoá 5/10/20/30 phút
       auth.ts               kiểm vé đăng nhập Firebase (JWT RS256, WebCrypto); kid lạ thì tải lại khoá Google
       firebaseAdmin.ts      quyền quản trị Firebase (service account): POST /v1/account/delete
+      emailLink.ts          gắn email chỉ sau khi xác minh (tài khoản tạm + thư của Firebase): /v1/account/email/*
       rateLimit.ts          chốt tốc độ: xô token tin WebSocket, đếm số lần mở ván / phòng
       saveGate.ts           chỉ ghi bộ nhớ khi bản lưu thật sự đổi
       chatFilter.ts         làm sạch + lọc từ cấm cho chat và tên
@@ -40,7 +41,7 @@ Server/
 
 | Tên | Mỗi cái là | Giữ gì |
 |---|---|---|
-| `PlayerDO` | một tài khoản | Khoá ghép trận; ván đang chơi (để mở lại game thì vào lại, hoặc biết ván đã xong khi mình vắng); hồ sơ người chơi lưu hộ (khoá `profile`, mục "Hồ sơ lưu hộ"); phiên máy đang dùng tài khoản (khoá `session` + kết nối WS, mục "Mỗi tài khoản một máy"). Trong bộ nhớ (không lưu): số lần mở ván một người / phòng gần đây. Xoá tài khoản thì xoá sạch |
+| `PlayerDO` | một tài khoản | Khoá ghép trận; ván đang chơi (để mở lại game thì vào lại, hoặc biết ván đã xong khi mình vắng); hồ sơ người chơi lưu hộ (khoá `profile`, mục "Hồ sơ lưu hộ"); phiên máy đang dùng tài khoản (khoá `session` + kết nối WS, mục "Mỗi tài khoản một máy"); lượt gắn email đang chờ xác minh (khoá `emailLink` + hẹn giờ dọn tài khoản tạm sau 30 phút, mục "Gắn email"); số lần gửi thư xác minh trong 1 giờ gần nhất (khoá `emailSends`). Trong bộ nhớ (không lưu): số lần mở ván một người / phòng gần đây, lần hỏi Firebase "tài khoản có bị khoá không" gần nhất. Xoá tài khoản thì xoá sạch |
 | `RoomDO` | một mã phòng | Ghế, chủ phòng, ai sẵn sàng, ai đang rớt mạng, danh sách bị mời ra; tự đóng sau 10 phút chưa xuất phát |
 | `MatchmakerDO` | một cái chung (`global`) | Các vé ghép (một người, hoặc cả nhóm từ phòng) và các bàn đang ghép (khoá `mm`); kết quả vé vừa xong, giữ 10 phút (mỗi vé một khoá `r:<ticketId>`) |
 | `MatchDO` | một ván | Hạt giống + chuỗi lệnh. Thức dậy thì phát lại để dựng ván. Ván xong giữ thêm 24 giờ cho người vắng lúc ván xong |
@@ -63,19 +64,21 @@ Kết nối WebSocket dùng kiểu "ngủ đông" (hibernation): lúc không ai 
 
 | | Đường dẫn | Trả về |
 |---|---|---|
-| | `GET /v1/health` | `{ ok, time }` |
+| | `GET /v1/health` | `{ ok, time, maintenanceUntil?, minAppVersion?, supportEmail? }` (không cần vé), xem mục "Bảo trì, bắt buộc cập nhật, email hỗ trợ" |
 | | `GET /v1/me` | `{ uid, ban, matchId }` |
-| | `POST /v1/rooms` | `{ code }`: mở phòng, mình là chủ (app cũ) |
 | WS | `/v1/rooms/new` | mở phòng + vào luôn (mã phòng trong tin `room`) |
 | | `POST /v1/solo` | `{ matchId }`: ván một người (Chơi với máy / Hướng dẫn), xem mục dưới |
 | WS | `/v1/rooms/{mã}` | phòng chờ |
 | | `POST /v1/rooms/{mã}/leave` | `{ ok }`: rời phòng, không cần kết nối phòng còn sống (lỗi soát Unity #1). Không có phòng / ghế thì không làm gì, vẫn 200 |
 | WS | `/v1/mm` | ghép bàn |
-| | `POST /v1/mm/cancel` | `{ ok }`: HUỶ GHÉP, body `{ ticketId? }` (lỗi soát Unity #4). Có mã thì chỉ huỷ đúng vé đó, không có thì huỷ vé đang giữ |
+| | `POST /v1/mm/cancel` | `{ ok }`: HUỶ GHÉP, body `{ ticketId? }` (lỗi soát Unity #4). Có mã thì chỉ huỷ đúng vé đó, không có thì huỷ vé đang giữ. Sau lệnh huỷ, tin `queue` trên kết nối ghép mở TRƯỚC lần huỷ bị bỏ và kết nối đó bị đóng (rà lỗi 02/12 #16) |
 | WS | `/v1/chat` | chat Thế giới |
 | WS | `/v1/matches/{id}` | ván đấu |
 | | `GET /v1/matches/{id}/resume` | thông tin cho màn Vào lại |
+| | `POST /v1/matches/{id}/leave` | `{ ok }`: Rời ván không cần kết nối ván còn sống (rà lỗi 02/12 #41 — rời ván Chơi với máy lúc đang bắt tay) |
 | | `POST /v1/account/delete` | `{ ok }`: xoá tài khoản Firebase của người gửi vé, xem mục "Xoá tài khoản" |
+| | `POST /v1/account/email/start` | body `{ email }` → `{ ok, verified }`: gửi thư xác minh, CHƯA gắn email. Xem mục "Gắn email" |
+| | `POST /v1/account/email/finish` | body `{ email, password }` → `{ ok }`: email đã xác minh thì gắn email + mật khẩu |
 | WS | `/v1/session?sid=…&claim=1\|0` | phiên máy, xem mục "Mỗi tài khoản một máy" |
 | | `GET /v1/profile` | `{ rev, profile }`: hồ sơ lưu hộ (`rev` 0, `profile` null = chưa có) |
 | | `PUT /v1/profile` | body `{ baseRev, profile }` → `{ rev }`; 400 `{ error: "invalid", reason }`; 409 `{ error: "conflict", rev, profile }`. Xem mục "Hồ sơ lưu hộ" |
@@ -85,8 +88,9 @@ Kết nối WebSocket dùng kiểu "ngủ đông" (hibernation): lúc không ai 
 Đúng HANDOFF Đăng nhập: máy vào sau đẩy máy trước ra, máy trước được báo **ngay** (`worker/src/game/session.ts`, `PlayerDO`).
 - Màn Loading (sau đăng nhập, trước khi tải hồ sơ) máy tạo mã phiên ngẫu nhiên (32 hex), mở WS `/v1/session?sid=…&claim=1`. `PlayerDO` ghi khoá `session` = mã đó, gửi `{ t: "session", ok: true }`, và gửi `{ t: "kicked" }` + đóng **4409** cho mọi kết nối phiên khác của tài khoản. Kết nối giữ suốt lần chơi; ping do Cloudflare tự trả lời nên rảnh thì không tốn.
 - Rớt mạng nối lại với `claim=0`: còn đúng phiên thì nhận, không thì bị đẩy ra luôn.
-- Máy gửi mã phiên ở header `X-Coinpybara-Session` với mọi yêu cầu. Lưu hồ sơ (PUT), mở ván một người, phòng (`/v1/rooms`, `/v1/rooms/new`, vào phòng), ghép bàn, nối ván mà sai phiên → **403 `{ error: "kicked" }`**. Không gửi header (app cũ) thì không chặn. Đọc (GET hồ sơ, `/v1/me`, `/resume`), chat, rời / huỷ không chặn.
-- Phía Unity: `Assets/Scripts/Account/SessionLink.cs`; bị đẩy ra thì hộp ĐĂNG NHẬP Ở MÁY KHÁC (`SessionLostWatcher.ShowKicked`), máy bị đẩy ra đăng xuất luôn, bấm ĐĂNG NHẬP LẠI → màn Đăng nhập; đăng nhập xong thì nhận phiên lại → máy kia bị đẩy ra.
+- Máy gửi mã phiên ở header `X-Coinpybara-Session` với mọi yêu cầu. Lưu hồ sơ (PUT), mở ván một người, phòng (`/v1/rooms/new`, vào phòng), ghép bàn, nối ván, gắn email mà sai phiên **hoặc không gửi mã phiên** → **403 `{ error: "kicked" }`** (WebSocket: nhận rồi đóng **4409** kèm `{ t: "kicked" }`). Không gửi mã phiên chỉ được khi chạy máy chủ trên máy (`DEV_AUTH=1`, test e2e) — rà lỗi 02/12 K24 bỏ đường cho app cũ. Đọc (GET hồ sơ, `/v1/me`, `/resume`), chat, rời / huỷ không chặn.
+- Phía Unity: `Assets/Scripts/Account/SessionLink.cs`. Bị đẩy ra (tin `kicked`, đóng 4409, hay bất kỳ lệnh nào trả 403 `kicked` — `ServerRefusal.cs`) thì **về thẳng màn Loading** (`SessionLostWatcher.Kicked`, rà lỗi 02/12 #4–#6): gỡ Phòng chờ / màn ghép gửi lệnh rời phòng / huỷ ghép (lúc đó máy vẫn còn đăng nhập nên lệnh đi được), ván online thôi giữ kết nối (không Rời ván). Màn Loading hiện hộp ĐĂNG NHẬP Ở MÁY KHÁC; bấm ĐĂNG NHẬP LẠI mới đăng xuất → màn Đăng nhập; đăng nhập xong thì nhận phiên lại → máy kia bị đẩy ra.
+- Nhận phiên (`claim=1`) thì máy chủ hỏi Firebase tài khoản có bị khoá (vô hiệu hoá) không; các lệnh cần phiên hỏi lại mỗi **10 phút** (`PlayerDO.accountDisabled`, nhớ trong bộ nhớ). Bị khoá → **403 `{ error: "banned" }`** (WebSocket: đóng **4423**) → app về màn Loading, hiện hộp TÀI KHOẢN BỊ KHOÁ (rà lỗi 02/12 K22). Google lỗi / chưa có secret thì coi như không khoá.
 
 ## Hồ sơ lưu hộ (user chốt 01/12/2026)
 
@@ -98,7 +102,8 @@ Mức **"Lưu hộ"**: máy vẫn tự tính Quýt, Ngọc, đồ, gacha, nhiệ
 - Xoá tài khoản (`/v1/account/delete`) xoá luôn hồ sơ. Deploy không đụng hồ sơ.
 - Phía Unity: `Assets/Scripts/Account/CloudSave.cs` (tải lúc Loading, gửi gom 2 giây một lần), dạng JSON ở `Assets/Scripts/Tutorial/PlayerProfile.Cloud.cs` — đổi một bên phải đổi bên kia.
 
-- **Vé:** header `Authorization: Bearer <Firebase ID token>` cho mọi đường, kể cả WebSocket. App từ 30/11/2026 chỉ gửi header (lỗi 6.6). `?token=…` vẫn nhận cho app cũ. Worker không chuyển vé xuống Durable Object, không ghi vé vào log.
+- **Vé:** header `Authorization: Bearer <Firebase ID token>` cho mọi đường, kể cả WebSocket (lỗi 6.6). `?token=…` chỉ nhận khi chạy máy chủ trên máy (`DEV_AUTH=1` — test e2e, vì WebSocket của Node không đặt được header); bản thật bỏ hẳn (rà lỗi 02/12 K24). Worker không chuyển vé xuống Durable Object, không ghi vé vào log.
+- **Phiên bản app:** header `X-Coinpybara-Version` = `Application.version`, mọi yêu cầu (so với `MIN_APP_VERSION` — mục "Bảo trì, bắt buộc cập nhật").
 - **Tên và nhân vật:** `?name=…&char=…`. Tên bị bỏ ký tự điều khiển, ký tự vô hình, dấu `<` `>`, tối đa 24 ký tự, rồi lọc từ cấm như chat (từ cấm thành `***`). Đây là tên mọi người khác thấy: chat Thế giới, Phòng chờ, bàn ghép, ván.
 - **Tin nhắn:** xem [worker/src/game/protocol.ts](worker/src/game/protocol.ts).
 
@@ -110,7 +115,8 @@ Mức **"Lưu hộ"**: máy vẫn tự tính Quýt, Ngọc, đồ, gacha, nhiệ
 |---|---|---|
 | Tin WebSocket, theo uid trong từng Durable Object (gộp mọi kết nối của uid đó) | Xô token: dồn tối đa **20** tin, nạp lại **5 tin/giây** | Đóng mọi kết nối của người đó ở Durable Object đó, mã **4429**, lý do `too many messages (rate limit)`. Nối lại được ngay như rớt mạng |
 | Mở ván một người (`POST /v1/solo`), đếm ở `PlayerDO` | **10** lần / **10 phút** | **429** `{ error: "tooMany", retryAfterMs }`, header `Retry-After` (giây) |
-| Mở phòng (`POST /v1/rooms`, WS `/v1/rooms/new`), đếm riêng ở `PlayerDO` | **10** lần / **10 phút** | như trên (WS: bắt tay bị trả 429) |
+| Mở phòng (WS `/v1/rooms/new`), đếm riêng ở `PlayerDO` | **10** lần / **10 phút** | như trên (WS: bắt tay bị trả 429) |
+| Gửi thư xác minh (`POST /v1/account/email/start`), đếm ở `PlayerDO` và **lưu lại** (khoá `emailSends`) | **5** lần / **1 giờ** mỗi tài khoản (rà lỗi 02/12 K4) | **429** `{ ok: false, code: "too_many" }`, header `Retry-After` |
 | Tin máy khách gửi lên | **8 KB** (UTF-8) | Bỏ im lặng trước `JSON.parse`, như tin JSON hỏng. Chat còn bị cắt thô 2000 ký tự trước khi làm sạch |
 
 - Chuỗi trần `"ping"` (Cloudflare tự trả lời) không tới Durable Object nên không tính. Người chơi thật không chạm ngưỡng: ping JSON kiểu cũ 1 tin / 4 s, chat Thế giới 1 tin / 3 s, lệnh trong ván theo nhịp hoạt ảnh.
@@ -149,6 +155,31 @@ Firebase chưa xoá được thì máy chủ không dọn gì (không ai "xoá h
 
 Đổi khoá: tạo khoá mới (bước 1–3), rồi xoá khoá cũ ở Google Cloud Console ▸ IAM ▸ Service accounts ▸ `firebase-adminsdk-…` ▸ Keys. Chạy trên máy (`npm run dev`) không có secret: lệnh xoá trả 503.
 
+## Gắn email (lỗi 4.10, user chốt 02/12/2026: máy chủ gắn sau khi xác minh)
+
+Trước đây app gắn email + mật khẩu vào tài khoản ngay rồi mới gửi thư xác minh. Trong lúc chờ, chủ thật của hộp thư (khách gõ nhầm email người khác) bấm Quên mật khẩu, hoặc Đăng nhập Google nếu là Gmail, là vào được tài khoản của khách. Nay email chỉ được gắn sau khi xác minh (`worker/src/game/emailLink.ts`, test `test/emailLink.test.ts`):
+
+1. `POST /v1/account/email/start { email }`: máy chủ tạo một **tài khoản tạm** Firebase (uid `mailcheck_…`, mật khẩu ngẫu nhiên chỉ máy chủ biết) mang email đó, đăng nhập vào nó bằng mã khoá web, rồi nhờ Firebase gửi thư xác minh (mẫu thư tiếng Việt của dự án). Tài khoản người chơi chưa đổi gì. Gọi lại cùng email = gửi lại thư. `verified: true` = đã bấm link từ trước, không gửi thư, app gắn luôn.
+2. Người chơi bấm link trong thư (tài khoản tạm thành "đã xác minh").
+3. `POST /v1/account/email/finish { email, password }`: tài khoản tạm đã xác minh và **còn nguyên** thì máy chủ xoá nó, rồi gắn email (đã xác minh) + mật khẩu vào tài khoản người chơi bằng quyền quản trị (`accounts:update`). Mật khẩu đi qua máy chủ đúng một lần: không lưu, không ghi log. Đặt mật khẩu làm Firebase thu hồi phiên cũ, nên app đăng nhập lại ngay bằng email + mật khẩu (cùng tài khoản). Gọi lại khi đã gắn xong vẫn trả ok (app mất mạng trước khi kịp đăng nhập lại).
+
+- **Còn nguyên** = chỉ có cách đăng nhập email / mật khẩu, không bị khoá, mật khẩu chưa đổi từ lúc tạo. Chủ thật của email mà đặt lại mật khẩu hay đăng nhập Google vào tài khoản tạm thì máy chủ không xoá nó (giờ là tài khoản của họ) và báo `taken`.
+- Lượt chờ cất ở `PlayerDO` (khoá `emailLink`), sống **30 phút** tính từ lần gửi thư gần nhất (user chốt 02/12, trước là 24 giờ). Hẹn giờ (alarm) của `PlayerDO` xoá tài khoản tạm còn nguyên khi hết hạn. Tài khoản tạm quá hạn của người khác đang giữ đúng email đó cũng bị xoá khi có người bắt đầu với email này; "quá hạn" tính từ lần gửi thư gần nhất = `lastLoginAt` của tài khoản tạm (mỗi lần gửi thư máy chủ đăng nhập vào nó — rà lỗi 02/12 #30). Xoá tài khoản xoá luôn tài khoản tạm đang chờ.
+- Lượt chờ chỉ ghi "đã xác minh" **sau khi** xoá xong tài khoản tạm; lần thử lại vẫn tra tài khoản tạm, còn mà không còn nguyên thì báo `taken`, không xoá (rà lỗi 02/12 #29).
+- Mỗi tài khoản gửi tối đa 5 thư / giờ (mục "Chốt chặn").
+- Tài khoản đã lỡ gắn email chưa xác minh từ bản cũ: gắn lại đúng email đó thì thư xác minh gửi thẳng cho tài khoản đó (bằng vé của người chơi), xác minh xong thì đặt mật khẩu. Gắn email khác thì email mới (đã xác minh) ghi đè.
+- Chỉ nhận vé ở header, không nhận vé chạy thử `dev:`. Sai / thiếu mã phiên máy → 403 `{ error: "kicked" }`.
+- Cần: secret `FIREBASE_SERVICE_ACCOUNT` (như Xoá tài khoản) và biến `FIREBASE_WEB_API_KEY` trong `wrangler.jsonc` (mã khoá web công khai, chính là `current_key` trong `google-services.json` của app, không phải bí mật). Thiếu một trong hai → 503 `not_configured`.
+
+| Lỗi `{ ok: false, code }` | Nghĩa |
+|---|---|
+| `400 invalid_email` / `weak_password` | Email sai dạng (kể cả khi Firebase báo `INVALID_EMAIL` — rà lỗi 02/12 #28) / mật khẩu dưới 6 ký tự |
+| `409 taken` | Email thuộc tài khoản khác, hoặc chủ thật của email đã chiếm tài khoản tạm |
+| `409 unverified` | Chưa bấm link trong thư |
+| `409 expired` | Quá 30 phút từ lần gửi thư gần nhất, hoặc chưa bắt đầu (gửi lại thư) |
+| `429 too_many` | Quá 5 thư / giờ, hoặc Firebase chặn gửi thư dồn |
+| `503 not_configured` / `502 upstream` | Như Xoá tài khoản |
+
 ## Quy tắc ván online (user chốt 28/11/2026)
 
 | Việc | Giờ | Hết giờ thì |
@@ -172,6 +203,8 @@ Firebase chưa xoá được thì máy chủ không dọn gì (không ai "xoá h
 - **Xếp hạng (user chốt 30/11/2026):** y hệt bục thắng (`VictoryPodiumView.Rank`): người thắng, rồi nhiều bảo vật, rồi nhiều xu, rồi ghế nhỏ. **Bỏ luật "rời ván xếp chót"**: người rời ván xếp như mọi người, dòng hạng chỉ mang cờ `left`. Mỗi ghế đúng một dòng.
 - **Ván xong khi mình vắng (user chốt 30/11/2026):** hết ván thì chỉ gỡ "ván đang chơi" của người **đang kết nối thật**: socket còn ping tự trả lời trong 15 s gần nhất (`getWebSocketAutoResponseTimestamp`, máy khách gửi chuỗi "ping" 4 s một lần). Socket đã chết mà chưa đóng không tính. Người vắng (rớt mạng, tắt game) giữ lại, nên `/v1/me` vẫn trả `matchId`. Mở lại game: `GET /v1/matches/{id}/resume` trả `ended: true` (hoặc nối WS: `state.result` khác null) và máy chủ gỡ con trỏ của người đó. Không mở lại thì gỡ lúc ván hết hạn giữ 24 giờ.
 - **Ghép nhanh:** bàn tìm người thật 30 s. Chưa đủ thì bot giấu kín (tên người, không nhãn) vào từng ghế, cách nhau 1,5 s. Đủ người thì xác nhận 15 s.
+- **Cả bàn xác nhận xong:** máy chủ tạo ván TRƯỚC rồi mới gửi `match`. Tạo ván hỏng (thử 2 lần) thì cả bàn về tìm tiếp (`requeued`, đủ ghế thì xác nhận lại), vé còn nguyên, không khoá ai, không nhớ tin `match` của ván hỏng (rà lỗi 02/12 K35, lỗi 3.7 — trước đây mọi người vẫn được báo ghép xong rồi vào ván gặp `notFound`).
+- **Ảnh chụp ván** (tin `state`) mang thêm `players[i].everJailed` (đã từng vào tù — thành tựu "Ra Tù Làm Vua" không mất khi dựng lại bàn, #47) và `auction.startBid` (giá sàn — cao độ tiếng đặt giá, #38).
 - **Rớt mạng ở màn ghép (user chốt 30/11/2026):** KHÔNG mất vé, lúc đang tìm hay lúc xác nhận, đi một mình hay theo nhóm. Vé vẫn tìm, vẫn được xếp bàn; bàn quay lại tìm cũng không rút người rớt ra. Máy tự nối lại bằng `join(ticketId)`. Tới lượt xác nhận mà chưa về bấm SẴN SÀNG thì xử như hết giờ. Vé đang tìm có người mất kết nối quá **10 phút** thì xoá (không khoá; vé nhóm: `cancelled` reason `offline` + phòng mở lại).
 - **Nối lại bằng vé cũ (user chốt 30/11/2026):** gửi `{ t: "join", ticketId }` (cả vé Ghép nhanh). Vé còn thì nhận `queued` + `seats`. Vé đã xong trong **10 phút** thì nhận lại **đúng tin** đã gửi lúc trước: `match` (bàn đủ người, mở ván) hoặc `expelled` (hết giờ / bị loại, kèm `ban`). Lần gửi trước hỏng giữa chừng thì vẫn gửi lại tin đã nhớ (`expelled` chưa kịp ghi khoá thì `ban: null`). Không có thì `{ t: "error", code: "ticket" }`.
 - **Ghép nhanh lại khi vé cũ còn ở bàn đang xác nhận** (kể cả vé nhóm): không tạo vé mới — nhận `queued` mang **vé cũ** rồi `seats` (pha xác nhận, hạn chót còn lại, SẴN SÀNG đã bấm). Vé cũ đang tìm: vé một mình thì bỏ; vé nhóm thì cả nhóm bị huỷ (`cancelled`, `by` = mình).
@@ -185,8 +218,9 @@ Firebase chưa xoá được thì máy chủ không dọn gì (không ai "xoá h
 
 - **Rớt mạng không rời phòng:** giữ ghế tới khi phòng tự đóng (10 phút). Tin `room` có `players[i].online` (máy cũ thiếu trường này thì coi là `true`). Khách rớt mạng bị bỏ Sẵn sàng, nên chủ phòng chưa XUẤT PHÁT được; chủ phòng vẫn mời họ ra được.
 - **Chủ phòng rớt quá 60 s** mà còn người thật khác đang kết nối: vương miện sang người kế tiếp (tin `room` với `hostId` mới + dòng chat hệ thống "X mất kết nối. Y giờ là chủ phòng."). Chủ cũ quay lại vẫn đúng ghế, thành người thường. Mọi người đều rớt: phòng vẫn giữ tới hạn 10 phút.
-- **Nối lại bằng mã:** nhận lại đúng ghế (theo uid), `online` = true, cả phòng nhận tin `room`.
-- **XUẤT PHÁT** chạy liền một mạch (`blockConcurrencyWhile`), cờ "đã xuất phát" đặt ngay: bấm hai lần không ra hai ván.
+- **Nối lại bằng mã:** nhận lại đúng ghế (theo uid), `online` = true, cả phòng nhận tin `room`. Kết nối **nối lại** (app gửi `?rejoin=1`) của người không còn ghế (vừa rời phòng bằng HTTP) → `joined: NotFound`, không thành ghế mới (rà lỗi 02/12 #49 — trước đây để lại "ghế ma").
+- **Lỡ tin XUẤT PHÁT (rà lỗi 02/12 #15):** người có ghế nối lại lúc cả phòng đang ghép bàn thì được gửi lại `goMatchmaking` (kèm vé — phòng nhớ vé ở `ticket`). XUẤT PHÁT đủ ghế: phòng giữ thêm **60 s** (`GONE_MATCH_KEEP_MS`) để gửi lại `goMatch` đúng ghế cho người nối lại, rồi mới giải tán.
+- **XUẤT PHÁT** chạy liền một mạch (`blockConcurrencyWhile`), cờ "đã xuất phát" đặt ngay: bấm hai lần không ra hai ván. Có người đang bị khoá ghép → `{ t: "error", code: "banned", message, uid, ban }`; app hiện ở Phòng chờ (là chính mình thì câu khoá kèm thời gian còn lại — #18).
 - **Rời phòng lúc đã XUẤT PHÁT:** huỷ ghép cả nhóm — mọi người nhận `{ t: "cancelled", by, reason: "left" }` và phòng mở lại (`back`); người rời không bị khoá, không còn trong phòng. Bỏ qua nếu người đó còn kết nối ghép bàn đang mở (máy của họ tự gửi `cancel` / `abandon`).
 
 ## Ván một người: Chơi với máy, Hướng dẫn (đợt 1 chuyển luật lên máy chủ, 29/11/2026)
@@ -195,7 +229,7 @@ Theo Docs/HANDOFF_Coinpybara_LuatChayMayChu.md. Mở bằng `POST /v1/solo` vớ
 
 - **Bot quyết ngay:** máy chủ chạy lõi luật một mạch tới chỗ đầu tiên cần người chơi, gửi cả loạt sự kiện trong một tin `ev`. Không có hẹn giờ cho lượt bot.
 - **Không hạn chót ở máy chủ:** đồng hồ đặt giá / tung / Chợ đen chạy ở Unity; hết giờ Unity gửi lệnh có `timeout: true`. Máy chủ cứ chờ, nên các chốt Hướng dẫn phía Unity giữ nguyên được.
-- **Chơi với máy** bốc thẻ y như ván online: bot chọn thật ở 0,5–2,5 s, hết 5 s máy chủ chọn hộ (hẹn giờ chỉ trong lúc bốc, user chốt 29/11/2026). **Hướng dẫn** không bốc thẻ — mình đi trước. Không có bước chờ load 60 s.
+- **Chơi với máy** bốc thẻ y như ván online: bot chọn thật ở 0,5–2,5 s, hết 5 s máy chủ chọn hộ (hẹn giờ chỉ trong lúc bốc, user chốt 29/11/2026). **Hướng dẫn** không bốc thẻ — mình đi trước. Có bước chờ load 60 s như ván online (từ Phụ lục 64): bốc thẻ khi app báo `loaded`, quá 60 s thì vào luôn.
 - **Rớt mạng:** ván đứng chờ, nối lại thì nhận đủ sự kiện. Không ghi "ván đang chơi" (không có màn Vào lại), không tính khoá ghép.
 - **Bỏ dở:** 1 giờ không có lệnh nào thì xoá (một hẹn giờ duy nhất, kiểm lại theo lệnh gần nhất). Rời ván = xoá ngay. Ván xong giữ 10 phút.
 - **Kịch bản Hướng dẫn:** `worker/src/game/tutorialLevels.json`, do Unity xuất từ `Assets/Tutorial/Levels/Level_xx.asset` (Coinpybara ▸ Công cụ lẻ ▸ Xuất kịch bản Hướng dẫn cho máy chủ; **lưu một màn là tự xuất**). Đừng sửa tay. Bot đặt giá theo kịch bản ở `worker/src/game/tutorial.ts` (chỉ có ở máy chủ). Sửa màn xong phải deploy máy chủ.
@@ -237,11 +271,23 @@ npx wrangler login     # mở trình duyệt, bạn bấm cho phép
 npm run deploy
 ```
 
+### Bảo trì, bắt buộc cập nhật, email hỗ trợ (user chốt 02/12/2026)
+
+Trước đây ba thứ này chỉ có trong cấu hình giả của app (`FakeAuthConfig`, đã bỏ). Nay máy chủ báo trong `GET /v1/health` (`worker/src/game/status.ts`). Màn Loading vốn hỏi `/v1/health` để lấy giờ. Đặt bằng biến trong `worker/wrangler.jsonc` ("vars"), sửa xong `npm run deploy`. Để trống là tắt.
+
+| Biến | Có chữ thì |
+|---|---|
+| `MAINTENANCE_UNTIL` | Đang bảo trì. Chữ là giờ dự kiến xong, hiện nguyên văn: "Dự kiến xong lúc 15:00 hôm nay. Bạn quay lại sau nhé!" (dạng gì cũng được, kể cả `2026-12-03T15:00:00`). **Máy chủ từ chối mọi yêu cầu** trừ `/v1/health`: 503 `{ error: "maintenance", until }` (WebSocket: đóng **4503**) — `worker/src/game/gate.ts`. |
+| `MIN_APP_VERSION` | App có phiên bản (Unity ▸ Player Settings ▸ Version, `Application.version`, gửi ở header `X-Coinpybara-Version`) thấp hơn số này, hoặc không gửi (app trước 02/12/2026) → máy chủ từ chối: 426 `{ error: "update", minAppVersion }` (WebSocket: đóng **4426**). Dạng số chấm, vd `0.2.0`. Sai dạng thì máy chủ bỏ qua và ghi lỗi. Dùng khi máy chủ đổi cách nói chuyện mà app cũ không theo được. |
+| `SUPPORT_EMAIL` | Hộp TÀI KHOẢN BỊ KHOÁ thêm câu "Cần hỗ trợ, gửi email tới … kèm ID này.". Trống thì hộp bỏ câu đó. |
+
+App (rà lỗi 02/12 #34, user chốt): nhận lời từ chối bảo trì / bắt cập nhật **ở bất kỳ đâu** (màn hình chính, giữa ván, Phòng chờ, nối lại) thì **về màn Loading, GIỮ đăng nhập** (`Assets/Scripts/Account/ServerRefusal.cs`); màn Loading hỏi lại `/v1/health` rồi hiện hộp MÁY CHỦ ĐANG BẢO TRÌ (THỬ LẠI hỏi lại máy chủ) hoặc CÓ BẢN MỚI. Không đăng xuất vì khách bị đăng xuất là mất hẳn tài khoản. Các nút ở màn Đăng nhập (kể cả Đăng ký, TÔI ĐÃ XÁC MINH, BẮT ĐẦU — rà lỗi 02/12 #32) cũng xét trước khi chạy. Không hỏi được `/v1/health` thì coi như mất mạng.
+
 Địa chỉ: `https://coinpybara.coinpybara.workers.dev` (deploy lần đầu 29/11/2026; máy dev đã đăng nhập Wrangler).
 
 **Phải deploy lại** mỗi khi sửa code máy chủ, luật, bảng thẻ, màn Hướng dẫn (`tutorialLevels.json`), hoặc danh sách đồ (`profileCatalog.json`). Bản build Unity luôn gọi máy chủ thật, nên chưa deploy thì người chơi vẫn chạy bản cũ. Đổi luật làm khác kết quả thì tăng `RULES_VERSION` trước khi deploy.
 
-**Mỗi lần deploy đưa mọi người ra:** ván đang chơi, phòng chờ, vé ghép bàn đều bị xoá, không ghi nhận gì (xem mục Durable Object). Cơ chế này giả định mỗi lần deploy là một phiên bản thay hẳn bản cũ (`npm run deploy`); không dùng gradual deployment (chưa thử).
+**Mỗi lần deploy đưa mọi người ra:** ván đang chơi, phòng chờ, vé ghép bàn đều bị xoá, không ghi nhận gì (xem mục Durable Object). Cơ chế này giả định mỗi lần deploy là một phiên bản thay hẳn bản cũ (`npm run deploy`); **không dùng deploy từng phần** (gradual deployment — user chốt 02/12/2026).
 
 ## Luật chỉ có một bản
 
@@ -280,7 +326,9 @@ Các lệnh khác:
 ## Đã biết, chưa xử lý
 
 - **Máy "giấu kín" chỉ giấu trên giao diện (lỗi 6.7, user chốt 30/11/2026: để nguyên).** Trên màn hình, máy ở Ghép nhanh không có nhãn, hồ sơ giống người. Nhưng ai đọc dữ liệu mạng vẫn nhận ra: id `bot_…`, ghế có `human = false` / `online = false`, lượt của máy có `turn.by = "bot"` và không có hạn chót, máy không bao giờ có tin `presence`. Thời điểm vào bàn (đúng 30 s, cách nhau 1,5 s, ngồi cuối) cũng lộ.
-- **Email gắn khi chưa xác minh (lỗi 4.10, để sau).** Khách gắn email mà chưa bấm link xác minh thì email đó đã là cách đăng nhập: chủ thật của hộp thư (vd khách gõ nhầm email người khác) có thể bấm Quên mật khẩu, hoặc Đăng nhập Google nếu là địa chỉ Gmail, để vào tài khoản của khách. **Bắt buộc sửa tận gốc cùng đợt lưu tiến độ lên máy chủ** (lúc đó tài khoản mới giữ thứ đáng giá): email chỉ được gắn sau khi chính khách xác minh xong trong game.
+- **Tài khoản đã lỡ gắn email chưa xác minh từ bản cũ (lỗi 4.10, đã sửa cho lần gắn mới 02/12/2026 — mục "Gắn email").** Tài khoản nào gắn email theo cách cũ mà chưa bấm link thì email đó VẪN là cách đăng nhập, tới khi người chơi gắn lại (đúng email đó hoặc email khác). Không tự gỡ lúc mở game: gỡ email + mật khẩu bằng quyền quản trị có thể làm Firebase thu hồi phiên, mà khách thì không đăng nhập lại được.
 - **Chốt chặn chưa chặn hết (lỗi 6.1):** `GET /v1/health` không cần vé, và kẻ phá có thể tạo nhiều tài khoản khách, nên vẫn đốt được hạn mức 100.000 lượt gọi / ngày của gói Free. Chặn hẳn cần tên miền riêng + luật WAF của Cloudflare, hoặc gói trả phí. Bộ đếm trong bộ nhớ quên khi Durable Object bị gỡ khỏi bộ nhớ (PlayerDO: khoảng 1–2 phút không ai gọi), nên đếm số lần mở chỉ chặn được người mở dồn dập. Tin `queue` ở Ghép bàn (mỗi tin ~2 dòng ghi) vẫn được tới 5 tin/giây mỗi người.
-- **Vé trong địa chỉ (app cũ):** app trước 30/11/2026 gửi vé bằng `?token=…`, mà nhật ký của Cloudflare (observability) có thể ghi cả địa chỉ yêu cầu. App mới chỉ gửi header; khi không còn ai dùng bản cũ thì bỏ nhận `?token=` ở `index.ts identify` (test e2e dùng nó cho WebSocket vì WebSocket của Node không đặt được header).
+- **Kẽ hở còn lại của Gắn email (rà lỗi 02/12 #27, user chốt chấp nhận):** thư xác minh tới hộp thư của chủ thật email. Khách gõ nhầm email người khác mà người đó lỡ bấm link thì email vẫn gắn vào tài khoản khách, rồi người đó dùng Quên mật khẩu là vào được tài khoản khách. Bấm link là cách Firebase xác minh, không có chỗ sửa nhỏ; cách kín hẳn là xác minh bằng mã (cần dịch vụ gửi thư riêng). Giảm rủi ro: mẫu thư xác minh trên Firebase Console có câu "Nếu bạn không tự thêm email này vào Coinpybara, đừng bấm link".
+- **Máy có dữ liệu bản trước 01/12/2026 mất dữ liệu ở lần đồng bộ đầu nếu đăng nhập ở màn Đăng nhập (rà lỗi 02/12 #1, user chốt không sửa):** chỉ đường "phiên có sẵn lúc mở game" mới đưa dữ liệu trên máy lên. Chỉ máy thử dính (game chưa phát hành); người chơi thật luôn có dấu chủ dữ liệu từ lần đồng bộ đầu.
+- **Chơi với máy có bước chờ load 60 s** (từ Phụ lục 64): app build trước tối 30/11/2026 không gửi `loaded` nên đứng sân 60 s mới bốc thẻ (app cũ giờ cũng không qua được chốt phiên — K24).
 - **Lọc từ cấm chưa bắt kiểu viết tách** "đ.m", "v l", "f.u.c.k" (lỗi 6.3, user chốt để sau). Tên bị lọc nhầm khi trùng chữ viết tắt trong danh sách (vd "VL Team" thành "** Team", "Dick" thành "****").

@@ -8,7 +8,15 @@
   "workers_dev": true,
   "vars": {
     // Mã dự án Firebase — vé đăng nhập phải là của dự án này.
-    "FIREBASE_PROJECT_ID": "coinpybara-a7d66"
+    "FIREBASE_PROJECT_ID": "coinpybara-a7d66",
+    "FIREBASE_WEB_API_KEY": "AIzaSyCkUYGNPno-5r2kNCskCRsQecV7C6PEI6k",
+    // GET /v1/health (src/game/status.ts). Để trống = tắt. Sửa xong npm run deploy.
+    // MAINTENANCE_UNTIL: có chữ = đang bảo trì, chữ là giờ dự kiến xong (vd "15:00 hôm nay").
+    // MIN_APP_VERSION: app có Application.version thấp hơn thì phải cập nhật (vd "0.2.0").
+    // SUPPORT_EMAIL: email trong hộp TÀI KHOẢN BỊ KHOÁ.
+    "MAINTENANCE_UNTIL": "",
+    "MIN_APP_VERSION": "",
+    "SUPPORT_EMAIL": "phunb11052006@gmail.com"
     // DEV_AUTH = "1" CHỈ đặt trong file .dev.vars (chạy thử trên máy), KHÔNG BAO GIỜ đặt ở đây.
   },
   // SECRET (không ghi ở đây, không commit): FIREBASE_SERVICE_ACCOUNT = nguyên file JSON khoá service account Firebase,

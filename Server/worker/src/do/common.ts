@@ -26,9 +26,19 @@ export interface Env {
   /**
    * SECRET — khoá service account Firebase (nguyên file JSON tải ở Firebase Console ▸ Project settings ▸ Service
    * accounts). Đặt bằng `npx wrangler secret put FIREBASE_SERVICE_ACCOUNT`, KHÔNG ghi vào wrangler.jsonc / git.
-   * Chỉ dùng cho POST /v1/account/delete (src/game/firebaseAdmin.ts). Chưa đặt thì lệnh đó trả 503 'not_configured'.
+   * Dùng cho POST /v1/account/delete (src/game/firebaseAdmin.ts) và gắn email (src/game/emailLink.ts). Chưa đặt thì các
+   * lệnh đó trả 503 'not_configured'.
    */
   FIREBASE_SERVICE_ACCOUNT?: string;
+  /**
+   * Mã khoá web công khai của Firebase (wrangler.jsonc "vars" — chính là "current_key" trong google-services.json của app,
+   * không phải bí mật). Gắn email (src/game/emailLink.ts) dùng để đăng nhập tài khoản tạm và nhờ Firebase gửi thư xác minh.
+   */
+  FIREBASE_WEB_API_KEY?: string;
+  /** Bảo trì / phiên bản app thấp nhất / email hỗ trợ — GET /v1/health (src/game/status.ts). Trống = tắt / không có. */
+  MAINTENANCE_UNTIL?: string;
+  MIN_APP_VERSION?: string;
+  SUPPORT_EMAIL?: string;
 }
 
 /** Worker đã kiểm vé rồi mới chuyển tới Durable Object, kèm danh tính trong header (Durable Object không mở ra ngoài). */

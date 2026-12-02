@@ -83,7 +83,15 @@ namespace Coinpybara.Lobby
             rooms.Closed += OnClosed;
             rooms.GoToMatchmaking += OnMatchmaking;
             rooms.GoToMatch += OnMatch;
+            rooms.Notice += OnNotice;
             GameServices.Account.NameChanged += OnNameChanged;
+        }
+
+        /// <summary>Máy chủ từ chối một lệnh (vd XUẤT PHÁT khi có người đang bị khoá ghép — rà lỗi 02/12 #18).</summary>
+        private void OnNotice(string text)
+        {
+            if (toast != null) toast.Show(text);
+            else Debug.LogError($"[Phòng chờ] Thiếu thông báo nhỏ (toast) — không hiện được: {text}");
         }
 
         /// <summary>Đổi tên ở Hồ sơ: sửa ngay tên ở ghế của mình, không chờ máy chủ báo lại.</summary>
@@ -104,6 +112,7 @@ namespace Coinpybara.Lobby
             rooms.Closed -= OnClosed;
             rooms.GoToMatchmaking -= OnMatchmaking;
             rooms.GoToMatch -= OnMatch;
+            rooms.Notice -= OnNotice;
             GameServices.Account.NameChanged -= OnNameChanged;
         }
 
@@ -256,8 +265,13 @@ namespace Coinpybara.Lobby
             if (inInventory)
             {
                 if (pendingExit == null) pendingExit = exit;
+                // Vào ghép bàn / vào ván (chủ phòng XUẤT PHÁT): TỰ đóng Kho đồ ngay (đồ đã đổi vẫn giữ) — đợi người chơi tự đóng thì
+                // hết giờ xác nhận, bị khoá ghép oan (rà lỗi 02/12 #17). Kho đồ đóng xong thì callback ở OpenInventory đi tiếp.
+                if (exit.kind == LobbyExitKind.Matchmaking || exit.kind == LobbyExitKind.Match)
+                    Coinpybara.Inventory.InventoryScene.Close(null);
                 return;
             }
+            if (exit.kind == LobbyExitKind.Matchmaking || exit.kind == LobbyExitKind.Match) Coinpybara.Profile.ProfilePopup.CloseIfOpen();
             closing = true;
             OnDisable();
             rooms = null;

@@ -103,6 +103,12 @@ namespace Coinpybara.Profile
 
         public static bool IsOpen => instance != null && instance.root.activeSelf;
 
+        /// <summary>Đóng nếu đang mở (Phòng chờ vào ghép bàn / vào ván — rà lỗi 02/12 #17).</summary>
+        public static void CloseIfOpen()
+        {
+            if (IsOpen) instance.Close();
+        }
+
         private void Awake()
         {
             closeButton.onClick.AddListener(Close);

@@ -159,8 +159,16 @@ namespace Coinpybara.Online
     public class MatchBan
     {
         public DateTime until;
+        /// <summary>Hạn khoá theo giờ máy chủ (ms từ epoch). 0 = không có (bản giả).</summary>
+        public long untilMs;
         public int level;
-        public TimeSpan Left => until - DateTime.Now;
+        /// <summary>
+        /// Còn bao lâu — so với giờ MÁY CHỦ (rà lỗi 02/12 #48: trước đây so với giờ điện thoại, máy chỉnh giờ tay bị chặn lâu hơn
+        /// hoặc TÌM VÁN chớp tắt). Chưa có giờ máy chủ thì đành dùng giờ máy.
+        /// </summary>
+        public TimeSpan Left => untilMs > 0 && Coinpybara.Shop.ShopClock.TryNowMs(out long now)
+            ? TimeSpan.FromMilliseconds(untilMs - now)
+            : until - DateTime.Now;
     }
 
     /// <summary>Ván online. <see cref="players"/>[0] là mình, rồi tới những người còn lại theo thứ tự ghế.</summary>

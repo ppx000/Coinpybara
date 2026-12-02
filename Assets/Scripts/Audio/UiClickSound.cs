@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace Coinpybara.Audio
 {
     /// <summary>
-    /// Âm bấm nút (HANDOFF Âm thanh đợt 1 mục 3): gắn vào Canvas gốc, tự đăng ký onClick của mọi Button con
+    /// Âm bấm nút (HANDOFF Âm thanh đợt 1 mục 3): gắn vào Canvas gốc, gắn <see cref="UiClickHook"/> lên mọi Button con
     /// (kể cả nút sinh sau — quét lại khi số Transform trong cây đổi). Nút thường phát <c>ui_tap</c>; nút đóng / quay lại /
     /// huỷ phát <c>ui_back</c> thay vào (không bao giờ cả hai); nút tab phát <c>ui_tab</c>, công tắc Cài đặt <c>ui_toggle</c>.
     /// Nút bị khoá không bắn onClick nên không phát.
@@ -57,8 +57,10 @@ namespace Coinpybara.Audio
             foreach (var b in GetComponentsInChildren<Button>(true))
             {
                 if (!hooked.Add(b)) continue;
-                string id = IdFor(b);
-                b.onClick.AddListener(() => AudioService.Play(id));
+                // Thành phần riêng trên nút, không phải listener trong onClick — RemoveAllListeners của code bảng không xoá
+                // được tiếng bấm (rà lỗi 02/12 #35).
+                var hook = b.GetComponent<UiClickHook>() ?? b.gameObject.AddComponent<UiClickHook>();
+                hook.soundId = IdFor(b);
             }
         }
 

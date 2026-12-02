@@ -70,6 +70,7 @@ namespace Coinpybara.Net
                 var socket = new ClientWebSocket();
                 // Vé ở header của lần bắt tay, không ở địa chỉ (lỗi 6.6).
                 socket.Options.SetRequestHeader("Authorization", ServerConfig.AuthHeader(token));
+                socket.Options.SetRequestHeader(ServerConfig.VersionHeader, UnityEngine.Application.version);
                 string sid = ServerConfig.SessionId;
                 if (!string.IsNullOrEmpty(sid)) socket.Options.SetRequestHeader(ServerConfig.SessionHeader, sid);
                 ws = socket;
@@ -106,7 +107,15 @@ namespace Coinpybara.Net
             }
             catch (OperationCanceledException) { return; }   // mình tự đóng
             catch (Exception e) { reason = e.GetBaseException().Message; }
-            inbox.Enqueue(() => { if (s != ws) return; ws = null; Closed?.Invoke(code, reason); });
+            inbox.Enqueue(() =>
+            {
+                if (s != ws) return;
+                ws = null;
+                // Máy chủ đóng vì lý do chung (bị đẩy ra 4409, bị khoá 4423, bảo trì 4503, bắt cập nhật 4426 — rà lỗi 02/12):
+                // xử lý một chỗ (về màn Loading…), rồi vẫn báo bên dùng như thường.
+                Coinpybara.Account.ServerRefusal.FromClose(code);
+                Closed?.Invoke(code, reason);
+            });
         }
 
         /// <summary>Gửi một chuỗi (JSON hoặc "ping"). Chưa mở thì bỏ qua.</summary>

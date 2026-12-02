@@ -95,11 +95,17 @@ export type MmEffect =
   /** Đuổi khỏi màn ghép: violation = true thì ghi một lần vi phạm (khoá ghép) trước rồi gửi tin expelled kèm mức khoá. */
   | { kind: 'expel'; uid: string; reason: ExpelReason; violation: boolean }
   /** Mở ván: Durable Object tạo Match, ghi "ván đang chơi" cho từng người — làm TRƯỚC các tin 'match' đi sau. */
-  | { kind: 'createMatch'; matchId: string; seats: SeatInfo[] }
+  | { kind: 'createMatch'; matchId: string; seats: SeatInfo[]; restore?: MatchRestore }
   /** Nhóm từ phòng ghép không thành / huỷ: phòng mở lại. */
   | { kind: 'roomBack'; code: string }
   /** Nhóm từ phòng đã vào ván: phòng giải tán. */
-  | { kind: 'roomMatched'; code: string };
+  | { kind: 'roomMatched'; code: string; matchId?: string };
+
+/** Bàn + vé lúc vừa xong xác nhận — tạo ván hỏng thì đưa về tìm tiếp (Matchmaker.matchFailed, rà lỗi 02/12 K35). */
+export interface MatchRestore {
+  table: MmTable;
+  tickets: MmTicket[];
+}
 
 export class Matchmaker {
   effects: MmEffect[] = [];
@@ -415,17 +421,41 @@ export class Matchmaker {
     const matchId = newId(this.rand, 'm_');
     const all = this.members(table);
     const seats: SeatInfo[] = all.map((m, i) => ({ seat: i, uid: m.uid, player: { ...m.player, ready: false } }));
-    this.effects.push({ kind: 'createMatch', matchId, seats });
+    // Bản sao bàn + vé TRƯỚC khi xoá: tạo ván hỏng thì đưa cả bàn về tìm tiếp (K35).
+    const restore: MatchRestore = structuredClone({ table, tickets: table.tickets.map(id => this.state.tickets[id]) });
+    this.effects.push({ kind: 'createMatch', matchId, seats, restore });
     const players = seats.map(s => s.player);
     const msgs: Record<string, MmS2C> = {};
     for (const s of seats) if (s.uid) this.send(s.uid, (msgs[s.uid] = { t: 'match', matchId, players, you: s.seat }));
     for (const id of table.tickets) {
       const t = this.state.tickets[id];
       for (const m of t.members) if (m.uid) this.remember(id, m.uid, msgs[m.uid], now);
-      if (t.room) this.effects.push({ kind: 'roomMatched', code: t.room });
+      if (t.room) this.effects.push({ kind: 'roomMatched', code: t.room, matchId });
       delete this.state.tickets[id];
     }
     this.dropTable(table);
+  }
+
+  /** Ván tạo hỏng trong lần flush đang chạy: Durable Object bỏ các tin 'match' / 'roomMatched' của ván này (K35). */
+  readonly failedMatches = new Set<string>();
+
+  /**
+   * Tạo ván hỏng sau khi cả bàn đã xác nhận (rà lỗi 02/12 K35, lỗi 3.7 — trước đây mọi người vẫn được báo "ghép xong" rồi
+   * vào ván gặp 'notFound'): đưa bàn + vé về như trước lúc xong, cả bàn tìm tiếp ('requeued'), không khoá ai; bỏ kết quả
+   * vé đã nhớ cho ván này.
+   */
+  matchFailed(matchId: string, restore: MatchRestore, now: number): void {
+    this.failedMatches.add(matchId);
+    for (const t of restore.tickets) {
+      this.state.tickets[t.id] = t;
+      if (this.results[t.id]) {
+        delete this.results[t.id];
+        this.changedResults.add(t.id);
+      }
+    }
+    this.state.tables.push(restore.table);
+    this.backToSearch(restore.table, now);
+    this.broadcastSeats(restore.table, now);
   }
 
   // ============================================================

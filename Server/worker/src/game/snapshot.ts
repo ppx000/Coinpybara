@@ -8,6 +8,8 @@ export interface SnapshotPlayer {
   /** Bảo vật đang có, số 1..6. */
   relics: number[];
   status: PlayerStatus;
+  /** Đã từng vào tù trong ván này (thành tựu "Ra Tù Làm Vua" — dựng lại bàn / vào lại ván không mất cờ: rà lỗi 02/12 #47). */
+  everJailed: boolean;
 }
 
 export interface MatchSnapshot {
@@ -20,21 +22,30 @@ export interface MatchSnapshot {
   /** Lá đang nằm giữa sân (vừa rút, đang đấu giá hoặc đang giải quyết); null = không có. */
   cardId: string | null;
   /** Đấu giá đang dở. */
-  auction: { cardId: string | null; currentBid: number; anyBid: boolean; highest: number } | null;
+  /** startBid: giá sàn lúc mở đấu giá (cao độ tiếng đặt giá tính từ đây — rà lỗi 02/12 #38). */
+  auction: { cardId: string | null; currentBid: number; anyBid: boolean; highest: number; startBid: number } | null;
   players: SnapshotPlayer[];
   winner: number;
 }
 
 /** Xu, bảo vật, trạng thái từng ghế lúc này. */
-export function snapshotPlayers(engine: MatchEngine): SnapshotPlayer[] {
-  return engine.State.players.map(p => ({ seat: p.id, coins: p.coins, relics: p.ownedRelics(), status: p.status() }));
+export function snapshotPlayers(engine: MatchEngine, jailed: ReadonlySet<number> = new Set()): SnapshotPlayer[] {
+  return engine.State.players.map(p => {
+    const status = p.status();
+    return { seat: p.id, coins: p.coins, relics: p.ownedRelics(), status, everJailed: jailed.has(p.id) || status.inJail };
+  });
 }
 
 /** Chụp từ lõi luật + chuỗi sự kiện đã phát. */
 export function takeSnapshot(engine: MatchEngine, events: readonly MatchEvent[]): MatchSnapshot {
   const s = engine.State;
-  let turnPlayer = -1, cardId: string | null = null;
+  let turnPlayer = -1, cardId: string | null = null, startBid = 0;
+  const jailed = new Set<number>();
   for (const e of events) {
+    // Sự kiện mang trạng thái "đang ở tù" của một ghế = ghế đó đã từng vào tù (#47).
+    const st = (e as { status?: { inJail?: unknown } }).status, who = (e as { player?: unknown }).player;
+    if (st?.inJail === true && typeof who === 'number') jailed.add(who);
+    if (e.type === 'AuctionStarted') startBid = e.startBid;
     switch (e.type) {
       case 'TurnStarted': turnPlayer = e.player; cardId = null; break;
       case 'CardDrawn': cardId = e.cardId; break;
@@ -50,8 +61,8 @@ export function takeSnapshot(engine: MatchEngine, events: readonly MatchEvent[])
     turnPlayer,
     deck: { top: s.top(), drawCount: s.drawPile.length, scripted: s.scriptedDeck },
     cardId,
-    auction: a ? { cardId: a.cardId, currentBid: a.currentBid, anyBid: a.anyBid, highest: a.highest } : null,
-    players: snapshotPlayers(engine),
+    auction: a ? { cardId: a.cardId, currentBid: a.currentBid, anyBid: a.anyBid, highest: a.highest, startBid } : null,
+    players: snapshotPlayers(engine, jailed),
     winner: s.winner,
   };
 }

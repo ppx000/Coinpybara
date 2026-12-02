@@ -38,7 +38,7 @@ namespace Coinpybara.Login
 
         public override void OnShow()
         {
-            appleRow.SetActive(LocalAccountService.AppleAvailable);
+            appleRow.SetActive(AuthText.AppleAvailable);
         }
 
         public void SetBanner(string text)

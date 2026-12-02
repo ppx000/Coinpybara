@@ -6,13 +6,20 @@ namespace Coinpybara.Audio
 {
     public enum SoundGroup { Music, SFX }
 
-    /// <summary>Một âm trong danh mục (HANDOFF Âm thanh đợt 1 mục 2).</summary>
+    /// <summary>
+    /// Một âm trong danh mục (HANDOFF Âm thanh đợt 1 mục 2). Lúc chạy game chỉ dùng <see cref="id"/>, <see cref="group"/>,
+    /// <see cref="voice"/>, <see cref="endCrossfade"/>, <see cref="startOffset"/>; các thông số còn lại là NGUỒN cho script
+    /// FMOD (âm lượng, cao độ, cooldown, số bản chồng nằm trong sự kiện FMOD — rà lỗi 02/12, Đợt C): sửa ở đây rồi chạy
+    /// Coinpybara ▸ Âm thanh ▸ FMOD: đồng bộ + build.
+    /// </summary>
     [Serializable]
     public class SoundDef
     {
         public string id;
-        [Tooltip("Nhieu file thi chon ngau nhien moi lan phat")]
+        [Tooltip("Chi de nhap file moi: menu FMOD: dong bo + build chuyen thanh clipPaths roi xoa o nay (APK khong mang file am)")]
         public AudioClip[] clips;
+        [Tooltip("File am (duong dan Assets/...) — chi Editor dung de dung su kien FMOD; khong vao ban build")]
+        public string[] clipPaths;
         public SoundGroup group = SoundGroup.SFX;
         [Tooltip("Giong doc: mot AudioSource rieng (van ra nhom SFX), cau moi dung cau dang doc, nhac ha 4 dB khi doc")]
         public bool voice;
@@ -29,12 +36,6 @@ namespace Coinpybara.Audio
         public float endCrossfade;
         [Tooltip("Chi nhac. Bat dau (va noi vong) tu giay nay, bo qua doan dau lang / qua nho cua file")]
         public float startOffset;
-
-        public AudioClip Pick()
-        {
-            if (clips == null || clips.Length == 0) return null;
-            return clips.Length == 1 ? clips[0] : clips[UnityEngine.Random.Range(0, clips.Length)];
-        }
     }
 
     /// <summary>

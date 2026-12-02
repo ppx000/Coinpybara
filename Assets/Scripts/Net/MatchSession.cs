@@ -366,7 +366,20 @@ namespace Coinpybara.Net
         /// Gửi Rời ván rồi thôi, không chờ trả lời — chỉ cho ván một người (máy chủ xoá ván, không gửi xác nhận). Ván online
         /// rời qua NetMatchService.Leave (phiên mới <c>leave: true</c>, chờ máy chủ xác nhận).
         /// </summary>
-        public void Leave() => socket?.Send(new { t = "leave" });
+        /// <summary>
+        /// Rời ván. Kết nối ván chưa mở / đang nối lại thì gửi bằng HTTP POST /v1/matches/{id}/leave (rà lỗi 02/12 #41 — trước
+        /// đây tin bị bỏ, ván Chơi với máy mồ côi chạy hết vòng đời trên máy chủ).
+        /// </summary>
+        public void Leave()
+        {
+            if (socket != null && socket.IsOpen) { socket.Send(new { t = "leave" }); return; }
+            string id = info?.matchId;
+            if (string.IsNullOrEmpty(id)) return;
+            ServerHttp.Post($"/v1/matches/{id}/leave", null, (code, _) =>
+            {
+                if (code != 200) UnityEngine.Debug.LogWarning($"[Ván] Rời ván {id} bằng HTTP: mã {code} — {ServerConfig.Label}");
+            });
+        }
 
         public void Dispose()
         {

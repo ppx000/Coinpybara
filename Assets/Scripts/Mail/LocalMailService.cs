@@ -86,7 +86,7 @@ namespace Coinpybara.Mail
             SaveAndNotify();
         }
 
-        /// <summary>Gửi thư quà 300 Ngọc (một lần mỗi tài khoản). LocalAccountService gọi.</summary>
+        /// <summary>Gửi thư quà 300 Ngọc (một lần mỗi tài khoản). FirebaseAccountService gọi.</summary>
         public void AddGift(string kind, AuthProvider provider)
         {
             if (PlayerPrefs.GetInt(KGiftSent, 0) == 1) return;

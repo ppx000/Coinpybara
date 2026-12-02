@@ -97,6 +97,19 @@ export class MatchDO extends DurableObject<Env> {
     return h?.resumeInfo(uid) ?? null;
   }
 
+  /**
+   * POST /v1/matches/{id}/leave (rà lỗi 02/12 #41): Rời ván khi kết nối ván chưa mở / đã đóng — trước đây tin 'leave' chỉ đi
+   * trên kết nối, nên rời ván Chơi với máy lúc đang bắt tay thì ván mồ côi chạy hết vòng đời (tốn dòng ghi gói Free).
+   */
+  async leaveBy(uid: string): Promise<void> {
+    const h = await this.load();
+    if (this.outdated) { await this.dropOutdated(); return; }
+    if (h == null) return;
+    h.leave(uid, Date.now());
+    if (!h.solo) await this.clearMatchOf([uid], h.rec.matchId);
+    await this.flush();
+  }
+
   async fetch(req: Request): Promise<Response> {
     const id = identityFrom(req);
     if (id == null) return new Response('missing identity', { status: 400 });

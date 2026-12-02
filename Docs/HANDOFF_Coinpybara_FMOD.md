@@ -119,6 +119,14 @@ Giá trị đang dùng cho 15 âm (từ `SoundBuilder.cs`, dùng để chép san
 
 ## 6. Các đợt
 
+> **Tiến độ 02/12/2026 (walkthrough Phụ lục 71, rà lỗi 02/12 Đợt C):** phần trộn đã DỜI HẲN sang FMOD — âm lượng, lệch cao
+> độ, cooldown, số bản chồng nằm trong từng sự kiện; nhạc lên / tắt dần bằng AHDSR; hạ nhạc khi đọc bằng Sidechain (bus Voice,
+> sau fader) → Compressor (bus Music); tham số Tension trên `mus_game_base`. Đợt 4 xong: bỏ `MainMixer.mixer` +
+> `AudioMixerBuilder.cs` + ô mixer màn Loading, `SoundCatalog` chỉ còn đường dẫn file (APK không mang WAV), menu **FMOD: đồng bộ
+> + build** (chạy `fmodstudiocl`, không cần mở FMOD Studio) và **Kiểm tra sự kiện FMOD**, tắt Unity Audio. User chốt KHÔNG làm
+> snapshot `Popup` (không thêm hiệu ứng thừa); hạ nhạc cho âm lớn (stinger) chờ chơi thử; `amb_garden`, `mus_game_tense` chờ user
+> chọn. Chưa thử trên Android.
+>
 > **Tiến độ 30/11/2026:** Đợt 0 chạy xong trong Editor (thử Android để sau), Đợt 1 code xong, chờ user chạy — chi tiết
 > walkthrough Phụ lục 62. Khác kế hoạch: Đợt 1 giữ thông số từng âm (âm lượng, cao độ, cooldown, số bản chồng, hạ nhạc khi
 > đọc) trong `SoundCatalog` và áp lúc phát, FMOD chỉ lo phát / bus / VCA / bank — để chắc chắn "nghe y như cũ" và không phụ

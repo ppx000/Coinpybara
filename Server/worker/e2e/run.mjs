@@ -23,6 +23,13 @@ async function http(method, path, uid, name = uid) {
   return { status: res.status, body };
 }
 
+/** Lập đội: mở phòng + vào luôn qua WS /v1/rooms/new (POST /v1/rooms của app cũ đã bỏ — rà lỗi 02/12 K24). Trả mã phòng. */
+async function openRoom(client) {
+  await client.open('/v1/rooms/new');
+  const m = await client.wait(x => x.t === 'room', 3000, 'room');
+  return m.room.code;
+}
+
 class Client {
   constructor(name, uid) {
     this.name = name;
@@ -95,11 +102,8 @@ async function scenarioRoomToMatch() {
   log('2. Phòng chờ → vào ván → chơi → nối lại → rời ván');
   const A = new Client('Chủ phòng', `a_${run}`);
   const B = new Client('Khách', `b_${run}`);
-  const { body } = await http('POST', '/v1/rooms', A.uid, A.name);
-  check(/^\d{6}$/.test(body?.code ?? ''), `mở phòng, mã ${body?.code}`);
-  const code = body.code;
-
-  await A.open(`/v1/rooms/${code}`);
+  const code = await openRoom(A);
+  check(/^\d{6}$/.test(code ?? ''), `mở phòng, mã ${code}`);
   check((await A.wait(m => m.t === 'joined', 3000, 'joined')).result === 'Ok', 'chủ phòng vào phòng');
   await B.open(`/v1/rooms/${code}`);
   check((await B.wait(m => m.t === 'joined', 3000, 'joined')).result === 'Ok', 'khách vào bằng mã');
@@ -252,9 +256,7 @@ async function scenarioRoomHold() {
   const pause = ms => new Promise(r => setTimeout(r, ms));
   const A = new Client('Chủ phòng 2', `ra_${run}`);
   const B = new Client('Khách 2', `rb_${run}`);
-  const { body } = await http('POST', '/v1/rooms', A.uid, A.name);
-  const code = body.code;
-  await A.open(`/v1/rooms/${code}`);
+  const code = await openRoom(A);
   await A.wait(m => m.t === 'joined', 3000, 'joined');
   A.send({ t: 'seats', count: 3 });
   await A.wait(m => m.t === 'room' && m.room.seatCount === 3, 3000, 'phòng 3 ghế');
@@ -504,8 +506,10 @@ async function scenarioGuards() {
   const b11 = await r11.json().catch(() => null);
   check(codes[10] === 429 && r11.status === 429 && b11?.error === 'tooMany' && b11.retryAfterMs > 0 && Number(r11.headers.get('retry-after')) > 0,
     `ván thứ 11 → ${codes[10]}, lần nữa → ${r11.status} ${b11?.error} chờ ${Math.round((b11?.retryAfterMs ?? 0) / 1000)} s`);
-  const room = await http('POST', '/v1/rooms', uid, 'Mo Van');
-  check(room.status === 200, 'đếm riêng: vẫn mở phòng được');
+  const R = new Client('Mo Van', uid);
+  const roomCode = await openRoom(R).catch(() => null);
+  check(/^\d{6}$/.test(roomCode ?? ''), 'đếm riêng: vẫn mở phòng được');
+  R.close();
 }
 
 try {

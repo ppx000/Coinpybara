@@ -256,8 +256,10 @@ namespace Coinpybara.Online
                 var src = reconnect.root;
                 resyncCover = Instantiate(src, src.transform.parent);
                 resyncCover.name = "BayLaiBan";
+                // Gỡ NGAY (DestroyImmediate), không đợi cuối khung hình: CloneResyncCover nhân bản lớp này trong cùng khung hình —
+                // Destroy thường thì bản sao còn nguyên hộp "Đang kết nối lại…" kèm chữ (rà lỗi 02/12 #14).
                 var dialog = resyncCover.GetComponent<NavyDialog>();
-                if (dialog != null) Destroy(dialog);
+                if (dialog != null) DestroyImmediate(dialog);
                 var spin = resyncCover.GetComponentInChildren<SpinIcon>(true);
                 if (spin != null)
                 {
@@ -268,7 +270,7 @@ namespace Coinpybara.Online
                     spin.gameObject.SetActive(true);
                 }
                 var panel = resyncCover.transform.Find("Panel");
-                if (panel != null) Destroy(panel.gameObject);
+                if (panel != null) DestroyImmediate(panel.gameObject);
                 // Chặn mọi cú bấm xuống bàn: tấm trong suốt phủ kín (lớp mờ có thể không nhận chạm).
                 var block = resyncCover.GetComponent<Image>();
                 if (block == null) { block = resyncCover.AddComponent<Image>(); block.color = Color.clear; }

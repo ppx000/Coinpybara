@@ -51,6 +51,11 @@ namespace Coinpybara.Online
         event Action<RoomClosedReason> Closed;
         event Action<MatchTicket> GoToMatchmaking;
         event Action<MatchInfo> GoToMatch;
+        /// <summary>
+        /// Câu báo nhỏ cho Phòng chờ khi máy chủ từ chối một lệnh (vd XUẤT PHÁT khi có người đang bị khoá ghép — rà lỗi 02/12
+        /// #18; trước đây chỉ ghi log, nút bấm mãi không đi đâu).
+        /// </summary>
+        event Action<string> Notice;
     }
 
     /// <summary>

@@ -26,7 +26,7 @@ namespace Coinpybara.EditorTools
     ///
     /// Scene là đồ sinh ra: chạy lại là dựng mới hoàn toàn. Chữ mẹo/trạng thái nằm ở asset
     /// <see cref="TextsPath"/> và KHÔNG bị ghi đè khi chạy lại.
-    /// Cũng tạo Assets/Audio/MainMixer.mixer lần đầu (AudioMixerBuilder) — bước Loading dựng AudioService từ mixer đó.
+    /// Bước Loading dựng AudioService (FMOD) từ SoundCatalog (mixer Unity MainMixer.mixer đã bỏ — rà lỗi 02/12, Đợt C).
     /// </summary>
     internal static class LoadingBuilder
     {
@@ -266,7 +266,6 @@ namespace Coinpybara.EditorTools
 
             // ---- Panel Đăng nhập (HANDOFF Đăng nhập): Canvas riêng trong scene này ----
             LoginBuilder.CopyLogos();
-            LoginBuilder.EnsureConfig();
             var login = LoginBuilder.Build(logoSprite);
             SceneManager.MoveGameObjectToScene(login.gameObject, root.gameObject.scene);
 
@@ -282,8 +281,7 @@ namespace Coinpybara.EditorTools
                 so.FindProperty("gameplayScene").stringValue = SceneOrder.GameplaySceneName;
                 so.FindProperty("logo").objectReferenceValue = logoRt;
                 so.FindProperty("login").objectReferenceValue = login;
-                // AudioService (HANDOFF Cài đặt mục 5.1) tạo ở bước Loading, cần mixer này.
-                so.FindProperty("audioMixer").objectReferenceValue = AudioMixerBuilder.EnsureMainMixer();
+                // AudioService (FMOD) tạo ở bước Loading theo danh mục này. Ô mixer Unity đã bỏ (rà lỗi 02/12, Đợt C).
                 so.FindProperty("soundCatalog").objectReferenceValue =
                     AssetDatabase.LoadAssetAtPath<Coinpybara.Audio.SoundCatalog>(SoundBuilder.CatalogPath);
             });

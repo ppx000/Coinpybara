@@ -163,8 +163,9 @@ namespace Coinpybara.EditorTools
             var bots = Card(panel, "ChoiVoiMay", 56 + 940, "#C4F5DF", "#7EE0B5", "#4FC896", "#2F9C6C");
             Picture(bots, "Anh", 145, 52, 150, 150, Existing("Assets/Sprites/UI/MainMenu/Mode_Normal.png", "Dựng màn hình chính"));
             Centered(bots, "Ten", 0, 218 + 28.6f, 440, 52, true, White, "Chơi với máy", true);
-            p.bots.description = Desc(bots, 283, "#0E4A31", "Đấu 3 máy ngay,\nkhông cần mạng.");
-            p.bots.descriptionFormat = "Đấu {0} máy ngay,\nkhông cần mạng.";
+            // Rà lỗi 02/12 K3 (user chốt): Chơi với máy chạy trên máy chủ, không có mạng thì không vào được — bỏ "không cần mạng".
+            p.bots.description = Desc(bots, 283, "#0E4A31", "Đấu 3 máy ngay,\nkhông chờ ghép.");
+            p.bots.descriptionFormat = "Đấu {0} máy ngay,\nkhông chờ ghép.";
             p.bots.inkOff = Hex("#0E4A31");
             Picker(bots, p.bots, 362, p.optionOff);
             p.playBotsButton = CardButton(bots, "NutChoiNgay", "CHƠI NGAY", "#2F9C6C", "#145A3C");

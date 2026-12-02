@@ -130,7 +130,10 @@ namespace Coinpybara.Login
 
             panel.gameObject.SetActive(true);
             if (resume.status == AuthStatus.EmailUnverified) ToVerify(resume.email, register);
-            else if (Account.HasSession && Account.NeedsProfile) ToProfile(null);
+            else if (Account.HasSession && Account.NeedsProfile) ToProfile(Account.SuggestedName);   // K7: điền sẵn tên Google / Facebook
+            else if (resume.status == AuthStatus.SessionExpired && !string.IsNullOrEmpty(resume.email))
+                // Khách vừa gắn email mà chưa kịp đăng nhập lại (rà lỗi 02/12 #7): tài khoản giờ đăng nhập bằng email đó.
+                ToHub("Tài khoản đã gắn email " + resume.email + ". Hãy đăng nhập bằng email này nhé.");
             else ToHub(resume.status == AuthStatus.SessionExpired ? "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại nhé." : null);
 
             if (!string.IsNullOrEmpty(PendingToast))
@@ -274,7 +277,9 @@ namespace Coinpybara.Login
                         if (box != null) box.ShowUpdate();
                         return;
                     case AuthStatus.Banned:
-                        if (box != null) box.ShowBanned(Account.PlayerId, r.until, SupportEmail(), () => ToHub());
+                        // Đăng nhập hỏng → chưa có ID: ghi cách đăng nhập + email (rà lỗi 02/12 #8).
+                        if (box != null) box.ShowBanned(r.bannedWho ?? (Account.HasSession ? "ID " + Account.PlayerId : null),
+                                                        r.until, SupportEmail(), () => ToHub());
                         return;
                     case AuthStatus.ServiceUnavailable:
                         // Không khởi động được Firebase (Đợt 4): cùng hộp với màn Loading, THỬ LẠI khởi động lại rồi chạy lại lệnh.
@@ -290,9 +295,8 @@ namespace Coinpybara.Login
 
         public static string SupportEmail()
         {
-            // Bản thật: máy chủ trả về. Bản giả: chuỗi cố định trong FakeAuthConfig.
-            var cfg = FakeAuthConfigLink.Config;
-            return cfg != null ? cfg.supportEmail : string.Empty;
+            // Máy chủ báo qua GET /v1/health (biến SUPPORT_EMAIL — 02/12/2026). Rỗng = chưa đặt, hộp bỏ câu email.
+            return Coinpybara.Net.ServerStatus.SupportEmail;
         }
 
         public void Toast(string message)

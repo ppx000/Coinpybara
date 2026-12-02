@@ -254,12 +254,9 @@ namespace Coinpybara.Settings
                 linkEmailDialog.Show();
             };
             linkEmailDialog.Linked += () => AfterLinked(AuthProvider.Email, wasGuestBeforeEmail);
-            linkEmailDialog.Attached += () =>
-            {
-                RefreshAccount();
-                LinksChanged?.Invoke();
-                toast.Show("Xác minh email trong thư để hoàn tất liên kết và nhận quà");
-            };
+            // Đóng hộp khi chưa xác minh: email CHƯA gắn (lỗi 4.10) — bấm link rồi mở lại Thêm email là gắn luôn.
+            linkEmailDialog.LeftUnverified += () =>
+                toast.Show("Bấm link trong thư, rồi mở lại THÊM EMAIL để hoàn tất liên kết và nhận quà");
         }
 
         // ============================================================

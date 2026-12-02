@@ -103,3 +103,27 @@ export class OpenLimiter {
     return { ok: true, retryAfterMs: 0 };
   }
 }
+
+// ============================================================
+//  GỬI THƯ XÁC MINH (Thêm email): cửa sổ trượt LƯU LẠI ở PlayerDO
+// ============================================================
+
+/**
+ * Mỗi tài khoản gọi POST /v1/account/email/start (mỗi lần = một thư xác minh) tối đa bấy nhiêu lần trong EMAIL_SEND_WINDOW_MS
+ * (rà lỗi 02/12 K4, user chốt: 5 thư / giờ). Đếm này phải LƯU (không chỉ trong bộ nhớ như mở ván): kẻ xấu gọi thưa vẫn
+ * không vượt được.
+ */
+export const EMAIL_SEND_LIMIT = 5;
+export const EMAIL_SEND_WINDOW_MS = 60 * 60_000;
+
+/**
+ * Cửa sổ trượt dạng hàm thuần trên danh sách mốc đã lưu: trả mốc mới (bỏ mốc quá cửa sổ; được thì thêm `now`) để người gọi
+ * cất lại. Bị từ chối thì không thêm mốc.
+ */
+export function slidingAllow(times: readonly number[] | undefined, now: number, limit: number, windowMs: number):
+  { check: OpenCheck; times: number[] } {
+  const kept = (times ?? []).filter(t => now - t < windowMs).sort((a, b) => a - b);
+  if (kept.length >= limit) return { check: { ok: false, retryAfterMs: Math.max(1, kept[0] + windowMs - now) }, times: kept };
+  kept.push(now);
+  return { check: { ok: true, retryAfterMs: 0 }, times: kept };
+}

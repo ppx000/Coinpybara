@@ -76,6 +76,12 @@ namespace Coinpybara.Net
             return $"name={Uri.EscapeDataString(GameServices.Account.DisplayName ?? "")}&char={Uri.EscapeDataString(ch)}";
         }
 
+        /// <summary>
+        /// Header mang phiên bản app (Application.version) — máy chủ so với MIN_APP_VERSION, cũ hơn thì từ chối 426 'update'
+        /// (rà lỗi 02/12 #34, Server/worker/src/game/gate.ts). Gửi kèm mọi yêu cầu HTTP / WebSocket.
+        /// </summary>
+        public const string VersionHeader = "X-Coinpybara-Version";
+
         /// <summary>Header mang mã phiên máy (mỗi tài khoản một máy — Coinpybara.Account.SessionLink, 01/12/2026).</summary>
         public const string SessionHeader = "X-Coinpybara-Session";
 

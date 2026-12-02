@@ -56,7 +56,14 @@
 			<destination>{ab63fc97-98e1-4a1e-b22f-097e6fbcdd0b}</destination>
 		</relationship>
 	</object>
-	<object class="EventAutomatableProperties" id="{c634a943-e307-497f-b3ce-9d68a71d362b}" />
+	<object class="EventAutomatableProperties" id="{c634a943-e307-497f-b3ce-9d68a71d362b}">
+		<property name="maxVoices">
+			<value>2</value>
+		</property>
+		<property name="triggerCooldown">
+			<value>100</value>
+		</property>
+	</object>
 	<object class="MarkerTrack" id="{723d1d10-7944-4ab5-af48-1bfaf26a69d4}" />
 	<object class="GroupTrack" id="{f52b3b57-0b72-41ab-bbc8-9d67cb7052e1}">
 		<relationship name="modules">

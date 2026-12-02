@@ -1,15 +1,24 @@
 // Mỗi tài khoản một Durable Object: khoá ghép trận + ván online đang chơi (để mở lại game thì vào lại được), hồ sơ người
 // chơi lưu hộ (Quýt, Ngọc, đồ, tiến độ — 01/12/2026), phiên máy đang dùng tài khoản (mỗi lúc một máy — src/game/session.ts,
-// kết nối WebSocket /v1/session), cùng bộ đếm số lần mở ván một người / phòng (chỉ trong bộ nhớ — lỗi 6.1).
+// kết nối WebSocket /v1/session), lượt gắn email đang chờ xác minh (src/game/emailLink.ts — hẹn giờ dọn tài khoản tạm sau
+// 30 phút) + số lần gửi thư xác minh gần đây (lưu lại), cùng bộ đếm số lần mở ván một người / phòng (chỉ trong bộ nhớ — lỗi 6.1).
 import { DurableObject } from 'cloudflare:workers';
 import { Ban, BanState, activeBan, recordViolation } from '../game/bans';
-import { OpenCheck, OpenKind, OpenLimiter } from '../game/rateLimit';
+import { EMAIL_PENDING_TTL_MS, EmailDeps, EmailPending, EmailStore, expireEmailLink } from '../game/emailLink';
+import { AdminTokens, lookupDisabled, parseServiceAccount } from '../game/firebaseAdmin';
+import { BAN_CHECK_EVERY_MS } from '../game/gate';
+import { EMAIL_SEND_LIMIT, EMAIL_SEND_WINDOW_MS, OpenCheck, OpenKind, OpenLimiter, slidingAllow } from '../game/rateLimit';
 import { Profile, PutResult, StoredProfile, applyPut } from '../game/profile';
 import { CLOSE_KICKED, CLOSE_KICKED_REASON, onSessionConnect, sessionAllowed, validSessionId } from '../game/session';
 import { Env, autoPong, identityFrom, send, upgradeResponse } from './common';
 
 const PROFILE_KEY = 'profile';
 const SESSION_KEY = 'session';
+const EMAIL_KEY = 'emailLink';
+const EMAIL_SENDS_KEY = 'emailSends';
+
+/** Access token quản trị Firebase cho hẹn giờ dọn tài khoản tạm — nhớ trong isolate (src/game/firebaseAdmin.ts). */
+const adminTokens = new AdminTokens((u, init) => fetch(u, init), msg => console.error(msg));
 
 export class PlayerDO extends DurableObject<Env> {
   /**
@@ -92,6 +101,35 @@ export class PlayerDO extends DurableObject<Env> {
     return this.opens[kind].allow(now);
   }
 
+  /** Lần hỏi Firebase gần nhất "tài khoản có bị khoá không" (chỉ trong bộ nhớ — gỡ khỏi bộ nhớ thì hỏi lại). */
+  private disabledCheck: { at: number; disabled: boolean } | null = null;
+
+  /**
+   * Tài khoản này có bị khoá trên Firebase không (rà lỗi 02/12 K22). `force` (nhận phiên) thì hỏi Firebase ngay; không thì
+   * dùng kết quả nhớ trong BAN_CHECK_EVERY_MS. Google lỗi / chưa cấu hình service account → coi như không khoá (không chặn
+   * nhầm người chơi vì lỗi máy chủ).
+   */
+  async accountDisabled(uid: string, now: number, force: boolean): Promise<boolean> {
+    const c = this.disabledCheck;
+    if (!force && c && now - c.at < BAN_CHECK_EVERY_MS) return c.disabled;
+    const sa = parseServiceAccount(this.env.FIREBASE_SERVICE_ACCOUNT);
+    if (sa == null || sa.projectId !== this.env.FIREBASE_PROJECT_ID) return false;
+    const access = await adminTokens.get(sa, now);
+    if (access === 'not_configured' || access === 'upstream') return c?.disabled ?? false;
+    const r = await lookupDisabled((u, init) => fetch(u, init), this.env.FIREBASE_PROJECT_ID, uid, access);
+    if (r === 'unauthorized_token') adminTokens.invalidate();
+    if (r !== 'disabled' && r !== 'active') return c?.disabled ?? false;
+    this.disabledCheck = { at: now, disabled: r === 'disabled' };
+    return r === 'disabled';
+  }
+
+  /** Worker hỏi trước mỗi lệnh gửi thư xác minh (Thêm email — rà lỗi 02/12 K4). Được thì ghi nhận luôn một lần. */
+  async allowEmailSend(now: number): Promise<OpenCheck> {
+    const r = slidingAllow(await this.ctx.storage.get<number[]>(EMAIL_SENDS_KEY), now, EMAIL_SEND_LIMIT, EMAIL_SEND_WINDOW_MS);
+    if (r.check.ok) await this.ctx.storage.put(EMAIL_SENDS_KEY, r.times);
+    return r.check;
+  }
+
   /** Hồ sơ lưu hộ (src/game/profile.ts). Chưa có → rev 0, profile null. */
   async getProfile(): Promise<StoredProfile> {
     return (await this.ctx.storage.get<StoredProfile>(PROFILE_KEY)) ?? { rev: 0, profile: null };
@@ -104,12 +142,59 @@ export class PlayerDO extends DurableObject<Env> {
     return result;
   }
 
+  /** Lượt gắn email đang chờ xác minh (src/game/emailLink.ts). */
+  async getEmailLink(): Promise<EmailPending | null> {
+    return (await this.ctx.storage.get<EmailPending>(EMAIL_KEY)) ?? null;
+  }
+
+  /** Ghi lượt chờ + hẹn giờ dọn lúc hết hạn (bắt đầu / gửi lại thư thì hẹn lại). */
+  async putEmailLink(p: EmailPending): Promise<void> {
+    await this.ctx.storage.put(EMAIL_KEY, p);
+    await this.ctx.storage.setAlarm(p.startedAt + EMAIL_PENDING_TTL_MS);
+  }
+
+  async clearEmailLink(): Promise<void> {
+    await this.ctx.storage.delete(EMAIL_KEY);
+    await this.ctx.storage.deleteAlarm();   // hẹn giờ chỉ dùng cho lượt gắn email
+  }
+
+  /** Lượt gắn email hết hạn: xoá tài khoản tạm còn nguyên (chưa ai chiếm), bỏ lượt chờ. Google lỗi tạm thì ném → tự chạy lại. */
+  async alarm(): Promise<void> {
+    const next = await expireEmailLink(this.emailDeps());
+    if (next != null) await this.ctx.storage.setAlarm(next);
+  }
+
+  private emailDeps(): EmailDeps {
+    const store: EmailStore = {
+      get: () => this.getEmailLink(),
+      put: p => this.putEmailLink(p),
+      clear: () => this.clearEmailLink(),
+    };
+    return {
+      projectId: this.env.FIREBASE_PROJECT_ID,
+      serviceAccountJson: this.env.FIREBASE_SERVICE_ACCOUNT,
+      apiKey: this.env.FIREBASE_WEB_API_KEY,
+      tokens: adminTokens,
+      fetcher: (u, init) => fetch(u, init),
+      store,
+      now: Date.now(),
+      log: msg => console.error(msg),
+    };
+  }
+
   /**
    * Tài khoản vừa bị xoá trên Firebase (POST /v1/account/delete — lỗi 4.3): xoá hết dữ liệu máy chủ giữ theo uid này —
-   * khoá ghép trận ('ban'), con trỏ "ván đang chơi" ('match'), hồ sơ lưu hộ ('profile') và phiên ('session').
+   * khoá ghép trận ('ban'), con trỏ "ván đang chơi" ('match'), hồ sơ lưu hộ ('profile'), phiên ('session') và lượt gắn
+   * email đang chờ ('emailLink' — xoá luôn tài khoản tạm của lượt đó, hỏng thì thôi).
    */
   async wipe(): Promise<void> {
+    try {
+      await expireEmailLink(this.emailDeps(), true);
+    } catch (e) {
+      console.error(`[Gắn email] Xoá tài khoản: chưa dọn được tài khoản tạm — ${(e as Error)?.message ?? e}`);
+    }
     await this.ctx.storage.deleteAll();
+    await this.ctx.storage.deleteAlarm();
   }
 }
 

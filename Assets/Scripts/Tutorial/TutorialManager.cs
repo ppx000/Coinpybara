@@ -204,6 +204,16 @@ namespace Coinpybara.Tutorial
 
             Subscribe();
             bool hasIntro = overlay != null && !string.IsNullOrWhiteSpace(lvl.introText);
+            // Popup mở đầu: màn này dạy gì, cần làm gì. Popup đang mở thì ván đấu đứng yên
+            // (IsHolding), nên lá đầu tiên chỉ được rút sau khi bấm BẮT ĐẦU — bảng đặt giá (và âm "Tới lượt bạn"
+            // đi kèm nó) không thể hiện dưới popup.
+            // Mở TRƯỚC khi nhận ván (rà lỗi 02/12 K8): ván đã mở sẵn ở màn Loading thì StartSoloMatch nhận ngay trong cùng lời
+            // gọi, bảng hỏi + đồng hồ bắt đầu trước khi có popup → WaitWhilePopupOpen không thấy popup, thanh thời gian bị trừ
+            // dưới bảng BẮT ĐẦU. Tên máy trên bảng được cập nhật khi máy chủ trả ván (xem chỗ ghi tên máy bên dưới).
+            if (hasIntro)
+                overlay.ShowPopup($"MÀN {lvl.levelIndex} · {(lvl.title ?? string.Empty).ToUpper()}",
+                                  Format(lvl.introText), "BẮT ĐẦU", null);
+
             // Luật chạy trên máy chủ (đợt 3, 29/11/2026): máy chủ giữ phần luật của màn (bộ bài, xúc xắc, đồng xu, bảo vật
             // có sẵn, bot bỏ lượt, mức thắng, bot đặt giá theo kịch bản — xuất từ asset này bằng TutorialServerExport).
             // Máy này chỉ gửi số màn; lời thoại, bước dắt tay, chốt chờ vẫn chạy ở đây.
@@ -212,13 +222,6 @@ namespace Coinpybara.Tutorial
             StartCoroutine(BindHumanWhenReady());
 
             HideUnusedSeats(seats);
-
-            // Popup mở đầu: màn này dạy gì, cần làm gì. Popup đang mở thì ván đấu đứng yên
-            // (IsHolding), nên lá đầu tiên chỉ được rút sau khi bấm BẮT ĐẦU — bảng đặt giá (và âm "Tới lượt bạn"
-            // đi kèm nó) không thể hiện dưới popup.
-            if (hasIntro)
-                overlay.ShowPopup($"MÀN {lvl.levelIndex} · {(lvl.title ?? string.Empty).ToUpper()}",
-                                  Format(lvl.introText), "BẮT ĐẦU", null);
 
             if (lvl.IsGuided && overlay != null) StartCoroutine(RunSteps());
         }

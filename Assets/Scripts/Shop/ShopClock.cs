@@ -65,6 +65,15 @@ namespace Coinpybara.Shop
             return true;
         }
 
+        /// <summary>Giờ máy chủ dạng ms từ epoch (so với mốc máy chủ gửi, vd hạn khoá ghép — rà lỗi 02/12 #48). Chưa có → false.</summary>
+        public static bool TryNowMs(out long ms)
+        {
+            ms = 0;
+            if (!synced) return false;
+            ms = baseServerMs + (long)Math.Round((Time.realtimeSinceStartupAsDouble - baseRealtime) * 1000d);
+            return true;
+        }
+
         /// <summary>Hôm nay (0 giờ giờ Việt Nam) theo máy chủ.</summary>
         public static bool TryToday(out DateTime today)
         {

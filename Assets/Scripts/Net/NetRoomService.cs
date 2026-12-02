@@ -2,6 +2,7 @@ using System;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using Coinpybara.Online;
+using Coinpybara.Account;
 
 namespace Coinpybara.Net
 {
@@ -47,6 +48,7 @@ namespace Coinpybara.Net
         public event Action<RoomClosedReason> Closed;
         public event Action<MatchTicket> GoToMatchmaking;
         public event Action<MatchInfo> GoToMatch;
+        public event Action<string> Notice;
 
         /// <summary>
         /// Lập đội: một lần nối WebSocket /v1/rooms/new — máy chủ tạo phòng và cho mình vào luôn, mã phòng về trong tin 'room'
@@ -107,7 +109,9 @@ namespace Coinpybara.Net
             socket?.Dispose();
             var s = NewSocket();
             socket = s;
-            s.Open($"/v1/rooms/{code}");
+            // rejoin=1: chỉ nối lại ghế của mình — đã rời phòng (lệnh rời bằng HTTP tới trước) thì máy chủ không cho vào lại như
+            // người mới, không để lại "ghế ma" (rà lỗi 02/12 #49).
+            s.Open($"/v1/rooms/{code}?rejoin=1");
         }
 
         private void OnMessage(string text)
@@ -172,6 +176,17 @@ namespace Coinpybara.Net
                     return;
                 case "error":
                     Debug.LogWarning($"[Phòng] Máy chủ báo: {(string)m["message"]}");
+                    if ((string)m["code"] == "banned")
+                    {
+                        // XUẤT PHÁT bị từ chối vì có người đang bị khoá ghép (rà lỗi 02/12 #18). Là mình → câu khoá có sẵn kèm thời
+                        // gian còn lại (và ghi mức khoá theo máy chủ); người khác → câu máy chủ gửi.
+                        var ban = NetParse.Ban(m["ban"]);
+                        bool me = (string)m["uid"] == ServerConfig.MyUid;
+                        if (me && ban != null && GameServices.Matchmaking is NetMatchmakingService mm) mm.NoteBan(ban);
+                        Notice?.Invoke(me && ban != null
+                            ? OnlineMenu.BanText + ". Mở lại sau: " + MatchBanRules.FormatLeft(ban)
+                            : (string)m["message"]);
+                    }
                     return;
             }
         }

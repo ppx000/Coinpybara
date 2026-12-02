@@ -19,6 +19,7 @@ namespace Coinpybara.Net
                 var req = new UnityWebRequest(ServerConfig.Url(ServerConfig.BaseUrl, path), method) { downloadHandler = new DownloadHandlerBuffer(), timeout = 15 };
                 // Vé ở header, không ở địa chỉ (lỗi 6.6).
                 req.SetRequestHeader("Authorization", ServerConfig.AuthHeader(token));
+                req.SetRequestHeader(ServerConfig.VersionHeader, UnityEngine.Application.version);
                 string sid = ServerConfig.SessionId;
                 if (!string.IsNullOrEmpty(sid)) req.SetRequestHeader(ServerConfig.SessionHeader, sid);
                 if (jsonBody != null)
@@ -27,13 +28,7 @@ namespace Coinpybara.Net
                     req.SetRequestHeader("Content-Type", "application/json");
                 }
                 var op = req.SendWebRequest();
-                op.completed += _ =>
-                {
-                    long code = req.result == UnityWebRequest.Result.ConnectionError ? 0 : req.responseCode;
-                    string text = req.downloadHandler?.text;
-                    req.Dispose();
-                    done?.Invoke(code, text);
-                };
+                op.completed += _ => Finish(req, done);
             });
         }
 
@@ -46,29 +41,40 @@ namespace Coinpybara.Net
         public static void GetPublic(string path, Action<long, string> done) => Raw("GET", path, null, null, done);
 
         /// <summary>
-        /// POST kèm vé ở header <c>Authorization: Bearer</c> (POST /v1/account/delete — Đợt 4). Vé do người gọi đưa: Firebase ID
-        /// token thật (máy chủ xoá đúng uid trong vé), kể cả khi đang dùng máy chủ trên máy.
+        /// POST kèm vé ở header <c>Authorization: Bearer</c> (POST /v1/account/delete — Đợt 4; gắn email /v1/account/email/* —
+        /// lỗi 4.10). Vé do người gọi đưa: Firebase ID token thật (máy chủ làm đúng uid trong vé), kể cả khi đang dùng máy chủ
+        /// trên máy. Kèm mã phiên máy (máy đã bị máy khác đẩy ra thì máy chủ từ chối 403 'kicked' ở lệnh cần phiên).
         /// </summary>
         public static void PostBearer(string path, string idToken, string jsonBody, Action<long, string> done)
-            => Raw("POST", path, idToken, jsonBody ?? "{}", done);
+            => Raw("POST", path, idToken, jsonBody ?? "{}", done, withSession: true);
 
-        private static void Raw(string method, string path, string bearer, string jsonBody, Action<long, string> done)
+        private static void Raw(string method, string path, string bearer, string jsonBody, Action<long, string> done, bool withSession = false)
         {
             var req = new UnityWebRequest($"{ServerConfig.BaseUrl}{path}", method) { downloadHandler = new DownloadHandlerBuffer(), timeout = 15 };
             if (!string.IsNullOrEmpty(bearer)) req.SetRequestHeader("Authorization", "Bearer " + bearer);
+            req.SetRequestHeader(ServerConfig.VersionHeader, UnityEngine.Application.version);
+            string sid = withSession ? ServerConfig.SessionId : null;
+            if (!string.IsNullOrEmpty(sid)) req.SetRequestHeader(ServerConfig.SessionHeader, sid);
             if (jsonBody != null)
             {
                 req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(jsonBody));
                 req.SetRequestHeader("Content-Type", "application/json");
             }
             var op = req.SendWebRequest();
-            op.completed += _ =>
-            {
-                long code = req.result == UnityWebRequest.Result.ConnectionError ? 0 : req.responseCode;
-                string text = req.downloadHandler?.text;
-                req.Dispose();
-                done?.Invoke(code, text);
-            };
+            op.completed += _ => Finish(req, done);
+        }
+
+        /// <summary>
+        /// Trả kết quả cho bên gọi. Lời từ chối chung (bị đẩy ra, bảo trì, bắt cập nhật, bị khoá — rà lỗi 02/12) xử lý một chỗ
+        /// (Coinpybara.Account.ServerRefusal: về màn Loading…) trước, rồi vẫn trả mã cho bên gọi để nó không kẹt trạng thái.
+        /// </summary>
+        private static void Finish(UnityWebRequest req, Action<long, string> done)
+        {
+            long code = req.result == UnityWebRequest.Result.ConnectionError ? 0 : req.responseCode;
+            string text = req.downloadHandler?.text;
+            req.Dispose();
+            Coinpybara.Account.ServerRefusal.FromHttp(code, text);
+            done?.Invoke(code, text);
         }
 
         /// <summary>

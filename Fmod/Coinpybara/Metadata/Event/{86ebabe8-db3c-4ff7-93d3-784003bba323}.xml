@@ -56,7 +56,14 @@
 			<destination>{ab63fc97-98e1-4a1e-b22f-097e6fbcdd0b}</destination>
 		</relationship>
 	</object>
-	<object class="EventAutomatableProperties" id="{e9258b52-7080-4538-9713-e50395f27f16}" />
+	<object class="EventAutomatableProperties" id="{e9258b52-7080-4538-9713-e50395f27f16}">
+		<property name="maxVoices">
+			<value>1</value>
+		</property>
+		<property name="triggerCooldown">
+			<value>300</value>
+		</property>
+	</object>
 	<object class="MarkerTrack" id="{26a2bfd6-19a4-4af3-84fb-871753fa76bf}" />
 	<object class="GroupTrack" id="{33919f68-9dbd-40e1-b510-6c7a58e8ec5f}">
 		<relationship name="modules">
@@ -72,6 +79,9 @@
 		</relationship>
 	</object>
 	<object class="EventMixerMaster" id="{18a25fb2-f1a5-42a4-b230-0e0fdfa2747b}">
+		<property name="volume">
+			<value>-7</value>
+		</property>
 		<relationship name="effectChain">
 			<destination>{f397f655-9b07-4fdc-ae5f-2723676cd43f}</destination>
 		</relationship>

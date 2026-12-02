@@ -56,7 +56,11 @@
 			<destination>{8e8af15e-2f95-4686-a360-e5021eb69f1d}</destination>
 		</relationship>
 	</object>
-	<object class="EventAutomatableProperties" id="{614921e6-ad46-40c3-af5f-2765b2baec3c}" />
+	<object class="EventAutomatableProperties" id="{614921e6-ad46-40c3-af5f-2765b2baec3c}">
+		<property name="maxVoices">
+			<value>1</value>
+		</property>
+	</object>
 	<object class="MarkerTrack" id="{106fe1d2-ff75-49e5-9405-7b5a78765700}" />
 	<object class="GroupTrack" id="{fcd4c47c-1887-4eca-b0ff-c0930443bfd5}">
 		<relationship name="modules">
@@ -72,6 +76,9 @@
 		</relationship>
 	</object>
 	<object class="EventMixerMaster" id="{00bb9200-613c-42ca-b1e1-8b7a1b098d56}">
+		<relationship name="modulators">
+			<destination>{b0824eb8-6567-42a2-a623-5f2b6bde7532}</destination>
+		</relationship>
 		<relationship name="effectChain">
 			<destination>{d17c86a6-fe28-49a9-8f57-f927c9abe35a}</destination>
 		</relationship>
@@ -109,6 +116,14 @@
 		<relationship name="output">
 			<destination>{00bb9200-613c-42ca-b1e1-8b7a1b098d56}</destination>
 		</relationship>
+	</object>
+	<object class="RandomizerModulator" id="{b0824eb8-6567-42a2-a623-5f2b6bde7532}">
+		<property name="nameOfPropertyBeingModulated">
+			<value>pitch</value>
+		</property>
+		<property name="amount">
+			<value>0.689999998</value>
+		</property>
 	</object>
 	<object class="MixerBusEffectChain" id="{d17c86a6-fe28-49a9-8f57-f927c9abe35a}">
 		<relationship name="effects">

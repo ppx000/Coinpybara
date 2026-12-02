@@ -209,7 +209,7 @@ namespace Coinpybara.UI
                     // Xu từ / về ngân hàng giữa sân thì phía ngân hàng không kêu.
                     if (f.from != Bank) Coinpybara.Audio.MatchAudio.CoinsLeft(f.from);
                     for (int i = 0; i < count; i++)
-                        StartCoroutine(FlyCoin(from, to, i * stagger, f.to));
+                        StartCoroutine(FlyCoin(from, to, i * stagger, f.to, i));
                     longest = Mathf.Max(longest, (count - 1) * stagger + flightSeconds);
                 }
                 yield return new WaitForSeconds(longest);
@@ -220,7 +220,8 @@ namespace Coinpybara.UI
             }
         }
 
-        private IEnumerator FlyCoin(Vector2 from, Vector2 to, float delay, int toSeat)
+        /// <param name="index">Đồng thứ mấy trong luồng (0…) — đồng sau kêu cao hơn (rà lỗi 02/12 K14).</param>
+        private IEnumerator FlyCoin(Vector2 from, Vector2 to, float delay, int toSeat, int index)
         {
             if (delay > 0f) yield return new WaitForSeconds(delay);
 
@@ -258,7 +259,7 @@ namespace Coinpybara.UI
             }
 
             Destroy(go);
-            if (toSeat != Bank) Coinpybara.Audio.MatchAudio.CoinArrived(toSeat);
+            if (toSeat != Bank) Coinpybara.Audio.MatchAudio.CoinArrived(toSeat, index);
         }
 
         private bool EnsureLayer()

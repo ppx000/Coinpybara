@@ -64,18 +64,43 @@ namespace Coinpybara.Audio
         /// <summary>Một luồng xu rời bảng góc của ghế <paramref name="seat"/> (CoinFlowView, lúc đồng đầu bay đi).</summary>
         public static void CoinsLeft(int seat) => AudioService.Play("coin_lose", SeatDb(seat));
 
-        /// <summary>Một đồng xu bay tới bảng góc của ghế <paramref name="seat"/> (CoinFlowView — mỗi đồng một tiếng, tối đa 4 chồng).</summary>
-        public static void CoinArrived(int seat) => AudioService.Play("coin_gain", SeatDb(seat));
+        /// <summary>
+        /// Đồng xu thứ <paramref name="index"/> (0, 1, 2…) của một luồng bay tới bảng góc của ghế <paramref name="seat"/>
+        /// (CoinFlowView — mỗi đồng một tiếng). Đồng sau cao hơn nửa cung, tối đa 7 — như Ngọc bay (rà lỗi 02/12 K14).
+        /// </summary>
+        public static void CoinArrived(int seat, int index = 0) =>
+            AudioService.Play("coin_gain", SeatDb(seat), 0d, AudioService.Semitones(UnityEngine.Mathf.Clamp(index, 0, MaxCoinSemitones)));
+
+        private const int MaxCoinSemitones = 7;
 
         /// <summary>
         /// Đồng hồ đặt giá vừa sang giây mới (BidTimerView): còn <paramref name="secondsLeft"/> giây. Chỉ kêu ở 5 giây cuối lượt
-        /// của mình (user chốt 30/11/2026); 3 giây cuối cao dần.
+        /// của mình (user chốt 30/11/2026); 3 giây cuối cao dần. Cùng lúc nhạc ván căng lên (Tension — user chốt "hiệu ứng trên
+        /// nhạc ván"); hết lượt / có người đặt giá thì về bình thường (<see cref="Handle"/>).
         /// </summary>
         public static void BidTick(PlayerController bidder, int secondsLeft)
         {
             if (bidder == null || bidder.playerId != HumanSeat || secondsLeft > TickFromSeconds) return;
             float semis = secondsLeft <= UrgentTickSeconds ? UrgentTickSeconds + 1 - secondsLeft : 0f;
             AudioService.Play("bid_tick", 0f, 0d, AudioService.Semitones(semis));
+            AudioService.SetTension(secondsLeft > 0 ? 1f : 0f);
+        }
+
+        // ---------- Dựng lại bàn / vào lại ván (rà lỗi 02/12 #10, #38) ----------
+
+        /// <summary>Sự kiện GameManager tự tạo để bày lại bàn theo ảnh chụp — không phát tiếng, không đổi trạng thái âm (#38).</summary>
+        private static readonly System.Collections.Generic.HashSet<MatchEvent> silenced = new System.Collections.Generic.HashSet<MatchEvent>();
+
+        public static void Silence(MatchEvent e) { if (e != null) silenced.Add(e); }
+
+        /// <summary>Giá sàn của phiên đấu giá đang dở lúc dựng lại bàn (ảnh chụp — #38).</summary>
+        public static void RestoreAuctionFloor(int startBid) => auctionStartBid = startBid;
+
+        /// <summary>Dựng lại bàn giữa minigame: nhạc minigame, nhớ nhạc ván để hết minigame quay về (#10).</summary>
+        public static void ResumeMinigame()
+        {
+            AudioService.PushMusic("mus_minigame", MinigameFade);
+            StartMinigameCheck();
         }
 
         /// <summary>Lồng tù sập xuống capy (JailCageView, cùng khung bụi tung).</summary>
@@ -106,14 +131,21 @@ namespace Coinpybara.Audio
 
         public static void Attach()
         {
-            AudioService.PlayMusic("mus_game_base", GameMusicFadeIn);   // crossfade từ nhạc menu
+            AudioService.PlayMusic(GameMusic, GameMusicFadeIn);   // crossfade từ nhạc menu
+            AudioService.SetTension(0f);
             miniTracking = false;
+            silenced.Clear();
             MatchFeed.OnEvent -= Handle;
             MatchFeed.OnEvent += Handle;
         }
 
+        private const string GameMusic = "mus_game_base";
+
         private static void Handle(MatchEvent e)
         {
+            if (silenced.Remove(e)) return;
+            // Hết 5 giây cuối lượt đặt giá của mình (có người đặt giá, phiên xong / huỷ, hết lượt, hết ván): nhạc ván về bình thường.
+            if (e is BidPlaced || e is AuctionWon || e is AuctionCancelled || e is TurnEnded || e is GameWon) AudioService.SetTension(0f);
             switch (e)
             {
                 case CardDrawn _: AudioService.Play("card_draw"); break;   // cùng khung thẻ bắt đầu bay (Card3DView)
@@ -133,7 +165,8 @@ namespace Coinpybara.Audio
                     StartMinigameCheck();
                     break;
                 case MinigameFinished _:
-                    AudioService.PopMusic(MinigameFade);
+                    // Chưa nhớ nhạc ván (dựng lại bàn giữa minigame ở bản cũ…) thì phát nhạc ván, không tắt nhạc (#10).
+                    AudioService.PopMusic(MinigameFade, GameMusic);
                     EndMinigameCheck();
                     break;
 

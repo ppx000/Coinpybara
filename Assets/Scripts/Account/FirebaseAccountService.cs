@@ -23,9 +23,11 @@ namespace Coinpybara.Account
     /// Xoá tài khoản (khách lẫn đã liên kết): máy chủ Coinpybara xoá hộ bằng quyền quản trị Firebase (POST /v1/account/delete,
     /// Đợt 4 — Firebase phía máy đòi "vừa đăng nhập gần đây" nên khách cũ không xoá / đăng xuất được).
     ///
-    /// Vẫn là bản giả (cần máy chủ / cơ sở dữ liệu, để đợt sau): kiểm tên trùng (luôn "còn trống"), Hộp thư + quà
-    /// (<see cref="LocalMailService"/> trên máy), đẩy máy cũ ra, bảo trì / bắt buộc cập nhật (đọc <see cref="FakeAuthConfig"/>.server),
-    /// dữ liệu chơi (PlayerProfile vẫn trên máy). Apple: trả NotSupported.
+    /// Thêm email (Cài đặt): máy chủ gửi thư xác minh trước, chỉ gắn email khi đã xác minh (lỗi 4.10 — <see cref="LinkEmail"/>).
+    ///
+    /// Bảo trì / bắt buộc cập nhật: máy chủ báo qua GET /v1/health (<see cref="ServerStatus"/>, 02/12/2026 — bản giả
+    /// LocalAccountService + FakeAuthConfig đã bỏ). Chưa làm thật: kiểm tên trùng (luôn "còn trống"); Hộp thư + quà tạo trên máy
+    /// (<see cref="LocalMailService"/>, lưu hộ lên máy chủ cùng hồ sơ). Apple: trả NotSupported.
     /// </summary>
     public class FirebaseAccountService : IAccountService
     {
@@ -37,7 +39,8 @@ namespace Coinpybara.Account
         public const string KPendingLinkGift = "coinpybara.link.pendingGift";
         /// <summary>
         /// + uid: khách đã gắn email nhưng chưa xác minh — xác minh xong mới gửi quà liên kết (lỗi soát #5: cờ theo tài khoản,
-        /// không theo máy). Xoá khi gửi quà hoặc xoá tài khoản.
+        /// không theo máy). Xoá khi gửi quà hoặc xoá tài khoản. Chỉ còn cho tài khoản gắn email theo cách cũ (trước 02/12/2026,
+        /// lỗi 4.10): nay email chỉ gắn khi đã xác minh nên quà gửi ngay lúc gắn (<see cref="FinishLinkEmail"/>).
         /// </summary>
         private const string KPendingLinkGiftFor = "coinpybara.link.pendingGift.";
         /// <summary>
@@ -47,8 +50,17 @@ namespace Coinpybara.Account
         /// máy A bị hỏi tên lại một lần.
         /// </summary>
         private const string KProfilePending = "coinpybara.account.profilePending.";
+        /// <summary>
+        /// Email đang gắn (Thêm email bước 2): ghi TRƯỚC khi máy chủ gắn, xoá khi đăng nhập lại bằng email xong. Máy chủ gắn xong
+        /// thì thu hồi vé khách; app chưa kịp đăng nhập lại mà mở lại game → ResumeSession báo hết phiên kèm email này (rà lỗi
+        /// 02/12 #7) thay vì giữ phiên khách đã hỏng.
+        /// </summary>
+        private const string KLinkingEmail = "coinpybara.link.emailInProgress";
         /// <summary>Lệnh máy chủ xoá tài khoản Firebase của người gửi vé (Server/worker — Đợt 4).</summary>
         private const string DeletePath = "/v1/account/delete";
+        /// <summary>Lệnh máy chủ gắn email sau khi xác minh (lỗi 4.10 — Server/worker/src/game/emailLink.ts).</summary>
+        private const string EmailStartPath = "/v1/account/email/start";
+        private const string EmailFinishPath = "/v1/account/email/finish";
         private const int MaxTries = 5;
         private const int LockSeconds = 300;
 
@@ -61,7 +73,6 @@ namespace Coinpybara.Account
 
         public event Action NameChanged;
         public event Action LinksChanged;
-        public event Action<AuthStatus> SessionLost;
 
         // ============================================================
         //  THUỘC TÍNH (đọc từ người dùng Firebase đang đăng nhập; trước khi khởi tạo xong thì như chưa có phiên)
@@ -73,6 +84,21 @@ namespace Coinpybara.Account
         /// <summary>Khách = chưa có cách đăng nhập nào đã xác minh (email gắn mà chưa bấm link vẫn tính là khách).</summary>
         public bool IsGuest => User != null && Links.Count == 0;
         public bool NeedsProfile => ProfilePending(User);
+
+        public string SuggestedName
+        {
+            get
+            {
+                var u = User;
+                if (u?.ProviderData == null) return null;
+                foreach (var p in u.ProviderData)
+                {
+                    if (p == null || string.IsNullOrWhiteSpace(p.DisplayName)) continue;
+                    if (p.ProviderId == "google.com" || p.ProviderId == "facebook.com") return p.DisplayName.Trim();
+                }
+                return null;
+            }
+        }
         public bool IsLinked => User != null && Links.Count > 0;
 
         public string DisplayName
@@ -81,7 +107,7 @@ namespace Coinpybara.Account
             {
                 var u = User;
                 if (u != null && !string.IsNullOrEmpty(u.DisplayName)) return u.DisplayName;
-                return PlayerPrefs.GetString(KName, LocalAccountService.DefaultName);
+                return PlayerPrefs.GetString(KName, AuthText.DefaultName);
             }
         }
 
@@ -153,15 +179,6 @@ namespace Coinpybara.Account
             return true;
         }
 
-        /// <summary>Có cách đăng nhập Email/mật khẩu nhưng email chưa xác minh.</summary>
-        private static bool HasUnverifiedEmail(FB.FirebaseUser u)
-        {
-            if (u == null || u.IsEmailVerified) return false;
-            foreach (var info in u.ProviderData) if (info.ProviderId == "password") return true;
-            return false;
-        }
-
-        private static FakeAuthConfig Cfg => FakeAuthConfigLink.Config;
 
         /// <summary>Chưa xong màn Đặt tên: chưa có tên, hoặc còn cờ <see cref="KProfilePending"/> của tài khoản này.</summary>
         private static bool ProfilePending(FB.FirebaseUser u)
@@ -226,14 +243,28 @@ namespace Coinpybara.Account
                         var code = fe != null ? (FB.AuthError)fe.ErrorCode : FB.AuthError.None;
                         Debug.LogWarning($"[Firebase] ResumeSession: hỏi lại tài khoản lỗi {code} — {t.Exception?.GetBaseException().Message}");
                         var r = Map(t.Exception);
-                        if (r.status == AuthStatus.Offline || r.status == AuthStatus.Banned) { if (r.status == AuthStatus.Banned) auth.SignOut(); return r; }
+                        if (r.status == AuthStatus.Offline) return r;
+                        if (r.status == AuthStatus.Banned)
+                        {
+                            r.bannedWho = "ID " + PlayerId;   // đọc TRƯỚC khi đăng xuất (rà lỗi 02/12 #8 — trước đây ra 0000-0000)
+                            SignOutHere();
+                            return r;
+                        }
+                        bool revoked = code == FB.AuthError.UserTokenExpired || code == FB.AuthError.InvalidUserToken;
+                        // Khách đang gắn email (máy chủ gắn xong → thu hồi vé) mà app chưa kịp đăng nhập lại bằng email (mất mạng,
+                        // tắt app — rà lỗi 02/12 #7): tài khoản giờ là tài khoản email, báo đăng nhập bằng email đó.
+                        string linking = PlayerPrefs.GetString(KLinkingEmail, string.Empty);
+                        if (u.IsAnonymous && revoked && linking.Length > 0)
+                        {
+                            SignOutHere();
+                            return new AuthResult { status = AuthStatus.SessionExpired, email = linking };
+                        }
                         // Chỉ kết thúc phiên khi chắc chắn tài khoản không còn dùng được: đã bị xoá, hoặc phiên bị thu hồi
                         // (đổi mật khẩu) với tài khoản không phải khách. Vé khách không bao giờ tự hết hạn (mục 7).
-                        bool gone = code == FB.AuthError.UserNotFound
-                                    || (!u.IsAnonymous && (code == FB.AuthError.UserTokenExpired || code == FB.AuthError.InvalidUserToken));
+                        bool gone = code == FB.AuthError.UserNotFound || (!u.IsAnonymous && revoked);
                         if (gone)
                         {
-                            auth.SignOut();
+                            SignOutHere();
                             return AuthResult.Of(AuthStatus.SessionExpired);
                         }
                         // Lỗi khác: giữ phiên đã lưu, vào game như bình thường.
@@ -243,6 +274,7 @@ namespace Coinpybara.Account
                     }
                     var user = User;
                     if (user == null) return AuthResult.Of(AuthStatus.NoSession);
+                    PlayerPrefs.DeleteKey(KLinkingEmail);   // phiên còn dùng được: không có lượt gắn email nào bỏ dở
                     if (Unverified(user)) return new AuthResult { status = AuthStatus.EmailUnverified, email = user.Email };
                     CacheName(user);
                     GrantPendingLinkGift(user);
@@ -304,7 +336,10 @@ namespace Coinpybara.Account
                     // Email Facebook trùng một tài khoản đã có (Email/Google) — Firebase "một tài khoản mỗi email".
                     if (ErrorCode(t.Exception) == FB.AuthError.AccountExistsWithDifferentCredentials)
                         return Task.FromResult(new AuthResult { status = AuthStatus.EmailUsedByOtherMethod, email = tok.email });
-                    return Task.FromResult(ProviderFailure(tok.provider, "SignIn", t.Exception));
+                    var r = ProviderFailure(tok.provider, "SignIn", t.Exception);
+                    // Chưa có ID (đăng nhập hỏng): hộp TÀI KHOẢN BỊ KHOÁ ghi cách đăng nhập + email (rà lỗi 02/12 #8).
+                    if (r.status == AuthStatus.Banned) r.bannedWho = $"{AuthText.Name(tok.provider)} {tok.email}".Trim();
+                    return Task.FromResult(r);
                 }
                 loginFails = 0;
                 var user = t.Result.User;
@@ -354,6 +389,7 @@ namespace Coinpybara.Account
                 if (t.IsFaulted)
                 {
                     var r = Map(t.Exception);
+                    if (r.status == AuthStatus.Banned) r.bannedWho = "Email " + email.Trim();   // chưa có ID (rà lỗi 02/12 #8)
                     // Firebase bật chống dò email (Editor): sai email hoặc sai mật khẩu đều trả
                     // AuthError.Failure + "An internal error has occurred" thay vì WrongPassword.
                     if (r.status == AuthStatus.Failed)
@@ -388,7 +424,8 @@ namespace Coinpybara.Account
 
         public void RegisterEmail(string email, string password, Action<AuthResult> done)
         {
-            Run(done, false, () => auth.CreateUserWithEmailAndPasswordAsync(email.Trim(), password).ContinueWithOnMainThread(t =>
+            // serverGate (rà lỗi 02/12 #32): Đăng ký, TÔI ĐÃ XÁC MINH, BẮT ĐẦU cũng xét bảo trì / bắt cập nhật như các nút đăng nhập.
+            Run(done, true, () => auth.CreateUserWithEmailAndPasswordAsync(email.Trim(), password).ContinueWithOnMainThread(t =>
             {
                 if (t.IsFaulted) return Map(t.Exception);
                 var user = t.Result.User;
@@ -400,7 +437,7 @@ namespace Coinpybara.Account
 
         public void CheckEmailVerified(Action<AuthResult> done)
         {
-            Run(done, false, () =>
+            Run(done, true, () =>
             {
                 var u = User;
                 if (u == null) return Task.FromResult(AuthResult.Of(AuthStatus.SessionExpired));
@@ -439,7 +476,7 @@ namespace Coinpybara.Account
 
         public void CreateProfile(string name, Action<AuthResult> done)
         {
-            Run(done, false, () =>
+            Run(done, true, () =>
             {
                 var u = User;
                 if (u == null) return Task.FromResult(AuthResult.Of(AuthStatus.SessionExpired));
@@ -500,6 +537,13 @@ namespace Coinpybara.Account
             });
         }
 
+        /// <summary>
+        /// Thêm email, bước 1 (lỗi 4.10, user chốt 02/12/2026). Trước đây gắn email + mật khẩu vào tài khoản NGAY rồi mới gửi thư
+        /// xác minh: trong lúc chờ, chủ thật của email (khách gõ nhầm email người khác) bấm Quên mật khẩu / Đăng nhập Google là
+        /// vào được tài khoản này. Nay máy chủ Coinpybara nhờ Firebase gửi thư xác minh qua một tài khoản tạm (POST
+        /// /v1/account/email/start) — tài khoản đang chơi chưa đổi gì; xác minh xong mới gắn (<see cref="ConfirmLinkEmail"/>).
+        /// Máy chủ báo email đã xác minh từ trước → gắn luôn bằng mật khẩu vừa gõ.
+        /// </summary>
         public void LinkEmail(string email, string password, Action<AuthResult> done)
         {
             Run(done, false, () =>
@@ -507,36 +551,142 @@ namespace Coinpybara.Account
                 var u = User;
                 if (u == null) return Task.FromResult(AuthResult.Of(AuthStatus.SessionExpired));
                 bool wasGuest = IsGuest;
-                // Đã gắn một email mà chưa xác minh (vd. gõ sai, không nhận được thư) → gỡ ra trước, rồi gắn email mới.
-                Task prep = HasUnverifiedEmail(u) ? (Task)u.UnlinkAsync("password") : Task.CompletedTask;
-                return prep.ContinueWithOnMainThread(p =>
+                return CallEmailServer(u, EmailStartPath, new JObject { ["email"] = email.Trim() }).ContinueWithOnMainThread(t =>
                 {
-                    if (p.IsFaulted) return Task.FromResult(Map(p.Exception));
-                    var user = User;
-                    if (user == null) return Task.FromResult(AuthResult.Of(AuthStatus.SessionExpired));
-                    var cred = FB.EmailAuthProvider.GetCredential(email.Trim(), password);
-                    return user.LinkWithCredentialAsync(cred).ContinueWithOnMainThread(t =>
+                    var r = t.Result;
+                    if (!r.result.Ok) return Task.FromResult(r.result);
+                    var verified = r.body?["verified"];
+                    if (verified == null || verified.Type != JTokenType.Boolean || !(bool)verified) return Task.FromResult(r.result);
+                    return FinishLinkEmail(email, password, wasGuest).ContinueWithOnMainThread(f =>
                     {
-                        if (t.IsFaulted) return Task.FromResult(Map(t.Exception));
-                        var linked = t.Result.User;
-                        linked.SendEmailVerificationAsync();
-                        // Khách liên kết LẦN ĐẦU → quà, nhưng chỉ gửi khi email đã xác minh (GrantPendingLinkGift).
-                        if (wasGuest) { PlayerPrefs.SetInt(KPendingLinkGiftFor + linked.UserId, 1); PlayerPrefs.Save(); }
-                        LinksChanged?.Invoke();
-                        // Đặt mật khẩu = máy chủ thu hồi vé cũ. Bắt làm mới vé ngay để vé MỚI được lưu xuống máy; không thì
-                        // lần mở game sau đọc vé cũ → UserTokenExpired → "Phiên đăng nhập đã hết hạn" (log 25/11).
-                        return linked.TokenAsync(true).ContinueWithOnMainThread(k =>
-                        {
-                            if (k.IsFaulted) Debug.LogWarning($"[Firebase] Làm mới vé sau khi gắn email lỗi: {k.Exception?.GetBaseException().Message}");
-                            return AuthResult.Of(AuthStatus.Ok);
-                        });
-                    }).Unwrap();
+                        var x = f.Result;
+                        if (x.Ok) x.linked = true;
+                        return x;
+                    });
                 }).Unwrap();
             });
         }
 
+        /// <summary>Thêm email, bước 2: máy chủ gắn email (đã xác minh) + mật khẩu (POST /v1/account/email/finish), rồi đăng nhập lại.</summary>
+        public void ConfirmLinkEmail(string email, string password, Action<AuthResult> done)
+        {
+            Run(done, false, () => User == null
+                ? Task.FromResult(AuthResult.Of(AuthStatus.SessionExpired))
+                : FinishLinkEmail(email, password, IsGuest));
+        }
+
+        /// <summary>
+        /// Máy chủ gắn email + đặt mật khẩu bằng quyền quản trị → Firebase thu hồi phiên cũ. Đăng nhập lại ngay bằng chính email +
+        /// mật khẩu đó (cùng tài khoản) để có phiên mới. Mất mạng lúc đăng nhập lại → Offline; THỬ LẠI gọi lại bước này, máy chủ
+        /// thấy đã gắn xong thì vẫn trả ok. Khách liên kết LẦN ĐẦU → quà (cờ giftSent của Hộp thư chặn lần hai).
+        /// </summary>
+        private Task<AuthResult> FinishLinkEmail(string email, string password, bool wasGuest)
+        {
+            var u = User;
+            if (u == null) return Task.FromResult(AuthResult.Of(AuthStatus.SessionExpired));
+            string uid = u.UserId, e = email.Trim();
+            var body = new JObject { ["email"] = e, ["password"] = password };
+            if (u.IsAnonymous)
+            {
+                PlayerPrefs.SetString(KLinkingEmail, e);   // rà lỗi 02/12 #7 — xem KLinkingEmail
+                PlayerPrefs.Save();
+            }
+            return CallEmailServer(u, EmailFinishPath, body).ContinueWithOnMainThread(t =>
+            {
+                if (!t.Result.result.Ok) return Task.FromResult(t.Result.result);
+                // Bị máy khác đẩy ra trong lúc máy chủ đang gắn (rà lỗi 02/12 #25): không tự đăng nhập lại — bị đẩy ra là phải
+                // đăng nhập lại từ đầu (user chốt 01/12). Email đã gắn trên máy chủ, đăng nhập bằng email đó là vào.
+                if (SessionLostWatcher.KickedPending || !SessionLink.ReadyFor(uid))
+                    return Task.FromResult(AuthResult.Of(AuthStatus.Kicked));
+                return auth.SignInWithEmailAndPasswordAsync(e, password).ContinueWithOnMainThread(s =>
+                {
+                    if (s.IsFaulted)
+                    {
+                        var m = Map(s.Exception);
+                        if (m.status == AuthStatus.Offline) return m;
+                        Debug.LogError($"[Firebase] Máy chủ đã gắn email cho {uid} nhưng đăng nhập lại lỗi {ErrorCode(s.Exception)}: {s.Exception?.GetBaseException().Message}");
+                        return AuthResult.Of(AuthStatus.Failed);
+                    }
+                    var user = s.Result.User;
+                    if (user.UserId != uid) Debug.LogError($"[Firebase] Gắn email xong, đăng nhập lại ra tài khoản khác ({user.UserId}, chờ {uid}).");
+                    PlayerPrefs.DeleteKey(KLinkingEmail);
+                    loginFails = 0;
+                    CacheName(user);
+                    if (wasGuest) mail.AddGift(MailKinds.LinkGift, AuthProvider.Email);
+                    LinksChanged?.Invoke();
+                    Debug.Log($"[Firebase] Đã gắn email (đã xác minh) vào tài khoản {uid}.");
+                    return AuthResult.Of(AuthStatus.Ok);
+                });
+            }).Unwrap();
+        }
+
+        /// <summary>Gọi lệnh gắn email của máy chủ với vé Firebase thật ở header (như Xoá tài khoản). Không bao giờ lỗi task.</summary>
+        private Task<(AuthResult result, JObject body)> CallEmailServer(FB.FirebaseUser u, string path, JObject body)
+        {
+            return u.TokenAsync(false).ContinueWithOnMainThread(t =>
+            {
+                if (t.IsFaulted || t.IsCanceled)
+                {
+                    Debug.LogWarning($"[Firebase] Gắn email: không lấy được vé đăng nhập — {t.Exception?.GetBaseException().Message ?? "bị huỷ"}");
+                    return Task.FromResult((t.IsFaulted ? Map(t.Exception) : AuthResult.Of(AuthStatus.Failed), (JObject)null));
+                }
+                var reply = new TaskCompletionSource<(AuthResult, JObject)>();
+                ServerHttp.PostBearer(path, t.Result, body.ToString(Newtonsoft.Json.Formatting.None),
+                                      (code, text) => reply.TrySetResult(EmailServerReply(path, code, text)));
+                return reply.Task;
+            }).Unwrap();
+        }
+
+        /// <summary>Trả lời của POST /v1/account/email/* → trạng thái (Server/worker/src/game/emailLink.ts). Không log mật khẩu.</summary>
+        private static (AuthResult, JObject) EmailServerReply(string path, long code, string text)
+        {
+            if (code == 0)
+            {
+                Debug.LogWarning($"[Firebase] Gắn email: không kết nối được {ServerConfig.Label}.");
+                return (AuthResult.Of(AuthStatus.Offline), null);
+            }
+            JObject o = null;
+            try { if (!string.IsNullOrEmpty(text)) o = JObject.Parse(text); }
+            catch (Exception) { o = null; }
+            var okToken = o?["ok"];
+            if (code == 200 && okToken != null && okToken.Type == JTokenType.Boolean && (bool)okToken) return (AuthResult.Of(AuthStatus.Ok), o);
+            string why = (string)o?["code"] ?? (string)o?["error"];
+            switch (why)
+            {
+                case "taken": return (AuthResult.Of(AuthStatus.EmailTaken), o);
+                case "unverified": return (AuthResult.Of(AuthStatus.EmailUnverified), o);
+                case "expired": return (AuthResult.Of(AuthStatus.CodeExpired), o);
+                case "invalid_email": return (AuthResult.Of(AuthStatus.WrongCredentials), o);
+                case "too_many": return (new AuthResult { status = AuthStatus.TooManyAttempts, lockSeconds = LockSeconds }, o);
+                case "unauthorized": return (AuthResult.Of(AuthStatus.SessionExpired), o);
+                case "kicked":
+                    // Máy khác đã nhận phiên tài khoản (SessionLink) mà máy này lỡ chưa nhận tin đẩy ra.
+                    SessionLink.KickedByServer();
+                    return (AuthResult.Of(AuthStatus.Kicked), o);
+            }
+            if (code == 503 && why == "not_configured")
+                Debug.LogError("[Firebase] Gắn email: máy chủ chưa có khoá quản trị Firebase hoặc FIREBASE_WEB_API_KEY (503 not_configured).");
+            else if (code == 404)
+                Debug.LogError($"[Firebase] Máy chủ chưa có lệnh POST {path} (404) — chưa deploy? {ServerConfig.Label}.");
+            else
+                Debug.LogError($"[Firebase] Gắn email: máy chủ trả HTTP {code} {why} — {text}");
+            return (AuthResult.Of(AuthStatus.Failed), o);
+        }
+
+        /// <summary>
+        /// Tự đăng xuất trong ResumeSession (hết phiên, bị khoá…) — đầy đủ như nút Đăng xuất: ngắt phiên máy, thôi lưu hộ (rà lỗi
+        /// 02/12 #26: trước đây chỉ SignOut, đăng nhập lại đúng tài khoản thì không nhận lại phiên → bị máy kia đẩy ra).
+        /// </summary>
+        private void SignOutHere()
+        {
+            SessionLink.Stop();
+            CloudSave.Halt();
+            auth.SignOut();
+        }
+
         public void Logout()
         {
+            PlayerPrefs.DeleteKey(KLinkingEmail);
             auth?.SignOut();
             ProviderLogin.SignOut();
             loginFails = 0;
@@ -608,20 +758,14 @@ namespace Coinpybara.Account
             return AuthResult.Of(AuthStatus.Ok);
         }
 
-        /// <summary>Menu Editor Coinpybara ▸ Giả lập ▸ Đăng nhập ở máy khác (Firebase chưa giới hạn một máy — đợt sau).</summary>
-        public void SimulateSessionLost(AuthStatus why)
-        {
-            auth?.SignOut();
-            SessionLost?.Invoke(why);
-        }
-
         // ============================================================
         //  NỘI BỘ
         // ============================================================
 
         /// <summary>
-        /// Khởi tạo Firebase (thành công thì giữ tới lúc tắt game), áp dụng giả lập mất mạng / máy chủ của FakeAuthConfig, chạy
-        /// lệnh, trả kết quả trên luồng chính. <paramref name="serverGate"/>: lệnh đăng nhập — xét bảo trì / cập nhật / khoá giả lập.
+        /// Khởi tạo Firebase (thành công thì giữ tới lúc tắt game), chạy lệnh, trả kết quả trên luồng chính.
+        /// <paramref name="serverGate"/>: lệnh đăng nhập — trước đó xét máy chủ có đang bảo trì / bắt cập nhật không
+        /// (<see cref="ServerStatus"/>, GET /v1/health — 02/12/2026, thay cho cấu hình giả FakeAuthConfig).
         /// Khởi tạo hỏng (Google Play services cũ / thiếu, cấu hình hỏng, task lỗi hoặc bị huỷ — Đợt 4): log, trả
         /// <see cref="AuthStatus.ServiceUnavailable"/> và bỏ kết quả hỏng — lệnh sau (THỬ LẠI) khởi tạo lại từ đầu, không phải tắt game.
         /// </summary>
@@ -641,21 +785,36 @@ namespace Coinpybara.Account
                     done?.Invoke(AuthResult.Of(AuthStatus.ServiceUnavailable));
                     return;
                 }
-                if (Cfg != null && Cfg.offline) { done?.Invoke(AuthResult.Of(AuthStatus.Offline)); return; }
-                if (serverGate)
+                if (!serverGate) { Start(done, work); return; }
+                // Lệnh đăng nhập: hỏi máy chủ có đang bảo trì / bắt cập nhật không (GET /v1/health — dùng chung lượt hỏi giờ
+                // của màn Loading nếu vừa hỏi). Không hỏi được → mất mạng (game không chơi được khi không có máy chủ).
+                ServerStatus.Refresh(StatusMaxAgeSeconds, ok =>
                 {
+                    if (!ok) { done?.Invoke(AuthResult.Of(AuthStatus.Offline)); return; }
                     var gate = ServerGate();
                     if (!gate.Ok) { done?.Invoke(gate); return; }
-                }
-                Task<AuthResult> job;
-                try { job = work(); }
-                catch (Exception e) { Debug.LogException(e); done?.Invoke(AuthResult.Of(AuthStatus.Failed)); return; }
-                job.ContinueWithOnMainThread(t =>
-                {
-                    if (t.IsFaulted) { Debug.LogException(t.Exception); done?.Invoke(AuthResult.Of(AuthStatus.Failed)); return; }
-                    if (t.IsCanceled) { Debug.LogError("[Firebase] Lệnh bị huỷ giữa chừng."); done?.Invoke(AuthResult.Of(AuthStatus.Failed)); return; }
-                    done?.Invoke(t.Result);
+                    Start(done, work);
                 });
+            });
+        }
+
+        /// <summary>
+        /// Trạng thái máy chủ đọc chưa quá bấy lâu thì dùng lại, khỏi hỏi lần nữa — lúc mở game bước giờ máy chủ vừa hỏi xong.
+        /// Bấm THỬ LẠI ở hộp bảo trì sau mức này thì hỏi mới.
+        /// </summary>
+        private const float StatusMaxAgeSeconds = 3f;
+
+        /// <summary>Chạy lệnh, trả kết quả trên luồng chính; lệnh ném lỗi / task lỗi / bị huỷ → log + Failed.</summary>
+        private static void Start(Action<AuthResult> done, Func<Task<AuthResult>> work)
+        {
+            Task<AuthResult> job;
+            try { job = work(); }
+            catch (Exception e) { Debug.LogException(e); done?.Invoke(AuthResult.Of(AuthStatus.Failed)); return; }
+            job.ContinueWithOnMainThread(t =>
+            {
+                if (t.IsFaulted) { Debug.LogException(t.Exception); done?.Invoke(AuthResult.Of(AuthStatus.Failed)); return; }
+                if (t.IsCanceled) { Debug.LogError("[Firebase] Lệnh bị huỷ giữa chừng."); done?.Invoke(AuthResult.Of(AuthStatus.Failed)); return; }
+                done?.Invoke(t.Result);
             });
         }
 
@@ -701,17 +860,15 @@ namespace Coinpybara.Account
 
         private const float StoredUserWaitSeconds = 3f;
 
-        /// <summary>Bảo trì / bắt buộc cập nhật / bị khoá giả lập (đợt sau: Firebase Remote Config).</summary>
+        /// <summary>
+        /// Máy chủ đang bảo trì / app cũ hơn bản thấp nhất (<see cref="ServerStatus"/> — biến MAINTENANCE_UNTIL, MIN_APP_VERSION
+        /// trong Server/worker/wrangler.jsonc). Tài khoản bị khoá thì do Firebase báo (UserDisabled → Banned), không xét ở đây.
+        /// </summary>
         private static AuthResult ServerGate()
         {
-            if (Cfg == null) return AuthResult.Of(AuthStatus.Ok);
-            switch (Cfg.server)
-            {
-                case FakeAuthConfig.ServerState.Maintenance: return new AuthResult { status = AuthStatus.Maintenance, until = Cfg.maintenanceUntil };
-                case FakeAuthConfig.ServerState.UpdateRequired: return AuthResult.Of(AuthStatus.UpdateRequired);
-                case FakeAuthConfig.ServerState.Banned: return new AuthResult { status = AuthStatus.Banned, until = Cfg.bannedUntil };
-                default: return AuthResult.Of(AuthStatus.Ok);
-            }
+            if (ServerStatus.MaintenanceUntil != null) return new AuthResult { status = AuthStatus.Maintenance, until = ServerStatus.MaintenanceUntil };
+            if (ServerStatus.UpdateRequired) return AuthResult.Of(AuthStatus.UpdateRequired);
+            return AuthResult.Of(AuthStatus.Ok);
         }
 
         /// <summary>Quà liên kết (khách gắn Email): gửi khi email đã xác minh, một lần (cờ giftSent của Hộp thư chặn lần hai).</summary>

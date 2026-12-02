@@ -23,6 +23,12 @@ namespace Coinpybara.Quests
         /// <summary>Ghế 0 đã từng vào tù trong ván này chưa (Thành tựu bí mật "Ra Tù Làm Vua").</summary>
         private static bool humanWasJailed;
 
+        /// <summary>
+        /// Dựng lại bàn / vào lại ván: ảnh chụp máy chủ báo ghế mình đã từng vào tù (everJailed — rà lỗi 02/12 #47). Gọi SAU
+        /// <see cref="Attach"/> (Attach xoá cờ cho ván mới).
+        /// </summary>
+        public static void MarkHumanJailed() => humanWasJailed = true;
+
         public static void Attach()
         {
             humanWasJailed = false;

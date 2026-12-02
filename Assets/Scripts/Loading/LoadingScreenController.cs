@@ -81,9 +81,8 @@ namespace Coinpybara.Loading
         [SerializeField] private float assetSeconds = 1.2f;
 
         [Header("Cài đặt + âm thanh")]
-        [Tooltip("Assets/Audio/MainMixer.mixer (nhóm Music, SFX) — AudioService tạo ở bước áp dụng cài đặt.")]
-        [SerializeField] private UnityEngine.Audio.AudioMixer audioMixer;
-        [Tooltip("Assets/Data/SoundCatalog.asset — danh mục âm theo mã.")]
+        // Ô mixer Unity (MainMixer.mixer) đã bỏ — âm thanh chạy hẳn trên FMOD (rà lỗi 02/12, Đợt C / FMOD Đợt 4).
+        [Tooltip("Assets/Data/SoundCatalog.asset — danh mục âm theo mã (FMOD).")]
         [SerializeField] private Coinpybara.Audio.SoundCatalog soundCatalog;
 
         private readonly List<ILoadStep> steps = new List<ILoadStep>();
@@ -102,11 +101,20 @@ namespace Coinpybara.Loading
 
         private IEnumerator Start()
         {
+            SessionLostWatcher.Arrived();
+            SessionLostWatcher.InterruptLoading = Interrupt;
+            // Vừa bị máy khác đẩy ra (rà lỗi 02/12 #4–#6): chỉ hiện hộp ĐĂNG NHẬP Ở MÁY KHÁC, không chạy luồng vào game. ĐĂNG NHẬP
+            // LẠI → đăng xuất rồi nạp lại màn này → màn Đăng nhập.
+            if (SessionLostWatcher.KickedPending)
+            {
+                SessionLostWatcher.ShowKickedAtLoading();
+                yield break;
+            }
             var auth = new AuthStep();
             // Giờ máy chủ (Đợt 5, user chốt 30/11/2026) — bắt buộc: chưa có thì thanh dừng ở mốc đăng nhập, lỗi thì hộp MẤT KẾT
             // NỐI (chung với đăng nhập mất mạng), không vào game.
             var clock = new ServerClockStep();
-            steps.Add(new SettingsApplyStep(audioMixer, soundCatalog));   // âm lượng, chất lượng, khung hình trước khi vào màn hình chính
+            steps.Add(new SettingsApplyStep(soundCatalog));   // âm lượng, chất lượng, khung hình trước khi vào màn hình chính
             steps.Add(new FakeTimedStep(initSeconds));
             steps.Add(new FakeTimedStep(assetSeconds));
             steps.Add(clock);
@@ -131,6 +139,8 @@ namespace Coinpybara.Loading
             tutorialReady = true;
             bool resumeAsked = false, resumeKnown = false;
             ResumeInfo resume = null;
+            // Vào lại ván dở: báo 'loaded' sau hộp Vào lại (#39), không báo trong vòng lặp này.
+            bool reportAfterResume = false;
             // Hồ sơ lưu hộ trên máy chủ (01/12/2026): có phiên thì tải trước khi chọn scene đích. Phiên có sẵn lúc mở game →
             // được đưa dữ liệu bản cũ trên máy lên một lần (CloudSave.Load).
             CloudSaveStep cloud = null;
@@ -177,11 +187,11 @@ namespace Coinpybara.Loading
                             if (back)
                             {
                                 OnlineSession.PendingMatch = resume.match;
-                                // Vào lại ván dở: như ván online mới — mở kết nối ván và dừng thanh ở waitOthersAt tới khi máy chủ
-                                // trả hiện trạng (ReportLoaded), vào sân là có sẵn người chơi (trước đây vào sân mới nối → bảng góc
-                                // trống vài frame — user báo 30/11/2026).
+                                // Vào lại ván dở: mở kết nối ván + báo 'loaded' SAU hộp ĐANG ĐƯA BẠN VỀ BÀN (rà lỗi 02/12 #39 —
+                                // báo trước thì máy chủ coi như đã có mặt: giờ bốc thẻ / giờ lượt chạy trong lúc hộp còn chạy
+                                // ≥ 5,4 s). Chờ hiện trạng rồi mới vào sân (vào sân là có sẵn người chơi — user báo 30/11/2026).
                                 waitFor = resume.match;
-                                othersReady = false;
+                                reportAfterResume = true;
                             }
                             target = back ? gameplayScene : nextScene;
                         }
@@ -189,6 +199,7 @@ namespace Coinpybara.Loading
                     if (target != null)
                     {
                         sceneStep = new SceneLoadStep(target, 0f);
+                        pendingScene = sceneStep;
                         steps.Add(sceneStep);
                         StartCoroutine(sceneStep.Run());
                     }
@@ -255,7 +266,7 @@ namespace Coinpybara.Loading
                             case AuthStatus.Banned:
                                 waitingBox = true;
                                 if (box != null)
-                                    box.ShowBanned(GameServices.Account.PlayerId, r.until, LoginScreen.SupportEmail(),
+                                    box.ShowBanned(r.bannedWho, r.until, LoginScreen.SupportEmail(),
                                                    () => { waitingBox = false; handled = needLogin = true; });
                                 break;
                             default:
@@ -269,7 +280,7 @@ namespace Coinpybara.Loading
                 // Ván online: chỉ báo 'loaded' khi thanh đã thật sự dừng ở mốc chờ (user chốt 30/11/2026) — máy chủ đếm 5 s bốc
                 // thẻ từ lúc cả bàn báo, khúc thanh 80% → 100% + "Sẵn sàng!" + kích hoạt scene khi đó gần như cố định (máy chủ
                 // cộng sẵn một khoảng đệm). Trước đây báo ngay lúc scene nạp xong, thanh có khi mới ~50%, pop-up mở ra đã mất giờ.
-                if (!reported && sceneStep != null && sceneStep.Done && !needLogin
+                if (!reported && !reportAfterResume && sceneStep != null && sceneStep.Done && !needLogin
                     && (waitFor == null || bar.Shown >= waitOthersAt - 0.001f))
                 {
                     reported = true;
@@ -337,9 +348,25 @@ namespace Coinpybara.Loading
                 // Ván dở dang: pop-up Vào lại đè lên màn Loading, không có nút khi ván còn chạy.
                 statusText.Set(readyLabel);
                 var view = ResumeMatchView.Create();
-                if (view == null) { Activate(sceneStep); yield break; }
                 var loading = sceneStep;
-                yield return view.Run(resume, () => loading.Done);
+                if (view != null) yield return view.Run(resume, () => loading.Done);
+                if (reportAfterResume)
+                {
+                    // Hộp xong mới mở phiên ván + báo 'loaded' (#39): máy chủ thôi đánh hộ / bắt đầu bốc thẻ từ lúc này, người chơi
+                    // nhận đủ giờ. Chờ hiện trạng rồi mới vào sân; mất kết nối lúc chờ thì đổi dòng chữ như ván mới.
+                    bool ready = false;
+                    GameServices.Matches.ReportLoaded(waitFor, () =>
+                    {
+                        ready = true;
+                        GameServices.Matches.ConnectionChanged -= OnMatchConnection;
+                    });
+                    if (!ready)
+                    {
+                        GameServices.Matches.ConnectionChanged += OnMatchConnection;
+                        if (GameServices.Matches.Lost) OnMatchConnection(false);
+                    }
+                    while (!ready) yield return null;
+                }
                 Activate(sceneStep);
                 yield break;
             }
@@ -397,6 +424,7 @@ namespace Coinpybara.Loading
             }
 
             var sceneStep = new SceneLoadStep(scene, 0f);
+            pendingScene = sceneStep;
             steps.Clear();
             steps.Add(sceneStep);
             StartCoroutine(sceneStep.Run());
@@ -499,6 +527,33 @@ namespace Coinpybara.Loading
         private void OnDestroy()
         {
             if (GameServices.Matches != null) GameServices.Matches.ConnectionChanged -= OnMatchConnection;
+            if (SessionLostWatcher.InterruptLoading == (System.Func<bool>)Interrupt) SessionLostWatcher.InterruptLoading = null;
+        }
+
+        // ---------- Bị đẩy ra / máy chủ từ chối giữa lúc đang ở màn Loading (rà lỗi 02/12 #5) ----------
+
+        /// <summary>Scene đích đang nạp dở (LoadSceneAsync chờ kích hoạt) — không huỷ được, phải cho hiện rồi bật về.</summary>
+        private SceneLoadStep pendingScene;
+
+        /// <summary>
+        /// SessionLostWatcher.BackToLoading khi đang ở chính màn này: dừng luồng (không vào scene đích như bình thường nữa). Chưa
+        /// nạp scene đích → false (nạp lại màn Loading như thường). Đã nạp dở → cho scene đích hiện lên, SessionLostWatcher bật
+        /// về màn Loading ngay (một lần nạp dở chặn mọi lần nạp scene khác cho tới khi nó được kích hoạt).
+        /// </summary>
+        private bool Interrupt()
+        {
+            StopAllCoroutines();
+            leaving = true;
+            var op = pendingScene != null ? pendingScene.Operation : null;
+            if (op == null) return false;
+            StartCoroutine(ActivateThenReturn(op));
+            return true;
+        }
+
+        private static IEnumerator ActivateThenReturn(AsyncOperation op)
+        {
+            while (op.progress < 0.9f) yield return null;
+            op.allowSceneActivation = true;
         }
 
         private void Update()

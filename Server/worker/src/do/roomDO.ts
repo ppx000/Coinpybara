@@ -106,7 +106,8 @@ export class RoomDO extends DurableObject<Env> {
       try { server.close(4404, 'not found'); } catch { /* vừa bị đóng cùng phòng cũ */ }
       return upgradeResponse(client);
     }
-    const result = r.join(id);
+    // ?rejoin=1: máy đang NỐI LẠI phòng của mình (không phải vào mới) — không còn ghế thì không được vào lại (#49).
+    const result = r.join(id, new URL(req.url).searchParams.get('rejoin') === '1');
     await this.flush();
     if (result !== 'Ok') server.close(4403, result);
     return upgradeResponse(client);
@@ -139,12 +140,14 @@ export class RoomDO extends DurableObject<Env> {
           const now = Date.now();
           for (const p of r.state.players) {
             if (p.isBot) continue;
-            if (await this.env.PLAYER.get(this.env.PLAYER.idFromName(p.id)).currentBan(now)) {
-              send(ws, { t: 'error', code: 'banned', message: `${p.name} đang bị khoá ghép trận.` });
+            const ban = await this.env.PLAYER.get(this.env.PLAYER.idFromName(p.id)).currentBan(now);
+            if (ban) {
+              // uid + ban: là chính chủ phòng thì app hiện câu khoá kèm thời gian còn lại (rà lỗi 02/12 #18).
+              send(ws, { t: 'error', code: 'banned', message: `${p.name} đang bị khoá ghép trận.`, uid: p.id, ban });
               return;
             }
           }
-          r.start(id.uid);
+          r.start(id.uid, now);
           await this.flush();
         });
         return;
@@ -239,6 +242,7 @@ export class RoomDO extends DurableObject<Env> {
       case 'enqueueGroup': {
         const mm = this.env.MATCHMAKER.get(this.env.MATCHMAKER.idFromName('global'));
         const ticketId = await mm.enqueueGroup(r.state.code, e.size, e.members);
+        r.setTicket(ticketId, e.size);   // gửi lại cho người nối lại lúc đang ghép (#15)
         for (const p of r.state.players) if (!p.isBot) sendTo(this.ctx, p.id, { t: 'goMatchmaking', ticketId, tableSize: e.size });
         return false;
       }

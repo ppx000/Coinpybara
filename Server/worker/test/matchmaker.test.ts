@@ -519,3 +519,26 @@ test('A2: lần flush gửi xong bình thường thì settle không đổi gì (
   assert.ok(mm.join('u1', ticket, T0 + 60_000));
   assert.deepEqual(take(mm), [{ kind: 'send', uid: 'u1', msg: { t: 'expelled', reason: 'SelfNotReady', ban } }]);
 });
+
+test('rà 02/12 K35 (lỗi 3.7): tạo ván hỏng → cả bàn về tìm tiếp (requeued), vé còn, không khoá ai, kết quả vé không nhớ', () => {
+  const mm = Matchmaker.empty(seededRand(35));
+  mm.queue(me('u1'), 2, T0);
+  mm.queue(me('u2'), 2, T0 + 1_000);
+  take(mm);
+  mm.ready('u1', T0 + 2_000);
+  mm.ready('u2', T0 + 3_000);
+  const e = take(mm);
+  const create = e.find(x => x.kind === 'createMatch');
+  assert.ok(create?.kind === 'createMatch' && create.restore != null);
+  if (create?.kind !== 'createMatch' || create.restore == null) return;
+  assert.equal(mm.state.tables.length, 0);
+  mm.matchFailed(create.matchId, create.restore, T0 + 4_000);
+  assert.ok(mm.failedMatches.has(create.matchId), 'Durable Object bỏ các tin match của ván này');
+  assert.equal(mm.state.tables.length, 1);
+  assert.equal(mm.state.tables[0].phase, 'confirm', 'đủ ghế thì vào xác nhận lại ngay');
+  assert.equal(Object.keys(mm.state.tickets).length, 2);
+  const after = take(mm);
+  assert.equal(sends(after, 'u1', 'requeued').length, 1);
+  assert.ok(!after.some(x => x.kind === 'expel'), 'không ai bị khoá');
+  assert.equal(Object.keys(mm.results).length, 0, 'không nhớ tin match của ván hỏng');
+});

@@ -37,7 +37,20 @@ export interface RoomState {
   botSerial: number;
   /** uid người thật đang rớt mạng (không còn kết nối phòng nào) → lúc rớt. Bản lưu cũ không có = mọi người đang kết nối. */
   offline?: Record<string, number>;
+  /**
+   * Vé ghép bàn của cả phòng sau XUẤT PHÁT (còn ghế trống). Người có ghế nối lại lúc đang ghép thì được gửi lại tin
+   * goMatchmaking (rà lỗi 02/12 #15: kết nối chết ngầm đúng lúc chủ XUẤT PHÁT → lỡ tin, kẹt ở Phòng chờ rồi bị khoá oan).
+   */
+  ticket?: { id: string; size: number };
+  /**
+   * XUẤT PHÁT đủ ghế: ván đã tạo, phòng còn giữ tới `until` để người lỡ tin goMatch nối lại vẫn được gửi lại (#15).
+   * `seats`: uid → ghế.
+   */
+  goneMatch?: { matchId: string; players: OnlinePlayer[]; seats: Record<string, number>; until: number };
 }
+
+/** Phòng đã vào ván (đủ ghế) giữ thêm bấy lâu cho người lỡ tin goMatch nối lại (#15). */
+export const GONE_MATCH_KEEP_MS = 60_000;
 
 export type RoomEffect =
   | { kind: 'send'; uid: string; msg: RoomS2C }
@@ -100,12 +113,34 @@ export class RoomLogic {
   // ============================================================
 
   /** Kết nối vào phòng (cả lần nối lại: người đã có ghế — kể cả đang rớt mạng — nhận lại đúng ghế, cả phòng được báo). */
-  join(who: Identity): JoinResult {
+  join(who: Identity, rejoin = false): JoinResult {
+    const g = this.s.goneMatch;
+    if (g) {
+      // Phòng đã vào ván (#15): người có ghế lỡ tin goMatch → gửi lại; người khác → phòng đã xuất phát.
+      const seat = g.seats[who.uid];
+      if (seat == null) {
+        this.send(who.uid, { t: 'joined', result: 'Started' });
+        return 'Started';
+      }
+      this.send(who.uid, { t: 'joined', result: 'Ok' });
+      this.send(who.uid, { t: 'goMatch', matchId: g.matchId, players: g.players, you: seat });
+      return 'Ok';
+    }
     if (this.find(who.uid)) {
       if (this.s.offline) delete this.s.offline[who.uid];
       this.send(who.uid, { t: 'joined', result: 'Ok' });
       this.broadcastRoom();
+      // Nối lại lúc cả phòng đang ghép bàn (#15): gửi lại vé để máy vào màn ghép, xác nhận kịp giờ.
+      if (this.s.departed && this.s.ticket) {
+        this.send(who.uid, { t: 'goMatchmaking', ticketId: this.s.ticket.id, tableSize: this.s.ticket.size });
+      }
       return 'Ok';
+    }
+    // Kết nối NỐI LẠI (máy đánh dấu rejoin) của người không còn ghế: không cho vào như người mới (rà lỗi 02/12 #49 — kết nối
+    // đang nối lại tới sau lệnh rời phòng bằng HTTP, để lại "ghế ma").
+    if (rejoin) {
+      this.send(who.uid, { t: 'joined', result: 'NotFound' });
+      return 'NotFound';
     }
     let r: JoinResult = 'Ok';
     if (this.s.kicked.includes(who.uid)) r = 'Kicked';
@@ -133,6 +168,7 @@ export class RoomLogic {
 
   /** Bấm RỜI PHÒNG. Rời lúc cả phòng đã XUẤT PHÁT: huỷ ghép cả nhóm, mọi người về phòng, người rời không bị khoá. */
   leave(uid: string): void {
+    if (this.s.goneMatch) return;   // phòng đã vào ván, chỉ còn chờ giải tán (#15)
     const p = this.find(uid);
     if (p == null) return;
     this.s.players = this.s.players.filter(x => x !== p);
@@ -191,7 +227,7 @@ export class RoomLogic {
     return this.isHost(uid) && !this.s.departed && !this.s.players.some(p => p.id !== this.s.hostId && !p.ready);
   }
 
-  start(uid: string): void {
+  start(uid: string, now: number): void {
     if (!this.canStart(uid)) return;
     // Đặt cờ NGAY, ở cả hai nhánh (lỗi 3.5): lần bấm thứ hai dừng ở canStart, không ra hai ván / hai vé.
     this.s.departed = true;
@@ -207,13 +243,22 @@ export class RoomLogic {
     this.effects.push({ kind: 'createMatch', matchId, seats });
     const players = seats.map(x => x.player);
     for (const x of seats) if (x.uid) this.send(x.uid, { t: 'goMatch', matchId, players, you: x.seat });
-    this.effects.push({ kind: 'close' });
+    // Giữ phòng thêm GONE_MATCH_KEEP_MS cho người lỡ tin goMatch (#15), rồi giải tán (tick).
+    const bySeat: Record<string, number> = {};
+    for (const x of seats) if (x.uid) bySeat[x.uid] = x.seat;
+    this.s.goneMatch = { matchId, players, seats: bySeat, until: now + GONE_MATCH_KEEP_MS };
+  }
+
+  /** Vé ghép bàn của cả phòng vừa xếp xong (Durable Object gọi sau Matchmaker.enqueueGroup) — để gửi lại khi nối lại (#15). */
+  setTicket(id: string, size: number): void {
+    if (this.s.departed && this.s.goneMatch == null) this.s.ticket = { id, size };
   }
 
   /** Ghép bàn không thành / huỷ ghép: về lại phòng, đếm lại 10 phút. */
   back(now: number): void {
-    if (!this.s.departed) return;
+    if (!this.s.departed || this.s.goneMatch) return;
     this.s.departed = false;
+    delete this.s.ticket;
     this.s.openedAt = now;
     for (const p of this.s.players) if (p.id !== this.s.hostId && !p.isBot) p.ready = false;
     for (const p of this.humans()) this.send(p.id, { t: 'back' });
@@ -246,6 +291,10 @@ export class RoomLogic {
   }
 
   tick(now: number): void {
+    if (this.s.goneMatch) {
+      if (now >= this.s.goneMatch.until) this.effects.push({ kind: 'close' });
+      return;
+    }
     if (!this.s.departed && now >= this.s.openedAt + ROOM_TIMEOUT_MS) {
       for (const p of this.humans()) this.send(p.id, { t: 'closed', reason: 'Timeout' });
       this.effects.push({ kind: 'close' });
@@ -278,6 +327,7 @@ export class RoomLogic {
 
   /** Hẹn giờ kế tiếp: phòng tự đóng (10 phút), hoặc chuyển vương miện — cái nào sớm hơn. Đang ghép bàn thì không có. */
   nextWake(): number | null {
+    if (this.s.goneMatch) return this.s.goneMatch.until;
     if (this.s.departed) return null;
     const close = this.s.openedAt + ROOM_TIMEOUT_MS;
     const crown = this.crownDueAt();

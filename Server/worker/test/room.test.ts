@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HOST_AWAY_MS, ROOM_TIMEOUT_MS, RoomEffect, RoomLogic } from '../src/game/room';
+import { GONE_MATCH_KEEP_MS, HOST_AWAY_MS, ROOM_TIMEOUT_MS, RoomEffect, RoomLogic } from '../src/game/room';
 import { RoomView } from '../src/game/protocol';
 import { Identity } from '../src/game/types';
 import { T0, seededRand } from './helpers';
@@ -72,10 +72,10 @@ test('XUẤT PHÁT: cần mọi người sẵn sàng; còn ghế trống → c�
   const r = RoomLogic.create('444444', who('h'), T0, seededRand(4));
   r.setSeatCount('h', 3);
   r.join(who('a'));
-  r.start('h');
+  r.start('h', 0);
   assert.ok(!take(r).some(x => x.kind === 'enqueueGroup'), 'khách chưa sẵn sàng mà vẫn xuất phát');
   r.setReady('a', true);
-  r.start('h');
+  r.start('h', 0);
   const enq = take(r).find(x => x.kind === 'enqueueGroup');
   assert.ok(enq?.kind === 'enqueueGroup' && enq.size === 3 && enq.members.length === 2);
   assert.equal(r.join(who('b')), 'Started');
@@ -93,7 +93,7 @@ test('XUẤT PHÁT đủ ghế: tạo ván, mỗi người nhận goMatch với 
   r.addBot('h');
   r.setReady('a', true);
   take(r);
-  r.start('h');
+  r.start('h', 0);
   const e = take(r);
   const create = e.find(x => x.kind === 'createMatch');
   assert.ok(create?.kind === 'createMatch');
@@ -103,7 +103,55 @@ test('XUẤT PHÁT đủ ghế: tạo ván, mỗi người nhận goMatch với 
   const go = e.filter(x => x.kind === 'send' && x.msg.t === 'goMatch');
   assert.equal(go.length, 2);
   assert.ok(e.indexOf(create!) < e.indexOf(go[0]));
-  assert.ok(e.some(x => x.kind === 'close'));
+  // Rà lỗi 02/12 #15: phòng giữ thêm GONE_MATCH_KEEP_MS cho người lỡ tin goMatch, rồi mới giải tán.
+  assert.ok(!e.some(x => x.kind === 'close'));
+  assert.equal(r.nextWake(), GONE_MATCH_KEEP_MS);
+  r.tick(GONE_MATCH_KEEP_MS);
+  assert.ok(take(r).some(x => x.kind === 'close'));
+});
+
+test('rà 02/12 #15: người có ghế nối lại sau khi đủ ghế vào ván → gửi lại goMatch đúng ghế; người lạ → Started', () => {
+  const r = RoomLogic.create('565656', who('h'), T0, seededRand(15));
+  r.join(who('a'));
+  r.setReady('a', true);
+  r.start('h', T0);
+  take(r);
+  assert.equal(r.join(who('a')), 'Ok');
+  const go = take(r).find(x => x.kind === 'send' && x.uid === 'a' && x.msg.t === 'goMatch');
+  assert.ok(go?.kind === 'send' && go.msg.t === 'goMatch' && go.msg.you === 1);
+  assert.equal(r.join(who('z')), 'Started');
+  r.leave('a');
+  assert.ok(!take(r).some(x => x.kind === 'cancelGroup'), 'phòng đã vào ván: rời không huỷ gì');
+});
+
+test('rà 02/12 #15: nối lại lúc cả phòng đang ghép bàn → gửi lại goMatchmaking kèm vé; về phòng thì thôi', () => {
+  const r = RoomLogic.create('575757', who('h'), T0, seededRand(16));
+  r.setSeatCount('h', 3);
+  r.join(who('a'));
+  r.setReady('a', true);
+  r.start('h', T0);
+  r.setTicket('tk_1', 3);
+  take(r);
+  r.disconnect('a', T0 + 1000);
+  take(r);
+  r.join(who('a'));
+  const mm = take(r).find(x => x.kind === 'send' && x.uid === 'a' && x.msg.t === 'goMatchmaking');
+  assert.ok(mm?.kind === 'send' && mm.msg.t === 'goMatchmaking' && mm.msg.ticketId === 'tk_1' && mm.msg.tableSize === 3);
+  r.back(T0 + 5000);
+  take(r);
+  r.join(who('a'));
+  assert.ok(!take(r).some(x => x.kind === 'send' && x.msg.t === 'goMatchmaking'));
+});
+
+test('rà 02/12 #49: kết nối NỐI LẠI của người đã rời phòng → NotFound, không thành ghế mới; vào mới bằng mã vẫn được', () => {
+  const r = RoomLogic.create('585858', who('h'), T0, seededRand(17));
+  r.setSeatCount('h', 3);
+  r.join(who('a'));
+  r.leave('a');
+  take(r);
+  assert.equal(r.join(who('a'), true), 'NotFound');
+  assert.deepEqual(r.state.players.map(p => p.id), ['h']);
+  assert.equal(r.join(who('a')), 'Ok');
 });
 
 test('quá 10 phút chưa xuất phát: phòng tự đóng (Timeout)', () => {
@@ -149,7 +197,7 @@ test('3.4: khách rớt mạng vẫn giữ ghế (online = false), bị bỏ S�
   assert.deepEqual(seatsLine(roomOf(e, 'h')), [['h', true, false], ['a', false, false], ['b', true, true]]);
   assert.ok(!e.some(x => x.kind === 'close'));
   assert.equal(r.canStart('h'), false, 'khách rớt mạng = chưa sẵn sàng');
-  r.start('h');
+  r.start('h', 0);
   assert.deepEqual(take(r), []);
 
   // Nối lại bằng mã: đúng ghế cũ, online lại, cả phòng nhận tin 'room'.
@@ -224,11 +272,11 @@ test('3.5: bấm XUẤT PHÁT hai lần chỉ ra MỘT ván / MỘT vé; ngườ
   r.join(who('a'));
   r.setReady('a', true);
   take(r);
-  r.start('h');
+  r.start('h', 0);
   assert.equal(take(r).filter(x => x.kind === 'createMatch').length, 1);
   assert.equal(r.state.departed, true, 'đủ ghế cũng đặt cờ ngay');
   assert.equal(r.canStart('h'), false);
-  r.start('h');
+  r.start('h', 0);
   assert.deepEqual(take(r), [], 'lần bấm thứ hai không làm gì');
   assert.equal(r.join(who('b')), 'Started');
 
@@ -237,8 +285,8 @@ test('3.5: bấm XUẤT PHÁT hai lần chỉ ra MỘT ván / MỘT vé; ngườ
   q.join(who('a'));
   q.setReady('a', true);
   take(q);
-  q.start('h');
-  q.start('h');
+  q.start('h', 0);
+  q.start('h', 0);
   assert.equal(take(q).filter(x => x.kind === 'enqueueGroup').length, 1);
 });
 
@@ -250,7 +298,7 @@ test('3.10: rời phòng lúc đã XUẤT PHÁT: huỷ ghép cả nhóm (cancelG
   assert.ok(!take(r).some(x => x.kind === 'cancelGroup'), 'chưa xuất phát thì rời bình thường');
   r.join(who('a'));
   r.setReady('a', true);
-  r.start('h');
+  r.start('h', 0);
   take(r);
   assert.equal(r.canStart('a'), false, 'khách không bấm XUẤT PHÁT được');
 

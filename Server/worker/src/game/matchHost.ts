@@ -18,7 +18,7 @@
 // Ván MỘT NGƯỜI (mode 'solo' — Chơi với máy, Hướng dẫn; HANDOFF_Coinpybara_LuatChayMayChu mục 4.1) chạy theo nhịp máy khách:
 //   • bot quyết NGAY: chạy lõi một mạch tới chỗ đầu tiên cần người thật, gửi cả loạt sự kiện trong một tin 'ev';
 //   • không hạn chót ở máy chủ: đồng hồ đặt giá / tung / Chợ đen chạy ở Unity, hết giờ Unity tự gửi lệnh (được đặt cờ timeout);
-//   • không chờ load; Chơi với máy vẫn bốc thẻ y như online (bot chọn THẬT ở 0,5–2,5 s, hết 5 s máy chủ chọn hộ — hẹn giờ
+//   • có chờ load như ván online (từ Phụ lục 64: bốc thẻ khi app báo loaded, quá 60 s thì vào luôn); Chơi với máy vẫn bốc thẻ y như online (bot chọn THẬT ở 0,5–2,5 s, hết 5 s máy chủ chọn hộ — hẹn giờ
 //     chỉ trong lúc bốc, user chốt 29/11/2026), Hướng dẫn không bốc — người chơi đi trước;
 //   • rớt mạng thì ván đứng chờ; không ghi "ván đang chơi", không khoá ghép; 1 giờ không có lệnh nào thì xoá (user chốt
 //     29/11/2026), ván xong giữ SOLO_KEEP_ENDED_MS.

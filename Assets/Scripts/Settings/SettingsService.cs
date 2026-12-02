@@ -61,7 +61,7 @@ namespace Coinpybara.Settings
             set => SetInt(KVibrate, value ? 1 : 0, true);
         }
 
-        /// <summary>Âm lượng 0–100 → dB cho AudioMixer (mục 5.1): 0 hoặc tắt tiếng = −80.</summary>
+        /// <summary>Âm lượng 0–100 → dB (mục 5.1; AudioService đổi sang mức tuyến tính cho VCA FMOD): 0 hoặc tắt tiếng = −80.</summary>
         public static float ToDecibel(int volume, bool muted)
             => volume <= 0 || muted ? -80f : 20f * Mathf.Log10(volume / 100f);
 

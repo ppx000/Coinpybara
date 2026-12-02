@@ -29,6 +29,20 @@ export class MatchmakerDO extends DurableObject<Env> {
   private readonly gate = new SaveGate();
   /** Chốt tốc độ tin của từng người (lỗi 6.1) — trong bộ nhớ; tự dọn người đã im lâu nên Map không phình. */
   private readonly flood = new RateLimiter();
+  /**
+   * Rà lỗi 02/12 #16: HUỶ GHÉP ngay sau TÌM VÁN — kết nối vừa bỏ mở xong muộn và vẫn gửi 'queue' SAU lệnh huỷ bằng HTTP, ra vé
+   * mồ côi rồi bị khoá oan. Nhớ lúc huỷ gần nhất của từng uid và lúc nhận từng kết nối: 'queue' trên kết nối nhận TRƯỚC lần
+   * huỷ thì bỏ (đóng kết nối đó; lúc nhận kết nối nằm trong attachment — common.accept). Lượt tìm mới mở kết nối mới sau khi huỷ nên không bị chặn. Chỉ trong bộ nhớ — Durable Object
+   * ngủ đông thì quên (khe lỗi chỉ vài trăm ms nên không sao).
+   */
+  private readonly cancelledAt = new Map<string, number>();
+
+  private noteCancel(uid: string, now: number): void {
+    this.cancelledAt.set(uid, now);
+    if (this.cancelledAt.size > 512) {
+      for (const [k, t] of this.cancelledAt) if (now - t > 60_000) this.cancelledAt.delete(k);
+    }
+  }
 
   private async load(): Promise<Matchmaker> {
     if (this.mm == null) {
@@ -81,7 +95,9 @@ export class MatchmakerDO extends DurableObject<Env> {
    */
   async cancelBy(uid: string, ticketId: string | undefined): Promise<void> {
     const mm = await this.load();
-    mm.cancel(uid, Date.now(), ticketId);
+    const now = Date.now();
+    this.noteCancel(uid, now);
+    mm.cancel(uid, now, ticketId);
     await this.flush();
   }
 
@@ -105,6 +121,12 @@ export class MatchmakerDO extends DurableObject<Env> {
     switch (msg.t) {
       case 'ping': pong(ws, msg); return;
       case 'queue': {
+        // Kết nối nhận trước lần HUỶ GHÉP gần nhất của người này = kết nối đã bị bỏ (#16): không xếp vé.
+        const opened = (ws.deserializeAttachment() as { at?: number } | null)?.at, cancelled = this.cancelledAt.get(id.uid);
+        if (opened != null && cancelled != null && cancelled >= opened) {
+          try { ws.close(4000, 'stale'); } catch { /* đã đóng */ }
+          return;
+        }
         const ban = await this.env.PLAYER.get(this.env.PLAYER.idFromName(id.uid)).currentBan(now);
         if (ban) { send(ws, { t: 'banned', ban }); return; }
         mm.queue(id, Number(msg.size), now);
@@ -118,7 +140,7 @@ export class MatchmakerDO extends DurableObject<Env> {
         }
         break;
       case 'ready': mm.ready(id.uid, now); break;
-      case 'cancel': mm.cancel(id.uid, now, typeof msg.ticketId === 'string' ? msg.ticketId : undefined); break;
+      case 'cancel': this.noteCancel(id.uid, now); mm.cancel(id.uid, now, typeof msg.ticketId === 'string' ? msg.ticketId : undefined); break;
       case 'abandon': mm.abandon(id.uid, now); break;
       default: return;
     }
@@ -144,13 +166,18 @@ export class MatchmakerDO extends DurableObject<Env> {
 
   private async flush(): Promise<void> {
     const mm = this.mm!;
-    const { effects, results } = mm.takeEffects();
-    try {
-      for (const e of effects) await this.apply(mm, e);
-    } finally {
-      // Lần này hỏng giữa chừng thì tin kết quả chưa kịp gửi vẫn được gửi lại khi máy nối lại bằng vé cũ (lỗi A2).
-      mm.settle(results);
+    // Lặp: tạo ván hỏng (matchFailed — K35) sinh thêm hiệu ứng (requeued, ghế) trong lúc đang gửi.
+    for (let round = 0; round < 4; round++) {
+      const { effects, results } = mm.takeEffects();
+      if (effects.length === 0 && results.length === 0) break;
+      try {
+        for (const e of effects) await this.apply(mm, e);
+      } finally {
+        // Lần này hỏng giữa chừng thì tin kết quả chưa kịp gửi vẫn được gửi lại khi máy nối lại bằng vé cũ (lỗi A2).
+        mm.settle(results);
+      }
     }
+    mm.failedMatches.clear();
     await putIfChanged(this.ctx.storage, this.gate, 'mm', { ...mm.state, deploy: this.deploy } satisfies Stored);
     await this.saveResults(mm);
     await setAlarm(this.ctx, mm.nextWake());
@@ -174,6 +201,7 @@ export class MatchmakerDO extends DurableObject<Env> {
     const now = Date.now();
     switch (e.kind) {
       case 'send':
+        if (e.msg.t === 'match' && mm.failedMatches.has(e.msg.matchId)) return;   // ván tạo hỏng — không báo (K35)
         sendTo(this.ctx, e.uid, e.msg);
         if (e.msg.t === 'match') mm.delivered(e.uid, e.msg);
         return;
@@ -184,14 +212,34 @@ export class MatchmakerDO extends DurableObject<Env> {
         mm.delivered(e.uid, msg);
         return;
       }
-      case 'createMatch':
-        await this.env.MATCH.get(this.env.MATCH.idFromName(e.matchId)).init({ matchId: e.matchId, seed: newSeed(), seats: e.seats, createdAt: now });
-        for (const s of e.seats) if (s.uid) await this.env.PLAYER.get(this.env.PLAYER.idFromName(s.uid)).setMatch(e.matchId);
+      case 'createMatch': {
+        // Tạo ván TRƯỚC các tin 'match'. Hỏng (thử 2 lần) thì cả bàn về tìm tiếp, không ai được báo "ghép xong" rồi vào ván
+        // gặp 'notFound' (rà lỗi 02/12 K35, lỗi 3.7). Ghi "ván đang chơi" hỏng thì thôi (chỉ mất đường vào lại sau khi tắt app).
+        let created = false;
+        for (let attempt = 0; attempt < 2 && !created; attempt++) {
+          try {
+            await this.env.MATCH.get(this.env.MATCH.idFromName(e.matchId)).init({ matchId: e.matchId, seed: newSeed(), seats: e.seats, createdAt: now });
+            created = true;
+          } catch (err) {
+            console.error(`[Ghép bàn] Tạo ván ${e.matchId} hỏng (lần ${attempt + 1}): ${(err as Error)?.message ?? err}`);
+          }
+        }
+        if (!created) {
+          if (e.restore) mm.matchFailed(e.matchId, e.restore, now);
+          return;
+        }
+        for (const s of e.seats) {
+          if (!s.uid) continue;
+          try { await this.env.PLAYER.get(this.env.PLAYER.idFromName(s.uid)).setMatch(e.matchId); }
+          catch (err) { console.error(`[Ghép bàn] Ghi ván đang chơi cho ${s.uid} hỏng: ${(err as Error)?.message ?? err}`); }
+        }
         return;
+      }
       case 'roomBack':
         await this.env.ROOM.get(this.env.ROOM.idFromName(e.code)).back();
         return;
       case 'roomMatched':
+        if (e.matchId && mm.failedMatches.has(e.matchId)) return;   // ván tạo hỏng — phòng vẫn đang ghép (K35)
         await this.env.ROOM.get(this.env.ROOM.idFromName(e.code)).matched();
         return;
     }

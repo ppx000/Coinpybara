@@ -19,16 +19,14 @@ namespace Coinpybara.EditorTools
     /// Panel Đăng nhập trong scene Loading (HANDOFF Đăng nhập mục 4, 5 + Docs/login-flow-mockup.dc.html) — LoadingBuilder
     /// gọi <see cref="Build"/> khi dựng scene (menu Coinpybara ▸ Dựng màn Loading + Đăng nhập). Canvas riêng
     /// "[Canvas_Login]" co giãn 1920×1080 khớp 0,5 = khung 2145×965 của mockup trên màn 20:9.
-    /// Cùng lúc: chép logo Docs/login-logos → <see cref="LogoDir"/>, tạo Assets/Data/FakeAuthConfig.asset lần đầu
-    /// (chạy lại KHÔNG ghi đè) và Resources/FakeAuthConfigLink.asset.
+    /// Cùng lúc: chép logo Docs/login-logos → <see cref="LogoDir"/>. (Không còn tạo FakeAuthConfig — bản giả tài khoản đã
+    /// bỏ 02/12/2026.)
     /// </summary>
     internal static class LoginBuilder
     {
         private const string Who = "LoginBuilder";
         internal const string LogoDir = "Assets/Sprites/UI/Login/";
         private const string LogoSource = "Docs/login-logos/";
-        internal const string ConfigPath = "Assets/Data/FakeAuthConfig.asset";
-        private const string ConfigLinkPath = "Assets/Resources/" + FakeAuthConfigLink.ResourcePath + ".asset";
         internal const int SortOrder = 10;
 
         private const float PanelW = 840f, ContentW = 840f - 104f;
@@ -52,30 +50,6 @@ namespace Coinpybara.EditorTools
                     AssetDatabase.ImportAsset(dst);
                 }
             }
-        }
-
-        /// <summary>Assets/Data/FakeAuthConfig.asset (giữ nguyên nếu đã có) + link trong Resources.</summary>
-        internal static FakeAuthConfig EnsureConfig()
-        {
-            var cfg = AssetDatabase.LoadAssetAtPath<FakeAuthConfig>(ConfigPath);
-            if (cfg == null)
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath));
-                cfg = ScriptableObject.CreateInstance<FakeAuthConfig>();
-                AssetDatabase.CreateAsset(cfg, ConfigPath);
-                Debug.Log($"[{Who}] Tạo {ConfigPath} — sửa trong Inspector để thử mất mạng, bảo trì, kết quả Google/Facebook…");
-            }
-            var link = AssetDatabase.LoadAssetAtPath<FakeAuthConfigLink>(ConfigLinkPath);
-            if (link == null)
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(ConfigLinkPath));
-                link = ScriptableObject.CreateInstance<FakeAuthConfigLink>();
-                AssetDatabase.CreateAsset(link, ConfigLinkPath);
-            }
-            link.config = cfg;
-            EditorUtility.SetDirty(link);
-            AssetDatabase.SaveAssets();
-            return cfg;
         }
 
         // ============================================================

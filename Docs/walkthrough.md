@@ -4227,3 +4227,166 @@ Lần chạy đầu Đồng bộ toàn bộ: 40 sự kiện tạo, `ui_tap` dờ
 **Hệ quả:** máy bị đẩy ra **đăng xuất luôn** (user chốt 01/12 — phải đăng nhập lại từ đầu); bấm ĐĂNG NHẬP LẠI → màn Đăng nhập; đăng nhập xong thì máy đó đẩy máy kia ra (máy vào sau thắng). Đang giữa ván bị đẩy → ván vẫn chạy, máy mới vào được hỏi Vào lại. Thay đổi chưa gửi của máy bị đẩy (≤ 2 s) mất.
 
 **Cần làm:** deploy máy chủ (app cũ không gửi mã phiên → không bị chặn, nhưng cũng không đẩy được ai). Thử: đăng nhập cùng tài khoản trên BlueStacks rồi Editor → BlueStacks hiện hộp ngay.
+
+---
+
+## Phụ lục 67 — Thêm email: chỉ gắn sau khi xác minh (lỗi 4.10) — 02/12/2026
+
+**Lỗi:** hộp THÊM EMAIL (Cài đặt ▸ Tài khoản) gắn email + mật khẩu vào tài khoản NGAY ở bước 1 (`LinkWithCredential`), rồi mới gửi thư xác minh. Trong lúc chờ, chủ thật của hộp thư (khách gõ nhầm email người khác) bấm Quên mật khẩu, hoặc Đăng nhập Google nếu là Gmail, là vào được tài khoản của khách. Từ Phụ lục 65 tài khoản giữ Quýt, Ngọc, đồ trên máy chủ nên lỗi này thành mất tài khoản thật. Server/README ghi "bắt buộc sửa cùng đợt lưu tiến độ lên máy chủ" nhưng Phụ lục 65 chưa làm.
+
+**User chốt 02/12:** máy chủ gắn sau khi xác minh (bỏ hai cách: máy chủ tự gửi mã 6 số — cần dịch vụ gửi thư + tên miền riêng; bỏ hẳn Thêm email). Đã loại: "xác minh trước rồi mới đổi email" của Firebase — đổi email thì Firebase thu hồi phiên, khách không đăng nhập lại được.
+
+Máy chủ 141/141 test (thêm 13); Unity biên dịch kiểm tra 0 lỗi; **chưa chạy thử trong Unity**. **Đã deploy 02/12** (bản `959e83a9`); thử trên máy chủ thật: `/v1/health` 200, hai lệnh mới không vé / vé chạy thử `dev:` → 401, GET → 405 (chưa thử với vé thật — cần trong game).
+
+**Cách làm** (chi tiết: Server/README mục "Gắn email"):
+1. Bước 1 TIẾP TỤC → `POST /v1/account/email/start`: máy chủ tạo **tài khoản tạm** Firebase mang email đó (uid `mailcheck_…`, mật khẩu ngẫu nhiên), đăng nhập vào nó rồi nhờ Firebase gửi thư xác minh — mẫu thư tiếng Việt sẵn có, miễn phí. Tài khoản người chơi chưa đổi gì.
+2. Người chơi bấm link trong thư.
+3. Bước 2 XÁC MINH → `POST /v1/account/email/finish`: tài khoản tạm đã xác minh và còn nguyên (chủ thật của email chưa đặt lại mật khẩu / đăng nhập Google vào nó) thì máy chủ xoá nó rồi gắn email (đã xác minh) + mật khẩu vào tài khoản người chơi. App đăng nhập lại ngay bằng email + mật khẩu (đặt mật khẩu làm Firebase thu hồi phiên cũ), gửi quà liên kết nếu là khách.
+- Lượt chờ sống 24 giờ (tính lại mỗi lần Gửi lại thư); hẹn giờ của `PlayerDO` dọn tài khoản tạm khi hết hạn. Xoá tài khoản dọn luôn.
+- Đóng hộp ở bước 2 = chưa liên kết. Bấm link rồi mở lại THÊM EMAIL, gõ lại email + mật khẩu → máy chủ thấy đã xác minh, gắn luôn (không gửi thư nữa).
+
+**Máy chủ:** `src/game/emailLink.ts` (mới), `test/emailLink.test.ts` (mới — Firebase giả có trạng thái), `do/playerDO.ts` (khoá `emailLink`, `alarm`, `wipe` dọn tài khoản tạm), `index.ts` (hai đường mới, chỉ nhận vé ở header, chặn máy sai phiên), `do/common.ts` + `wrangler.jsonc` (biến `FIREBASE_WEB_API_KEY` — mã khoá web công khai, lấy từ `google-services.json`).
+
+**Unity:**
+- `Account/FirebaseAccountService.cs`: `LinkEmail` gọi máy chủ (bước 1), `ConfirmLinkEmail` mới (bước 2 + đăng nhập lại + quà). Bỏ `HasUnverifiedEmail` và đường gắn thẳng.
+- `Account/IAccountService.cs`: thêm `ConfirmLinkEmail`; `AuthResult.linked` (email đã xác minh từ trước → gắn luôn ở bước 1).
+- `Settings/LinkEmailDialog.cs`: XÁC MINH gọi `ConfirmLinkEmail` (trước là `CheckEmailVerified`); Gửi lại thư gọi lại bước 1; email bị chiếm → về bước 1 báo đỏ; hết hạn → "Link xác minh đã hết hạn. Bấm Gửi lại thư nhé"; sự kiện `Attached` thành `LeftUnverified`.
+- `Settings/SettingsPopup.cs`: đóng hộp ở bước 2 → "Bấm link trong thư, rồi mở lại THÊM EMAIL để hoàn tất liên kết và nhận quà".
+- `Net/ServerHttp.PostBearer` gửi kèm mã phiên máy.
+- `Account/LocalAccountService.cs` (bản giả): theo hai bước như bản thật. (File này bỏ hẳn ở Phụ lục 68.)
+- Không có builder nào đổi, không cần chạy menu.
+- Câu chữ mới 20–21 ghi vào `Docs/CauChu_ChoDuyet_30-11.md`.
+
+**Chưa làm:** tài khoản đã lỡ gắn email chưa xác minh theo cách cũ không được tự gỡ lúc mở game (gỡ bằng quyền quản trị có thể làm Firebase thu hồi phiên của khách — khách không đăng nhập lại được). Gắn lại (đúng email đó hoặc email khác) là hết lỗi.
+
+**Cần làm:**
+1. ~~Deploy máy chủ~~ (đã deploy 02/12, bản `959e83a9`). App cũ vẫn gắn email theo cách cũ (không gọi lệnh mới) — chỉ bản app mới mới an toàn.
+2. Thử (cần một hộp thư thật):
+   - Khách ▸ Cài đặt ▸ Tài khoản ▸ Email → gõ email + mật khẩu → TIẾP TỤC → có thư. Firebase Console ▸ Authentication: có người dùng `mailcheck_…` mang email đó; tài khoản khách chưa có email.
+   - Bấm XÁC MINH khi chưa bấm link → "Email chưa được xác minh…". Bấm link rồi XÁC MINH → hộp đóng, pop-up quà liên kết; Console: `mailcheck_…` mất, tài khoản khách có email (đã xác minh).
+   - Đăng xuất, đăng nhập lại bằng email + mật khẩu → đúng tài khoản cũ, còn đủ Quýt, Ngọc.
+   - Đóng hộp ở bước 2, bấm link trong thư, mở lại THÊM EMAIL gõ lại → gắn luôn, không có thư mới.
+   - Gõ email của một tài khoản Coinpybara khác → "Email này đã thuộc một tài khoản Coinpybara khác".
+
+---
+
+## Phụ lục 68 — Bỏ bản giả tài khoản; bảo trì / bắt buộc cập nhật / email hỗ trợ do máy chủ báo — 02/12/2026
+
+**User yêu cầu 02/12:** bỏ bản giả, game đã chạy hết trên máy chủ thật. **User chốt:** bảo trì + bắt buộc cập nhật do máy chủ báo qua `/v1/health` (bỏ hai cách: bỏ hẳn tới khi phát hành; Firebase Remote Config); email hỗ trợ cũng do máy chủ trả cùng `/v1/health` (bỏ hai cách: hằng số trong code; bỏ câu email).
+
+Máy chủ 144/144 test (thêm 3); Unity biên dịch kiểm tra 0 lỗi; **chưa chạy thử trong Unity**. **Đã deploy 02/12** (bản `3d4f4472`) với `SUPPORT_EMAIL` = phunb11052006@gmail.com (user đưa 02/12), hai biến kia trống; `/v1/health` trên máy chủ thật trả `{ ok, time, supportEmail }`.
+
+**Lỗi thật đi kèm:** chuỗi giữ chỗ của cấu hình giả đang hiện cho người chơi thật — tài khoản bị vô hiệu trên Firebase thì hộp TÀI KHOẢN BỊ KHOÁ (Loading, Đăng nhập, Cài đặt) ghi "Cần hỗ trợ, gửi email tới [EMAIL HỖ TRỢ] kèm ID này." ("[NGÀY]" chỉ hiện qua đường giả lập). Nay không có email thì bỏ câu "Cần hỗ trợ…"; không có ngày thì không ghi "tới …" (tài khoản khoá trên Firebase không có ngày).
+
+**Đã bỏ:**
+- `Account/LocalAccountService.cs` (tài khoản giả + dữ liệu thử `capy@gmail.com`…), `Account/FakeAuthConfig.cs`, `Account/FakeAuthConfigLink.cs`, `Assets/Data/FakeAuthConfig.asset`, `Assets/Resources/FakeAuthConfigLink.asset` (không scene / prefab nào tham chiếu).
+- Menu **Coinpybara ▸ Giả lập** (`Editor/AuthSimulationMenu.cs`): "Đăng nhập ở máy khác" nay có thật (Phụ lục 66), "Xoá phiên đăng nhập" chỉ xoá phiên của tài khoản giả.
+- Giả lập mất mạng / bảo trì / cập nhật / bị khoá của cấu hình giả; `FirebaseAccountService.SimulateSessionLost` và sự kiện `IAccountService.SessionLost` (chỉ menu Giả lập phát) cùng chỗ đăng ký ở `SessionLostWatcher`.
+- `LoginBuilder.EnsureConfig` (Dựng màn Loading + Đăng nhập không tạo asset giả nữa).
+
+**Chuyển chỗ:** tên mặc định "Người chơi" → `AuthText.DefaultName`; nút / ô Apple chỉ hiện trên iOS → `AuthText.AppleAvailable` (bỏ "giả iOS"); Góp ý → `Account/LocalFeedbackService.cs` (cách chạy giữ nguyên: vẫn chỉ ghi file trên máy người chơi).
+
+**Mới:**
+- Máy chủ: `src/game/status.ts` + `test/status.test.ts`; `/v1/health` trả thêm `maintenanceUntil`, `minAppVersion`, `supportEmail` từ biến `MAINTENANCE_UNTIL`, `MIN_APP_VERSION`, `SUPPORT_EMAIL` trong `wrangler.jsonc` (trống = tắt). Cách dùng: Server/README mục "Bảo trì, bắt buộc cập nhật, email hỗ trợ".
+- Unity: `Net/ServerStatus.cs` giữ ba giá trị đó. `Net/ServerClock.cs` ghi chúng cùng lúc lấy giờ, và gọi `Sync` lúc đang hỏi thì chờ chung lượt đang chạy. `FirebaseAccountService.Run` xét bảo trì / cập nhật trước mỗi lệnh đăng nhập (dùng lại kết quả đọc trong 3 giây — lúc mở game bước giờ máy chủ và bước đăng nhập chạy song song nên chỉ một lượt gọi); không hỏi được → mất mạng. So phiên bản: `ServerStatus.CompareVersions` (từng đoạn số).
+- `.meta` của hai file mới tạo sẵn (khỏi lệch GUID giữa hai máy như `ModelRebake.cs.meta` lúc pull 02/12).
+
+**Không cần chạy lại menu.** Mở Unity sẽ thấy menu Giả lập biến mất.
+
+**Chưa làm thật (không phải bản giả để xoá):** Góp ý chỉ ghi trên máy người chơi; kiểm tên trùng luôn "còn trống"; các đường link Điều khoản / Bảo mật / Hỗ trợ / cửa hàng (`LegalLinks`) còn trống.
+
+**Cần làm:** bật bảo trì / bắt cập nhật thì sửa biến rồi deploy. Thử: đặt `MAINTENANCE_UNTIL` = "15:00" rồi `npm run dev`, trỏ app vào máy chủ trên máy, mở game → hộp MÁY CHỦ ĐANG BẢO TRÌ; xoá biến, THỬ LẠI → vào game. Tương tự `MIN_APP_VERSION` = "9.0" → hộp CÓ BẢN MỚI.
+
+## Phụ lục 69 — Rà lỗi 02/12, Đợt A: tài khoản & phiên — 02/12/2026
+
+**Bối cảnh:** đợt rà lỗi 02/12 (132 tác tử, đọc code) ra 49 lỗi mới + 43 mục đã biết còn mở. User chốt cách xử lý từng mục: `Docs/ChotLoi_02-12.md` (báo cáo đầy đủ: `Docs/BaoCao_RaLoi_02-12.md`). Thứ tự làm: A → B → C → D → E → F, rồi dự án "máy chủ giữ dữ liệu" (bỏ Lưu hộ — user chốt 02/12, nên lỗi đồng bộ #2, #3, #20–#23 không sửa riêng). Phụ lục này là Đợt A.
+
+Máy chủ 152/152 test (thêm 8); Unity biên dịch kiểm tra 0 lỗi; **chưa chạy thử trong Unity**. **Đã deploy 02/12** (bản `16847776`, user đồng ý; từ 02/12 user cho deploy không cần hỏi).
+
+**Máy chủ (`Server/worker`):**
+- **Chốt chặn chung** (`src/game/gate.ts`, mới — #34, K22, K24): bảo trì (`MAINTENANCE_UNTIL`) → mọi đường trừ `/v1/health` trả 503 `maintenance`; app gửi `X-Coinpybara-Version` thấp hơn `MIN_APP_VERSION` (hoặc không gửi) → 426 `update`; tài khoản bị khoá trên Firebase → 403 `banned` (hỏi Firebase lúc nhận phiên, các lệnh cần phiên hỏi lại mỗi 10 phút — `PlayerDO.accountDisabled`, `firebaseAdmin.lookupDisabled`); thiếu / sai mã phiên → 403 `kicked`. WebSocket: nhận rồi đóng ngay bằng mã riêng 4503 / 4426 / 4423 / 4409 kèm tin `{ t: <lỗi> }` (trước đây bắt tay hỏng, app chỉ thấy 1006 rồi nối lại vô ích — #24).
+- **Bỏ đường cho app cũ** (K24): `POST /v1/rooms`; `?token=` chỉ nhận khi `DEV_AUTH=1` (test e2e — WebSocket của Node không đặt được header); thiếu mã phiên chỉ cho qua khi `DEV_AUTH=1`. `e2e/run.mjs` mở phòng qua WS `/v1/rooms/new`. **APK cũ (BlueStacks) không chơi online được nữa — phải cài bản mới.**
+- **Gắn email** (`src/game/emailLink.ts`): hạn chờ **30 phút** (user chốt, trước 24 giờ) tính từ lần gửi thư gần nhất, người khác đọc mốc này qua `lastLoginAt` của tài khoản tạm (#30); Firebase báo `INVALID_EMAIL` → `invalid_email` (#28); chỉ ghi `verified` sau khi xoá xong tài khoản tạm, lần thử lại vẫn kiểm "còn nguyên" (#29). Tối đa **5 thư / giờ** mỗi tài khoản, đếm lưu ở `PlayerDO` (khoá `emailSends`, `rateLimit.slidingAllow` — K4).
+- Test mới: `test/gate.test.ts`; thêm vào `emailLink.test.ts` (#28, #29 ×2, #30), `guard.test.ts` (K4).
+- Tài liệu: Server/README (mục Mỗi tài khoản một máy, Vé, Chốt chặn, Gắn email, Bảo trì, Đã biết: #1, #27, app cũ đứng sân 60 s); sửa luôn #40 (README + chú thích `matchHost.ts`: Chơi với máy có chờ load 60 s) và K9 (không dùng deploy từng phần).
+
+**Unity:**
+- `Account/ServerRefusal.cs` (mới): một chỗ xử lý lời từ chối chung. `ServerHttp` (mọi lệnh) và `ServerSocket` (mọi kết nối) gọi vào trước khi trả kết quả cho bên dùng: `kicked` → `SessionLink.KickedByServer`; `maintenance` / `update` / `banned` → về màn Loading, **giữ đăng nhập** (user chốt lại 02/12: khách bị đăng xuất là mất hẳn tài khoản), màn Loading hỏi lại máy chủ rồi hiện hộp tương ứng. Mọi yêu cầu gửi kèm `X-Coinpybara-Version`.
+- **Bị đẩy ra → về thẳng màn Loading** (#4–#6, `SessionLostWatcher` viết lại): không hiện hộp đè lên màn đang ở nữa (hộp nằm trong scene, đổi scene là mất). Gỡ Phòng chờ / màn ghép thì lệnh rời phòng / huỷ ghép đi được vì CHƯA đăng xuất; ván online `Suspend` (không Rời ván); gỡ lớp mờ "bày lại bàn". Màn Loading thấy `KickedPending` thì chỉ hiện hộp ĐĂNG NHẬP Ở MÁY KHÁC; bấm ĐĂNG NHẬP LẠI mới đăng xuất → màn Đăng nhập. Đang ở chính màn Loading mà scene đích đã nạp dở (không huỷ được): cho scene đích hiện rồi bật về ngay. `GameManager`: không Dựng lại bàn và không báo "Chưa vào được ván" khi đang về Loading.
+- `FirebaseAccountService`: #7 — trước khi gắn email ghi `coinpybara.link.emailInProgress`; mở lại game mà vé khách đã bị thu hồi → hết phiên, màn Đăng nhập báo "Tài khoản đã gắn email … Hãy đăng nhập bằng email này nhé." (quà liên kết mất ở khe này để dự án máy chủ). #8 — hộp TÀI KHOẢN BỊ KHOÁ lấy ID trước khi đăng xuất; ở màn Đăng nhập ghi cách đăng nhập + email (`AuthResult.bannedWho`, `NoticeDialog.ShowBanned(who, …)`). #25 — bị đẩy ra lúc máy chủ đang gắn email thì không tự đăng nhập lại. #26 — mọi chỗ tự đăng xuất trong ResumeSession đều ngắt phiên + dừng lưu hộ (`SignOutHere`). #32 — Đăng ký, TÔI ĐÃ XÁC MINH, BẮT ĐẦU cũng xét bảo trì / bắt cập nhật.
+- `ServerClock`: đọc `/v1/health` không tự đổi chữ thành ngày giờ (#33).
+- `LinkEmailDialog`: số lượt mở hộp, bỏ trả lời của lần mở trước (#31).
+
+**Câu chữ mới chờ duyệt:** `Docs/CauChu_ChoDuyet_30-11.md` câu 22, 23 (+ câu 20 đổi "24 giờ" thành "30 phút"), kèm chữ cho mẫu thư xác minh (#27).
+
+**Không cần chạy lại menu.**
+
+**Cần làm:**
+1. ~~Deploy máy chủ~~ (đã xong). APK cũ không vào được Phòng chờ / ghép bàn / Chơi với máy (thiếu mã phiên).
+2. Sửa mẫu thư xác minh trên Firebase Console (#27, chữ ở CauChu câu 22–23 phần dưới).
+3. Chạy thử trong Unity: đăng nhập cùng tài khoản ở Editor + máy thứ hai lúc Editor đang ở Phòng chờ / giữa ván / màn Loading → Editor về Loading, hộp ĐĂNG NHẬP Ở MÁY KHÁC, phòng không giữ ghế ma; bật `MAINTENANCE_UNTIL` trên máy chủ chạy trên máy (`npm run dev`) lúc đang ở màn hình chính → về Loading, hộp BẢO TRÌ, vẫn đăng nhập.
+
+## Phụ lục 70 — Rà lỗi 02/12, Đợt B: Phòng chờ, ghép bàn, ván online, Hướng dẫn — 02/12/2026
+
+Theo `Docs/ChotLoi_02-12.md` (user chốt từng mục). Máy chủ 156/156 test (thêm 4); Unity biên dịch kiểm tra 0 lỗi; **chưa chạy thử trong Unity**. **Đã deploy 02/12** (bản `5de4e1bc`).
+
+**Sửa lỗi trong Đợt A (phát hiện khi làm Đợt B):** mã đóng WebSocket "tài khoản bị khoá" đổi 4403 → **4423** — 4403 vốn là mã Phòng chờ / ván dùng cho "không vào được" (Full, Kicked, không ngồi trong ván), app sẽ hiểu nhầm thành bị khoá. Bản Đợt A (`16847776`) dùng 4403 chỉ sống tới lần deploy này.
+
+**Máy chủ:**
+- **#15** Phòng nhớ vé ghép của cả phòng (`RoomState.ticket`); người có ghế nối lại lúc đang ghép thì được gửi lại `goMatchmaking`. XUẤT PHÁT đủ ghế: phòng giữ thêm 60 s (`goneMatch`, `GONE_MATCH_KEEP_MS`) để gửi lại `goMatch` đúng ghế cho người lỡ tin, rồi giải tán.
+- **#49** App nối lại phòng bằng `?rejoin=1`; người không còn ghế (vừa rời bằng HTTP) thì `NotFound`, không thành "ghế ma".
+- **#16** Ghép bàn nhớ lúc HUỶ GHÉP gần nhất của từng người; tin `queue` trên kết nối mở trước lần huỷ bị bỏ (đóng kết nối đó). Lúc mở kết nối lấy từ attachment (sống qua lúc Durable Object ngủ đông).
+- **K35** (lỗi 3.7) Tạo ván trước khi báo `match`; hỏng (thử 2 lần) → `Matchmaker.matchFailed`: bàn + vé về tìm tiếp, `requeued`, không khoá ai, bỏ tin `match` / `roomMatched` của ván hỏng.
+- **#41** `POST /v1/matches/{id}/leave` (`MatchDO.leaveBy`).
+- **#47** Ảnh chụp ván: `players[i].everJailed`. Kèm (cho Đợt C, #38): `auction.startBid`.
+- **#18** Phòng từ chối XUẤT PHÁT vì có người bị khoá: tin `error` kèm `uid`, `ban`.
+- Test mới: room (#15 ×2, #49), matchmaker (K35).
+
+**Unity:**
+- **#16** `NetMatchmakingService`: kết nối đã bỏ thì không gửi gì khi mở xong.
+- **#49** `NetRoomService.Connect` (nối lại) gửi `?rejoin=1`.
+- **#18** Tìm ván bị từ chối vì khoá → câu khoá có sẵn kèm thời gian còn lại (`OnlineMenu`, nhánh SelfNotReady). Phòng chờ: sự kiện mới `IRoomService.Notice` → thông báo nhỏ; là chính mình thì câu khoá + "Mở lại sau", ghi mức khoá vào `NetMatchmakingService.NoteBan`.
+- **#48** `MatchBan.untilMs` + `Left` so với giờ máy chủ (`ShopClock.TryNowMs`, mới).
+- **#17** Phòng chờ nhận tin vào ghép / vào ván khi đang mở Kho đồ: tự đóng Kho đồ (`InventoryScene.Close`), đóng Hồ sơ (`ProfilePopup.CloseIfOpen`, mới).
+- **#14** Lớp mờ "bày lại bàn": gỡ hộp chữ bằng `DestroyImmediate` trước khi nhân bản.
+- **#39** Vào lại ván từ Loading: chạy hộp ĐANG ĐƯA BẠN VỀ BÀN xong mới `ReportLoaded` (mở phiên + báo `loaded`), chờ hiện trạng rồi vào sân.
+- **#41** `MatchSession.Leave`: kết nối chưa mở thì rời bằng HTTP.
+- **#47** `GameManager` đọc `everJailed` của ghế mình → `QuestGameTracker.MarkHumanJailed` (mới).
+- **#19** Màn Hướng dẫn bắt buộc 1–3: lỗi máy chủ / ván không còn → hộp "CÓ LỖI XẢY RA — Có lỗi xảy ra. Đang vào lại màn chơi…" 2 giây rồi `TutorialManager.LoadLevel` (qua Loading) đúng màn; không có nút về màn hình chính (`GameManager.GoHome`, `InForcedTutorial`).
+- **K8** Gốc lỗi đồng hồ chạy dưới bảng BẮT ĐẦU: `TutorialManager` mở bảng SAU `StartSoloMatch`, mà ván mở sẵn ở Loading thì `SoloMatch.OpenOrTake` trả ván ngay trong cùng lời gọi → bảng hỏi + đồng hồ chạy trước khi có bảng, `WaitWhilePopupOpen` không thấy gì để chờ. Nay mở bảng BẮT ĐẦU trước khi nhận ván.
+- **K7** `IAccountService.SuggestedName` (tên tài khoản Google / Facebook đang gắn); mở lại game giữa màn Đặt tên thì điền sẵn.
+- **K3** `Editor/OnlineBuilder.cs`: thẻ Chơi với máy "Đấu {n} máy ngay, không chờ ghép."
+
+**Câu chữ:** CauChu câu 18 (đã chốt), 24, 25 (mới).
+
+**Cần chạy lại menu:** **Coinpybara ▸ Dựng giao diện online** (câu thẻ Chơi với máy — K3).
+
+**Cần thử trong Unity:** màn Hướng dẫn 1–3 (thanh thời gian không bị trừ dưới bảng BẮT ĐẦU — K8); tắt mạng / dừng máy chủ giữa màn bắt buộc → hộp "Có lỗi xảy ra" rồi vào lại màn (#19); Phòng chờ: khách mở Kho đồ rồi chủ XUẤT PHÁT (#17); rời game ≥ 3 s giữa ván online rồi quay lại (#14 lớp mờ không chữ); tắt app giữa ván online, mở lại (#39 đủ giờ bốc thẻ / đặt giá).
+
+## Phụ lục 71 — Rà lỗi 02/12, Đợt C: FMOD (6 lỗi + Đợt 3 + Đợt 4) — 02/12/2026
+
+Theo `Docs/ChotLoi_02-12.md` + quyết định FMOD đã chốt (dời hẳn phần trộn sang FMOD; Tension = hiệu ứng trên nhạc ván; KHÔNG làm snapshot pop-up; hạ nhạc cho âm lớn chờ chơi thử; giữ hạ nhạc khi đọc, chuyển sang sidechain). Unity biên dịch kiểm tra 0 lỗi; script FMOD chạy không giao diện (`fmodstudiocl`) trên bản sao dự án hai lần liền (không nhân đôi gì) rồi trên dự án thật: 42 sự kiện giữ nguyên phần âm, sửa thông số, build bank xong. **Chưa chạy thử trong Unity, chưa nghe thử, chưa thử Android.**
+
+**Dự án FMOD (`Fmod/Coinpybara/Scripts/coinpybara.js`, đã chạy trên dự án thật — Metadata + bank `Build/Desktop` đổi):**
+- Thông số từng âm vào sự kiện: âm lượng = `volumeDb`; lệch cao độ ±% → Random modulator trên cao độ (độ rộng 2·12·log2(1+%) nửa cung, vd ±4% → 1,36 st); cooldown (ms); số bản chồng (`maxVoices`, cướp bản cũ nhất); giọng đọc 1 bản.
+- Nhạc: AHDSR trên âm lượng (−80 dB → 0 → −80 dB), lên / tắt dần = `endCrossfade` (mus_menu, mus_game_base 2 s; mus_minigame 0,5 s).
+- **Tension** (mus_game_base, tham số 0–1 dùng preset `parameter:/Tension`): HighpassSimple 10 → 300 Hz + Gain 0 → +2 dB, sau fader của sự kiện.
+- **Hạ nhạc khi đọc:** Sidechain ở CUỐI chuỗi hiệu ứng bus Voice (sau fader → tắt Hiệu ứng âm thanh thì nhạc không bị hạ — #37) → Compressor bus Music (ngưỡng −30 dB, tỉ lệ 1,35, vào 100 ms, ra 500 ms — ước chừng hạ ~4 dB, cần nghe chỉnh).
+- Chạy được không giao diện: `syncAll({ headless: true })`, menu FMOD Studio bọc try (fmodstudiocl không có menu).
+- Tên tham số của sự kiện nằm ở `preset.presetOwner.name` (ParameterPreset) — ghi lại cho lần sau.
+
+**Unity:**
+- `Audio/AudioService.cs` viết lại: không áp âm lượng / cao độ ngẫu nhiên / cooldown / số bản chồng / hạ nhạc nữa (FMOD lo). Nhạc: một bản đang phát, đổi bài = bản cũ `stop(ALLOWFADEOUT)` + bản mới `start` — không bản nào bị bỏ quên (#9). Bài hoàn chỉnh vẫn nối lại từ đầu lúc còn `endCrossfade` giây (crossfade bằng AHDSR). `PopMusic(fade, fallbackId)`: chưa nhớ bài thì phát nhạc ván (#10). `SetTension` (đi tới đích ~0,4 s). `TryCreate`: FMOD lỗi → gỡ RuntimeManager hỏng (để khởi tạo lại được), chạy không tiếng, thử lại lúc quay lại app (#36).
+- `Loading/SettingsApplyStep.cs`: thử khởi tạo FMOD 3 lần cách 1 s, rồi chạy tiếp (#36). Bỏ tham số mixer.
+- `Audio/UiClickHook.cs` (mới) + `UiClickSound`: tiếng bấm là thành phần riêng trên nút (IPointerClickHandler), `RemoveAllListeners` của code bảng không xoá được nữa (#35).
+- `Audio/MatchAudio.cs`: sự kiện tự tạo khi bày lại bàn không phát tiếng (`Silence`), giá sàn từ ảnh chụp (`RestoreAuctionFloor`) (#38); dựng lại bàn giữa minigame → `ResumeMinigame` (#10); Tension = 1 ở 5 giây cuối lượt đặt giá của mình (cùng tiếng tích tắc), về 0 khi có người đặt giá / hết phiên / hết lượt / hết ván; xu bay cao dần nửa cung mỗi đồng, tối đa 7 (K14, `CoinFlowView`).
+- `Core/GameManager.cs`: đánh dấu sự kiện bày lại bàn, đọc `auction.startBid`, phát hiện minigame đang mở trong ảnh chụp.
+- `SoundCatalog`: thêm `clipPaths` (đường dẫn file, chỉ Editor). Xuất sang FMOD tự chuyển ô `clips` (AudioClip) → `clipPaths` rồi xoá ô cũ — danh mục không còn trỏ AudioClip nên APK không mang WAV (K10). Bỏ `SoundDef.Pick`.
+- `Editor/FmodBridge.cs`: menu mới **Coinpybara ▸ Âm thanh ▸ FMOD: đồng bộ + build** (xuất danh mục → chạy `fmodstudiocl -script` với coinpybara.js → đọc `ai_report.txt` → Refresh Banks → tắt Unity Audio → kiểm tra sự kiện) và **Kiểm tra sự kiện FMOD** (K11). Tìm `fmodstudiocl.exe` ở Program Files (đặt khác thì EditorPrefs `Coinpybara.FmodStudioCl`).
+- Đã xoá: `Assets/Audio/MainMixer.mixer`, `Editor/AudioMixerBuilder.cs` (+ .meta); ô `audioMixer` của LoadingScreenController và dòng gán trong LoadingBuilder (K10).
+
+**Cần làm (user):**
+1. Mở Unity, chạy **Coinpybara ▸ Âm thanh ▸ FMOD: đồng bộ + build** (đóng FMOD Studio nếu đang mở dự án): chuyển danh mục sang `clipPaths`, làm mới bank trong `StreamingAssets`, tắt Unity Audio, kiểm tra sự kiện (Console phải báo "đủ 42 sự kiện").
+2. Chạy lại **Dựng màn Loading + Đăng nhập** (ô mixer đã bỏ — không chạy cũng chạy được, chỉ để scene sạch).
+3. Nghe thử: nhạc menu → vào ván (lên dần 2 s), minigame ↔ nhạc ván, hết ván (nhạc tắt dần 2 s, `game_win` sau 0,6 s — nếu thấy đè thì báo), giọng đọc hạ nhạc (~4 dB), 5 giây cuối lượt đặt giá của mình (nhạc căng: bớt trầm, to hơn), tắt Hiệu ứng → nhạc không bị hạ khi đọc, nút trong ván có tiếng bấm, xu nhiều đồng cao dần.
+4. Thử Android (BlueStacks + máy thật) khi tiện.

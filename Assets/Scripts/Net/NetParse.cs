@@ -44,10 +44,12 @@ namespace Coinpybara.Net
         public static MatchBan Ban(JToken t)
         {
             if (!(t is JObject o)) return null;
+            long untilMs = NetJson.Long(o["until"]);
             return new MatchBan
             {
                 level = NetJson.Int(o["level"], 1),
-                until = DateTimeOffset.FromUnixTimeMilliseconds(NetJson.Long(o["until"])).LocalDateTime,
+                untilMs = untilMs,
+                until = DateTimeOffset.FromUnixTimeMilliseconds(untilMs).LocalDateTime,
             };
         }
 

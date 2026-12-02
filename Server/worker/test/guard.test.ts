@@ -5,7 +5,9 @@ import { CHAT_RAW_LIMIT, cleanChat } from '../src/game/chatFilter';
 import { MatchHost, MatchRecord } from '../src/game/matchHost';
 import { Matchmaker } from '../src/game/matchmaker';
 import { MAX_C2S_BYTES, c2sTooBig } from '../src/game/protocol';
-import { MSG_BURST, MSG_PER_SEC, OPEN_LIMIT, OPEN_WINDOW_MS, OpenLimiter, RateLimiter } from '../src/game/rateLimit';
+import {
+  EMAIL_SEND_LIMIT, EMAIL_SEND_WINDOW_MS, MSG_BURST, MSG_PER_SEC, OPEN_LIMIT, OPEN_WINDOW_MS, OpenLimiter, RateLimiter, slidingAllow,
+} from '../src/game/rateLimit';
 import { RoomLogic } from '../src/game/room';
 import { PutStore, SaveGate, putIfChanged } from '../src/game/saveGate';
 import { Identity, SeatInfo } from '../src/game/types';
@@ -222,4 +224,23 @@ test('6.5 chat: cắt thô 2000 ký tự trước khi xử lý, không để l�
   assert.equal(cleanChat(' '.repeat(1998) + '😀', 100), '😀');
   assert.equal(cleanChat(' '.repeat(5000) + 'x', 100), null, 'cố ý: phần sau 2000 ký tự bị bỏ');
   assert.equal(cleanChat('a'.repeat(1_000_000), 200), 'a'.repeat(200));
+});
+
+test('rà 02/12 K4: gửi thư xác minh tối đa 5 lần / giờ mỗi tài khoản — đếm lưu lại, cửa sổ trượt', () => {
+  assert.equal(EMAIL_SEND_LIMIT, 5);
+  assert.equal(EMAIL_SEND_WINDOW_MS, 3600_000);
+  let times: number[] | undefined;
+  const t0 = 1_000_000;
+  for (let i = 0; i < 5; i++) {
+    const r = slidingAllow(times, t0 + i * 60_000, EMAIL_SEND_LIMIT, EMAIL_SEND_WINDOW_MS);
+    assert.ok(r.check.ok, `lần ${i + 1}`);
+    times = r.times;
+  }
+  const no = slidingAllow(times, t0 + 10 * 60_000, EMAIL_SEND_LIMIT, EMAIL_SEND_WINDOW_MS);
+  assert.equal(no.check.ok, false);
+  assert.equal(no.check.retryAfterMs, 50 * 60_000, 'đợi tới khi lần đầu ra khỏi cửa sổ');
+  assert.equal(no.times.length, 5, 'bị từ chối thì không ghi thêm');
+  const yes = slidingAllow(times, t0 + 3600_000, EMAIL_SEND_LIMIT, EMAIL_SEND_WINDOW_MS);
+  assert.ok(yes.check.ok);
+  assert.equal(yes.times.length, 5, 'bỏ mốc quá cửa sổ');
 });

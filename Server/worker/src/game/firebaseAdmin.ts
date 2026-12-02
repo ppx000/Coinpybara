@@ -247,3 +247,28 @@ export async function deleteAccount(authorization: string | null, d: DeleteAccou
   }
   return { status: 200, body: { ok: true } };
 }
+
+/**
+ * Tài khoản `uid` có bị vô hiệu hoá (khoá) trên Firebase Auth không (rà lỗi 02/12 K22). 'disabled' / 'active' /
+ * 'not_found' / mã lỗi ('unauthorized_token' = access token bị từ chối). Không ném lỗi.
+ */
+export async function lookupDisabled(fetcher: Fetcher, projectId: string, uid: string, accessToken: string):
+  Promise<'disabled' | 'active' | 'not_found' | 'unauthorized_token' | AdminError> {
+  let res: Awaited<ReturnType<Fetcher>>;
+  try {
+    res = await fetcher(`${IDENTITY_TOOLKIT}/projects/${encodeURIComponent(projectId)}/accounts:lookup`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ localId: [uid] }),
+    });
+  } catch {
+    return 'upstream';
+  }
+  const o = parseJson(await res.text().catch(() => ''));
+  if (res.status === 401) return 'unauthorized_token';
+  if (res.status === 403) return 'not_configured';
+  if (!res.ok) return 'upstream';
+  const users = Array.isArray(o?.users) ? (o!.users as { disabled?: unknown }[]) : [];
+  if (users.length === 0) return 'not_found';
+  return users[0].disabled === true ? 'disabled' : 'active';
+}

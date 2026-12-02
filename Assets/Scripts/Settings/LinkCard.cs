@@ -38,7 +38,7 @@ namespace Coinpybara.Settings
             sub.fontStyle = guest ? FontStyles.Bold : FontStyles.Normal;
             foreach (var t in tiles)
             {
-                t.gameObject.SetActive(t.provider != AuthProvider.Apple || LocalAccountService.AppleAvailable);
+                t.gameObject.SetActive(t.provider != AuthProvider.Apple || AuthText.AppleAvailable);
                 string label = null;
                 foreach (var l in acc.Links) if (l.provider == t.provider) label = l.label;
                 t.Show(label != null, label);

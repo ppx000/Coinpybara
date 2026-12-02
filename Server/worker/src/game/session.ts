@@ -3,7 +3,8 @@
 // claim=1: máy chủ (PlayerDO) ghi mã đó là phiên hiện hành và đẩy mọi kết nối phiên khác của tài khoản ra
 // ({ t: 'kicked' }, đóng 4409). Nối lại sau rớt mạng thì claim=0: còn đúng phiên thì nhận, không thì bị đẩy ra luôn.
 // Máy gửi mã phiên ở header X-Coinpybara-Session với mọi yêu cầu; lưu hồ sơ, mở ván, phòng, ghép bàn từ phiên cũ → 403
-// { error: 'kicked' } (chặn thật, kể cả khi máy cũ lỡ không nhận được tin đẩy ra). Không gửi header (app cũ) thì không chặn.
+// { error: 'kicked' } (chặn thật, kể cả khi máy cũ lỡ không nhận được tin đẩy ra). Không gửi header: bản thật cũng chặn (app
+// trước 02/12 — rà lỗi 02/12 K24, index.ts sessionRefusal); chạy máy chủ trên máy (DEV_AUTH=1, test e2e) thì cho qua.
 
 export const SESSION_HEADER = 'X-Coinpybara-Session';
 export const CLOSE_KICKED = 4409;

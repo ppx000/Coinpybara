@@ -1,8 +1,8 @@
 // Máy chủ Coinpybara trên Cloudflare Workers. Worker kiểm vé đăng nhập Firebase rồi chuyển yêu cầu tới Durable Object.
 //
-//   GET  /v1/health                    → { ok, time }
+//   GET  /v1/health                    → { ok, time, maintenanceUntil?, minAppVersion?, supportEmail? }   không cần vé
+//                                                                     (src/game/status.ts)
 //   GET  /v1/me                        → { uid, ban, matchId }        khoá ghép + ván đang chơi (để vào lại)
-//   POST /v1/rooms                     → { code }                     mở phòng chờ, mình là chủ (bản app cũ — app mới dùng /v1/rooms/new)
 //   GET  /v1/rooms/new         (WS)    mở phòng chờ + vào luôn trong MỘT lần nối (đỡ một lượt đi-về); mã phòng có trong tin 'room'
 //   POST /v1/solo                      → { matchId }                  ván một người: body { mode: "bots", players: 2–4 }
 //                                                                     hoặc { mode: "tutorial", level: 1–10 }; rồi nối /v1/matches/{id}
@@ -13,6 +13,7 @@
 //   GET  /v1/chat              (WS)    chat Thế giới ở màn hình chính (src/do/chatDO.ts)
 //   GET  /v1/matches/{id}      (WS)    ván đấu
 //   GET  /v1/matches/{id}/resume       → thông tin màn Vào lại
+//   POST /v1/matches/{id}/leave        → { ok }                       Rời ván không cần kết nối ván (rà lỗi 02/12 #41)
 //   GET  /v1/session?sid=…&claim=1|0 (WS) phiên máy — mỗi tài khoản một máy (src/game/session.ts); { t:'session', ok } /
 //                                                                     { t:'kicked' } + đóng 4409. Header X-Coinpybara-Session
 //                                                                     sai phiên → 403 { error:'kicked' } ở các đường ghi / mở ván
@@ -22,16 +23,27 @@
 //                                                                     rev, profile } = máy khác đã ghi trước (bản đang cất)
 //   POST /v1/account/delete            → { ok }                       xoá tài khoản Firebase của người gửi vé (CHỈ nhận
 //                                                                     vé ở header) — src/game/firebaseAdmin.ts
+//   POST /v1/account/email/start       → { ok, verified }             gắn email, bước 1: gửi thư xác minh, CHƯA gắn gì;
+//                                                                     body { email } — src/game/emailLink.ts (lỗi 4.10)
+//   POST /v1/account/email/finish      → { ok }                       bước 2: email đã xác minh → gắn email + mật khẩu;
+//                                                                     body { email, password }. Cả hai CHỈ nhận vé ở header
 //
-// Vé: header "Authorization: Bearer <Firebase ID token>" (mọi đường, kể cả WebSocket) hoặc ?token=… (app cũ).
+// Vé: header "Authorization: Bearer <Firebase ID token>" (mọi đường, kể cả WebSocket). ?token=… CHỈ nhận khi chạy máy chủ trên
+// máy (DEV_AUTH=1 — test e2e: WebSocket của Node không đặt được header); bản thật bỏ hẳn, cùng POST /v1/rooms (rà lỗi 02/12 K24).
+// Chốt chặn trước Durable Object (src/game/gate.ts): bảo trì → 503 'maintenance', app cũ hơn MIN_APP_VERSION → 426 'update'
+// (mọi đường trừ /v1/health), tài khoản bị khoá → 403 'banned', sai / thiếu mã phiên → 403 'kicked'. WebSocket thì nhận rồi
+// đóng ngay bằng mã riêng (4503 / 4426 / 4423 / 4409) kèm một tin { t: <lỗi> }.
 // Tên + nhân vật: ?name=…&char=…  Tin nhắn WebSocket: src/game/protocol.ts.
 // Chốt chặn (lỗi 6.1): mở quá OPEN_LIMIT ván một người — hoặc phòng — trong OPEN_WINDOW_MS → 429 { error: 'tooMany',
 // retryAfterMs } (header Retry-After, giây); gửi tin WebSocket quá nhanh → đóng kết nối mã 4429 (do/common.tooFast).
 import { bearerToken, verifyIdToken } from './game/auth';
+import { BANNED, Refusal, VERSION_HEADER, serverGate } from './game/gate';
+import { EmailDeps, finishEmailLink, startEmailLink } from './game/emailLink';
 import { AdminTokens, deleteAccount } from './game/firebaseAdmin';
 import { PROFILE_MAX_CHARS, PutResult, parseProfilePut } from './game/profile';
 import { OpenKind } from './game/rateLimit';
-import { SESSION_HEADER } from './game/session';
+import { CLOSE_KICKED, SESSION_HEADER } from './game/session';
+import { healthBody } from './game/status';
 import { parseSolo, soloRecord } from './game/solo';
 import { Identity, cleanCharacter, cleanName, newId } from './game/types';
 import { Env, H_CHAR, H_NAME, H_UID, newSeed } from './do/common';
@@ -46,8 +58,9 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
 
 async function identify(req: Request, url: URL, env: Env): Promise<Identity | null> {
-  // Header trước (app mới, cả WebSocket — lỗi 6.6), ?token= sau (app cũ).
-  const token = bearerToken(req.headers.get('Authorization')) ?? url.searchParams.get('token') ?? '';
+  // Header (cả WebSocket — lỗi 6.6). ?token= chỉ khi chạy trên máy (test e2e) — rà lỗi 02/12 K24.
+  const dev = env.DEV_AUTH === '1';
+  const token = bearerToken(req.headers.get('Authorization')) ?? (dev ? url.searchParams.get('token') : null) ?? '';
   const uid = await verifyIdToken(token, { projectId: env.FIREBASE_PROJECT_ID, devAuth: env.DEV_AUTH === '1' });
   if (uid == null) return null;
   return { uid, name: cleanName(url.searchParams.get('name')), characterId: cleanCharacter(url.searchParams.get('char')) };
@@ -82,13 +95,47 @@ async function openLimited(env: Env, uid: string, kind: OpenKind): Promise<Respo
   });
 }
 
+const KICKED: Refusal = { status: 403, body: { error: 'kicked' }, close: CLOSE_KICKED };
+
+/**
+ * Từ chối một yêu cầu: HTTP → JSON kèm mã; WebSocket → nhận rồi gửi { t: <lỗi>, … } và đóng bằng mã riêng (máy không đọc
+ * được thân trả lời của lần bắt tay hỏng).
+ */
+function refuse(req: Request, r: Refusal): Response {
+  if (req.headers.get('Upgrade') !== 'websocket') return json(r.body, r.status);
+  const pair = new WebSocketPair();
+  const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
+  server.accept();
+  try {
+    server.send(JSON.stringify({ t: r.body.error, ...r.body }));
+    server.close(r.close, r.body.error);
+  } catch { /* máy đã đóng */ }
+  return new Response(null, { status: 101, webSocket: client });
+}
+
+/**
+ * Mã phiên máy (src/game/session.ts) của yêu cầu có còn đúng không. Thiếu mã phiên: bản thật coi như đã bị đẩy ra (app từ
+ * 02/12 luôn gửi; app cũ không gửi — rà lỗi 02/12 K24); chạy trên máy (DEV_AUTH=1, test e2e) thì cho qua.
+ */
+async function sessionRefusal(env: Env, req: Request, uid: string): Promise<Refusal | null> {
+  const sid = req.headers.get(SESSION_HEADER);
+  if (!sid) return env.DEV_AUTH === '1' ? null : KICKED;
+  return (await env.PLAYER.get(env.PLAYER.idFromName(uid)).sessionOk(sid)) ? null : KICKED;
+}
+
+/** Tài khoản bị khoá trên Firebase (rà lỗi 02/12 K22) — PlayerDO nhớ kết quả, `force` thì hỏi lại ngay. Vé chạy thử: bỏ qua. */
+async function bannedRefusal(env: Env, uid: string, force: boolean): Promise<Refusal | null> {
+  if (env.DEV_AUTH === '1') return null;
+  return (await env.PLAYER.get(env.PLAYER.idFromName(uid)).accountDisabled(uid, Date.now(), force)) ? BANNED : null;
+}
+
 /** Access token quản trị Firebase — nhớ trong isolate tới gần hết hạn (src/game/firebaseAdmin.ts). */
 const adminTokens = new AdminTokens((u, init) => fetch(u, init), msg => console.error(msg));
 
 /** Đường phải đúng phiên máy mới được làm (src/game/session.ts). Đọc (GET hồ sơ, /v1/me, /resume), chat, rời / huỷ thì không. */
 function guardedBySession(path: string, method: string): boolean {
   if (path === '/v1/profile') return method === 'PUT';
-  return path === '/v1/rooms' || path === '/v1/solo' || path === '/v1/rooms/new' || path === '/v1/mm'
+  return path === '/v1/solo' || path === '/v1/rooms/new' || path === '/v1/mm'
     || /^\/v1\/rooms\/\d{6}$/.test(path) || /^\/v1\/matches\/m_[a-z0-9]{12}$/.test(path);
 }
 
@@ -101,7 +148,12 @@ export default {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, '');
 
-    if (path === '/v1/health') return json({ ok: true, time: Date.now() });
+    // Giờ máy chủ + bảo trì / phiên bản app thấp nhất / email hỗ trợ (src/game/status.ts — biến trong wrangler.jsonc).
+    if (path === '/v1/health') return json(healthBody(env, Date.now(), msg => console.error(msg)));
+
+    // Bảo trì / bắt cập nhật (rà lỗi 02/12 #34): chặn mọi đường còn lại.
+    const gate = serverGate(env, req.headers.get(VERSION_HEADER));
+    if (gate) return refuse(req, gate);
 
     // Xoá tài khoản (lỗi 4.3): trả lời theo dạng { ok, code } riêng, vé CHỈ ở header, không nhận vé chạy thử "dev:".
     if (path === '/v1/account/delete') {
@@ -119,16 +171,63 @@ export default {
       return json(r.body, r.status);
     }
 
+    // Gắn email sau khi xác minh (lỗi 4.10, 02/12/2026): như xoá tài khoản — trả { ok, code }, vé CHỈ ở header, không nhận
+    // vé chạy thử "dev:" (lệnh làm việc thật trên Firebase). Máy đã bị đẩy ra (sai phiên) thì không được gắn.
+    if (path === '/v1/account/email/start' || path === '/v1/account/email/finish') {
+      if (req.method !== 'POST') return json({ ok: false, code: 'method_not_allowed' }, 405);
+      const token = bearerToken(req.headers.get('Authorization'));
+      const uid = token == null ? null : await verifyIdToken(token, { projectId: env.FIREBASE_PROJECT_ID, devAuth: false });
+      if (token == null || uid == null) return json({ ok: false, code: 'unauthorized' }, 401);
+      const player = env.PLAYER.get(env.PLAYER.idFromName(uid));
+      const stale = await sessionRefusal(env, req, uid);
+      if (stale) return refuse(req, stale);
+      let body: unknown = null;
+      try { body = await req.json(); } catch { /* không phải JSON → lệnh báo sai dữ liệu */ }
+      const deps: EmailDeps = {
+        projectId: env.FIREBASE_PROJECT_ID,
+        serviceAccountJson: env.FIREBASE_SERVICE_ACCOUNT,
+        apiKey: env.FIREBASE_WEB_API_KEY,
+        tokens: adminTokens,
+        fetcher: (u, init) => fetch(u, init),
+        store: {
+          // Kiểu trả qua RPC của Durable Object khác kiểu gốc một chút — ép lại đúng kiểu.
+          get: async () => (await player.getEmailLink()) as unknown as Awaited<ReturnType<EmailDeps['store']['get']>>,
+          put: p => player.putEmailLink(p),
+          clear: () => player.clearEmailLink(),
+        },
+        now: Date.now(),
+        log: msg => console.error(msg),
+      };
+      if (path.endsWith('/start')) {
+        // Mỗi lần start = một thư xác minh: tối đa 5 lần / giờ mỗi tài khoản (rà lỗi 02/12 K4) — app báo "thử lại sau".
+        const allowed = await player.allowEmailSend(Date.now());
+        if (!allowed.ok) {
+          return new Response(JSON.stringify({ ok: false, code: 'too_many' }), {
+            status: 429,
+            headers: { 'content-type': 'application/json; charset=utf-8', 'retry-after': String(Math.ceil(allowed.retryAfterMs / 1000)) },
+          });
+        }
+      }
+      const r = path.endsWith('/start') ? await startEmailLink(uid, token, body, deps) : await finishEmailLink(uid, body, deps);
+      return json(r.body, r.status);
+    }
+
     const who = await identify(req, url, env);
     if (who == null) return json({ error: 'unauthorized' }, 401);
 
     // Phiên máy (mỗi tài khoản một máy — 01/12/2026, src/game/session.ts): kết nối giữ suốt từ màn Loading.
-    if (path === '/v1/session') return forward(req, env.PLAYER.get(env.PLAYER.idFromName(who.uid)), who);
+    if (path === '/v1/session') {
+      // Nhận phiên (claim=1, mỗi lần vào game) thì hỏi Firebase ngay tài khoản có bị khoá không (rà lỗi 02/12 K22).
+      const banned = await bannedRefusal(env, who.uid, url.searchParams.get('claim') === '1');
+      if (banned) return refuse(req, banned);
+      return forward(req, env.PLAYER.get(env.PLAYER.idFromName(who.uid)), who);
+    }
 
     // Máy đã bị máy khác đẩy ra thì không được lưu hồ sơ, mở ván, phòng, ghép bàn (kể cả khi lỡ không nhận tin đẩy ra).
+    // Tài khoản bị khoá (K22) thì cũng không được — PlayerDO kiểm lại mỗi BAN_CHECK_EVERY_MS.
     if (guardedBySession(path, req.method)) {
-      const sid = req.headers.get(SESSION_HEADER);
-      if (sid && !(await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).sessionOk(sid))) return json({ error: 'kicked' }, 403);
+      const r = (await sessionRefusal(env, req, who.uid)) ?? (await bannedRefusal(env, who.uid, false));
+      if (r) return refuse(req, r);
     }
 
     if (path === '/v1/me' && req.method === 'GET') {
@@ -152,16 +251,6 @@ export default {
       const r = (await player.putProfile(put.baseRev, put.profile)) as unknown as PutResult;
       if ('current' in r) return json({ error: 'conflict', rev: r.current.rev, profile: r.current.profile }, 409);
       return json({ rev: r.rev });
-    }
-
-    if (path === '/v1/rooms' && req.method === 'POST') {
-      const limited = await openLimited(env, who.uid, 'room');
-      if (limited) return limited;
-      for (let i = 0; i < 8; i++) {
-        const code = newRoomCode();
-        if (await env.ROOM.get(env.ROOM.idFromName(code)).create(code, who)) return json({ code });
-      }
-      return json({ error: 'busy' }, 503);
     }
 
     if (path === '/v1/solo' && req.method === 'POST') {
@@ -211,6 +300,14 @@ export default {
       try { body = await req.json(); } catch { /* không có body */ }
       const t = (body as { ticketId?: unknown } | null)?.ticketId;
       await env.MATCHMAKER.get(env.MATCHMAKER.idFromName('global')).cancelBy(who.uid, typeof t === 'string' && t ? t : undefined);
+      return json({ ok: true });
+    }
+
+    // Rời ván bằng HTTP (rà lỗi 02/12 #41): không cần kết nối ván còn sống — ván Chơi với máy rời lúc đang bắt tay.
+    m = /^\/v1\/matches\/(m_[a-z0-9]{12})\/leave$/.exec(path);
+    if (m) {
+      if (req.method !== 'POST') return json({ error: 'methodNotAllowed' }, 405);
+      await env.MATCH.get(env.MATCH.idFromName(m[1])).leaveBy(who.uid);
       return json({ ok: true });
     }
 

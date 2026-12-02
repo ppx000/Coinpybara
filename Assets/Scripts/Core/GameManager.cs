@@ -183,8 +183,10 @@ namespace Coinpybara.Core
                 if (this == null) { if (session != null) { session.Leave(); session.Dispose(); } return; }   // đã rời scene
                 if (session == null)
                 {
+                    // Máy chủ từ chối vì bị đẩy ra / bảo trì / bị khoá: app đang về màn Loading (rà lỗi 02/12 #24) — không báo lỗi ván.
+                    if (Coinpybara.Account.SessionLostWatcher.Returning) return;
                     var box = NoticeDialog.Instance;
-                    if (box != null) box.ShowServerDown(error, () => StartSoloMatch(players, tutorialLevel), GoHome);
+                    if (box != null && !InForcedTutorial) box.ShowServerDown(error, () => StartSoloMatch(players, tutorialLevel), GoHome);
                     else GoHome();
                     return;
                 }
@@ -326,6 +328,9 @@ namespace Coinpybara.Core
                             coins = Coinpybara.Net.NetJson.Int(row["coins"]);
                             if (row["relics"] is Newtonsoft.Json.Linq.JArray rel) foreach (var r in rel) if ((int)r >= 1 && (int)r <= 6) relics[(int)r - 1] = true;
                             status = row["status"]?.ToObject<PlayerStatus>(Coinpybara.Net.NetJson.Serializer) ?? default;
+                            // Cờ "đã từng vào tù" của mình sống qua lần dựng lại bàn / vào lại ván (rà lỗi 02/12 #47).
+                            if (k == 0 && row["everJailed"]?.Type == Newtonsoft.Json.Linq.JTokenType.Boolean && (bool)row["everJailed"])
+                                Coinpybara.Quests.QuestGameTracker.MarkHumanJailed();
                         }
                 string name = k == 0 ? Coinpybara.Account.GameServices.Account.DisplayName : who?.name ?? SeatName(id);
                 var go = new GameObject($"Player_{id + 1}_{name}");
@@ -370,6 +375,9 @@ namespace Coinpybara.Core
                         int bid = Coinpybara.Net.NetJson.Int(auction["currentBid"]);
                         bool anyBid = (bool?)auction["anyBid"] ?? false;
                         restore.Add(new AuctionStarted { cardId = cardId, startBid = bid, firstBidder = bidding.player });
+                        // Cao độ tiếng đặt giá tính từ GIÁ SÀN của phiên (ảnh chụp mang startBid — rà lỗi 02/12 #38), không từ giá
+                        // đang cao nhất (trước đây tụt giọng giữa phiên sau khi dựng lại bàn). Máy chủ cũ không gửi → giá hiện tại.
+                        Coinpybara.Audio.MatchAudio.RestoreAuctionFloor(Coinpybara.Net.NetJson.Int(auction["startBid"], bid));
                         // Đã có người trả giá: dựng lại giá đang cao nhất + người giữ giá (thanh đấu giá, đèn chiếu).
                         if (anyBid)
                             restore.Add(new BidderTurn
@@ -378,8 +386,11 @@ namespace Coinpybara.Core
                                 highest = Coinpybara.Net.NetJson.Int(auction["highest"], -1),
                             });
                     }
-                    foreach (var e in restore) queue.Enqueue(e);
+                    // Sự kiện tự tạo để bày lại bàn: không phát lại tiếng rút thẻ / mở đấu giá (#38).
+                    foreach (var e in restore) { Coinpybara.Audio.MatchAudio.Silence(e); queue.Enqueue(e); }
                 }
+                // Dựng lại bàn đúng lúc minigame đang chạy: nhạc minigame (nhớ nhạc ván để hết minigame quay về) — rà lỗi 02/12 #10.
+                if (MinigameOpen(s.events, netNext)) Coinpybara.Audio.MatchAudio.ResumeMinigame();
                 Debug.Log($"[GameManager] Vao lai van: bay ban theo anh chup (su kien {at}), vong {CurrentRound}");
             }
             else if (s.draw != null || s.events.Count == 0)
@@ -503,6 +514,8 @@ namespace Coinpybara.Core
         {
             // Đã chiếu hết ván (bục thắng đang hiện, phiên ván đã đóng): không dựng lại — kẻo ra "Ván đã kết thúc" giữa màn thắng.
             if (Coinpybara.Online.MatchRebuild.InProgress || netMatch == null || currentPhase == GamePhase.GameOver) return;
+            // Bị đẩy ra / máy chủ từ chối: app đang về màn Loading (rà lỗi 02/12 #4) — không nạp lại scene ván.
+            if (Coinpybara.Account.SessionLostWatcher.Returning || Coinpybara.Account.SessionLostWatcher.KickedPending) return;
             // Máy chủ đã báo ván không còn (hộp "Ván này không còn" đang hiện): không dựng lại — kẻo nạp lại scene rồi hiện hộp
             // lần nữa (lỗi soát Đợt 1, A1).
             if (net == null || net.GoneCode != null) return;
@@ -759,14 +772,56 @@ namespace Coinpybara.Core
             Debug.LogWarning($"[GameManager] {text} ({code})");
             var box = NoticeDialog.Instance;
             if (!netSolo) Coinpybara.Account.GameServices.Matches.Finish();
-            if (box != null) box.ShowMatchGone(text, GoHome);
+            if (box != null && !InForcedTutorial) box.ShowMatchGone(text, GoHome);
             else GoHome();
         }
 
+        /// <summary>Trong <paramref name="count"/> sự kiện đầu có minigame đã bắt đầu mà chưa xong (ảnh chụp chụp giữa minigame).</summary>
+        private static bool MinigameOpen(List<MatchEvent> events, int count)
+        {
+            bool open = false;
+            for (int i = 0; i < count && i < events.Count; i++)
+            {
+                if (events[i] is MinigameStarted) open = true;
+                else if (events[i] is MinigameFinished) open = false;
+            }
+            return open;
+        }
+
+        /// <summary>
+        /// Đang ở màn Hướng dẫn bắt buộc (1–3, tài khoản chưa xong Hướng dẫn) — không có lối về màn hình chính (user chốt Phụ lục 38).
+        /// </summary>
+        private static bool InForcedTutorial =>
+            TutorialManager.IsActive && TutorialManager.Level.levelIndex <= PlayerProfile.OnboardingLevels
+            && PlayerProfile.InOnboarding(Coinpybara.Account.GameServices.Account.PlayerId);
+
+        /// <summary>Câu báo khi màn Hướng dẫn bắt buộc hỏng giữa chừng (máy chủ lỗi / ván không còn) — rà lỗi 02/12 #19.</summary>
+        public const string ForcedTutorialErrorText = "Có lỗi xảy ra. Đang vào lại màn chơi…";
+
+        /// <summary>
+        /// Về màn hình chính (lỗi máy chủ, ván không còn…). Màn Hướng dẫn bắt buộc 1–3 thì KHÔNG về (rà lỗi 02/12 #19, user chốt):
+        /// hộp "Có lỗi xảy ra" rồi tự qua Loading mở lại đúng màn đó.
+        /// </summary>
         private static void GoHome()
         {
+            if (InForcedTutorial)
+            {
+                int level = TutorialManager.Level.levelIndex;
+                var tm = TutorialManager.Instance;
+                var box = NoticeDialog.Instance;
+                if (box != null) box.Show(NoticeDialog.Icon.Cloud, new Color32(0x8F, 0xA4, 0xBC, 255), "CÓ LỖI XẢY RA", ForcedTutorialErrorText);
+                if (Instance != null) Instance.StartCoroutine(ReloadLevelSoon(tm, level));
+                else tm.LoadLevel(level);
+                return;
+            }
             if (TutorialManager.Instance != null) TutorialManager.Instance.GoToMenu();
             else UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
+        }
+
+        private static System.Collections.IEnumerator ReloadLevelSoon(TutorialManager tm, int level)
+        {
+            yield return new WaitForSecondsRealtime(2f);
+            if (tm != null) tm.LoadLevel(level);
         }
 
         // ============================================================

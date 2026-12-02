@@ -20,8 +20,10 @@
 	<object class="MixerBusEffectChain" id="{89cd9cae-3f19-43be-ba57-7543142fec40}">
 		<relationship name="effects">
 			<destination>{fe8108e3-1098-460f-9dd7-172188f880f4}</destination>
+			<destination>{713848ad-554a-4d9e-b57c-29945bddfc27}</destination>
 		</relationship>
 	</object>
 	<object class="MixerBusPanner" id="{350f5a55-6e57-48be-a451-62f8aa2fd2fa}" />
 	<object class="MixerBusFader" id="{fe8108e3-1098-460f-9dd7-172188f880f4}" />
+	<object class="Sidechain" id="{713848ad-554a-4d9e-b57c-29945bddfc27}" />
 </objects>

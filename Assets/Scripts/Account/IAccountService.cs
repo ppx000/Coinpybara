@@ -5,9 +5,9 @@ using Coinpybara.Mail;
 namespace Coinpybara.Account
 {
     /// <summary>
-    /// Tài khoản người chơi (HANDOFF Cài đặt mục 7 + HANDOFF Đăng nhập mục 3.2). Project chưa có máy chủ: bản đang dùng
-    /// là <see cref="LocalAccountService"/> (dữ liệu thử ở <see cref="FakeAuthConfig"/>); có máy chủ thì viết bản thật
-    /// cài interface này rồi đổi trong <see cref="GameServices"/>.
+    /// Tài khoản người chơi (HANDOFF Cài đặt mục 7 + HANDOFF Đăng nhập mục 3.2). Bản duy nhất:
+    /// <see cref="FirebaseAccountService"/> (Firebase Authentication + máy chủ Coinpybara). Bản giả trên máy
+    /// (LocalAccountService + FakeAuthConfig) đã bỏ 02/12/2026.
     /// Mọi lệnh gửi máy chủ đều bất đồng bộ: kết quả trả qua callback, có thể trễ.
     /// </summary>
     public interface IAccountService
@@ -24,6 +24,11 @@ namespace Coinpybara.Account
         bool IsGuest { get; }
         /// <summary>Đã có tài khoản nhưng chưa đặt tên (lần đầu).</summary>
         bool NeedsProfile { get; }
+        /// <summary>
+        /// Tên gợi ý cho màn Đặt tên: tên tài khoản Google / Facebook đang gắn; null = không có. Mở lại game giữa màn Đặt tên vẫn
+        /// điền sẵn (rà lỗi 02/12 K7 — trước đây chỉ lần đăng nhập đầu mới có).
+        /// </summary>
+        string SuggestedName { get; }
         /// <summary>Các cách đăng nhập đã gắn. Rỗng = khách.</summary>
         IReadOnlyList<LinkedLogin> Links { get; }
         bool IsLinked { get; }
@@ -38,8 +43,6 @@ namespace Coinpybara.Account
         void GetIdToken(Action<string> done);
         /// <summary>Liên kết thêm xong (Cài đặt, chấm đỏ, nhắc liên kết).</summary>
         event Action LinksChanged;
-        /// <summary>Mất phiên giữa chừng: Kicked (máy khác vào), Banned.</summary>
-        event Action<AuthStatus> SessionLost;
 
         /// <summary>Hỏi máy chủ tên đã có người dùng chưa. Trả lời qua <paramref name="done"/>(taken), có thể trễ.</summary>
         void CheckName(string name, Action<bool> done);
@@ -81,8 +84,17 @@ namespace Coinpybara.Account
         /// (Đợt 4, 30/11/2026: bỏ nút CHUYỂN; muốn dùng tài khoản đó thì Đăng xuất rồi đăng nhập bằng nó).
         /// </summary>
         void Link(AuthProvider p, Action<AuthResult> done);
-        /// <summary>Gắn email + mật khẩu vào tài khoản đang chơi rồi gửi thư xác minh. EmailTaken = email của tài khoản khác.</summary>
+        /// <summary>
+        /// Thêm email, bước 1 (lỗi 4.10, user chốt 02/12/2026): gửi thư có link xác minh tới email — tài khoản CHƯA đổi gì, email
+        /// chỉ được gắn sau khi xác minh (<see cref="ConfirmLinkEmail"/>). Gọi lại cùng email = gửi lại thư. EmailTaken = email
+        /// của tài khoản khác; WrongCredentials = email sai dạng. Email đã xác minh từ trước → gắn luôn, trả Ok + linked.
+        /// </summary>
         void LinkEmail(string email, string password, Action<AuthResult> done);
+        /// <summary>
+        /// Thêm email, bước 2: email đã xác minh → gắn email + mật khẩu vào tài khoản đang chơi. EmailUnverified = chưa bấm link;
+        /// CodeExpired = quá 24 giờ (gửi lại thư); EmailTaken = email vừa thành của người khác.
+        /// </summary>
+        void ConfirmLinkEmail(string email, string password, Action<AuthResult> done);
         /// <summary>Xoá phiên. Người gọi tự về scene Loading.</summary>
         void Logout();
     }
@@ -95,16 +107,13 @@ namespace Coinpybara.Account
         void Send(FeedbackType type, string text, bool attachDeviceInfo);
     }
 
-    /// <summary>Chỗ lấy dịch vụ tài khoản / góp ý / hộp thư. Có máy chủ thì thay các bản giả ở đây.</summary>
+    /// <summary>Chỗ lấy dịch vụ tài khoản / góp ý / hộp thư. Góp ý (<see cref="LocalFeedbackService"/>) vẫn chỉ ghi trên máy.</summary>
     public static class GameServices
     {
         private static readonly LocalMailService LocalMail = new LocalMailService();
 
         public static IMailService Mail { get; set; } = LocalMail;
-        /// <summary>
-        /// Tài khoản thật qua Firebase Authentication (khách + Email). Muốn thử bằng dữ liệu giả không cần mạng thì đổi thành
-        /// <c>new LocalAccountService(LocalMail)</c>.
-        /// </summary>
+        /// <summary>Tài khoản thật qua Firebase Authentication (khách, Email, Google, Facebook).</summary>
         public static IAccountService Account { get; set; } = new FirebaseAccountService(LocalMail);
         public static IFeedbackService Feedback { get; set; } = new LocalFeedbackService();
 

@@ -9,9 +9,11 @@ using Coinpybara.UI;
 namespace Coinpybara.Settings
 {
     /// <summary>
-    /// Hộp THÊM EMAIL 760 rộng (HANDOFF Đăng nhập mục 8.4). Bước 1: email + mật khẩu + điều kiện → TIẾP TỤC (gắn email vào
-    /// tài khoản, Firebase gửi thư xác minh). Bước 2: XÁC MINH EMAIL — "mở thư và bấm link" (Firebase dùng link, không
-    /// dùng mã 6 số), Gửi lại thư → XÁC MINH. Email đã gắn từ bước 1: đóng hộp ở bước 2 vẫn tính là đã liên kết.
+    /// Hộp THÊM EMAIL 760 rộng (HANDOFF Đăng nhập mục 8.4). Bước 1: email + mật khẩu + điều kiện → TIẾP TỤC (máy chủ gửi thư
+    /// xác minh; tài khoản CHƯA đổi gì). Bước 2: XÁC MINH EMAIL — "mở thư và bấm link" (Firebase dùng link, không dùng mã 6
+    /// số), Gửi lại thư → XÁC MINH: lúc này mới gắn email + mật khẩu (lỗi 4.10, 02/12/2026 — trước đây gắn ngay ở bước 1,
+    /// chủ thật của email vào được tài khoản). Đóng hộp ở bước 2 = chưa liên kết; bấm link xong mở lại hộp, gõ lại email +
+    /// mật khẩu là gắn luôn. Mật khẩu giữ trong ô suốt bước 2 (bước XÁC MINH cần nó).
     /// Bàn phím ảo mở thì panel dính mép trên, ẩn câu mô tả (cách A, mục 4.5).
     /// </summary>
     public class LinkEmailDialog : MonoBehaviour
@@ -39,10 +41,10 @@ namespace Coinpybara.Settings
 
         public SettingsToast toast;
 
-        /// <summary>Đã gắn và xác minh email (bấm XÁC MINH ở bước 2 thành công).</summary>
+        /// <summary>Đã gắn email (đã xác minh) vào tài khoản.</summary>
         public event Action Linked;
-        /// <summary>Đã gắn email nhưng đóng hộp khi chưa xác minh.</summary>
-        public event Action Attached;
+        /// <summary>Đã gửi thư nhưng đóng hộp khi chưa xác minh — email CHƯA gắn.</summary>
+        public event Action LeftUnverified;
 
         private bool busy;
         private string address;
@@ -58,8 +60,15 @@ namespace Coinpybara.Settings
             password.box.input.onValueChanged.AddListener(_ => { ClearErrors(); Refresh(); });
         }
 
+        /// <summary>
+        /// Số lần mở hộp (rà lỗi 02/12 #31): mạng chậm, bấm TIẾP TỤC rồi HUỶ, mở lại hộp — trả lời của lần trước về muộn bị bỏ
+        /// qua, không đẩy hộp mới sang bước XÁC MINH với ô mật khẩu trống.
+        /// </summary>
+        private int opened;
+
         public void Show()
         {
+            opened++;
             busy = false;
             PasswordField.ResetVisibility();
             emailBox.Set(string.Empty);
@@ -70,13 +79,12 @@ namespace Coinpybara.Settings
 
         public void Hide() => root.SetActive(false);
 
-        /// <summary>Đóng như nút Huỷ: đang ở bước 2 thì email đã gắn → báo <see cref="Attached"/>.</summary>
+        /// <summary>Đóng như nút Huỷ: đang ở bước 2 (đã gửi thư) thì báo <see cref="LeftUnverified"/>.</summary>
         private void Close()
         {
-            bool attached = step2.activeSelf;
+            bool sent = step2.activeSelf;
             Hide();
-            // Email đã gắn nhưng chưa xác minh: chưa tính là liên kết xong, chưa có quà (gửi khi xác minh).
-            if (attached) Attached?.Invoke();
+            if (sent) LeftUnverified?.Invoke();
         }
 
         private void ShowStep(int s)
@@ -129,19 +137,9 @@ namespace Coinpybara.Settings
                 if (!PasswordRules.Ok(pw)) { Error(PasswordRules.NotOkMessage); password.box.SetError(true); return; }
                 Run("ĐANG GỬI…", cb => GameServices.Account.LinkEmail(e, pw, cb), r =>
                 {
-                    if (r.status == AuthStatus.EmailTaken)
-                    {
-                        Error("Email này đã thuộc một tài khoản Coinpybara khác");
-                        emailBox.SetError(true);
-                        return;
-                    }
-                    if (r.status == AuthStatus.WrongCredentials)   // Firebase từ chối email (InvalidEmail)
-                    {
-                        Error(AuthText.BadEmailText);
-                        emailBox.SetError(true);
-                        return;
-                    }
+                    if (TakenOrBadEmail(r.status)) return;
                     if (!r.Ok) { CommonError("LinkEmail", r.status); return; }
+                    if (r.linked) { Done(); return; }   // đã bấm link từ lần trước → gắn luôn
                     address = e;
                     description.text = "Mở thư gửi tới <color=#1E3A5F><b>" + AuthText.Mask(e) + "</b></color> và bấm link xác minh, rồi bấm XÁC MINH.";
                     resend.Restart();
@@ -151,29 +149,47 @@ namespace Coinpybara.Settings
                 return;
             }
 
-            Run("ĐANG KIỂM TRA…", cb => GameServices.Account.CheckEmailVerified(cb), r =>
+            Run("ĐANG KIỂM TRA…", cb => GameServices.Account.ConfirmLinkEmail(address, password.box.Text, cb), r =>
             {
-                if (r.Ok)
-                {
-                    Hide();
-                    Linked?.Invoke();
-                    return;
-                }
+                if (r.Ok) { Done(); return; }
                 if (r.status == AuthStatus.EmailUnverified) Error("Email chưa được xác minh. Mở thư và bấm link trước nhé");
-                else CommonError("CheckEmailVerified", r.status);
+                else if (r.status == AuthStatus.CodeExpired) Error("Link xác minh đã hết hạn. Bấm Gửi lại thư nhé");
+                else if (!TakenOrBadEmail(r.status)) CommonError("ConfirmLinkEmail", r.status);
             });
         }
 
         private void Resend()
         {
             if (busy || !resend.Ready) return;
-            Run(null, cb => GameServices.Account.ResendVerification(cb), r =>
+            // Gửi lại = bắt đầu lại với đúng email + mật khẩu (máy chủ dùng lại lượt đang chờ, tính lại 30 phút).
+            Run(null, cb => GameServices.Account.LinkEmail(address, password.box.Text, cb), r =>
             {
-                if (!r.Ok) { CommonError("ResendVerification", r.status); return; }
+                if (TakenOrBadEmail(r.status)) return;
+                if (!r.Ok) { CommonError("LinkEmail", r.status); return; }
+                if (r.linked) { Done(); return; }
                 ClearErrors();
                 resend.Restart();
                 toast.Show("Đã gửi lại thư tới " + AuthText.Mask(address));
             });
+        }
+
+        private void Done()
+        {
+            Hide();
+            Linked?.Invoke();
+        }
+
+        /// <summary>
+        /// Email thuộc tài khoản khác (kể cả vừa bị lấy trong lúc chờ xác minh) / sai dạng → về bước 1, báo đỏ ở ô email (chữ
+        /// đã gõ giữ nguyên). Trả false nếu không phải hai lỗi này.
+        /// </summary>
+        private bool TakenOrBadEmail(AuthStatus status)
+        {
+            if (status != AuthStatus.EmailTaken && status != AuthStatus.WrongCredentials) return false;
+            if (!step1.activeSelf) ShowStep(1);
+            Error(status == AuthStatus.EmailTaken ? "Email này đã thuộc một tài khoản Coinpybara khác" : AuthText.BadEmailText);
+            emailBox.SetError(true);
+            return true;
         }
 
         /// <summary>Lỗi chung của các bước (Đợt 4: báo đúng từng lỗi, lỗi lạ vẫn có câu chung + log).</summary>
@@ -185,9 +201,7 @@ namespace Coinpybara.Settings
                     Error(AuthText.TooManyText);
                     break;
                 case AuthStatus.SessionExpired:
-                case AuthStatus.WrongCredentials:   // bước 2: tài khoản không còn (UserNotFound)
-                    // Đóng như nút Huỷ (email đã gắn ở bước 1 thì thẻ liên kết vẫn làm mới), rồi báo.
-                    Close();
+                    Hide();
                     toast.Show(AuthText.SessionExpiredText);
                     break;
                 default:
@@ -205,12 +219,13 @@ namespace Coinpybara.Settings
         {
             if (busy) return;
             busy = true;
+            int mine = opened;
             string idle = submitButton.label.text;
             if (busyText != null) submitButton.label.text = busyText;
             call(r =>
             {
+                if (this == null || mine != opened) return;   // hộp đã đóng rồi mở lại — trả lời của lần trước (#31)
                 busy = false;
-                if (this == null) return;
                 if (busyText != null && submitButton.label.text == busyText) submitButton.label.text = idle;
                 if (r.status == AuthStatus.Offline)
                 {
@@ -226,6 +241,8 @@ namespace Coinpybara.Settings
                     SessionLostWatcher.ShowBanned(r.until);
                     return;
                 }
+                // Máy khác đã vào tài khoản này: app đang về màn Loading, hộp ĐĂNG NHẬP Ở MÁY KHÁC hiện ở đó (SessionLink).
+                if (r.status == AuthStatus.Kicked) { Hide(); return; }
                 if (r.status == AuthStatus.Failed) { toast.Show(AuthText.FailedText); return; }
                 handle(r);
             });

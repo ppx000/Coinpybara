@@ -5,15 +5,26 @@
 // Menu trong FMOD Studio: Scripts ▸ Coinpybara ▸ Đồng bộ toàn bộ.  Sửa file này xong: Scripts ▸ Reload.
 // Mỗi lần chạy ghi báo cáo vào ai_report.txt (thư mục dự án FMOD) — AI đọc để kiểm tra kết quả. Không commit.
 //
-// Đồng bộ (Đợt 1 — "nghe y như cũ"):
+// Đồng bộ:
 //   • bus Music, Ambience, SFX, UI, Voice (ra Master); VCA Music = Music + Ambience, VCA SFX = SFX + UI + Voice;
 //   • bank Music, SFX, Voice_vi (Master có sẵn);
 //   • mỗi âm một sự kiện 2D ở <thư mục>/<mã> (thư mục, bus, bank do Unity tính — Assets/Scripts/Audio/FmodRoute.cs);
-//   • âm lượng sự kiện 0 dB: âm lượng, lệch cao độ, cooldown, số bản chồng vẫn do game áp lúc phát (theo SoundCatalog);
-//   • nhạc phát thẳng từ đĩa (streaming); nhạc lặp liền mạch (endCrossfade = 0, vd mus_minigame) có vùng lặp trên
-//     dòng thời gian; bài hoàn chỉnh (endCrossfade > 0) không lặp — game tự nối lại từ đầu.
+//   • THÔNG SỐ TỪNG ÂM NẰM TRONG SỰ KIỆN (rà lỗi 02/12, Đợt C — user chốt "dời hẳn phần trộn sang FMOD"; Đợt 1 để game
+//     áp lúc phát): âm lượng (volumeDb), lệch cao độ ngẫu nhiên (pitchJitter ±% → Random modulator trên cao độ, độ rộng
+//     2·12·log2(1 + %) nửa cung), cooldown (ms), số bản chồng tối đa (maxInstances, cướp bản cũ nhất). Giọng đọc: 1 bản;
+//     "câu mới dừng câu cũ" giữa các câu khác nhau vẫn do game lo (AudioService);
+//   • nhạc: phát thẳng từ đĩa (streaming); lên / tắt dần bằng AHDSR trên âm lượng (attack = release = endCrossfade, nhạc lặp
+//     liền mạch 0,5 s) — game chỉ start / stop(ALLOWFADEOUT), FMOD tự lo từng bản (rà lỗi 02/12 #9: crossfade bằng code
+//     bỏ quên bản đang tắt dần). Nhạc lặp liền mạch (endCrossfade = 0) có vùng lặp; bài hoàn chỉnh game tự nối lại từ đầu;
+//   • Tension (mus_game_base): tham số 0–1 của sự kiện — lọc bớt âm trầm (high-pass 10 → 300 Hz) + to hơn 2 dB; game đặt
+//     trong 5 giây cuối lượt đặt giá của mình (user chốt "hiệu ứng trên nhạc ván");
+//   • hạ nhạc khi đọc: hiệu ứng Sidechain SAU fader của bus Voice → Compressor trên bus Music (thay DuckDb trong code; lấy
+//     sau fader nên tắt Hiệu ứng âm thanh thì nhạc không bị hạ — rà lỗi 02/12 #37).
 // Sự kiện đã có thì GIỮ phần âm thanh bên trong (người chỉnh tay trong FMOD Studio không bị ghi đè), chỉ sửa chỗ đặt
-// (thư mục, bus, bank) và âm lượng 0 dB. Sự kiện ở chỗ cũ event:/<mã> (Đợt 0) được dời vào đúng thư mục.
+// (thư mục, bus, bank) và thông số trên. Sự kiện ở chỗ cũ event:/<mã> (Đợt 0) được dời vào đúng thư mục.
+//
+// Chạy không mở FMOD Studio: Unity menu Coinpybara ▸ Âm thanh ▸ FMOD: đồng bộ + build (fmodstudiocl -script, xem
+// Assets/Editor/FmodBridge.cs) — ghép file này với một dòng gọi coinpybara.syncAll({ headless: true }).
 
 var coinpybara = (function () {
     var lines = [];
@@ -164,6 +175,136 @@ var coinpybara = (function () {
         say('  ' + def.id + ': vùng lặp 0–' + length.toFixed(2) + ' s' + (region.isValid() ? '' : ' (CHƯA HỢP LỆ — xem lại)'));
     }
 
+    // ---------- Thông số trong sự kiện (Đợt C) ----------
+
+    /** Hiệu ứng tham số đặt giá trị — chỉ ghi khi khác (đỡ đổi file dự án vô ích). */
+    function setIf(obj, prop, value) {
+        if (obj[prop] !== value) obj[prop] = value;
+    }
+
+    function findModulator(obj, type, prop) {
+        var mods = obj.modulators || [];
+        for (var i = 0; i < mods.length; i++) if (mods[i].isOfType(type) && mods[i].nameOfPropertyBeingModulated === prop) return mods[i];
+        return null;
+    }
+
+    function findEffect(chain, type) {
+        var effs = chain.effects || [];
+        for (var i = 0; i < effs.length; i++) if (effs[i].isOfType(type)) return effs[i];
+        return null;
+    }
+
+    /** Âm lượng, lệch cao độ, cooldown, số bản chồng (xem đầu file). */
+    function applyParams(ev, def) {
+        var mg = ev.masterTrack.mixerGroup;
+        setIf(mg, 'volume', Math.round(def.volumeDb * 100) / 100);
+        var ap = ev.automatableProperties;
+        if (def.group !== 'Music') {
+            setIf(ap, 'maxVoices', def.voice ? 1 : Math.max(1, def.maxInstances | 0));
+            setIf(ap, 'voiceStealing', 0);   // Oldest — đủ số bản thì thay bản cũ nhất (như AudioService Đợt 1)
+        }
+        setIf(ap, 'triggerCooldown', Math.round((def.cooldown || 0) * 1000));
+        var semis = def.pitchJitter > 0 ? 2 * 12 * Math.log(1 + def.pitchJitter / 100) / Math.LN2 : 0;
+        semis = Math.round(semis * 100) / 100;
+        var rnd = findModulator(mg, 'RandomizerModulator', 'pitch');
+        if (semis > 0) {
+            if (!rnd) rnd = mg.addModulator('RandomizerModulator', 'pitch');
+            setIf(rnd, 'amount', semis);
+        } else if (rnd) {
+            studio.project.deleteObject(rnd);
+        }
+    }
+
+    /** Nhạc: lên / tắt dần bằng AHDSR trên âm lượng sự kiện (game stop(ALLOWFADEOUT)). */
+    function applyMusicEnvelope(ev, def) {
+        var mg = ev.masterTrack.mixerGroup;
+        var ms = Math.round((def.endCrossfade > 0 ? def.endCrossfade : 0.5) * 1000);
+        var env = findModulator(mg, 'ADSRModulator', 'volume');
+        if (!env) env = mg.addModulator('ADSRModulator', 'volume');
+        setIf(env, 'initialValue', -80);
+        setIf(env, 'attackTime', ms);
+        setIf(env, 'peakValue', 0);
+        setIf(env, 'holdTime', 0);
+        setIf(env, 'decayTime', 0);
+        setIf(env, 'sustainValue', 0);
+        setIf(env, 'releaseTime', ms);
+        setIf(env, 'finalValue', -80);
+    }
+
+    /** Sự kiện có tham số Tension (nhạc ván). */
+    var TENSION_EVENTS = { mus_game_base: true };
+
+    /**
+     * Tham số `name` của sự kiện (GameParameter). Tên nằm ở ParameterPreset (preset.presetOwner.name) — Event.addGameParameter
+     * với một parameterDefinition tạo preset dùng chung tên đó. Có nhiều proxy cùng tên (lần chạy lỗi trước) thì xoá bản thừa.
+     */
+    function findParameter(ev, name) {
+        var ps = ev.parameters || [], found = null;
+        for (var i = 0; i < ps.length; i++) {
+            var g = ps[i].preset, owner = g && g.presetOwner;
+            if (!owner || owner.name !== name) continue;
+            if (found) { studio.project.deleteObject(ps[i]); say('  ' + name + ': xoá tham số trùng'); continue; }
+            found = g;
+        }
+        return found;
+    }
+
+    /** Đường tự động hoá `prop` của `obj` theo tham số: xoá cái cũ (nếu có) rồi dựng lại theo các điểm [vị trí, giá trị]. */
+    function automate(obj, prop, param, points) {
+        var autos = obj.automators || [];
+        for (var i = 0; i < autos.length; i++) if (autos[i].nameOfPropertyBeingAutomated === prop) studio.project.deleteObject(autos[i]);
+        var a = obj.addAutomator(prop);
+        var curve = a.addAutomationCurve(param);
+        for (var k = 0; k < points.length; k++) curve.addAutomationPoint(points[k][0], points[k][1]);
+    }
+
+    /** Tension 0–1: high-pass 10 → 300 Hz + to hơn 2 dB (GainEffect) — cả hai sau fader của sự kiện. */
+    function ensureTension(ev, def) {
+        var param = findParameter(ev, 'Tension');
+        if (!param) {
+            var preset = lookup('parameter:/Tension');
+            var proxy = preset
+                ? ev.addGameParameter(preset)
+                : ev.addGameParameter({ name: 'Tension', type: studio.project.parameterType.User, min: 0, max: 1 });
+            param = proxy && proxy.preset ? proxy.preset : proxy;
+            say('  ' + def.id + ': thêm tham số Tension' + (preset ? ' (dùng lại preset có sẵn)' : ''));
+        }
+        var chain = ev.masterTrack.mixerGroup.effectChain;
+        var hp = findEffect(chain, 'HighpassSimpleEffect') || chain.addEffect('HighpassSimpleEffect');
+        automate(hp, 'cutoff', param, [[0, 10], [1, 300]]);
+        var gain = findEffect(chain, 'GainEffect') || chain.addEffect('GainEffect');
+        automate(gain, 'gain', param, [[0, 0], [1, 2]]);
+    }
+
+    /**
+     * Hạ nhạc khi đọc: Sidechain cuối chuỗi hiệu ứng bus Voice (sau fader — VCA SFX về 0 thì không còn tín hiệu) → Compressor
+     * trên bus Music. Ngưỡng / tỉ lệ để giọng đọc thường hạ nhạc khoảng 4 dB; vào 100 ms, ra 500 ms (như DuckIn / DuckOut cũ).
+     */
+    function ensureDuck(voiceBus, musicBus) {
+        var vchain = voiceBus.effectChain;
+        var sc = findEffect(vchain, 'Sidechain');
+        if (!sc) {
+            sc = studio.project.create('Sidechain');
+            vchain.relationships.effects.add(sc);
+            say('Tạo Sidechain trên bus Voice');
+        }
+        var mchain = musicBus.effectChain;
+        var comp = findEffect(mchain, 'CompressorEffect');
+        if (!comp) {
+            comp = mchain.addEffect('CompressorEffect');
+            say('Tạo Compressor trên bus Music');
+        }
+        setIf(comp, 'threshold', -30);
+        setIf(comp, 'ratio', 1.35);
+        setIf(comp, 'attackTime', 100);
+        setIf(comp, 'releaseTime', 500);
+        setIf(comp, 'gain', 0);
+        if (!contains(sc.targets, comp)) sc.relationships.targets.add(comp);
+        var effs = vchain.effects, at = -1, fader = -1;
+        for (var i = 0; i < effs.length; i++) { if (sameObject(effs[i], sc)) at = i; if (effs[i].isOfType('MixerBusFader')) fader = i; }
+        say('  Voice: Sidechain ở vị trí ' + at + ', fader ở ' + fader + (at > fader ? ' (sau fader — đúng)' : ' (TRƯỚC fader — xem lại)'));
+    }
+
     /** Tạo hoặc đồng bộ một sự kiện. Trả 'new' / 'moved' / 'kept'. */
     function syncEvent(def, folder, bus, bank) {
         var ev = lookup(def.path);
@@ -184,10 +325,12 @@ var coinpybara = (function () {
             state = 'new';
         }
         if (def.group === 'Music' && def.endCrossfade <= 0) ensureLoop(ev, def);
-        // Chỗ đặt + âm lượng 0 dB (game áp âm lượng) — sửa cả sự kiện đã có.
+        // Chỗ đặt + thông số (Đợt C) — sửa cả sự kiện đã có.
         if (!sameObject(ev.mixerInput.output, bus)) ev.mixerInput.output = bus;
         if (!contains(ev.banks, bank)) ev.relationships.banks.add(bank);
-        if (ev.masterTrack.mixerGroup.volume !== 0) ev.masterTrack.mixerGroup.volume = 0;
+        applyParams(ev, def);
+        if (def.group === 'Music') applyMusicEnvelope(ev, def);
+        if (TENSION_EVENTS[def.id]) ensureTension(ev, def);
         return { state: state, event: ev };
     }
 
@@ -197,14 +340,17 @@ var coinpybara = (function () {
         try { say(obj ? obj.document() : '(null)'); } catch (e) { say('LỖI document(): ' + e); }
     }
 
-    function syncAll() {
+    /** opts.headless: chạy bằng fmodstudiocl (không có hộp thoại) — báo bằng console + ai_report.txt. */
+    function syncAll(opts) {
+        var headless = !!(opts && opts.headless);
+        var show = function (msg) { if (headless) console.log(msg); else alert(msg); };
         lines = [];
         var where = projectDir();
         if (!where.dir) {
             // Không biết ghi báo cáo vào đâu: hiện thẳng lên màn hình để user chụp gửi AI.
-            alert('Coinpybara: không tìm được thư mục dự án FMOD.\n' + where.tries.join('\n') +
-                  '\nChạy menu Unity "FMOD: nối dự án + xuất danh mục" rồi Scripts ▸ Reload.');
-            return;
+            show('Coinpybara: không tìm được thư mục dự án FMOD.\n' + where.tries.join('\n') +
+                 '\nChạy menu Unity "FMOD: nối dự án + xuất danh mục" rồi Scripts ▸ Reload.');
+            return false;
         }
         var dir = where.dir;
         var reportPath = dir + '/ai_report.txt';
@@ -240,6 +386,12 @@ var coinpybara = (function () {
                 }
             }
             say('Sự kiện: tạo ' + counts['new'] + ', dời ' + counts.moved + ', giữ ' + counts.kept + ', lỗi ' + counts.failed);
+            try {
+                ensureDuck(buses.Voice, buses.Music);
+            } catch (e) {
+                counts.failed++;
+                say('LỖI hạ nhạc khi đọc (sidechain): ' + e);
+            }
 
             studio.project.save();
             say('Đã lưu dự án.');
@@ -254,19 +406,23 @@ var coinpybara = (function () {
         try {
             writeText(reportPath, lines.join('\n'));
         } catch (e2) {
-            alert('Coinpybara: không ghi được ' + reportPath + ' (' + e2 + ')\n' + lines.slice(-6).join('\n'));
-            return;
+            show('Coinpybara: không ghi được ' + reportPath + ' (' + e2 + ')\n' + lines.slice(-6).join('\n'));
+            return false;
         }
-        alert('Coinpybara: ' + (ok ? 'xong' : 'có lỗi') +
-              '\nSự kiện: tạo ' + counts['new'] + ', dời ' + counts.moved + ', giữ ' + counts.kept + ', lỗi ' + counts.failed +
-              '\nBáo cáo: ' + reportPath +
-              (ok ? '\nTrong Unity: FMOD ▸ Refresh Banks rồi mới Play (Unity chưa tự nạp bank vừa build).' : ''));
+        show('Coinpybara: ' + (ok ? 'xong' : 'có lỗi') +
+             '\nSự kiện: tạo ' + counts['new'] + ', dời ' + counts.moved + ', giữ ' + counts.kept + ', lỗi ' + counts.failed +
+             '\nBáo cáo: ' + reportPath +
+             (ok && !headless ? '\nTrong Unity: FMOD ▸ Refresh Banks rồi mới Play (Unity chưa tự nạp bank vừa build).' : ''));
+        return ok;
     }
 
     return { syncAll: syncAll };
 })();
 
-studio.menu.addMenuItem({
-    name: 'Coinpybara\\Đồng bộ toàn bộ',
-    execute: function () { coinpybara.syncAll(); },
-});
+// fmodstudiocl (chạy không giao diện) có thể không có menu — bỏ qua.
+try {
+    studio.menu.addMenuItem({
+        name: 'Coinpybara\\Đồng bộ toàn bộ',
+        execute: function () { coinpybara.syncAll(); },
+    });
+} catch (e) { /* không có menu */ }
