@@ -131,6 +131,9 @@ namespace Coinpybara.Loading
             tutorialReady = true;
             bool resumeAsked = false, resumeKnown = false;
             ResumeInfo resume = null;
+            // Hồ sơ lưu hộ trên máy chủ (01/12/2026): có phiên thì tải trước khi chọn scene đích. Phiên có sẵn lúc mở game →
+            // được đưa dữ liệu bản cũ trên máy lên một lần (CloudSave.Load).
+            CloudSaveStep cloud = null;
 
             float elapsed = 0f;
             nextStatusTime = Time.unscaledTime + statusIntervalSeconds;
@@ -139,7 +142,13 @@ namespace Coinpybara.Loading
                 // Có phiên thì nạp cảnh đích ngay khi biết (song song với thanh).
                 // Chưa thắng hết các màn Hướng dẫn bắt buộc (tài khoản nào cũng vậy)
                 // → vào thẳng màn đầu tiên chưa thắng.
-                if (sceneStep == null && auth.Done && auth.Result.Ok && !auth.Result.needsProfile)
+                if (sceneStep == null && auth.Done && auth.Result.Ok && !auth.Result.needsProfile && cloud == null)
+                {
+                    cloud = new CloudSaveStep(true);
+                    steps.Add(cloud);
+                    StartCoroutine(cloud.Run());
+                }
+                if (sceneStep == null && cloud != null && cloud.Done)
                 {
                     string target = null;
                     if (enteringMatch || enteringOffline) target = gameplayScene;
@@ -188,7 +197,8 @@ namespace Coinpybara.Loading
                 // Mất mạng — giờ máy chủ chưa lấy được và / hoặc đăng nhập trả Offline: MỘT hộp MẤT KẾT NỐI, THỬ LẠI hỏi lại mọi
                 // bước đang hỏng (Đợt 5: không có giờ máy chủ thì không vào game, kể cả khi chưa có phiên).
                 bool authOffline = !handled && auth.Done && auth.Result.status == AuthStatus.Offline;
-                if (!waitingBox && bar.Shown >= authAt - 0.001f && (clock.Failed || authOffline))
+                bool cloudFailed = cloud != null && cloud.Failed;
+                if (!waitingBox && bar.Shown >= authAt - 0.001f && (clock.Failed || authOffline || cloudFailed))
                 {
                     LockStatus(offlineLabel);
                     waitingBox = true;
@@ -200,6 +210,7 @@ namespace Coinpybara.Loading
                             waitingBox = false;
                             retried = true;
                             if (clock.Failed) clock.Retry();
+                            if (cloud != null && cloud.Failed) cloud.Retry();
                             if (!handled && auth.Done && auth.Result.status == AuthStatus.Offline) auth.Retry();
                         });
                         if (retried) box.Toast("Vẫn chưa có mạng");
@@ -340,6 +351,37 @@ namespace Coinpybara.Loading
         /// <summary>Sau màn Đăng nhập: hiện lại thanh với "Đang vào game…", nạp scene đích.</summary>
         private IEnumerator Enter(LoginDestination dest)
         {
+            bar.ResetTo(0f);
+            ShowLoading(true);
+            if (logo != null) logo.gameObject.SetActive(false);
+            statusText.Set(enteringLabel);
+
+            // Hồ sơ lưu hộ của tài khoản vừa đăng nhập (01/12/2026) — trước khi chọn scene (còn phải Hướng dẫn hay không).
+            // Vừa đăng nhập ở màn Đăng nhập: KHÔNG đưa dữ liệu bản cũ trên máy lên (chỉ phiên có sẵn lúc mở game mới được).
+            var cloud = new CloudSaveStep(false);
+            StartCoroutine(cloud.Run());
+            float waited = 0f;
+            bool waitingBox = false;
+            while (!cloud.Done)
+            {
+                if (cloud.Failed && !waitingBox)
+                {
+                    waitingBox = true;
+                    statusText.Set(offlineLabel);
+                    var box = NoticeDialog.Instance;
+                    if (box == null) Debug.LogError("[Loading] Không có NoticeDialog để báo mất kết nối khi tải hồ sơ.");
+                    else box.ShowOffline(() =>
+                    {
+                        waitingBox = false;
+                        statusText.Set(enteringLabel);
+                        cloud.Retry();
+                    });
+                }
+                bar.SetTarget(Mathf.Min(fillSeconds > 0f ? waited / fillSeconds : 1f, authAt));
+                yield return null;
+                if (!waitingBox) waited += LoadingClock.Delta;
+            }
+
             string scene = nextScene;
             if (dest == LoginDestination.Tutorial)
             {
@@ -353,10 +395,6 @@ namespace Coinpybara.Loading
                 TutorialManager.PendingLevelIndex = PlayerProfile.NextOnboardingLevel();
                 scene = gameplayScene;
             }
-            bar.ResetTo(0f);
-            ShowLoading(true);
-            if (logo != null) logo.gameObject.SetActive(false);
-            statusText.Set(enteringLabel);
 
             var sceneStep = new SceneLoadStep(scene, 0f);
             steps.Clear();
@@ -365,7 +403,7 @@ namespace Coinpybara.Loading
             tutorialReady = true;
             if (scene == gameplayScene && TutorialManager.PendingLevelIndex > 0) StartTutorialPrep(TutorialManager.PendingLevelIndex);
 
-            float elapsed = 0f;
+            float elapsed = waited;   // thanh chạy tiếp từ chỗ đứng lúc tải hồ sơ
             while (!(AllDone() && bar.Shown >= 1f && TutorialReady()))
             {
                 float timed = fillSeconds > 0f ? elapsed / fillSeconds : 1f;

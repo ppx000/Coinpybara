@@ -29,7 +29,15 @@ namespace Coinpybara.Account
                 ShowBanned(cfg != null ? cfg.bannedUntil : string.Empty);
                 return;
             }
-            var box = NoticeDialog.Instance;
+            ShowKicked();
+        }
+
+        /// <summary>
+        /// Hộp ĐĂNG NHẬP Ở MÁY KHÁC (máy chủ đẩy máy này ra — SessionLink, 01/12/2026): ĐĂNG NHẬP LẠI thì về scene Loading.
+        /// </summary>
+        public static void ShowKicked()
+        {
+            var box = NoticeDialog.Instance;   // thiếu prefab thì NoticeDialog đã báo lỗi
             if (box != null) box.ShowKicked(Back);
         }
 

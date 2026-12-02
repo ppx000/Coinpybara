@@ -457,8 +457,12 @@ namespace Coinpybara.Settings
         {
             if (!deleteAccount)
             {
-                GameServices.Account.Logout();
-                GoLoading(message);
+                // Gửi nốt thay đổi chưa lưu lên máy chủ (CloudSave) rồi mới đăng xuất — hết phiên thì không gửi được nữa.
+                CloudSave.FlushThen(() =>
+                {
+                    GameServices.Account.Logout();
+                    GoLoading(message);
+                });
                 return;
             }
             GameServices.Account.DeleteAccount(r =>
@@ -488,6 +492,7 @@ namespace Coinpybara.Settings
 
         private void GoLoading(string message)
         {
+            SessionLink.Stop();   // đã đăng xuất / xoá tài khoản: thôi giữ phiên máy
             Coinpybara.Login.LoginScreen.PendingToast = message;
             SceneManager.LoadScene(loadingScene);
         }

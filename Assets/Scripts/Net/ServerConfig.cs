@@ -76,6 +76,15 @@ namespace Coinpybara.Net
             return $"name={Uri.EscapeDataString(GameServices.Account.DisplayName ?? "")}&char={Uri.EscapeDataString(ch)}";
         }
 
+        /// <summary>Header mang mã phiên máy (mỗi tài khoản một máy — Coinpybara.Account.SessionLink, 01/12/2026).</summary>
+        public const string SessionHeader = "X-Coinpybara-Session";
+
+        /// <summary>
+        /// Mã phiên máy hiện hành (SessionLink đặt khi nhận phiên). Có thì gửi kèm mọi yêu cầu HTTP / WebSocket ở header
+        /// <see cref="SessionHeader"/>: máy chủ từ chối (403 'kicked') nếu máy khác đã nhận phiên sau.
+        /// </summary>
+        public static string SessionId { get; set; }
+
         /// <summary>Giá trị header <c>Authorization</c> mang vé (HTTP lẫn WebSocket — máy chủ đọc header trước ?token=).</summary>
         public static string AuthHeader(string token) => "Bearer " + token;
 

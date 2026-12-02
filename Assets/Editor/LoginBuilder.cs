@@ -156,11 +156,12 @@ namespace Coinpybara.EditorTools
                 s.profile = BuildProfile(panel);
                 back.SetAsLastSibling();   // vẽ trên nội dung
 
-                // Góc dưới-trái: "Gặp sự cố khi đăng nhập?" chữ trắng gạch chân, bóng navy.
-                var help = GS.Box(safe, "GapSuCo", 26, 0, 420, 40);
-                help.anchorMin = help.anchorMax = help.pivot = Vector2.zero;
-                help.anchoredPosition = new Vector2(26f, 12f);
-                var helpText = GS.FText(help, "Chu", 0, 0, 420, 40, 21, true, Color.white, TextAlignmentOptions.BottomLeft, GS.NavyOutline,
+                // Giữa đáy: "Gặp sự cố khi đăng nhập?" chữ trắng gạch chân, bóng navy
+                // (góc dưới-trái bị logo FMOD đè).
+                var help = GS.Box(safe, "GapSuCo", 0, 0, 420, 40);
+                help.anchorMin = help.anchorMax = help.pivot = new Vector2(0.5f, 0f);
+                help.anchoredPosition = new Vector2(0f, 12f);
+                var helpText = GS.FText(help, "Chu", 0, 0, 420, 40, 21, true, Color.white, TextAlignmentOptions.Bottom, GS.NavyOutline,
                                         "Gặp sự cố khi đăng nhập?");
                 helpText.fontStyle |= FontStyles.Underline;
                 helpText.raycastTarget = true;

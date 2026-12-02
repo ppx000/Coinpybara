@@ -10,7 +10,7 @@ namespace Coinpybara.Tutorial
     ///
     /// Danh sách lưu thành chuỗi ngăn bằng dấu phẩy, vì PlayerPrefs chỉ có int/float/string.
     /// </summary>
-    public static class PlayerProfile
+    public static partial class PlayerProfile
     {
         private const string Prefix        = "coinpybara.";
         private const string KeyQuyt       = Prefix + "quyt";

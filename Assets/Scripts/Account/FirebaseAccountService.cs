@@ -447,8 +447,9 @@ namespace Coinpybara.Account
                 {
                     if (t.IsFaulted) return Map(t.Exception);
                     // Tài khoản mới bắt đầu từ đầu: dữ liệu chơi trên máy (của lần chơi / tài khoản trước) xoá đi.
-                    // Chưa có lưu đám mây nên chưa tách được theo tài khoản (đợt sau: Firestore).
+                    // Từ giờ dữ liệu trên máy là của tài khoản này (lưu hộ trên máy chủ — CloudSave, 01/12/2026).
                     PlayerProfile.ResetAll();
+                    CloudSave.Claim(PlayerId);
                     PlayerPrefs.SetString(KName, name.Trim());
                     PlayerPrefs.DeleteKey(KProfilePending + u.UserId);   // xong màn Đặt tên
                     PlayerPrefs.Save();
@@ -592,6 +593,7 @@ namespace Coinpybara.Account
                     Debug.LogError($"[Firebase] Máy chủ không xoá được tài khoản {uid}: HTTP {code} {why} — {text}");
                 return AuthResult.Of(AuthStatus.Failed);
             }
+            CloudSave.Forget();   // máy chủ đã xoá cả hồ sơ lưu hộ
             PlayerProfile.ResetAll();
             PlayerPrefs.DeleteKey(KName);
             PlayerPrefs.DeleteKey(KProfilePending + uid);

@@ -42,7 +42,7 @@ MonoBehaviour:
   Path: Fmod/Coinpybara/Build/Desktop/Master.bank
   Name: Master
   StudioPath: bank:/Master
-  lastModified: 639316667497722613
+  lastModified: 639317134177996871
   FileSizes:
   - Name: Desktop
     Value: 2166
@@ -116,7 +116,7 @@ MonoBehaviour:
   Path: Fmod/Coinpybara/Build/Desktop/Master.strings.bank
   Name: Master.strings
   StudioPath: bank:/Master.strings
-  lastModified: 639316667497722613
+  lastModified: 639317134178002047
   FileSizes:
   - Name: Desktop
     Value: 2944
@@ -460,7 +460,7 @@ MonoBehaviour:
   Path: Fmod/Coinpybara/Build/Desktop/Music.bank
   Name: Music
   StudioPath: bank:/Music
-  lastModified: 639316667498899923
+  lastModified: 639317134178323325
   FileSizes:
   - Name: Desktop
     Value: 4956864
@@ -669,7 +669,7 @@ MonoBehaviour:
   Path: Fmod/Coinpybara/Build/Desktop/Voice_vi.bank
   Name: Voice_vi
   StudioPath: bank:/Voice_vi
-  lastModified: 639316666762871606
+  lastModified: 639317134178400419
   FileSizes:
   - Name: Desktop
     Value: 46784
@@ -822,7 +822,7 @@ MonoBehaviour:
   StringsBanks:
   - {fileID: -7204798606844734336}
   cacheVersion: 131861
-  cacheTime: 639316667498899923
+  cacheTime: 639317134178400419
   SerializableEventsDict:
   - key: event:/Music/mus_minigame
     index: 0
@@ -1382,7 +1382,7 @@ MonoBehaviour:
   Path: Fmod/Coinpybara/Build/Desktop/SFX.bank
   Name: SFX
   StudioPath: bank:/SFX
-  lastModified: 639316666744409674
+  lastModified: 639317134178400419
   FileSizes:
   - Name: Desktop
     Value: 384992

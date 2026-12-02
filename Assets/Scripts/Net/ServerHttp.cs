@@ -19,6 +19,8 @@ namespace Coinpybara.Net
                 var req = new UnityWebRequest(ServerConfig.Url(ServerConfig.BaseUrl, path), method) { downloadHandler = new DownloadHandlerBuffer(), timeout = 15 };
                 // Vé ở header, không ở địa chỉ (lỗi 6.6).
                 req.SetRequestHeader("Authorization", ServerConfig.AuthHeader(token));
+                string sid = ServerConfig.SessionId;
+                if (!string.IsNullOrEmpty(sid)) req.SetRequestHeader(ServerConfig.SessionHeader, sid);
                 if (jsonBody != null)
                 {
                     req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(jsonBody));

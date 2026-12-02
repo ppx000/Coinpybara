@@ -13,6 +13,13 @@
 //   GET  /v1/chat              (WS)    chat Thế giới ở màn hình chính (src/do/chatDO.ts)
 //   GET  /v1/matches/{id}      (WS)    ván đấu
 //   GET  /v1/matches/{id}/resume       → thông tin màn Vào lại
+//   GET  /v1/session?sid=…&claim=1|0 (WS) phiên máy — mỗi tài khoản một máy (src/game/session.ts); { t:'session', ok } /
+//                                                                     { t:'kicked' } + đóng 4409. Header X-Coinpybara-Session
+//                                                                     sai phiên → 403 { error:'kicked' } ở các đường ghi / mở ván
+//   GET  /v1/profile                   → { rev, profile }             hồ sơ lưu hộ (rev 0, profile null = chưa có)
+//   PUT  /v1/profile                   → { rev }                      body { baseRev, profile }; 400 { error:'invalid', reason }
+//                                                                     (kiểm mức 1 — src/game/profile.ts); 409 { error:'conflict',
+//                                                                     rev, profile } = máy khác đã ghi trước (bản đang cất)
 //   POST /v1/account/delete            → { ok }                       xoá tài khoản Firebase của người gửi vé (CHỈ nhận
 //                                                                     vé ở header) — src/game/firebaseAdmin.ts
 //
@@ -22,7 +29,9 @@
 // retryAfterMs } (header Retry-After, giây); gửi tin WebSocket quá nhanh → đóng kết nối mã 4429 (do/common.tooFast).
 import { bearerToken, verifyIdToken } from './game/auth';
 import { AdminTokens, deleteAccount } from './game/firebaseAdmin';
+import { PROFILE_MAX_CHARS, PutResult, parseProfilePut } from './game/profile';
 import { OpenKind } from './game/rateLimit';
+import { SESSION_HEADER } from './game/session';
 import { parseSolo, soloRecord } from './game/solo';
 import { Identity, cleanCharacter, cleanName, newId } from './game/types';
 import { Env, H_CHAR, H_NAME, H_UID, newSeed } from './do/common';
@@ -76,6 +85,13 @@ async function openLimited(env: Env, uid: string, kind: OpenKind): Promise<Respo
 /** Access token quản trị Firebase — nhớ trong isolate tới gần hết hạn (src/game/firebaseAdmin.ts). */
 const adminTokens = new AdminTokens((u, init) => fetch(u, init), msg => console.error(msg));
 
+/** Đường phải đúng phiên máy mới được làm (src/game/session.ts). Đọc (GET hồ sơ, /v1/me, /resume), chat, rời / huỷ thì không. */
+function guardedBySession(path: string, method: string): boolean {
+  if (path === '/v1/profile') return method === 'PUT';
+  return path === '/v1/rooms' || path === '/v1/solo' || path === '/v1/rooms/new' || path === '/v1/mm'
+    || /^\/v1\/rooms\/\d{6}$/.test(path) || /^\/v1\/matches\/m_[a-z0-9]{12}$/.test(path);
+}
+
 function newRoomCode(): string {
   return String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
 }
@@ -106,9 +122,36 @@ export default {
     const who = await identify(req, url, env);
     if (who == null) return json({ error: 'unauthorized' }, 401);
 
+    // Phiên máy (mỗi tài khoản một máy — 01/12/2026, src/game/session.ts): kết nối giữ suốt từ màn Loading.
+    if (path === '/v1/session') return forward(req, env.PLAYER.get(env.PLAYER.idFromName(who.uid)), who);
+
+    // Máy đã bị máy khác đẩy ra thì không được lưu hồ sơ, mở ván, phòng, ghép bàn (kể cả khi lỡ không nhận tin đẩy ra).
+    if (guardedBySession(path, req.method)) {
+      const sid = req.headers.get(SESSION_HEADER);
+      if (sid && !(await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).sessionOk(sid))) return json({ error: 'kicked' }, 403);
+    }
+
     if (path === '/v1/me' && req.method === 'GET') {
       const s = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).status(Date.now());
       return json({ uid: who.uid, ...s });
+    }
+
+    // Hồ sơ lưu hộ (01/12/2026, src/game/profile.ts).
+    if (path === '/v1/profile') {
+      const player = env.PLAYER.get(env.PLAYER.idFromName(who.uid));
+      if (req.method === 'GET') return json(await player.getProfile());
+      if (req.method !== 'PUT') return json({ error: 'methodNotAllowed' }, 405);
+      const size = Number(req.headers.get('content-length') ?? '0');
+      if (size > PROFILE_MAX_CHARS * 4) return json({ error: 'invalid', reason: 'tooBig' }, 413);
+      const put = parseProfilePut(await req.text());
+      if (typeof put === 'string') {
+        console.warn(`[profile] ${who.uid}: từ chối hồ sơ (${put})`);
+        return json({ error: 'invalid', reason: put }, 400);
+      }
+      // Kiểu trả qua RPC của Durable Object làm mất kiểu Record<string, unknown> — ép lại đúng kiểu putProfile trả.
+      const r = (await player.putProfile(put.baseRev, put.profile)) as unknown as PutResult;
+      if ('current' in r) return json({ error: 'conflict', rev: r.current.rev, profile: r.current.profile }, 409);
+      return json({ rev: r.rev });
     }
 
     if (path === '/v1/rooms' && req.method === 'POST') {

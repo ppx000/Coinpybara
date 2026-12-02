@@ -4175,7 +4175,7 @@ Lần chạy đầu Đồng bộ toàn bộ: 40 sự kiện tạo, `ui_tap` dờ
 
 ## Phụ lục 64 — Chơi với máy: gần như không bao giờ chọn được thẻ lúc vào ván — 30/11/2026
 
-**User báo:** gần như chưa lần nào chọn được thẻ lúc vào game. Máy chủ 116/116 test (thêm 1 test cho lỗi này); Unity biên dịch 0 lỗi; **chưa chạy thử trong Unity, chưa deploy**.
+**User báo:** gần như chưa lần nào chọn được thẻ lúc vào game. Máy chủ 116/116 test (thêm 1 test cho lỗi này); Unity biên dịch 0 lỗi; **chưa chạy thử trong Unity**. **Đã deploy 01/12** (bản 481b2504).
 
 **Gốc:** máy chủ mở bốc thẻ Chơi với máy ngay lúc tạo ván (`MatchHost.create` → `startDraw`), tức lúc app vừa gửi `POST /v1/solo`, còn chưa nối WebSocket, chưa dựng sân. 5 s chọn thẻ trôi trong lúc đó; máy chọn sau 0,5–2,5 s. Bảng bốc thẻ hiện ra thì gần hết giờ, máy chủ chọn hộ. Ván online không bị nặng như vậy: chờ cả bàn báo `loaded` ở màn Loading + đệm 1,5 s (Phụ lục 57).
 
@@ -4185,3 +4185,45 @@ Lần chạy đầu Đồng bộ toàn bộ: 40 sự kiện tạo, `ui_tap` dờ
 - Test: `solo.test.ts` (hàm mở ván báo `loaded` như app; test mới: chưa báo thì chưa bốc, báo lúc 4 s vẫn đủ 5 s, không báo thì 60 s bốc luôn), `matchHost.test.ts`, kịch bản e2e số 5.
 
 **Cần làm:** deploy máy chủ (app mới + máy chủ cũ vẫn chạy như trước; app cũ + máy chủ mới thì Chơi với máy chờ 60 s mới bốc). Mỗi lần deploy đưa mọi người đang chơi ra.
+
+---
+
+## Phụ lục 65 — Lưu dữ liệu người chơi trên máy chủ — 01/12/2026
+
+**User chốt:** mức **"Lưu hộ"** (máy tự tính như cũ, máy chủ cất bản sao theo tài khoản); dữ liệu bản cũ **đưa lên một lần**; máy chủ **chỉ kiểm mức 1** (từ chối dữ liệu vô lý, không đối chiếu lý do cộng/trừ — biết là sửa số Ngọc trong giới hạn vẫn lọt). Máy chủ 124/124 test; thử tay trên máy chủ chạy ở máy (GET/PUT/lệch bản/từ chối/không vé đều đúng); Unity biên dịch 0 lỗi; **chưa chạy thử trong Unity**. **Đã deploy 01/12** (bản 481b2504).
+
+**Lưu gì:** Quýt, Ngọc, đồ, "MỚI", đồ trang bị, gacha (bảo hiểm, số lượt, lịch sử), gói Nạp đã mua, quà ngày, ưu đãi, nhiệm vụ, thành tựu, hạng gần đây, màn Hướng dẫn đã qua + số lần thua, tính năng đã mở, hộp thư. Cài đặt, tên, lời nhắc liên kết vẫn để trên máy.
+
+**Máy chủ:** `GET/PUT /v1/profile` (Server/README.md mục "Hồ sơ lưu hộ"), cất ở `PlayerDO`; kiểm ở `src/game/profile.ts`; danh sách đồ `src/game/profileCatalog.json` (Unity xuất — menu mới **Coinpybara ▸ Công cụ lẻ ▸ Xuất danh sách đồ cho máy chủ**, lưu ShopCatalog / một màn là tự xuất). Mỗi lần ghi tăng `rev`; máy khác cùng tài khoản đã ghi trước → 409, máy này lấy bản máy chủ.
+
+**Unity:**
+- `PlayerProfile.Cloud.cs`: đóng gói / ghi đè toàn bộ hồ sơ (PlayerProfile thành `partial`).
+- `Account/CloudSave.cs`: tải ở màn Loading (`Loading/CloudSaveStep.cs` — tải xong mới chọn màn hình chính / Hướng dẫn; mất mạng → hộp MẤT KẾT NỐI chung); cứ 2 s so hồ sơ, đổi thì gửi; ra ngoài / tắt game gửi ngay; Đăng xuất gửi nốt rồi mới thoát.
+- Khi tải: máy chủ có hồ sơ → lấy bản máy chủ (trừ khi trên máy có thay đổi chưa gửi của đúng tài khoản đó). Máy chủ chưa có → máy chưa từng đồng bộ + phiên có sẵn lúc mở game thì **đưa dữ liệu trên máy lên**; dữ liệu trên máy của tài khoản khác thì xoá, bắt đầu từ 0.
+- Tạo tài khoản (Đặt tên) ghi nhận dữ liệu trên máy là của tài khoản mới (`CloudSave.Claim`); Xoá tài khoản bỏ dấu đồng bộ (`CloudSave.Forget`).
+- Máy chủ từ chối hồ sơ → log lỗi `[Lưu hộ] Máy chủ TỪ CHỐI hồ sơ`, giữ nguyên trên máy, không gửi lại tới khi hồ sơ đổi.
+
+**Chưa làm:** tải hồ sơ máy khác về giữa lúc đang chơi (409) thì màn đang mở chưa tự vẽ lại số Quýt/Ngọc — mở lại màn mới thấy. Khách xoá game vẫn mất (không có cách đăng nhập lại).
+
+**Cần làm:** ~~deploy máy chủ trước khi build app mới~~ (đã deploy) (app mới + máy chủ cũ: không tải được hồ sơ → kẹt hộp MẤT KẾT NỐI). Thử: mở game có sẵn tiến trình → log `Lần đầu đồng bộ… đưa dữ liệu trên máy lên`; cài lại / máy khác đăng nhập cùng tài khoản → còn đủ Quýt, Ngọc, đồ.
+
+---
+
+## Phụ lục 66 — Mỗi tài khoản chỉ chơi trên một máy — 01/12/2026
+
+**User báo:** cùng một tài khoản đăng nhập được cả trên BlueStacks lẫn Unity Editor. Trước đây chưa làm (Firebase không tự giới hạn; giao diện hộp "Đăng nhập ở máy khác" có sẵn nhưng chỉ menu giả lập gọi). Hai máy cùng chơi thì thay đổi của một máy có thể bị bỏ (Phụ lục 65, lệch bản 409), và vào được hai ván cùng lúc.
+
+**User chốt:** theo HANDOFF Đăng nhập — máy vào sau đẩy máy trước ra; máy trước được **báo ngay**. Máy chủ 128/128 test; thử hai máy trên máy chủ chạy ở máy (máy vào sau → máy trước nhận tin đẩy ra; máy trước lưu hồ sơ → 403; nối lại → bị đẩy); Unity biên dịch 0 lỗi; **chưa chạy thử trong Unity**. **Đã deploy 01/12** (bản 8191e3be).
+
+**Máy chủ:** `src/game/session.ts` + `PlayerDO` (WS `/v1/session`, khoá `session`); chặn ở worker (`guardedBySession`) — Server/README.md mục "Mỗi tài khoản một máy".
+
+**Unity:**
+- `Account/SessionLink.cs`: nhận phiên (mã ngẫu nhiên mỗi lần vào game), giữ kết nối, rớt mạng tự nối lại; bị đẩy ra → ngừng lưu hộ (`CloudSave.Halt`), hộp ĐĂNG NHẬP Ở MÁY KHÁC (`SessionLostWatcher.ShowKicked`).
+- `Loading/CloudSaveStep.cs`: nhận phiên trước, rồi mới tải hồ sơ. Không nối được → hộp MẤT KẾT NỐI chung.
+- `ServerHttp` / `ServerSocket` gửi mã phiên ở header `X-Coinpybara-Session` (`ServerConfig.SessionId`).
+- `CloudSave`: máy chủ trả 403 khi lưu → coi như bị đẩy ra.
+- Cài đặt ▸ Đăng xuất / Xoá tài khoản: thôi giữ phiên (`SettingsPopup.GoLoading`).
+
+**Hệ quả:** máy bị đẩy ra **đăng xuất luôn** (user chốt 01/12 — phải đăng nhập lại từ đầu); bấm ĐĂNG NHẬP LẠI → màn Đăng nhập; đăng nhập xong thì máy đó đẩy máy kia ra (máy vào sau thắng). Đang giữa ván bị đẩy → ván vẫn chạy, máy mới vào được hỏi Vào lại. Thay đổi chưa gửi của máy bị đẩy (≤ 2 s) mất.
+
+**Cần làm:** deploy máy chủ (app cũ không gửi mã phiên → không bị chặn, nhưng cũng không đẩy được ai). Thử: đăng nhập cùng tài khoản trên BlueStacks rồi Editor → BlueStacks hiện hộp ngay.

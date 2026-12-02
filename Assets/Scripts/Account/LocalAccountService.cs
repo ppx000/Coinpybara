@@ -280,6 +280,7 @@ namespace Coinpybara.Account
                 session.needsProfile = false;
                 Save();
                 PlayerProfile.ResetAll();   // tài khoản mới bắt đầu từ đầu
+                CloudSave.Claim(PlayerId);
                 SetName(name.Trim());
                 // Tạo tài khoản bằng cách thật ngay từ đầu cũng được quà (mục 2). Khách thì chưa.
                 if (!IsGuest) mail.AddGift(MailKinds.WelcomeGift, session.links[0].provider);
@@ -319,6 +320,7 @@ namespace Coinpybara.Account
 
         public void DeleteAccount(Action<AuthResult> done)
         {
+            CloudSave.Forget();
             PlayerProfile.ResetAll();
             PlayerPrefs.DeleteKey(KName);
             PlayerPrefs.DeleteKey(KId);
