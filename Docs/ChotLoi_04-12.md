@@ -26,7 +26,13 @@ Sự kiện đóng 0 giờ **06/12/2026** (gachaStart 2026-11-24, gachaDays 12).
 12. `Menu/LinkReminder.cs:18-19`: cờ "đã nhắc liên kết" lưu theo máy → gắn uid tài khoản vào khoá.
 
 ## Câu cần hỏi user khi tiếp tục (hỏi từng câu bằng hộp hỏi, TRƯỚC khi sửa)
-1. **Chỉnh thời gian sự kiện trên máy chủ, không cần build lại app?** Hiện ngày Rung Cây nằm cả trong APK (`ShopCatalog`, app tự kiểm mở / đóng + đếm ngược, đóng thì không gửi lệnh quay — `Shop/GachaService.cs:58-78, 124`) lẫn `shop.json` máy chủ (đổi phải deploy). Làm tính năng mới: app hỏi máy chủ ngày sự kiện lúc vào game. Nếu làm, hỏi thêm: (a) đổi ngày bằng cách nào — biến cấu hình máy chủ / lệnh quản trị (`npm run …`) / trang Cloudflare; (b) áp dụng luôn cho ưu đãi 14 ngày (`offers.start`) không.
+1. **Dự án mới "cấu hình trên máy chủ" (user muốn 04/12):** chỉnh trên máy chủ, KHÔNG build lại app: **giá món trong Cửa hàng, tỉ lệ vật phẩm Rung Cây, thời gian sự kiện** (Rung Cây; có thể cả ưu đãi). Hiện các số này nằm cả trong APK (`ShopCatalog.asset`, app tự tính giá / mở-đóng / đếm ngược — vd `Shop/GachaService.cs:58-78, 124`) lẫn `Server/worker/src/game/config/shop.json` (Unity xuất → đổi phải deploy). Hướng: máy chủ giữ bảng số (Durable Object), app tải lúc Loading (`GET /v1/config`) thay vì đọc APK; Unity vẫn giữ hình + tên món. Lên kế hoạch như `KeHoach_MayChuGiuDuLieu.md`, hỏi từng câu:
+   - (a) Phạm vi: giá món, tỉ lệ Rung Cây, ngày sự kiện — thêm gì nữa? (quà 7 ngày, giá 1 / 10 lượt, pity, gói Nạp, thưởng nhiệm vụ / thành tựu, danh sách ưu đãi…)
+   - (b) Chỉnh bằng gì: trang web quản trị (có mật khẩu) / lệnh `npm run …` sửa file rồi gửi / sửa trên trang Cloudflare.
+   - (c) Có hiệu lực: ngay lập tức hay hẹn giờ; app đang mở thấy giá mới lúc nào (vào lại Loading?); người đang bấm mua đúng lúc đổi giá → `priceChanged` (đã có).
+   - (d) Thêm món MỚI (cần hình) vẫn phải build app — chấp nhận?
+   - (e) Ghi lịch sử thay đổi (ai đổi, lúc nào)?
+   - (f) Làm trước hay sau đợt sửa 12 lỗi? (Rung Cây đóng 06/12 vẫn phải kéo tay trước.)
 2. **Các mục "Nghi ngờ" dưới đây:** sửa luôn cùng đợt, hay chỉ sửa khi thử thấy lỗi.
 3. **Khi nào tắt nạp Ngọc miễn phí** (`TOPUP_FREE` đang "1" — câu 7: phát hành phải tắt).
 
