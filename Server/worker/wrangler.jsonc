@@ -16,7 +16,10 @@
     // SUPPORT_EMAIL: email trong hộp TÀI KHOẢN BỊ KHOÁ.
     "MAINTENANCE_UNTIL": "",
     "MIN_APP_VERSION": "",
-    "SUPPORT_EMAIL": "phunb11052006@gmail.com"
+    "SUPPORT_EMAIL": "phunb11052006@gmail.com",
+    // Nạp Ngọc thử (src/game/economy/topup.ts): "1" = bấm gói là máy chủ tặng Ngọc miễn phí (bản thử, chưa có thanh toán thật); khác "1" =
+    // lệnh nạp trả 403 'disabled'. BẢN PHÁT HÀNH PHẢI ĐẶT "0" (rồi npm run deploy) — để "1" thì ai cũng nhận Ngọc không mất tiền.
+    "TOPUP_FREE": "1"
     // DEV_AUTH = "1" CHỈ đặt trong file .dev.vars (chạy thử trên máy), KHÔNG BAO GIỜ đặt ở đây.
   },
   // SECRET (không ghi ở đây, không commit): FIREBASE_SERVICE_ACCOUNT = nguyên file JSON khoá service account Firebase,

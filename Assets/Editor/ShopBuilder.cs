@@ -168,8 +168,9 @@ namespace Coinpybara.EditorTools
             Add(cat, ShopIds.BackCapycoin, "Bộ lưng Capycoin", ShopCategory.CardBack, ShopRarity.Common, 0, null, owned: true,
                 pic: RoundedCard("BACK_Normal"), picAlt: RoundedCard("BACK_Mystery"), sub: backSub,
                 desc: "Lưng gốc của Coinpybara: đồng Capycoin trên nền tối. Lưng Huyền Bí thay đồng xu bằng dấu hỏi.");
-            Add(cat, ShopIds.BackBacHa, "Bộ lưng Bạc Hà", ShopCategory.CardBack, ShopRarity.Rare, 600, "Back_BacHa_Thuong",
-                alt: "Back_BacHa_HuyenBi", sub: backSub,
+            // Chỉ là quà màn 5 Hướng dẫn, không bán (user chốt 03/12/2026 — trước đây vừa bán 600 Quýt vừa là quà).
+            Add(cat, ShopIds.BackBacHa, "Bộ lưng Bạc Hà", ShopCategory.CardBack, ShopRarity.Rare, 0, "Back_BacHa_Thuong",
+                alt: "Back_BacHa_HuyenBi", sub: backSub, lockLabel: "Hướng dẫn",
                 desc: "Lá bạc hà mát lạnh, đồng xu capy ở giữa. Lưng Huyền Bí đổi đồng xu thành dấu hỏi tím.");
             Add(cat, ShopIds.BackToOng, "Bộ lưng Tổ Ong", ShopCategory.CardBack, ShopRarity.Epic, 900, "Back_ToOng_Thuong",
                 alt: "Back_ToOng_HuyenBi", sub: backSub,
@@ -184,7 +185,7 @@ namespace Coinpybara.EditorTools
                 sub: "Mặt thẻ · 35 mẫu",
                 desc: "Cả bộ vẽ lại kiểu bài tây, capy nào cũng đội quả quýt trên đầu.");
 
-            cat.offerIds = new[] { ShopIds.CapyCaSau, ShopIds.BackBacHa, ShopIds.DiceKeoDau, ShopIds.FaceCapyQuyt };
+            cat.offerIds = new[] { ShopIds.CapyCaSau, ShopIds.DiceKeoDau, ShopIds.FaceCapyQuyt };   // bỏ Bạc Hà (quà màn 5) — 03/12/2026
             cat.bannerLines = new[]
             {
                 "Ong béo béo cực dễ thương",

@@ -30,7 +30,7 @@
 //   POST /v1/cmd/<lệnh>                → { ok, rev, state, result?, serverTime }  body { reqId, ...tham số }; reqId 8–64 ký tự [A-Za-z0-9_-];
 //                                                                     gửi lại cùng reqId thì trả kết quả cũ, không làm lại. Lỗi: { ok:false,
 //                                                                     code, reason? } với code insufficient|owned|locked|notActive|priceChanged|
-//                                                                     alreadyClaimed|notReady|invalid|tooMany|notImplemented|noState|deleted|
+//                                                                     alreadyClaimed|notReady|invalid|tooMany|disabled|notImplemented|noState|deleted|
 //                                                                     unknownOp|internal (src/game/economy/commands.ts). 20 lệnh / 10 s mỗi tài khoản
 //   POST /v1/account/delete            → { ok }                       xoá tài khoản Firebase của người gửi vé (CHỈ nhận
 //                                                                     vé ở header) — src/game/firebaseAdmin.ts
@@ -349,7 +349,7 @@ export default {
       if (body == null || typeof body !== 'object' || Array.isArray(body)) return json({ ok: false, code: 'invalid', reason: 'body' }, 400);
       const { reqId, ...args } = body as Record<string, unknown>;
       if (!validReqId(reqId)) return json({ ok: false, code: 'invalid', reason: 'reqId' }, 400);
-      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).command(cmd[1], args, reqId, Date.now());
+      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).command(cmd[1], args, reqId, who.uid, Date.now());
       if (r.ok) return json({ ...r, serverTime: Date.now() });
       if (r.code === 'tooMany') {
         const retry = r.retryAfterMs ?? 1000;

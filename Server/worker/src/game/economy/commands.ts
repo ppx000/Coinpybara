@@ -7,9 +7,14 @@
 // 32 lệnh gần nhất được nhớ trong `state.idem` (kèm `result`, không kèm state — gửi lại thì nhận state HIỆN TẠI).
 // Lệnh bị từ chối không ghi gì (không tốn dòng ghi, không đổi rev) — gửi lại cùng mã sẽ được xét lại từ đầu.
 //
-// Đợt 1 làm khung + hai lệnh `seen` và `equip`; các lệnh còn lại trả `notImplemented` (Đợt 2–4 lần lượt làm).
+// Đợt 1 làm khung + hai lệnh `seen` và `equip`; Đợt 2 thêm `buy` (shop.ts), `daily` (daily.ts), `spin` (gacha.ts), `topup` (topup.ts);
+// các lệnh còn lại trả `notImplemented` (Đợt 3–4 lần lượt làm).
 import { Rand } from '../types';
 import { EconomyConfig } from './config';
+import { dailyHandler } from './daily';
+import { spinHandler } from './gacha';
+import { applyEquipEffects, buyHandler } from './shop';
+import { topupHandler } from './topup';
 import { IDEM_MAX, PublicState, State, publicState, validateState } from './state';
 
 /** Mọi lệnh sẽ có (phụ lục B). Lệnh ngoài danh sách này → 404 `unknownOp`. */
@@ -24,16 +29,16 @@ export const isCommandOp = (op: string): op is CommandOp => (COMMAND_OPS as read
 /**
  * Mã lỗi một lệnh trả về (ok: false). insufficient / owned / locked / notActive / priceChanged / alreadyClaimed / notReady /
  * invalid / tooMany theo phụ lục B; thêm notImplemented, noState (chưa có state — app gọi /v1/account/init), deleted (tài
- * khoản đã xoá), unknownOp, internal (lệnh làm state hỏng — chưa ghi, lỗi của máy chủ).
+ * khoản đã xoá), disabled (tính năng tắt ở máy chủ — nạp thử khi TOPUP_FREE ≠ 1), unknownOp, internal (lệnh làm state hỏng — chưa ghi, lỗi của máy chủ).
  */
 export type ErrorCode =
   | 'insufficient' | 'owned' | 'locked' | 'notActive' | 'priceChanged' | 'alreadyClaimed' | 'notReady' | 'invalid' | 'tooMany'
-  | 'notImplemented' | 'noState' | 'deleted' | 'unknownOp' | 'internal';
+  | 'disabled' | 'notImplemented' | 'noState' | 'deleted' | 'unknownOp' | 'internal';
 
 /** Mã HTTP của từng lỗi. Lỗi nghiệp vụ (hết tiền, đã có, chưa tới giờ...) là 409: yêu cầu đúng dạng nhưng trạng thái không cho. */
 export const ERROR_STATUS: Record<ErrorCode, number> = {
   insufficient: 409, owned: 409, locked: 409, notActive: 409, priceChanged: 409, alreadyClaimed: 409, notReady: 409,
-  invalid: 400, tooMany: 429, notImplemented: 501, noState: 404, deleted: 401, unknownOp: 404, internal: 500,
+  invalid: 400, tooMany: 429, disabled: 403, notImplemented: 501, noState: 404, deleted: 401, unknownOp: 404, internal: 500,
 };
 
 export interface CommandContext {
@@ -41,7 +46,10 @@ export interface CommandContext {
   /** Ngẫu nhiên [0,1) — PlayerDO đưa crypto.getRandomValues; test đưa bản có hạt giống. */
   rng: Rand;
   config: EconomyConfig;
+  /** Tài khoản của lệnh — index.ts truyền từ vé đăng nhập đã kiểm (không lấy từ tên Durable Object). */
   uid: string;
+  /** Biến máy chủ TOPUP_FREE = "1": nạp Ngọc thử miễn phí (topup.ts). Bản phát hành đặt "0". */
+  topUpFree: boolean;
 }
 
 export type CommandReply =
@@ -82,12 +90,13 @@ const equip: Handler = (state, args, ctx) => {
   if (item == null) return fail('invalid', 'unknownItem');
   if (item.slot == null) return fail('invalid', 'notEquippable');
   if (!state.items.includes(id)) return fail('locked');
-  if (state.equipped[item.slot] === id) return { state };
-  return { state: { ...state, equipped: { ...state.equipped, [item.slot]: id } } };
+  // Đặt món rồi chạy hiệu ứng ẩn: thành tựu Diện Từ Đầu Tới Chân + bộ đếm nhiệm vụ EquippedOtherCharacter (shop.ts).
+  const placed = state.equipped[item.slot] === id ? state : { ...state, equipped: { ...state.equipped, [item.slot]: id } };
+  return { state: applyEquipEffects(placed, ctx) };
 };
 
-/** Các lệnh đã làm. Đợt 2–4 thêm vào đây. */
-export const HANDLERS: Partial<Record<CommandOp, Handler>> = { seen, equip };
+/** Các lệnh đã làm. Đợt 3–4 thêm vào đây. */
+export const HANDLERS: Partial<Record<CommandOp, Handler>> = { seen, equip, buy: buyHandler, daily: dailyHandler, spin: spinHandler, topup: topupHandler };
 
 /** Chạy hàm xử lý của một lệnh (không đụng idem / rev). Lệnh chưa làm → notImplemented. `handlers` chỉ để test thay bằng hàm giả. */
 export function runHandler(op: CommandOp, state: State, args: Record<string, unknown>, ctx: CommandContext,

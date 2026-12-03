@@ -14,17 +14,17 @@
     { "id": "dice_dem_sao", "slot": "Dice", "rarity": "Epic", "price": 1200, "ownedByDefault": false, "locked": false, "source": "Shop" },
     { "id": "dice_hoang_kim", "slot": "Dice", "rarity": "Legendary", "price": 0, "ownedByDefault": false, "locked": true, "source": "Ranked" },
     { "id": "back_capycoin", "slot": "CardBack", "rarity": "Common", "price": 0, "ownedByDefault": true, "locked": false, "source": "Default" },
-    { "id": "cardback_1", "slot": "CardBack", "rarity": "Rare", "price": 600, "ownedByDefault": false, "locked": false, "source": "Shop" },
+    { "id": "cardback_1", "slot": "CardBack", "rarity": "Rare", "price": 0, "ownedByDefault": false, "locked": true, "source": "Tutorial" },
     { "id": "back_to_ong", "slot": "CardBack", "rarity": "Epic", "price": 900, "ownedByDefault": false, "locked": false, "source": "Shop" },
     { "id": "face_nguyen_ban", "slot": "CardFace", "rarity": "Common", "price": 0, "ownedByDefault": true, "locked": false, "source": "Default" },
     { "id": "face_capy_quyt", "slot": "CardFace", "rarity": "Legendary", "price": 3000, "ownedByDefault": false, "locked": false, "source": "Shop" }
   ],
   "dailyQuyt": [10, 15, 20, 25, 30, 40, 100],
-  "offers": { "ids": ["char_capy_ca_sau", "cardback_1", "dice_keo_dau", "face_capy_quyt"], "start": "2026-12-03", "periodDays": 14 },
+  "offers": { "ids": ["char_capy_ca_sau", "dice_keo_dau", "face_capy_quyt"], "start": "2026-12-03", "periodDays": 14 },
   "gacha": {
     "start": "2026-11-24", "days": 12, "costOne": 100, "costTen": 900,
     "limited": { "id": "char_bumblebara", "weight": 2 },
-    "common": { "ids": ["char_capy_ca", "capy_new_1", "char_capy_ca_sau"], "weight": 13 },
+    "common": { "ids": ["char_capy_ca_sau"], "weight": 13 },
     "quyt": [{ "amount": 300, "weight": 8 }, { "amount": 100, "weight": 22 }, { "amount": 50, "weight": 55 }],
     "pity": 50, "duplicateQuyt": 300, "limitedOwnedQuyt": 1000, "historyMax": 100
   },

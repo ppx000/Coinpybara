@@ -23,7 +23,7 @@ const EMAIL_KEY = 'emailLink';
 const EMAIL_SENDS_KEY = 'emailSends';
 const HISTORY_KEY = 'history';
 
-/** Hàm ngẫu nhiên [0,1) an toàn (crypto) — Rung Cây ở Đợt 2 dùng. */
+/** Hàm ngẫu nhiên [0,1) an toàn (crypto) — Rung Cây (economy/gacha.ts) dùng. */
 const secureRand = (): number => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 
 /** Access token quản trị Firebase cho hẹn giờ dọn tài khoản tạm — nhớ trong isolate (src/game/firebaseAdmin.ts). */
@@ -41,7 +41,7 @@ export class PlayerDO extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.game = new StateService(ctx.storage, secureRand, ctx.id.name ?? '');
+    this.game = new StateService(ctx.storage, secureRand);
     // Máy gửi "ping" mỗi 4 s: Cloudflare tự trả "pong", không đánh thức Durable Object (kết nối phiên rảnh thì không tốn).
     autoPong(ctx);
   }
@@ -165,9 +165,12 @@ export class PlayerDO extends DurableObject<Env> {
     return this.game.initState(now);
   }
 
-  /** POST /v1/cmd/<op>: một lệnh — chốt tốc độ, đọc, chạy hàm thuần, ghi một lần (StateService.command). */
-  command(op: string, args: Record<string, unknown>, reqId: string, now = Date.now()): Promise<CommandReply> {
-    return this.game.command(op, args, reqId, now);
+  /**
+   * POST /v1/cmd/<op>: một lệnh — chốt tốc độ, đọc, chạy hàm thuần, ghi một lần (StateService.command). `uid` do worker truyền vào từ
+   * vé đã kiểm; nạp Ngọc thử chỉ chạy khi biến TOPUP_FREE = "1".
+   */
+  command(op: string, args: Record<string, unknown>, reqId: string, uid: string, now = Date.now()): Promise<CommandReply> {
+    return this.game.command(op, args, reqId, now, uid, this.env.TOPUP_FREE === '1');
   }
 
   /** Lịch sử đấu (src/game/history.ts), mới → cũ, tối đa HISTORY_MAX ván. */

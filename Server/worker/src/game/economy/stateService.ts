@@ -31,7 +31,6 @@ export class StateService {
   constructor(
     private readonly kv: KvStore,
     private readonly rng: Rand,
-    private readonly uid: string,
     private readonly config: EconomyConfig = economyConfig(),
     private readonly handlers?: Partial<Record<CommandOp, Handler>>,
   ) {}
@@ -73,17 +72,18 @@ export class StateService {
   }
 
   /**
-   * POST /v1/cmd/<op>: MỘT lệnh. Chốt tốc độ (CMD_LIMIT / CMD_WINDOW_MS) → đọc → `executeCommand` (kiểm reqId, chạy lệnh, kiểm
+   * POST /v1/cmd/<op>: MỘT lệnh của tài khoản `uid` (index.ts truyền từ vé đã kiểm). `topUpFree` = biến TOPUP_FREE = "1".
+   * Chốt tốc độ (CMD_LIMIT / CMD_WINDOW_MS) → đọc → `executeCommand` (kiểm reqId, chạy lệnh, kiểm
    * bất biến) → ghi một lần. Lệnh bị từ chối / không đổi gì thì không ghi.
    */
-  async command(op: string, args: Record<string, unknown>, reqId: string, now: number): Promise<CommandReply> {
+  async command(op: string, args: Record<string, unknown>, reqId: string, now: number, uid: string, topUpFree = false): Promise<CommandReply> {
     const rate = slidingAllow(this.cmdTimes, now, CMD_LIMIT, CMD_WINDOW_MS);
     this.cmdTimes = rate.times;
     if (!rate.check.ok) return { ok: false, code: 'tooMany', retryAfterMs: rate.check.retryAfterMs };
 
     const { state, deleted } = await this.load(now);
     if (deleted) return { ok: false, code: 'deleted' };
-    const { reply, next } = executeCommand(state, op, args, reqId, { now, rng: this.rng, config: this.config, uid: this.uid }, this.handlers);
+    const { reply, next } = executeCommand(state, op, args, reqId, { now, rng: this.rng, config: this.config, uid, topUpFree }, this.handlers);
     if (!reply.ok && reply.code === 'internal') console.error(`[state] lệnh ${op} làm state hỏng, chưa ghi: ${reply.reason}`);
     if (next != null) await this.kv.put(STATE_KEY, next);
     return reply;

@@ -114,7 +114,8 @@ namespace Coinpybara.Shop
         public string gachaLimitedId = ShopIds.Bumblebara;
         public float gachaLimitedWeight = 2f;
         [Tooltip("Nhom nhan vat thuong, chia deu trong so gachaCommonWeight")]
-        public string[] gachaCommonIds = { ShopIds.CapyCa, ShopIds.CapyGa, ShopIds.CapyCaSau };
+        // Không đưa nhân vật mặc định (Capy Cá) và quà Hướng dẫn (Capy Gà) vào: quay ra gần như luôn trùng (user chốt 03/12/2026).
+        public string[] gachaCommonIds = { ShopIds.CapyCaSau };
         public float gachaCommonWeight = 13f;
         [Tooltip("Cac muc Quyt, tu nhieu toi it")]
         public GachaQuytTier[] gachaQuyt =

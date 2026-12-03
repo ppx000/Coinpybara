@@ -50,6 +50,8 @@ export interface Env {
   MAINTENANCE_UNTIL?: string;
   MIN_APP_VERSION?: string;
   SUPPORT_EMAIL?: string;
+  /** "1" = lệnh nạp Ngọc tặng miễn phí chạy (bản thử, economy/topup.ts); khác = 403 disabled. Bản phát hành phải đặt "0". */
+  TOPUP_FREE?: string;
 }
 
 /** Worker đã kiểm vé rồi mới chuyển tới Durable Object, kèm danh tính trong header (Durable Object không mở ra ngoài). */

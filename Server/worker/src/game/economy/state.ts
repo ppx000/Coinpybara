@@ -37,6 +37,11 @@ export interface GachaHistoryEntry {
   at: number;
 }
 
+/** Một đơn nạp Ngọc thật đã ghi sổ (K40 — Nạp Ngọc qua Google Play; xem economy/topup.ts). `orderId` duy nhất trong sổ. */
+export interface Purchase { orderId: string; packId: string; ngoc: number; at: number }
+/** Số đơn tối đa giữ trong sổ. */
+export const PURCHASES_MAX = 1000;
+
 /** Câu trả lời cất lại cho một lệnh đã làm (không chứa `state` — trả lại bản state hiện tại khi app gửi lại). */
 export interface IdemEntry {
   reqId: string;
@@ -98,6 +103,8 @@ export interface State {
   /** Hạng các ván Thường gần đây, cũ trước. */
   recentRanks: number[];
   stats: { played: number; wins: number; relics: number; auctions: number };
+  /** Sổ đơn nạp Ngọc thật (K40) — vắng cho tới đơn đầu tiên. Lệnh nạp miễn phí (TOPUP_FREE) không ghi vào đây. */
+  purchases?: Purchase[];
   /** Đã tặng quà liên kết tài khoản (Đợt 4). */
   giftGiven: boolean;
   /** 32 lệnh gần nhất (mới cuối). Không gửi cho app. */
@@ -234,6 +241,15 @@ export function validateState(s: unknown, cfg: EconomyConfig): string | null {
   const st = s.stats;
   if (!isObj(st) || !(['played', 'wins', 'relics', 'auctions'] as const).every(k => isInt(st[k], 0, 1_000_000_000))) return 'stats';
   if (typeof s.giftGiven !== 'boolean') return 'giftGiven';
+  if (s.purchases !== undefined) {
+    if (!Array.isArray(s.purchases) || s.purchases.length > PURCHASES_MAX) return 'purchases';
+    const orders = new Set<string>();
+    for (const p of s.purchases) {
+      if (!isObj(p) || typeof p.orderId !== 'string' || p.orderId === '' || p.orderId.length > 256 || orders.has(p.orderId)) return 'purchases';
+      if (typeof p.packId !== 'string' || !cfg.shop.topUps.some(t => t.id === p.packId) || !isInt(p.ngoc, 1, MONEY_MAX) || !isInt(p.at, 0, Number.MAX_SAFE_INTEGER)) return 'purchases';
+      orders.add(p.orderId);
+    }
+  }
 
   if (!Array.isArray(s.idem) || s.idem.length > IDEM_MAX) return 'idem';
   const reqIds = new Set<string>();

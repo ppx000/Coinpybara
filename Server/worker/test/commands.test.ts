@@ -12,7 +12,7 @@ import { CMD_LIMIT, CMD_WINDOW_MS } from '../src/game/rateLimit';
 import { T0, seededRand } from './helpers';
 
 const config = economyConfig();
-const ctx = (now = T0): CommandContext => ({ now, rng: seededRand(1), config, uid: 'u1' });
+const ctx = (now = T0): CommandContext => ({ now, rng: seededRand(1), config, uid: 'u1', topUpFree: false });
 const rid = (n: number) => `req-${String(n).padStart(6, '0')}`;
 
 /** State có thêm đồ (mọi món vào kho, các món chưa xem). */
@@ -34,9 +34,13 @@ class FakeKv implements KvStore {
   async delete(key: string): Promise<boolean> { return this.data.delete(key); }
 }
 
-function service(kv = new FakeKv(), handlers?: ConstructorParameters<typeof StateService>[4]) {
-  return { kv, svc: new StateService(kv, seededRand(7), 'u1', config, handlers) };
+function service(kv = new FakeKv(), handlers?: ConstructorParameters<typeof StateService>[3]) {
+  return { kv, svc: new StateService(kv, seededRand(7), config, handlers) };
 }
+
+/** Gửi một lệnh với uid 'u1' (worker truyền uid từ vé — StateService.command nhận uid tường minh). */
+const cmd = (svc: Pick<StateService, 'command'>, op: string, args: Record<string, unknown>, reqId: string, now: number) =>
+  svc.command(op, args, reqId, now, 'u1');
 
 /**
  * Mô phỏng cổng đầu vào (input gate) của Durable Object: một lệnh đang đọc kho thì lệnh khác chưa được bắt đầu, nên từng lệnh chạy
@@ -216,9 +220,9 @@ test('không có state → noState; op lạ → unknownOp; reqId sai dạng → 
   assert.equal(validReqId('3f2504e0-4f89-11d3-9a0c-0305e82c3301'), true);
 });
 
-test('lệnh chưa làm (Đợt 2–4) → notImplemented, không ghi gì', () => {
+test('lệnh chưa làm (Đợt 3–4) → notImplemented, không ghi gì', () => {
   const s = newState(config, T0);
-  for (const op of COMMAND_OPS.filter(o => o !== 'seen' && o !== 'equip')) {
+  for (const op of COMMAND_OPS.filter(o => !['seen', 'equip', 'buy', 'daily', 'spin', 'topup'].includes(o))) {
     const e = executeCommand(s, op, {}, rid(1), ctx());
     assert.equal(code(e.reply), 'notImplemented', op);
     assert.equal(e.next, null);
@@ -238,6 +242,7 @@ test('mọi mã lỗi đều có mã HTTP; lỗi nghiệp vụ 409, tooMany 429,
   assert.equal(ERROR_STATUS.insufficient, 409);
   assert.equal(ERROR_STATUS.priceChanged, 409);
   assert.equal(ERROR_STATUS.tooMany, 429);
+  assert.equal(ERROR_STATUS.disabled, 403);
   assert.equal(ERROR_STATUS.deleted, 401);
   assert.equal(ERROR_STATUS.invalid, 400);
   assert.equal(ERROR_STATUS.noState, 404);
@@ -258,7 +263,7 @@ test('nhiều lệnh liên tiếp không tiêu quá số dư (hàm giả tiêu Q
   await svc.initState(T0);
   kv.data.set(STATE_KEY, { ...(kv.data.get(STATE_KEY) as State), quyt: 250 });
   // Mười lệnh "gần như cùng lúc" (Promise.all): mỗi lệnh 100 Quýt, chỉ có 250.
-  const replies = await Promise.all(Array.from({ length: 10 }, (_, i) => svc.command('buy', { price: 100 }, rid(i), T0)));
+  const replies = await Promise.all(Array.from({ length: 10 }, (_, i) => cmd(svc, 'buy', { price: 100 }, rid(i), T0)));
   assert.equal(replies.filter(r => r.ok).length, 2);
   assert.equal(replies.filter(r => !r.ok && r.code === 'insufficient').length, 8);
   assert.equal((kv.data.get(STATE_KEY) as State).quyt, 50);
@@ -269,7 +274,7 @@ test('mười lệnh CÙNG reqId gửi dồn một lúc: chỉ làm một lần'
   const { kv, svc: raw } = service(undefined, { daily: gift });
   const svc = gated(raw);
   await svc.initState(T0);
-  const replies = await Promise.all(Array.from({ length: 10 }, () => svc.command('daily', {}, rid(1), T0)));
+  const replies = await Promise.all(Array.from({ length: 10 }, () => cmd(svc, 'daily', {}, rid(1), T0)));
   assert.ok(replies.every(r => r.ok));
   assert.equal(new Set(replies.map(r => JSON.stringify((r as { result?: unknown }).result))).size, 1, 'cùng một kết quả');
   assert.equal((kv.data.get(STATE_KEY) as State).quyt, 100);
@@ -285,7 +290,7 @@ test('initState: tạo một lần, làm lại trả state đang có (created: f
   const a = await svc.initState(T0);
   assert.equal(a.ok && a.created, true);
   assert.equal(kv.puts, 1);
-  await svc.command('seen', { ids: [] }, rid(1), T0);   // không đổi gì
+  await cmd(svc, 'seen', { ids: [] }, rid(1), T0);   // không đổi gì
   const own = kv.data.get(STATE_KEY) as State;
   kv.data.set(STATE_KEY, { ...own, quyt: 77 });
   const b = await svc.initState(T0 + 1000);
@@ -307,7 +312,7 @@ test('getState: chưa có → noState; có rồi → state không kèm idem', as
 
 test('command: chưa init → noState (app phải gọi /v1/account/init), KHÔNG tự tạo state', async () => {
   const { kv, svc } = service();
-  assert.equal(code(await svc.command('seen', { ids: [] }, rid(1), T0)), 'noState');
+  assert.equal(code(await cmd(svc, 'seen', { ids: [] }, rid(1), T0)), 'noState');
   assert.equal(kv.data.has(STATE_KEY), false);
 });
 
@@ -317,13 +322,13 @@ test('command qua kho: equip ghi một lần, gửi lại cùng mã không ghi t
   const own = kv.data.get(STATE_KEY) as State;
   kv.data.set(STATE_KEY, { ...own, items: [...own.items, 'dice_wood'] });
   kv.puts = 0;
-  const a = ok(await svc.command('equip', { itemId: 'dice_wood' }, rid(1), T0));
+  const a = ok(await cmd(svc, 'equip', { itemId: 'dice_wood' }, rid(1), T0));
   assert.equal(a.state.equipped.Dice, 'dice_wood');
   assert.equal(kv.puts, 1);
-  const b = ok(await svc.command('equip', { itemId: 'dice_wood' }, rid(1), T0 + 100));
+  const b = ok(await cmd(svc, 'equip', { itemId: 'dice_wood' }, rid(1), T0 + 100));
   assert.equal(b.rev, a.rev);
   assert.equal(kv.puts, 1);
-  assert.equal(code(await svc.command('equip', { itemId: 'dice_bac_ha' }, rid(2), T0)), 'locked');
+  assert.equal(code(await cmd(svc, 'equip', { itemId: 'dice_bac_ha' }, rid(2), T0)), 'locked');
   assert.equal(kv.puts, 1, 'lệnh bị từ chối không ghi');
 });
 
@@ -331,12 +336,12 @@ test('chốt tốc độ: quá CMD_LIMIT lệnh trong CMD_WINDOW_MS → tooMany 
   const { kv, svc } = service();
   await svc.initState(T0);
   kv.puts = 0;
-  for (let i = 0; i < CMD_LIMIT; i++) ok(await svc.command('seen', { ids: [] }, rid(i), T0 + i));
-  const r = await svc.command('seen', { ids: [] }, rid(99), T0 + CMD_LIMIT);
+  for (let i = 0; i < CMD_LIMIT; i++) ok(await cmd(svc, 'seen', { ids: [] }, rid(i), T0 + i));
+  const r = await cmd(svc, 'seen', { ids: [] }, rid(99), T0 + CMD_LIMIT);
   assert.equal(code(r), 'tooMany');
   assert.ok((r as { retryAfterMs?: number }).retryAfterMs! > 0);
   assert.equal(kv.puts, 0, 'chốt tốc độ không tốn dòng ghi');
-  ok(await svc.command('seen', { ids: [] }, rid(100), T0 + CMD_WINDOW_MS + 1));
+  ok(await cmd(svc, 'seen', { ids: [] }, rid(100), T0 + CMD_WINDOW_MS + 1));
 });
 
 test('tài khoản đã xoá: state / lệnh / init đều bị từ chối `deleted` trong 2 giờ, sau đó init được lại', async () => {
@@ -348,7 +353,7 @@ test('tài khoản đã xoá: state / lệnh / init đều bị từ chối `del
 
   const during = T0 + 60_000;
   assert.deepEqual(await svc.getState(during), { ok: false, code: 'deleted' });
-  assert.equal(code(await svc.command('seen', { ids: [] }, rid(1), during)), 'deleted');
+  assert.equal(code(await cmd(svc, 'seen', { ids: [] }, rid(1), during)), 'deleted');
   assert.deepEqual(await svc.initState(during), { ok: false, code: 'deleted' });
   assert.equal(kv.data.has(STATE_KEY), false, 'vé cũ không tạo lại được state');
   assert.equal(ERROR_STATUS.deleted, 401);
@@ -367,6 +372,6 @@ test('tài khoản đã xoá: lệnh không đụng chốt tốc độ / kho (kh
   const { kv, svc } = service();
   await svc.markDeleted(T0);
   kv.puts = 0;
-  for (let i = 0; i < 5; i++) assert.equal(code(await svc.command('seen', { ids: [] }, rid(i), T0 + 10)), 'deleted');
+  for (let i = 0; i < 5; i++) assert.equal(code(await cmd(svc, 'seen', { ids: [] }, rid(i), T0 + 10)), 'deleted');
   assert.equal(kv.puts, 0);
 });
