@@ -113,6 +113,22 @@ export class MatchDO extends DurableObject<Env> {
     await this.flush();
   }
 
+  /**
+   * POST /v1/cmd/tutorialComplete (index.ts) gọi TRƯỚC lệnh: màn Hướng dẫn dắt tay (AllStepsDone) có thể xong trước khi bàn hết bài nên ván
+   * không tự kết thúc → chốt ván ngay để recordHistory ghi kết quả cho PlayerDO.tutorialResult. Không phải ván Hướng dẫn của người này /
+   * màn khác / màn không phải AllStepsDone / ván đã xong → không làm gì. Gọi lại vô hại. Trả mã ngắn cho log.
+   * Tin 'over' gửi xuống app: Unity chỉ đặt `result` + `Ended` (không ai nghe) và vòng phát ván thoát êm (GameManager.cs:585), không hiện bảng nào.
+   */
+  async finishTutorial(uid: string, level: number, now: number): Promise<string> {
+    const h = await this.load();
+    if (this.outdated) { await this.dropOutdated(); return 'outdated'; }
+    if (h == null) return 'noMatch';
+    const rules = economyConfig().tutorial.find(l => l.level === level);
+    const code = rules == null ? 'notApplicable' : h.finishTutorial(uid, level, rules.winCondition, now);
+    if (code === 'finished') await this.flush();
+    return code;
+  }
+
   async fetch(req: Request): Promise<Response> {
     const id = identityFrom(req);
     if (id == null) return new Response('missing identity', { status: 400 });

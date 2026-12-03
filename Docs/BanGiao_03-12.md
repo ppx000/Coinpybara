@@ -14,7 +14,8 @@ Viết cho phiên làm tiếp (người hoặc Claude). Đọc kèm: `Docs/ChotL
 | Máy chủ giữ dữ liệu — Đợt 0, 1, 2 | Code xong, **đã deploy 04/12** (d3d04ae3) | e87717c, 97e5f32 |
 | Máy chủ giữ dữ liệu — Đợt 3 | Code xong, **đã deploy 04/12** (d3d04ae3) — xem mục Đợt 3 | 89aab55 |
 | Máy chủ giữ dữ liệu — Đợt 4 | Code xong, **đã deploy 04/12** (d3d04ae3) — xem mục Đợt 4 | 9f49259 |
-| Máy chủ giữ dữ liệu — Đợt 5, 6, 7 | **Chưa làm** — làm tiếp từ Đợt 5 (Unity) | |
+| Máy chủ giữ dữ liệu — Đợt 5 + 6 (gộp) | Code xong 04/12, biên dịch 0 lỗi, **chưa chạy Unity** — Phụ lục 74; máy chủ sửa chốt ván HD 1–3, đã deploy `6e7b9a19` | (commit này) |
+| Máy chủ giữ dữ liệu — Đợt 7 | **Chưa làm** — sau khi user thử Đợt 5 + 6 | |
 
 ## Máy chủ giữ dữ liệu — đã có gì (Đợt 0–3, trong `Server/worker/src/game/economy/`)
 

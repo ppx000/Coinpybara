@@ -43,11 +43,45 @@ test('màn có lá PlayerMustBuy (2, 3): không mua lá đó → KHÔNG đạt d
     const h = ranTutorial(level, 50 + level, 'passive');
     assert.ok(h.events.some(e => e.type === 'DeckExhausted'), `màn ${level}: ván vẫn chạy hết bài`);
     assert.equal(tutorialVerdict(rulesOf(level), h.events).won, false, `màn ${level} Bỏ cuộc hết`);
-    // Cắt cụt sự kiện trước lúc hết bài: chưa chạy hết kịch bản.
+    // Màn AllStepsDone (1–3) không đòi hết bài: cắt cụt trước DeckExhausted mà đã mua lá bắt buộc vẫn thắng.
     const good = ranTutorial(level, 60 + level);
     const cut = good.events.slice(0, good.events.findIndex(e => e.type === 'DeckExhausted'));
-    assert.equal(tutorialVerdict(rulesOf(level), cut).won, false, `màn ${level} chưa hết bài`);
+    assert.equal(rulesOf(level).winCondition, 'AllStepsDone');
+    assert.equal(tutorialVerdict(rulesOf(level), cut).won, true, `màn ${level} chốt trước khi hết bài, đã mua lá bắt buộc`);
   }
+});
+
+test('AllStepsDone: màn 1 chưa có sự kiện nào vẫn thắng; màn 2 chưa mua ART_01 → không thắng; ScriptedDeckExhausted (màn 4) vẫn đòi hết bài', () => {
+  assert.deepEqual(tutorialVerdict(rulesOf(1), []), { won: true, lost: false });
+  assert.deepEqual(tutorialVerdict(rulesOf(2), []), { won: false, lost: false });
+  assert.equal(tutorialVerdict(rulesOf(4), []).won, false);
+});
+
+test('MatchHost.finishTutorial: chốt ván màn 1–3 giữa chừng (justEnded + tin over + bỏ hẹn giờ), gọi lại không làm gì; không chốt màn khác / người khác / màn 4–10', () => {
+  const h = openSolo({ mode: 'tutorial', level: 2 }, 91, 'm_tutfinish01');
+  assert.equal(h.ended, false);
+  assert.equal(h.finishTutorial('u_khac', 2, 'AllStepsDone', T0 + 1), 'notApplicable', 'người khác');
+  assert.equal(h.finishTutorial(ME.uid, 3, 'AllStepsDone', T0 + 1), 'notApplicable', 'sai màn');
+  assert.equal(h.finishTutorial(ME.uid, 2, 'ScriptedDeckExhausted', T0 + 1), 'notApplicable', 'màn không phải AllStepsDone');
+  assert.equal(h.ended, false);
+  h.justEnded = false; h.out = [];
+  assert.equal(h.finishTutorial(ME.uid, 2, 'AllStepsDone', T0 + 2), 'finished');
+  assert.equal(h.ended, true);
+  assert.equal(h.justEnded, true);
+  assert.ok(h.out.some(o => o.msg.t === 'over'));
+  assert.equal(tutorialVerdict(rulesOf(2), h.events).won, false, 'chưa mua ART_01 → không thắng');
+  h.justEnded = false; h.out = [];
+  assert.equal(h.finishTutorial(ME.uid, 2, 'AllStepsDone', T0 + 3), 'already');
+  assert.equal(h.justEnded, false);
+  assert.equal(h.out.length, 0);
+
+  for (const level of [4, 10]) {
+    const g = openSolo({ mode: 'tutorial', level }, 92, `m_tutfinish${level}0`.slice(0, 13));
+    assert.equal(g.finishTutorial(ME.uid, level, rulesOf(level).winCondition, T0 + 1), 'notApplicable', `màn ${level}`);
+    assert.equal(g.ended, false);
+  }
+  const bots = openSolo({ mode: 'bots', players: 2 }, 93, 'm_botsfinish0');
+  assert.equal(bots.finishTutorial(ME.uid, 1, 'AllStepsDone', T0 + 1), 'notApplicable', 'ván Chơi với máy');
 });
 
 test('màn 10 (FinishFirst): thắng chỉ khi người thắng là ghế 0; người khác thắng → thua (đếm một lần thua); mỗi ván đúng một trong hai', () => {

@@ -616,6 +616,22 @@ async function scenarioEconomy() {
   await sleep(600);
   check(ok.closeCode == null, 'xong Hướng dẫn 1–3: /v1/mm nhận kết nối');
   ok.close();
+
+  // Màn 1 (AllStepsDone) xong TRƯỚC khi bàn hết bài: người chơi nối ván, KHÔNG đánh gì, báo xong → máy chủ chốt ván sớm rồi phát thưởng.
+  const uid2 = `ef_${run}`;
+  await api('POST', '/v1/account/init', uid2);
+  const e = await api('POST', '/v1/solo', uid2, { mode: 'tutorial', level: 1 });
+  const E = new Client(uid2, uid2);
+  await E.open(`/v1/matches/${e.body.matchId}`);
+  await E.wait(m => m.t === 'state', 5000, 'state');
+  const earlyId = reqId();
+  const early = await api('POST', '/v1/cmd/tutorialComplete', uid2, { reqId: earlyId, level: 1, matchId: e.body.matchId });
+  check(early.status === 200 && early.body?.result?.granted === true && early.body.state.quyt === 100 && early.body.state.tutorial.completed.join() === '1',
+    `màn 1 chưa hết bài: chốt sớm → phát 100 Quýt (${early.status} ${JSON.stringify(early.body?.result)})`);
+  const earlyAgain = await api('POST', '/v1/cmd/tutorialComplete', uid2, { reqId: earlyId, level: 1, matchId: e.body.matchId });
+  check(earlyAgain.status === 200 && JSON.stringify(earlyAgain.body?.result) === JSON.stringify(early.body?.result) && earlyAgain.body.state.quyt === 100,
+    'gửi lại cùng reqId → cùng kết quả');
+  E.close();
 }
 
 /** Chơi với máy 2 người một ván TRỌN (người chơi chỉ Bỏ cuộc) → máy chủ tính nhiệm vụ / hạng / số liệu hồ sơ vào state (quyết định 11). */

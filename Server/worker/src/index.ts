@@ -46,7 +46,9 @@
 //                                                                     mailPopupShown, body { reqId, id }) trả thêm `mail` = hộp thư hiện tại. Lỗi: { ok:false,
 //                                                                     code, reason? } với code insufficient|owned|locked|notActive|priceChanged|
 //                                                                     alreadyClaimed|notReady|invalid|tooMany|disabled|notImplemented|noState|deleted|
-//                                                                     unknownOp|limit|internal (src/game/economy/commands.ts). 20 lệnh / 10 s mỗi tài khoản
+//                                                                     unknownOp|limit|internal (src/game/economy/commands.ts). 20 lệnh / 10 s mỗi tài khoản.
+//                                                                     Riêng tutorialComplete { level, matchId }: trước khi chạy lệnh, worker nhờ ván Hướng dẫn đó (nếu mã đúng
+//                                                                     dạng m_xxxxxxxxxxxx) CHỐT SỚM khi là màn AllStepsDone 1–3 của đúng người gửi (MatchDO.finishTutorial)
 //   POST /v1/account/delete            → { ok }                       xoá tài khoản Firebase của người gửi vé (CHỈ nhận
 //                                                                     vé ở header) — src/game/firebaseAdmin.ts
 //   POST /v1/account/email/start       → { ok, verified }             gắn email, bước 1: gửi thư xác minh, CHƯA gắn gì;
@@ -444,6 +446,16 @@ export default {
       if (body == null || typeof body !== 'object' || Array.isArray(body)) return json({ ok: false, code: 'invalid', reason: 'body' }, 400);
       const { reqId, ...args } = body as Record<string, unknown>;
       if (!validReqId(reqId)) return json({ ok: false, code: 'invalid', reason: 'reqId' }, 400);
+      // Màn Hướng dẫn dắt tay xong trước khi bàn hết bài thì ván chưa có kết quả → nhờ ván chốt sớm TRƯỚC lệnh (lệnh chỉ tra kết quả đó).
+      // Lỗi thì ghi log rồi vẫn chạy lệnh (sẽ trả notReady như cũ); gọi lại cùng reqId vô hại (ván đã chốt thì MatchDO không làm gì).
+      if (cmd[1] === 'tutorialComplete' && typeof args.matchId === 'string' && /^m_[a-z0-9]{12}$/.test(args.matchId)
+        && typeof args.level === 'number' && Number.isInteger(args.level)) {
+        try {
+          await env.MATCH.get(env.MATCH.idFromName(args.matchId)).finishTutorial(who.uid, args.level, Date.now());
+        } catch (e) {
+          console.error(`[Hướng dẫn] Không chốt được ván ${args.matchId} — ${(e as Error)?.message ?? e}`);
+        }
+      }
       const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).command(cmd[1], args, reqId, who.uid, Date.now());
       if (r.ok) return json({ ...r, serverTime: Date.now() });
       if (r.code === 'tooMany') {

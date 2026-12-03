@@ -141,9 +141,8 @@ namespace Coinpybara.Loading
             ResumeInfo resume = null;
             // Vào lại ván dở: báo 'loaded' sau hộp Vào lại (#39), không báo trong vòng lặp này.
             bool reportAfterResume = false;
-            // Hồ sơ lưu hộ trên máy chủ (01/12/2026): có phiên thì tải trước khi chọn scene đích. Phiên có sẵn lúc mở game →
-            // được đưa dữ liệu bản cũ trên máy lên một lần (CloudSave.Load).
-            CloudSaveStep cloud = null;
+            // State + hộp thư do máy chủ giữ (Đợt 5–6): có phiên (và đã xong màn Đặt tên) thì tải trước khi chọn scene đích.
+            ServerStateStep cloud = null;
 
             float elapsed = 0f;
             nextStatusTime = Time.unscaledTime + statusIntervalSeconds;
@@ -154,7 +153,7 @@ namespace Coinpybara.Loading
                 // → vào thẳng màn đầu tiên chưa thắng.
                 if (sceneStep == null && auth.Done && auth.Result.Ok && !auth.Result.needsProfile && cloud == null)
                 {
-                    cloud = new CloudSaveStep(true);
+                    cloud = new ServerStateStep();
                     steps.Add(cloud);
                     StartCoroutine(cloud.Run());
                 }
@@ -383,9 +382,9 @@ namespace Coinpybara.Loading
             if (logo != null) logo.gameObject.SetActive(false);
             statusText.Set(enteringLabel);
 
-            // Hồ sơ lưu hộ của tài khoản vừa đăng nhập (01/12/2026) — trước khi chọn scene (còn phải Hướng dẫn hay không).
-            // Vừa đăng nhập ở màn Đăng nhập: KHÔNG đưa dữ liệu bản cũ trên máy lên (chỉ phiên có sẵn lúc mở game mới được).
-            var cloud = new CloudSaveStep(false);
+            // State + hộp thư của tài khoản vừa đăng nhập (đã xong màn Đặt tên; tài khoản mới thì tạo state ở đây) — trước khi chọn scene
+            // (còn phải Hướng dẫn hay không).
+            var cloud = new ServerStateStep();
             StartCoroutine(cloud.Run());
             float waited = 0f;
             bool waitingBox = false;

@@ -1,5 +1,9 @@
+using System;
 using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
+using Coinpybara.Account;
+using Coinpybara.Net;
 using Coinpybara.Quests;
 using Coinpybara.Shop;
 using Coinpybara.Tutorial;
@@ -7,18 +11,17 @@ using Coinpybara.Tutorial;
 namespace Coinpybara.Achievements
 {
     /// <summary>
-    /// Luật Thành tựu (Docs/HANDOFF_Coinpybara_ThanhTuu.md mục 2, 4, 6, 7): tính tiến độ, lưu số bậc đã nhận,
-    /// nhận thưởng (cộng Ngọc NGAY lúc bấm — hiệu ứng Ngọc bay chỉ để nhìn), số đỏ, chuỗi ngày. Không có danh hiệu.
-    /// Lưu qua PlayerProfile (khoá coinpybara.ach.*).
+    /// Luật Thành tựu (Docs/HANDOFF_Coinpybara_ThanhTuu.md mục 2, 4, 6, 7) — máy chủ giữ dữ liệu (Đợt 6): số bậc đã nhận, huy chương gần
+    /// nhất, số xu lớn nhất, chuỗi ngày ghé, "Diện Từ Đầu Tới Chân" nằm ở <c>state.ach</c> (máy chủ tự ghi: lúc ván xong, lần GET
+    /// /v1/state đầu mỗi ngày, lệnh equip). App chỉ ĐỌC bản chụp + gửi lệnh <c>achClaim {id, tier}</c> (đúng bậc kế tiếp); Ngọc do máy chủ
+    /// cộng ngay lúc lệnh ok, hiệu ứng Ngọc bay chỉ để nhìn. Không có danh hiệu.
     ///
     /// Sưu Tầm đọc thẳng đồ đang có (ShopCatalogLink + PlayerProfile) nên tính cả đồ có từ trước;
     /// Dấu Chân dùng chung bộ đếm tích luỹ của Nhiệm vụ (QuestService.Total), không đếm lần hai.
     /// </summary>
     public static class AchievementService
     {
-        private const string FTiers = "tiers", FRecent = "recent", FCoinsMax = "coinsMax",
-                             FStreak = "streak", FStreakBest = "streakBest", FLastDay = "lastDay", FFullSet = "fullset";
-        private const int RecentMax = 9;
+        private static PlayerState S => ServerState.Read;
 
         /// <summary>Hạng Xếp hạng cao nhất từng đạt (0 = Đồng). Chưa có chế độ Xếp hạng → −1: cả 6 khiên ở dạng viền.</summary>
         public static int HighestRank => -1;
@@ -38,13 +41,13 @@ namespace Coinpybara.Achievements
                 case AchievementCounter.CardBacksOwned:      return Owned(ShopCategory.CardBack);
                 case AchievementCounter.NonDefaultFaceOwned: return OwnsNonDefault(ShopCategory.CardFace) ? 1 : 0;
                 case AchievementCounter.ItemsOwned:          return OwnedAll(null);
-                case AchievementCounter.FullSetEquipped:     CheckFullSet(); return PlayerProfile.AchGet(FFullSet) == "1" ? 1 : 0;
+                case AchievementCounter.FullSetEquipped:     return S.achFullSet ? 1 : 0;
                 case AchievementCounter.BumblebaraOwned:     return PlayerProfile.HasItem(ShopIds.Bumblebara) ? 1 : 0;
                 case AchievementCounter.LegendaryOwned:      return OwnedAll(ShopRarity.Legendary);
                 case AchievementCounter.GachaSpins:          return PlayerProfile.GachaSpins;
                 case AchievementCounter.TutorialLevelsDone:
                 {
-                    int n = 0;   // tính cả tiến độ cũ: màn 1..10 đã xong
+                    int n = 0;   // màn 1..10 đã xong
                     for (int i = 1; i <= 10; i++) if (PlayerProfile.IsLevelCompleted(i)) n++;
                     return n;
                 }
@@ -53,8 +56,8 @@ namespace Coinpybara.Achievements
                 case AchievementCounter.RelicGained:      return QuestService.Total(QuestStat.RelicGained);
                 case AchievementCounter.NormalGameWon:    return QuestService.Total(QuestStat.NormalGameWon);
                 case AchievementCounter.JailWinner:       return QuestService.Total(QuestStat.JailWinner);
-                case AchievementCounter.CoinsHeldMax:     return ReadInt(FCoinsMax);
-                case AchievementCounter.DayStreakBest:    return ReadInt(FStreakBest);
+                case AchievementCounter.CoinsHeldMax:     return S.achCoinsMax;
+                case AchievementCounter.DayStreakBest:    return S.achStreakBest;
                 default: return 0;
             }
         }
@@ -97,63 +100,15 @@ namespace Coinpybara.Achievements
             return false;
         }
 
-        /// <summary>
-        /// "Diện Từ Đầu Tới Chân": đang dùng nhân vật, xúc xắc, lưng và mặt thẻ đều không phải mặc định → ghi nhận,
-        /// đạt một lần là giữ. Gọi mỗi lần trang bị (ShopService.Equip) và khi mở màn.
-        /// </summary>
-        public static void CheckFullSet()
-        {
-            if (PlayerProfile.AchGet(FFullSet) == "1") return;
-            var shop = ShopCatalogLink.Catalog;
-            if (shop == null) return;
-            foreach (var c in new[] { ShopCategory.Character, ShopCategory.Dice, ShopCategory.CardBack, ShopCategory.CardFace })
-            {
-                var item = shop.Find(ShopService.EquippedId(shop, c));
-                if (item == null || item.ownedByDefault) return;
-            }
-            PlayerProfile.AchSet(FFullSet, "1");
-        }
-
-        /// <summary>QuestEvents báo số xu ghế 0 đang giữ (chỉ ván Thường) — giữ số lớn nhất.</summary>
-        public static void ReportCoinsHeld(int coins)
-        {
-            if (coins > ReadInt(FCoinsMax)) PlayerProfile.AchSet(FCoinsMax, coins.ToString());
-        }
-
         /// <summary>Chuỗi ngày vào game liên tiếp hiện tại (pop-up Hồ sơ: "Ngày ghé liên tiếp").</summary>
-        public static int CurrentStreak => ReadInt(FStreak);
-
-        /// <summary>
-        /// Mỗi lần vào màn hình chính (ngày theo giờ máy chủ, 0 giờ giờ Việt Nam — ShopClock, Đợt 5): hôm qua đã vào → chuỗi +1;
-        /// cách hơn 1 ngày → về 1; cùng ngày → giữ. Ngày đã lưu sau hôm nay (giờ điện thoại cũ chạy sai) → giữ chuỗi, chỉ ghi lại
-        /// ngày. Tiến độ "Chăm Ghé Hồ" là chuỗi dài nhất từng có. Chưa có giờ máy chủ thì không ghi gì (ShopClock đã log).
-        /// </summary>
-        public static void RecordVisit()
-        {
-            if (!ShopClock.TryToday(out var today)) return;
-            string todayText = ShopClock.FormatDay(today);
-            string last = PlayerProfile.AchGet(FLastDay);
-            if (last == todayText) return;
-
-            bool hasLast = ShopClock.TryParseDay(last, out var lastDay);
-            if (hasLast && lastDay > today)
-            {
-                PlayerProfile.AchSet(FLastDay, todayText);
-                return;
-            }
-            int streak = ReadInt(FStreak);
-            streak = hasLast && lastDay.AddDays(1) == today ? streak + 1 : 1;
-            PlayerProfile.AchSet(FLastDay, todayText);
-            PlayerProfile.AchSet(FStreak, streak.ToString());
-            if (streak > ReadInt(FStreakBest)) PlayerProfile.AchSet(FStreakBest, streak.ToString());
-        }
+        public static int CurrentStreak => S.achStreak;
 
         // ============================================================
         //  TRẠNG THÁI MỘT THÀNH TỰU
         // ============================================================
 
         /// <summary>Số bậc đã NHẬN thưởng.</summary>
-        public static int Claimed(AchievementDef a) => a != null && ReadTiers().TryGetValue(a.id, out int n) ? Mathf.Clamp(n, 0, a.Tiers) : 0;
+        public static int Claimed(AchievementDef a) => a != null && S.achTiers.TryGetValue(a.id, out int n) ? Mathf.Clamp(n, 0, a.Tiers) : 0;
 
         public static bool IsComplete(AchievementDef a) => a != null && a.Tiers > 0 && Claimed(a) >= a.Tiers;
 
@@ -244,7 +199,6 @@ namespace Coinpybara.Achievements
         public static int BadgeCount(AchievementCatalog catalog)
         {
             if (catalog == null) return 0;
-            CheckFullSet();
             int n = 0;
             foreach (var area in catalog.areas) if (area != null) n += ReadyTiers(area);
             return n;
@@ -254,7 +208,7 @@ namespace Coinpybara.Achievements
         public static List<AchievementDef> Recent(AchievementAreaDef area, int max)
         {
             var list = new List<AchievementDef>();
-            foreach (var id in ReadList(FRecent))
+            foreach (var id in S.achRecent)
             {
                 if (list.Count >= max) break;
                 var a = area.achievements.Find(x => x != null && x.id == id);
@@ -267,57 +221,15 @@ namespace Coinpybara.Achievements
         //  NHẬN THƯỞNG
         // ============================================================
 
-        /// <summary>Nhận MỘT bậc. Trả số Ngọc đã cộng (0 = chưa nhận được).</summary>
-        public static int Claim(AchievementDef a)
+        /// <summary>
+        /// Nhận MỘT bậc (lệnh achClaim: đúng bậc kế tiếp). done(số Ngọc nhận được) — 0 = chưa nhận được (chưa đủ mốc, đã nhận, lỗi:
+        /// đã báo, state đã tải lại cho khớp).
+        /// </summary>
+        public static void Claim(AchievementDef a, Action<int> done)
         {
-            if (!CanClaim(a)) return 0;
-            int g = Claimed(a);
-            var tiers = ReadTiers();
-            tiers[a.id] = g + 1;
-            WriteTiers(tiers);
-
-            var recent = ReadList(FRecent);
-            recent.Remove(a.id);
-            recent.Insert(0, a.id);
-            if (recent.Count > RecentMax) recent.RemoveRange(RecentMax, recent.Count - RecentMax);
-            PlayerProfile.AchSet(FRecent, string.Join(",", recent));
-
-            int ngoc = a.Reward(g);
-            PlayerProfile.AddNgoc(ngoc);
-            return ngoc;
-        }
-
-        // ============================================================
-        //  LƯU
-        // ============================================================
-
-        private static int ReadInt(string field) => int.TryParse(PlayerProfile.AchGet(field), out int n) ? n : 0;
-
-        private static Dictionary<string, int> ReadTiers()
-        {
-            var d = new Dictionary<string, int>();
-            foreach (var part in PlayerProfile.AchGet(FTiers).Split(','))
-            {
-                int colon = part.IndexOf(':');
-                if (colon <= 0) continue;
-                if (int.TryParse(part.Substring(colon + 1), out int n)) d[part.Substring(0, colon).Trim()] = n;
-            }
-            return d;
-        }
-
-        private static void WriteTiers(Dictionary<string, int> d)
-        {
-            var parts = new List<string>();
-            foreach (var kv in d) parts.Add($"{kv.Key}:{kv.Value}");
-            PlayerProfile.AchSet(FTiers, string.Join(",", parts));
-        }
-
-        private static List<string> ReadList(string field)
-        {
-            var list = new List<string>();
-            foreach (var s in PlayerProfile.AchGet(field).Split(','))
-                if (!string.IsNullOrWhiteSpace(s)) list.Add(s.Trim());
-            return list;
+            if (!CanClaim(a)) { done?.Invoke(0); return; }
+            var args = new JObject { ["id"] = a.id, ["tier"] = Claimed(a) + 1 };
+            CommandRunner.Run("achClaim", args, r => done?.Invoke(r.Ok && r.Result != null ? (int)r.Result["ngoc"] : 0));
         }
     }
 }

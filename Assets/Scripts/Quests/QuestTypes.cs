@@ -1,8 +1,8 @@
 namespace Coinpybara.Quests
 {
     /// <summary>
-    /// Thứ được đếm cho nhiệm vụ. Code trong ván / Cửa hàng chỉ gọi <see cref="QuestEvents.Report"/> với các giá trị này;
-    /// ba giá trị cuối do QuestService tự tính từ tiến trình sẵn có (không ai báo).
+    /// Thứ được đếm cho nhiệm vụ. MÁY CHỦ đếm (cuối ván, mua đồ, trang bị — Server/worker/src/game/economy/); app chỉ đọc bộ đếm theo TÊN
+    /// giá trị trong state.quest. TutorialLevelsDone tính từ các màn đã xong; EquippedOtherCharacter, DailyQuestsDone do máy chủ tự tính.
     /// </summary>
     public enum QuestStat
     {

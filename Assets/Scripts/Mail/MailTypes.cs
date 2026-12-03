@@ -36,10 +36,12 @@ namespace Coinpybara.Mail
         int BadgeCount { get; }
         event Action Changed;
         void MarkRead(string id);
-        /// <summary>Ok thì đã cộng Ngọc vào PlayerProfile.</summary>
+        /// <summary>Ok thì máy chủ đã cộng Ngọc (state đã áp).</summary>
         void Claim(string id, Action<bool> done);
         /// <summary>Thư quà chưa báo bằng pop-up, null nếu không có.</summary>
         MailItem PendingGiftPopup { get; }
         void MarkGiftPopupShown(string id);
+        /// <summary>Xoá thư (K32): chỉ thư không có quà hoặc quà đã nhận. done(true) = máy chủ đã xoá.</summary>
+        void Delete(string id, Action<bool> done);
     }
 }

@@ -12,6 +12,7 @@ namespace Coinpybara.Account
     ///     hẳn tài khoản).
     ///   • 'banned' (403 / 4423): tài khoản bị khoá trên Firebase (K22) → về màn Loading; ResumeSession thấy khoá thì hiện hộp
     ///     TÀI KHOẢN BỊ KHOÁ.
+    ///   • 'tutorialRequired' (403 / đóng 4424): chơi online (ghép bàn, tạo / vào phòng) khi chưa xong Hướng dẫn 1–3 → chỉ báo nhanh, ở lại màn đang đứng.
     /// ServerHttp (mọi lệnh HTTP) và ServerSocket (mọi kết nối) gọi vào đây trước khi trả kết quả cho bên dùng — bên dùng vẫn
     /// nhận mã lỗi như thường (để không kẹt trạng thái), chỉ không cần tự xử lý mấy trường hợp này.
     /// </summary>
@@ -21,6 +22,7 @@ namespace Coinpybara.Account
         public const int CloseBanned = 4423;
         public const int CloseMaintenance = 4503;
         public const int CloseUpdate = 4426;
+        public const int CloseTutorial = 4424;
 
         /// <summary>Trả lời HTTP: là lời từ chối chung thì xử lý và trả true.</summary>
         public static bool FromHttp(long code, string text)
@@ -45,6 +47,7 @@ namespace Coinpybara.Account
                 case CloseBanned: return Handle("banned");
                 case CloseMaintenance: return Handle("maintenance");
                 case CloseUpdate: return Handle("update");
+                case CloseTutorial: return Handle("tutorialRequired");
                 default: return false;
             }
         }
@@ -65,6 +68,11 @@ namespace Coinpybara.Account
                 case "banned":
                     UnityEngine.Debug.LogWarning("[Máy chủ] Tài khoản bị khoá — về màn Loading.");
                     SessionLostWatcher.BackToLoading();
+                    return true;
+                case "tutorialRequired":
+                    // Ghép bàn / Lập đội khi chưa xong Hướng dẫn 1–3 (quyết định 13). Không đổi scene: chỉ báo nhanh, người chơi ở lại chỗ đang đứng.
+                    UnityEngine.Debug.LogWarning("[Máy chủ] Chưa xong Hướng dẫn 1–3 nên chưa chơi online được.");
+                    Coinpybara.UI.NoticeDialog.Instance?.Toast(Coinpybara.Net.CommandRunner.TutorialRequiredText);
                     return true;
                 default:
                     return false;

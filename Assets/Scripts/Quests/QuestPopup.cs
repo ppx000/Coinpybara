@@ -116,7 +116,6 @@ namespace Coinpybara.Quests
                 return;
             }
             if (root != null) root.SetActive(true);
-            QuestService.Sync(catalog);
             day = QuestService.Today;
             shownNgoc = PlayerProfile.Ngoc;
             shownPoints = Mathf.Min(lastSeenPoints, QuestService.Points(catalog));
@@ -144,7 +143,6 @@ namespace Coinpybara.Quests
 
         private void Refresh()
         {
-            QuestService.Sync(catalog);
             if (ngocText != null) ngocText.text = ShopText.Money(shownNgoc);
 
             int ready = QuestService.ReadyChests(catalog);
@@ -280,10 +278,12 @@ namespace Coinpybara.Quests
         {
             if (row.Quest == null) return;
             Vector3 src = row.claimButton != null ? row.claimButton.transform.position : row.transform.position;
-            int amount = QuestService.Claim(row.Quest);
-            if (amount <= 0) return;
-            Refresh();
-            FlyGems(src, amount, 0f);
+            QuestService.Claim(row.Quest, amount =>
+            {
+                if (this == null) return;
+                Refresh();   // state đã là bản mới của máy chủ (kể cả khi lỗi: đã tải lại cho khớp)
+                if (amount > 0) FlyGems(src, amount, 0f);
+            });
         }
 
         private void ClaimAll()
@@ -293,29 +293,37 @@ namespace Coinpybara.Quests
             foreach (var row in rows)
                 if (row.gameObject.activeSelf && row.Quest != null && QuestService.CanClaim(row.Quest))
                     sources.Add((row.Quest, row.claimButton != null ? row.claimButton.transform.position : row.transform.position));
-            float delay = 0f;
-            foreach (var (q, pos) in sources)
+            ClaimNext(sources, 0);
+        }
+
+        /// <summary>NHẬN TẤT CẢ: gửi từng lệnh questClaim LẦN LƯỢT (chờ cái trước xong), dừng ở lỗi đầu tiên; mỗi dòng một chùm Ngọc khi lệnh ok.</summary>
+        private void ClaimNext(List<(QuestDef q, Vector3 pos)> list, int i)
+        {
+            if (i >= list.Count) { Refresh(); return; }
+            QuestService.Claim(list[i].q, amount =>
             {
-                int amount = QuestService.Claim(q);
-                if (amount <= 0) continue;
-                FlyGems(pos, amount, delay);
-                delay += claimAllStagger;
-            }
-            Refresh();
+                if (this == null) return;
+                if (amount <= 0) { Refresh(); return; }
+                FlyGems(list[i].pos, amount, 0f);
+                ClaimNext(list, i + 1);
+            });
         }
 
         private void OpenChest(int index)
         {
             if (index >= catalog.chests.Count) return;
             var view = chests[index];
-            int amount = QuestService.OpenChest(catalog, catalog.chests[index]);
-            if (amount <= 0) return;
             Vector3 src = view.body != null ? view.body.position : view.transform.position;
-            view.Pop();
+            QuestService.OpenChest(catalog, catalog.chests[index], amount =>
+            {
+                if (this == null) return;
+                if (amount <= 0) { Refresh(); return; }
+                view.Pop();
             Coinpybara.Audio.AudioService.Play("chest_open");   // mở hộp quà, Ngọc bay ra kêu gem_fly (user chọn 30/11/2026)
-            if (gems != null) gems.Sparkle(src);
-            Refresh();
-            FlyGems(src, amount, 0f);
+                if (gems != null) gems.Sparkle(src);
+                Refresh();
+                FlyGems(src, amount, 0f);
+            });
         }
 
         private void FlyGems(Vector3 src, int amount, float delay)

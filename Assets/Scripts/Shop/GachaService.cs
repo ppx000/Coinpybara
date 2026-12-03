@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Text;
+using Newtonsoft.Json.Linq;
+using Coinpybara.Account;
+using Coinpybara.Net;
 using Coinpybara.Tutorial;
 using UnityEngine;
 
@@ -40,7 +42,8 @@ namespace Coinpybara.Shop
 
     /// <summary>
     /// Luật gacha "Rung Cây Quýt" (HANDOFF mục 3.2, 4): tỉ lệ, bảo hiểm lượt thứ N, quy đổi nhân vật trùng,
-    /// hạn sự kiện, lịch sử quay. Số liệu đọc từ ShopCatalog, tiến trình lưu qua PlayerProfile, giờ lấy ở ShopClock.
+    /// hạn sự kiện, lịch sử quay. Việc QUAY chạy trên máy chủ (RNG thật — lệnh spin); app đọc số liệu từ ShopCatalog, tiến trình từ bản chụp
+    /// state (PlayerProfile), giờ từ ShopClock, và chạy hiệu ứng theo kết quả máy chủ trả.
     /// </summary>
     public static class GachaService
     {
@@ -108,157 +111,65 @@ namespace Coinpybara.Shop
         }
 
         // ============================================================
-        //  QUAY
+        //  QUAY — lệnh spin: máy chủ quay (RNG thật), trừ Ngọc, cộng thưởng, ghi lịch sử. App chỉ gửi và chạy hiệu ứng theo kết quả.
         // ============================================================
 
         /// <summary>
-        /// Trừ Ngọc rồi quay <paramref name="count"/> lượt; phần thưởng vào kho / ví ngay. Trả null khi sự kiện
-        /// không mở, thiếu Ngọc, hoặc danh mục thiếu món (đã báo lỗi).
+        /// Quay <paramref name="count"/> lượt (1 hoặc 10). done(kết quả, mã lỗi): kết quả null khi không quay được; mã lỗi
+        /// <c>insufficient</c> (thiếu Ngọc) / <c>notActive</c> (hết hạn sự kiện) để màn tự báo (hộp THIẾU NGỌC / "sắp ra mắt") — các lỗi
+        /// khác CommandRunner đã báo. Ngọc đã trừ và thưởng đã cộng ở máy chủ khi kết quả có (bản chụp là state mới).
         /// </summary>
-        public static List<GachaResult> Spin(ShopCatalog catalog, int count)
+        public static void Spin(ShopCatalog catalog, int count, Action<List<GachaResult>, string> done)
         {
-            if (count <= 0 || !IsActive(catalog) || !ShopClock.TryNow(out var now)) return null;
-            if (!Validate(catalog)) return null;
-            if (!PlayerProfile.TrySpendNgoc(Cost(catalog, count))) return null;
-
-            int pity = PlayerProfile.GachaPity;
-            int spins = PlayerProfile.GachaSpins;
-            var results = new List<GachaResult>(count);
-            for (int i = 0; i < count; i++)
+            if (count <= 0 || !IsActive(catalog)) { done?.Invoke(null, "notActive"); return; }
+            var args = new JObject
             {
-                pity++;
-                spins++;
-                var r = Roll(catalog, pity >= catalog.gachaPity);
-                if (r.IsLimited) pity = 0;
-                r.number = spins;
-                r.time = now;
-                Grant(catalog, ref r);
-                results.Add(r);
-            }
-
-            var history = new List<string>();
-            for (int i = results.Count - 1; i >= 0; i--) history.Add(Encode(results[i]));   // mới nhất ở đầu
-            foreach (var line in PlayerProfile.GachaHistory.Split('\n'))
+                ["count"] = count,
+                ["expect"] = new JObject { ["price"] = Cost(catalog, count) },
+            };
+            CommandRunner.Run("spin", args, r =>
             {
-                if (history.Count >= Math.Max(1, catalog.gachaHistoryMax)) break;
-                if (!string.IsNullOrEmpty(line)) history.Add(line);
-            }
-            PlayerProfile.SetGachaState(pity, spins, string.Join("\n", history));
-            return results;
-        }
-
-        private static bool Validate(ShopCatalog catalog)
-        {
-            bool ok = true;
-            if (catalog.Find(catalog.gachaLimitedId) == null)
-            {
-                Debug.LogError($"[Shop] gachaLimitedId \"{catalog.gachaLimitedId}\" không có trong danh mục.");
-                ok = false;
-            }
-            if (catalog.gachaCommonIds == null || catalog.gachaCommonIds.Length == 0)
-            {
-                Debug.LogError("[Shop] gachaCommonIds trống — cần ít nhất một nhân vật thường.");
-                ok = false;
-            }
-            else
-                foreach (var id in catalog.gachaCommonIds)
-                    if (catalog.Find(id) == null)
-                    {
-                        Debug.LogError($"[Shop] gachaCommonIds: \"{id}\" không có trong danh mục.");
-                        ok = false;
-                    }
-            if (TotalWeight(catalog) <= 0f)
-            {
-                Debug.LogError("[Shop] Tổng trọng số gacha bằng 0.");
-                ok = false;
-            }
-            return ok;
-        }
-
-        /// <summary>Chọn phần thưởng thô (chưa xét đã có hay chưa).</summary>
-        private static GachaResult Roll(ShopCatalog catalog, bool forceLimited)
-        {
-            if (forceLimited) return new GachaResult { kind = GachaKind.LimitedNew, itemId = catalog.gachaLimitedId, tier = -1 };
-
-            float r = UnityEngine.Random.value * TotalWeight(catalog);
-            if ((r -= catalog.gachaLimitedWeight) < 0f)
-                return new GachaResult { kind = GachaKind.LimitedNew, itemId = catalog.gachaLimitedId, tier = -1 };
-            if ((r -= catalog.gachaCommonWeight) < 0f)
-            {
-                var ids = catalog.gachaCommonIds;
-                return new GachaResult { kind = GachaKind.CharacterNew, itemId = ids[UnityEngine.Random.Range(0, ids.Length)], tier = -1 };
-            }
-            var tiers = catalog.gachaQuyt;
-            for (int i = 0; i < tiers.Length; i++)
-                if ((r -= tiers[i].weight) < 0f || i == tiers.Length - 1)
-                    return new GachaResult { kind = GachaKind.Quyt, itemId = string.Empty, quyt = tiers[i].amount, tier = i };
-            return new GachaResult { kind = GachaKind.Quyt, itemId = string.Empty, tier = -1 };
-        }
-
-        /// <summary>Cộng phần thưởng; nhân vật đã có thì đổi ra Quýt.</summary>
-        private static void Grant(ShopCatalog catalog, ref GachaResult r)
-        {
-            switch (r.kind)
-            {
-                case GachaKind.Quyt:
-                    PlayerProfile.AddQuyt(r.quyt);
+                if (!r.Ok) { done?.Invoke(null, r.Code); return; }
+                var list = new List<GachaResult>();
+                try { foreach (var t in (JArray)r.Result["results"]) list.Add(FromEntry(GachaEntry.Parse(t))); }
+                catch (Exception e)
+                {
+                    Debug.LogError($"[Shop] Kết quả Rung Cây sai dạng: {e.Message} — {r.Result}");
+                    done?.Invoke(null, "badReply");
                     return;
-                case GachaKind.LimitedNew:
-                case GachaKind.CharacterNew:
-                    bool limited = r.kind == GachaKind.LimitedNew;
-                    if (ShopService.Owns(catalog.Find(r.itemId)))
-                    {
-                        r.kind = limited ? GachaKind.LimitedConverted : GachaKind.CharacterConverted;
-                        r.quyt = limited ? catalog.gachaLimitedOwnedQuyt : catalog.gachaDuplicateQuyt;
-                        PlayerProfile.AddQuyt(r.quyt);
-                    }
-                    else
-                        PlayerProfile.UnlockItem(r.itemId);
-                    return;
-            }
+                }
+                done?.Invoke(list, null);
+            }, silentCodes: new[] { "insufficient", "notActive" });
         }
 
         // ============================================================
-        //  LỊCH SỬ (dòng: số|loại|id|quýt|mức|ticks)
+        //  LỊCH SỬ (state.gacha.history, mới nhất ở đầu)
         // ============================================================
 
         public static List<GachaResult> History()
         {
             var list = new List<GachaResult>();
-            foreach (var line in PlayerProfile.GachaHistory.Split('\n'))
-                if (TryDecode(line, out var r)) list.Add(r);
+            foreach (var e in PlayerProfile.GachaHistory) list.Add(FromEntry(e));
             return list;
         }
 
-        private static string Encode(GachaResult r)
+        /// <summary>Dòng của máy chủ → GachaResult (giờ máy chủ → giờ Việt Nam, như ShopClock).</summary>
+        private static GachaResult FromEntry(GachaEntry e)
         {
-            var sb = new StringBuilder();
-            sb.Append(r.number).Append('|').Append((int)r.kind).Append('|').Append(r.itemId).Append('|')
-              .Append(r.quyt).Append('|').Append(r.tier).Append('|').Append(r.time.Ticks);
-            return sb.ToString();
-        }
-
-        private static bool TryDecode(string line, out GachaResult r)
-        {
-            r = default;
-            if (string.IsNullOrEmpty(line)) return false;
-            var f = line.Split('|');
-            if (f.Length != 6) return false;
-            if (!int.TryParse(f[0], out r.number) || !int.TryParse(f[1], out int kind) || !int.TryParse(f[3], out r.quyt)
-                || !int.TryParse(f[4], out r.tier) || !long.TryParse(f[5], out long ticks))
-                return false;
-            if (!Enum.IsDefined(typeof(GachaKind), kind)) return false;
-            r.kind = (GachaKind)kind;
-            r.itemId = f[2];
-            r.time = new DateTime(ticks);
-            return true;
+            if (!Enum.TryParse(e.kind, out GachaKind kind))
+                throw new FormatException($"Loại lượt quay lạ \"{e.kind}\".");
+            var vn = DateTimeOffset.FromUnixTimeMilliseconds(e.at).UtcDateTime + ShopClock.VietnamOffset;
+            return new GachaResult
+            {
+                number = e.n, kind = kind, itemId = e.itemId ?? string.Empty, quyt = e.quyt, tier = e.tier,
+                time = DateTime.SpecifyKind(vn, DateTimeKind.Unspecified),
+            };
         }
     }
 
     /// <summary>
-    /// Nạp Ngọc. CHƯA CÓ IAP (user chốt 11/11/2026): bấm gói là cộng Ngọc thẳng để chơi thử gacha.
-    /// Khi làm thanh toán thật, chỉ thay thân <see cref="Purchase"/> bằng lời gọi cổng thanh toán của nền tảng
-    /// và gọi <c>done</c> khi giao dịch thành công.
+    /// Nạp Ngọc. CHƯA CÓ IAP thật (K40 làm sau): bấm gói là gửi lệnh <c>topup</c> — máy chủ tặng miễn phí khi bật cờ thử TOPUP_FREE,
+    /// phát hành thì tắt (trả <c>disabled</c> → "Nạp Ngọc — sắp ra mắt!"). Khi làm thanh toán thật, chỉ thay thân <see cref="Purchase"/>.
     /// </summary>
     public static class TopUpService
     {
@@ -268,13 +179,12 @@ namespace Coinpybara.Shop
         /// <summary>Số Ngọc nhận được nếu mua bây giờ (gấp đôi ở lần đầu nếu gói có ưu đãi đó).</summary>
         public static int Amount(TopUpPack pack) => pack == null ? 0 : FirstBonusAvailable(pack) ? pack.ngoc * 2 : pack.ngoc;
 
+        /// <summary>done(số Ngọc đã cộng) — 0 nếu không nạp được (lỗi đã báo); bản chụp luôn là state mới nhất khi gọi.</summary>
         public static void Purchase(TopUpPack pack, Action<int> done)
         {
             if (pack == null) return;
-            int amount = Amount(pack);
-            PlayerProfile.AddNgoc(amount);
-            PlayerProfile.MarkToppedUp(pack.Id);
-            done?.Invoke(amount);
+            CommandRunner.Run("topup", new JObject { ["packId"] = pack.Id }, r =>
+                done?.Invoke(r.Ok && r.Result != null ? (int)r.Result["ngoc"] : 0));
         }
     }
 }

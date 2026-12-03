@@ -101,11 +101,11 @@ namespace Coinpybara.EditorTools
         [MenuItem("Coinpybara/Công cụ lẻ/Xoá tiến trình người chơi", false, 114)]
         private static void ResetProgress()
         {
-            if (!EditorUtility.DisplayDialog("Xoá tiến trình người chơi",
-                "Xoá Quýt, các màn Hướng dẫn đã xong, số lần thua, vật phẩm và tính năng đã mở khoá " +
-                "(PlayerPrefs của máy này).", "Xoá", "Huỷ")) return;
-            PlayerProfile.ResetAll();
-            Debug.Log("[MainMenuBuilder] Đã xoá tiến trình — màn 1 mở, các màn sau khoá lại.");
+            // Máy chủ giữ dữ liệu (Đợt 5–6): Quýt, Ngọc, đồ, màn Hướng dẫn, nhiệm vụ, thành tựu, thư nằm ở state trên máy chủ, không còn ở
+            // PlayerPrefs. Xoá từ Editor = POST /v1/dev/reset (chỉ máy chủ chạy thử DEV_AUTH=1 hoặc có ADMIN_TOKEN) — làm ở Đợt 7.
+            EditorUtility.DisplayDialog("Xoá tiến trình người chơi",
+                "Dữ liệu người chơi giờ nằm trên máy chủ nên menu này chưa xoá được (sẽ nối với /v1/dev/reset ở Đợt 7)." + "\n\n" +
+                "Muốn bắt đầu lại: đăng nhập một tài khoản khách mới.", "Đã hiểu");
         }
 
         private const string UnlockAllMenu = "Coinpybara/Công cụ lẻ/Mở khoá mọi màn Hướng dẫn";

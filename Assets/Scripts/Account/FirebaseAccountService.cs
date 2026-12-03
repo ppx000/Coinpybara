@@ -27,15 +27,15 @@ namespace Coinpybara.Account
     ///
     /// Bảo trì / bắt buộc cập nhật: máy chủ báo qua GET /v1/health (<see cref="ServerStatus"/>, 02/12/2026 — bản giả
     /// LocalAccountService + FakeAuthConfig đã bỏ). Tên người chơi DUY NHẤT (K19, 03/12/2026): máy chủ giữ danh bạ tên, đặt / đổi tên
-    /// phải giữ chỗ được trước (<see cref="CheckName"/>, <see cref="ClaimNameOnServer"/>). Hộp thư + quà tạo trên máy
-    /// (<see cref="LocalMailService"/>) rồi lưu hộ lên máy chủ cùng hồ sơ (<see cref="CloudSave"/>). Apple: trả NotSupported.
+    /// phải giữ chỗ được trước (<see cref="CheckName"/>, <see cref="ClaimNameOnServer"/>). Hộp thư + quà do MÁY CHỦ tạo
+    /// (Đợt 6: quà chào mừng ở POST /v1/account/init, quà liên kết ở POST /v1/account/linked — <see cref="NotifyLinked"/>). Apple: trả NotSupported.
     /// </summary>
     public class FirebaseAccountService : IAccountService
     {
         private const string KName = "coinpybara.account.name";
         /// <summary>
         /// Cờ cũ dùng chung cả máy (trước 30/11/2026) — chỉ còn để dọn: Đăng xuất tài khoản A rồi đăng nhập B (Google, email đã
-        /// xác minh) thì B nhận quà liên kết của A (lỗi soát #5). PlayerProfile.ResetAll cũng xoá khoá này.
+        /// xác minh) thì B nhận quà liên kết của A (lỗi soát #5). Khoá này chỉ còn để dọn.
         /// </summary>
         public const string KPendingLinkGift = "coinpybara.link.pendingGift";
         /// <summary>
@@ -68,12 +68,9 @@ namespace Coinpybara.Account
         private const int MaxTries = 5;
         private const int LockSeconds = 300;
 
-        private readonly LocalMailService mail;
         private Task<bool> init;
         private FB.FirebaseAuth auth;
         private int loginFails;
-
-        public FirebaseAccountService(LocalMailService mail) => this.mail = mail;
 
         public event Action NameChanged;
         public event Action LinksChanged;
@@ -555,17 +552,13 @@ namespace Coinpybara.Account
                     return u.UpdateUserProfileAsync(new FB.UserProfile { DisplayName = name.Trim() }).ContinueWithOnMainThread(t =>
                     {
                         if (t.IsFaulted) return Map(t.Exception);
-                        // Tài khoản mới bắt đầu từ đầu: dữ liệu chơi trên máy (của lần chơi / tài khoản trước) xoá đi.
-                        // Từ giờ dữ liệu trên máy là của tài khoản này (lưu hộ trên máy chủ — CloudSave, 01/12/2026).
-                        PlayerProfile.ResetAll();
-                        CloudSave.Claim(PlayerId);
+                        // Tài khoản mới bắt đầu từ đầu: bỏ state của tài khoản trước (máy chủ giữ dữ liệu — state mới tạo ở màn Loading,
+                        // POST /v1/account/init, kèm quà chào mừng nếu đăng ký bằng cách đăng nhập thật).
+                        ServerState.Clear();
                         PlayerPrefs.SetString(KName, name.Trim());
                         PlayerPrefs.DeleteKey(KProfilePending + u.UserId);   // xong màn Đặt tên
                         PlayerPrefs.Save();
                         NameChanged?.Invoke();
-                        // Tạo tài khoản bằng cách thật ngay từ đầu cũng được quà (quà tạo trên máy, LocalMailService). Khách thì chưa.
-                        var links = Links;
-                        if (links.Count > 0) mail.AddGift(MailKinds.WelcomeGift, links[0].provider);
                         return AuthResult.Of(AuthStatus.Ok);
                     });
                 }).Unwrap();
@@ -598,14 +591,15 @@ namespace Coinpybara.Account
                             // Không chuyển sang tài khoản đó nữa (Đợt 4, user chốt 30/11/2026: bỏ nút CHUYỂN) — chỉ báo.
                             if (code == FB.AuthError.CredentialAlreadyInUse || code == FB.AuthError.EmailAlreadyInUse
                                 || code == FB.AuthError.AccountExistsWithDifferentCredentials)
-                                return AuthResult.Of(AuthStatus.AccountTakenByOther);
-                            return ProviderFailure(p, "Link", t.Exception);
+                                return Task.FromResult(AuthResult.Of(AuthStatus.AccountTakenByOther));
+                            return Task.FromResult(ProviderFailure(p, "Link", t.Exception));
                         }
-                        // Khách liên kết LẦN ĐẦU → quà (cờ giftSent của Hộp thư chặn lần hai).
-                        if (wasGuest) mail.AddGift(MailKinds.LinkGift, p);
                         LinksChanged?.Invoke();
-                        return AuthResult.Of(AuthStatus.Ok);
-                    });
+                        // Khách liên kết LẦN ĐẦU → máy chủ tặng quà (làm mới vé cho có cách đăng nhập mới rồi POST /v1/account/linked).
+                        // Lỗi mạng ở đây chỉ ghi log, không chặn việc liên kết.
+                        if (!wasGuest) return Task.FromResult(AuthResult.Of(AuthStatus.Ok));
+                        return NotifyLinked(user).ContinueWithOnMainThread(_ => AuthResult.Of(AuthStatus.Ok));
+                    }).Unwrap();
                 }).Unwrap();
             });
         }
@@ -676,20 +670,21 @@ namespace Coinpybara.Account
                     if (s.IsFaulted)
                     {
                         var m = Map(s.Exception);
-                        if (m.status == AuthStatus.Offline) return m;
+                        if (m.status == AuthStatus.Offline) return Task.FromResult(m);
                         Debug.LogError($"[Firebase] Máy chủ đã gắn email cho {uid} nhưng đăng nhập lại lỗi {ErrorCode(s.Exception)}: {s.Exception?.GetBaseException().Message}");
-                        return AuthResult.Of(AuthStatus.Failed);
+                        return Task.FromResult(AuthResult.Of(AuthStatus.Failed));
                     }
                     var user = s.Result.User;
                     if (user.UserId != uid) Debug.LogError($"[Firebase] Gắn email xong, đăng nhập lại ra tài khoản khác ({user.UserId}, chờ {uid}).");
                     PlayerPrefs.DeleteKey(KLinkingEmail);
                     loginFails = 0;
                     CacheName(user);
-                    if (wasGuest) mail.AddGift(MailKinds.LinkGift, AuthProvider.Email);
                     LinksChanged?.Invoke();
                     Debug.Log($"[Firebase] Đã gắn email (đã xác minh) vào tài khoản {uid}.");
-                    return AuthResult.Of(AuthStatus.Ok);
-                });
+                    // Máy chủ đã tự tặng quà lúc gắn email; gọi /linked dự phòng (lần đầu thì có quà, gọi lại thì không đổi gì).
+                    if (!wasGuest) return Task.FromResult(AuthResult.Of(AuthStatus.Ok));
+                    return NotifyLinked(user).ContinueWithOnMainThread(_ => AuthResult.Of(AuthStatus.Ok));
+                }).Unwrap();
             }).Unwrap();
         }
 
@@ -753,12 +748,13 @@ namespace Coinpybara.Account
         private void SignOutHere()
         {
             SessionLink.Stop();
-            CloudSave.Halt();
+            ServerState.Clear();
             auth.SignOut();
         }
 
         public void Logout()
         {
+            ServerState.Clear();
             PlayerPrefs.DeleteKey(KLinkingEmail);
             auth?.SignOut();
             ProviderLogin.SignOut();
@@ -816,13 +812,11 @@ namespace Coinpybara.Account
                     Debug.LogError($"[Firebase] Máy chủ không xoá được tài khoản {uid}: HTTP {code} {why} — {text}");
                 return AuthResult.Of(AuthStatus.Failed);
             }
-            CloudSave.Forget();   // máy chủ đã xoá cả hồ sơ lưu hộ
-            PlayerProfile.ResetAll();
+            ServerState.Clear();   // máy chủ đã xoá cả state + hộp thư
             PlayerPrefs.DeleteKey(KName);
             PlayerPrefs.DeleteKey(KProfilePending + uid);
             PlayerPrefs.DeleteKey(KPendingLinkGiftFor + uid);
             PlayerPrefs.Save();
-            mail.ClearAll();
             auth.SignOut();
             ProviderLogin.SignOut();
             loginFails = 0;
@@ -944,7 +938,10 @@ namespace Coinpybara.Account
             return AuthResult.Of(AuthStatus.Ok);
         }
 
-        /// <summary>Quà liên kết (khách gắn Email): gửi khi email đã xác minh, một lần (cờ giftSent của Hộp thư chặn lần hai).</summary>
+        /// <summary>
+        /// Cờ quà liên kết kiểu cũ (khách gắn email theo cách trước 02/12/2026, chưa xác minh): quà giờ do MÁY CHỦ tặng (gắn email xong /
+        /// POST /v1/account/linked) nên chỉ còn dọn cờ.
+        /// </summary>
         private void GrantPendingLinkGift(FB.FirebaseUser u)
         {
             // Cờ cũ dùng chung cả máy: không biết của tài khoản nào → bỏ, không gửi (lỗi soát #5).
@@ -952,7 +949,37 @@ namespace Coinpybara.Account
             if (u == null || !u.IsEmailVerified || PlayerPrefs.GetInt(KPendingLinkGiftFor + u.UserId, 0) != 1) return;
             PlayerPrefs.DeleteKey(KPendingLinkGiftFor + u.UserId);
             PlayerPrefs.Save();
-            mail.AddGift(MailKinds.LinkGift, AuthProvider.Email);
+        }
+
+        /// <summary>
+        /// Khách vừa liên kết (Google / Facebook / gắn email): làm mới vé Firebase (để vé mang cách đăng nhập mới) rồi POST /v1/account/linked —
+        /// máy chủ đọc cách đăng nhập trong vé và tặng thư Quà liên kết MỘT lần. Áp state + hộp thư trả về. Lỗi mạng chỉ ghi log, không
+        /// chặn luồng liên kết (máy chủ tự tặng ở lần gọi sau / đã tặng lúc gắn email). Task luôn hoàn tất, không bao giờ lỗi.
+        /// </summary>
+        private Task NotifyLinked(FB.FirebaseUser user)
+        {
+            var tcs = new TaskCompletionSource<bool>();
+            user.TokenAsync(true).ContinueWithOnMainThread(t =>
+            {
+                if (t.IsFaulted || t.IsCanceled)
+                {
+                    Debug.LogWarning($"[Firebase] Quà liên kết: không làm mới được vé — {t.Exception?.GetBaseException().Message ?? "bị huỷ"}");
+                    tcs.TrySetResult(true);
+                    return;
+                }
+                GameApi.Linked(r =>
+                {
+                    if (r.Ok && !r.Stale && r.State != null)
+                    {
+                        ServerState.ApplyCommand(r);
+                        if (r.Mail != null) (GameServices.Mail as ServerMailService)?.Apply(r.Mail, (int)r.State["rev"]);
+                    }
+                    else if (!r.Stale && !r.Global)
+                        Debug.LogWarning($"[Firebase] Quà liên kết: POST /v1/account/linked chưa được ({r.Http} {r.Code}) — {ServerConfig.Label}.");
+                    tcs.TrySetResult(true);
+                });
+            });
+            return tcs.Task;
         }
 
         private static void CacheName(FB.FirebaseUser u)

@@ -16,7 +16,7 @@ namespace Coinpybara.Core
     /// <see cref="CoinRevealed"/>).
     ///
     /// Đăng ký bằng hàm có tên (không dùng lambda) và gỡ ở OnDestroy. GameManager bị huỷ (rời scene ván đấu)
-    /// thì xoá sạch người nghe, nên các lớp static gắn mỗi ván (MatchAudio, Haptics, QuestGameTracker) không bị gắn chồng.
+    /// thì xoá sạch người nghe, nên các lớp static gắn mỗi ván (MatchAudio, Haptics) không bị gắn chồng.
     /// </summary>
     public static class MatchFeed
     {

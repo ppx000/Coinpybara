@@ -152,9 +152,17 @@ namespace Coinpybara.EditorTools
                        ?? AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Resources/Avatars/Avatar_0.png");
             GS.IconImage(avatar, "Anh", 0, 0, 60, 60, face);
             Place(GS.Box(box, "Vien", x, 30, 60, 60), Bake("MailRing60", 60, 60, Slice.None, Circle(0, 0, 60, null, Solid("#FFFFFF"), 3)), "Bg");
-            GS.FText(box, "NguoiGui", x + 74, 30, 500, 30, 21, true, Navy, TextAlignmentOptions.MidlineLeft, null, LocalMailService.Sender);
+            GS.FText(box, "NguoiGui", x + 74, 30, 500, 30, 21, true, Navy, TextAlignmentOptions.MidlineLeft, null, Coinpybara.Mail.ServerMailService.DefaultSender);
             p.dateText = GS.FText(box, "Ngay", x + 74, 60, 600, 28, 17, false, Muted, TextAlignmentOptions.MidlineLeft, null, "24/11/2026 · Quà không hết hạn");
             p.dateText.enableWordWrapping = false;
+
+            // XOÁ (K32, user chốt 04/12/2026): góc trên phải cột nội dung, cạnh ngày. Chỉ hiện khi thư không có quà hoặc quà đã nhận
+            // (MailPopup lo). Bấm → hộp xác nhận "Xoá thư này?".
+            var delRt = GS.Box(box, "NutXoa", x + w - 170, 22, 170, 76);
+            var delBg = Place(delRt, LK.Mid("Red"), "Bg", raycast: true);
+            p.deleteButton = delRt.gameObject.AddComponent<Button>();
+            p.deleteButton.targetGraphic = delBg;
+            GS.FText(delRt, "Chu", 0, 0, 170, 76, 28, true, Color.white, TextAlignmentOptions.Center, GS.NavyOutline, "XOÁ").enableWordWrapping = false;
 
             p.subjectText = GS.FText(box, "TieuDe", x, 104, w, 50, 36, true, Navy, TextAlignmentOptions.MidlineLeft, null, "Quà liên kết tài khoản");
             p.subjectText.enableWordWrapping = false;

@@ -1,111 +1,35 @@
 using System;
-using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
+using Coinpybara.Account;
+using Coinpybara.Net;
 using Coinpybara.Shop;
 using Coinpybara.Tutorial;
 
 namespace Coinpybara.Quests
 {
     /// <summary>
-    /// Luật nhiệm vụ (HANDOFF Nhiệm vụ mục 2, 5): cộng dồn bộ đếm, làm mới Hằng ngày lúc 0 giờ giờ Việt Nam theo giờ máy chủ
-    /// (ShopClock — Đợt 5), điểm + hộp quà, nhận thưởng Hành trình. Lưu qua PlayerProfile (khoá coinpybara.quest.*). Thưởng là
-    /// Ngọc, cộng NGAY lúc bấm (hiệu ứng Ngọc bay chỉ để nhìn).
+    /// Nhiệm vụ (HANDOFF Nhiệm vụ mục 2, 5) — máy chủ giữ dữ liệu (Đợt 6): bộ đếm, điểm, hộp đã mở, thưởng đã nhận nằm ở
+    /// <c>state.quest</c>; máy chủ TỰ cộng lúc ván xong (Server/worker/src/game/economy/credit.ts, chống cộng lặp theo mã ván; Rời ván tính
+    /// tới lúc rời, không tính thắng; Hướng dẫn không tính) và tự làm mới Hằng ngày lúc 0 giờ giờ Việt Nam (lần GET /v1/state đầu ngày).
+    /// App chỉ ĐỌC bản chụp + gửi hai lệnh nhận thưởng: <c>questChest {index}</c> (hộp quà Hằng ngày) và <c>questClaim {id}</c> (Hành trình).
+    /// Thưởng là Ngọc, máy chủ cộng ngay lúc lệnh ok; hiệu ứng Ngọc bay chạy sau đó.
     ///
-    /// Sang ngày mới: bộ đếm Hằng ngày và hộp đã mở về 0; hộp đủ điểm mà chưa mở thì MẤT (user chốt 24/11).
-    /// Ngày đã lưu nằm SAU hôm nay (lưu theo giờ điện thoại chạy sai, trước Đợt 5): giữ tiến độ, chỉ ghi lại ngày là hôm nay.
-    /// Chưa có giờ máy chủ (mở thẳng scene trong Editor): phần Hằng ngày đứng yên, bộ đếm tích luỹ vẫn cộng.
+    /// Qua 0 giờ khi app đang mở mà chưa tải lại state: phần Hằng ngày hiện như đã làm mới (đếm 0, hộp chưa mở) — đúng điều máy chủ
+    /// sẽ làm ở lần đọc / lệnh kế tiếp (hộp đủ điểm mà chưa mở thì MẤT — user chốt 24/11). Chưa có giờ máy chủ (mở thẳng scene trong Editor):
+    /// phần Hằng ngày đứng yên.
     /// </summary>
     public static class QuestService
     {
-        private const string FDay = "day", FDaily = "daily", FTotal = "total", FChests = "chests",
-                             FDailyCounted = "dailyCounted", FClaimed = "claimed", FMigrated = "migrated";
+        private static PlayerState S => ServerState.Read;
 
-        // ============================================================
-        //  ĐẾM
-        // ============================================================
-
-        /// <summary>QuestEvents.Report gọi vào đây.</summary>
-        internal static void Add(QuestStat stat, int amount)
+        /// <summary>Bộ đếm Hằng ngày còn là của hôm nay (state.quest.day chưa cũ hơn hôm nay). Ngày cũ → coi như trống.</summary>
+        private static bool DailyFresh
         {
-            bool dayKnown = Prepare();
-            if (dayKnown)
+            get
             {
-                var daily = ReadCounts(FDaily);
-                daily[stat] = Get(daily, stat) + amount;
-                WriteCounts(FDaily, daily);
+                string today = Today;
+                return string.IsNullOrEmpty(today) || string.CompareOrdinal(S.questDay, today) >= 0;
             }
-            var total = ReadCounts(FTotal);
-            total[stat] = Get(total, stat) + amount;
-            WriteCounts(FTotal, total);
-            if (dayKnown) CountDailyCompletions(QuestCatalogLink.Catalog);
-        }
-
-        /// <summary>Gọi trước khi đọc trạng thái để hiện (pop-up, số đỏ): làm mới ngày, cập nhật các bộ đếm tự tính.</summary>
-        public static void Sync(QuestCatalog catalog)
-        {
-            if (Prepare()) CountDailyCompletions(catalog);
-            // "Trang bị nhân vật khác Capy Cá" tính cả trạng thái hiện tại; đã đạt thì giữ (đổi lại Capy Cá không mất).
-            string ch = PlayerProfile.GetEquipped(ShopService.Slot(ShopCategory.Character));
-            if (!string.IsNullOrEmpty(ch) && ch != ShopIds.CapyCa)
-            {
-                var total = ReadCounts(FTotal);
-                if (Get(total, QuestStat.EquippedOtherCharacter) < 1)
-                {
-                    total[QuestStat.EquippedOtherCharacter] = 1;
-                    WriteCounts(FTotal, total);
-                }
-            }
-        }
-
-        /// <summary>Chuyển đổi lần đầu + làm mới ngày. false = chưa có giờ máy chủ (ShopClock đã log) — không đụng phần Hằng ngày.</summary>
-        private static bool Prepare()
-        {
-            // Lần đầu có hệ thống nhiệm vụ: đã sở hữu món không phải mặc định thì "Mua món đầu tiên" coi như xong.
-            if (PlayerProfile.QuestGet(FMigrated) != "1")
-            {
-                PlayerProfile.QuestSet(FMigrated, "1");
-                if (PlayerProfile.HasCollectibleItem())
-                {
-                    var total = ReadCounts(FTotal);
-                    total[QuestStat.ShopPurchase] = Math.Max(1, Get(total, QuestStat.ShopPurchase));
-                    WriteCounts(FTotal, total);
-                }
-            }
-
-            if (!ShopClock.TryToday(out var todayDay)) return false;
-            string today = ShopClock.FormatDay(todayDay);
-            string saved = PlayerProfile.QuestGet(FDay);
-            if (saved == today) return true;
-            if (ShopClock.TryParseDay(saved, out var savedDay) && savedDay > todayDay)
-            {
-                // Ngày đã lưu sau hôm nay (giờ điện thoại cũ chạy sai): giữ điểm + hộp, coi như chưa sang ngày mới.
-                PlayerProfile.QuestSet(FDay, today);
-                return true;
-            }
-            PlayerProfile.QuestSet(FDay, today);
-            PlayerProfile.QuestSet(FDaily, string.Empty);
-            PlayerProfile.QuestSet(FChests, string.Empty);
-            PlayerProfile.QuestSet(FDailyCounted, string.Empty);
-            return true;
-        }
-
-        /// <summary>Nhiệm vụ Hằng ngày nào vừa đạt mục tiêu thì +1 cho "Hoàn thành 20 nhiệm vụ hằng ngày" (mỗi ngày một lần).</summary>
-        private static void CountDailyCompletions(QuestCatalog catalog)
-        {
-            if (catalog == null) return;
-            var counted = ReadSet(FDailyCounted);
-            var daily = ReadCounts(FDaily);
-            int added = 0;
-            foreach (var q in catalog.daily)
-                if (q != null && !counted.Contains(q.id) && Get(daily, q.stat) >= q.target)
-                {
-                    counted.Add(q.id);
-                    added++;
-                }
-            if (added == 0) return;
-            WriteSet(FDailyCounted, counted);
-            var total = ReadCounts(FTotal);
-            total[QuestStat.DailyQuestsDone] = Get(total, QuestStat.DailyQuestsDone) + added;
-            WriteCounts(FTotal, total);
         }
 
         // ============================================================
@@ -118,23 +42,20 @@ namespace Coinpybara.Quests
             int n;
             if (q.stat == QuestStat.TutorialLevelsDone)
             {
-                n = 0;   // tính cả tiến độ cũ: màn 1..mục tiêu đã xong
+                n = 0;   // màn 1..mục tiêu đã xong
                 for (int i = 1; i <= q.target; i++) if (PlayerProfile.IsLevelCompleted(i)) n++;
             }
-            else n = Get(ReadCounts(daily ? FDaily : FTotal), q.stat);
+            else if (daily) n = DailyFresh ? Get(S.questDaily, q.stat) : 0;
+            else n = Get(S.questTotal, q.stat);
             return Math.Min(n, q.target);
         }
 
         public static bool IsDone(QuestDef q, bool daily) => Progress(q, daily) >= q.target;
 
-        /// <summary>Bộ đếm tích luỹ (không làm mới mỗi ngày) — Thành tựu Dấu Chân đọc chung, không đếm lần hai.</summary>
-        public static int Total(QuestStat stat)
-        {
-            Prepare();
-            return Get(ReadCounts(FTotal), stat);
-        }
+        /// <summary>Bộ đếm tích luỹ (không làm mới mỗi ngày) — hồ sơ người chơi và thành tựu Dấu Chân đọc chung, không đếm lần hai.</summary>
+        public static int Total(QuestStat stat) => Get(S.questTotal, stat);
 
-        public static bool IsClaimed(QuestDef q) => ReadSet(FClaimed).Contains(q.id);
+        public static bool IsClaimed(QuestDef q) => S.questClaimed.Contains(q.id);
 
         public static bool CanClaim(QuestDef q) => IsDone(q, false) && !IsClaimed(q);
 
@@ -146,7 +67,7 @@ namespace Coinpybara.Quests
             return Math.Min(p, catalog.dailyPointsMax);
         }
 
-        public static bool ChestOpened(QuestChestDef c) => ReadSet(FChests).Contains(c.points.ToString());
+        public static bool ChestOpened(QuestChestDef c) => DailyFresh && S.questChests.Contains(c.points);
 
         public static bool ChestReady(QuestCatalog catalog, QuestChestDef c) => Points(catalog) >= c.points && !ChestOpened(c);
 
@@ -175,7 +96,6 @@ namespace Coinpybara.Quests
         public static int BadgeCount(QuestCatalog catalog)
         {
             if (catalog == null) return 0;
-            Sync(catalog);
             return ReadyChests(catalog) + ClaimableJourney(catalog);
         }
 
@@ -186,66 +106,25 @@ namespace Coinpybara.Quests
         public static string Today => ShopClock.TryToday(out var d) ? ShopClock.FormatDay(d) : string.Empty;
 
         // ============================================================
-        //  NHẬN THƯỞNG (cộng Ngọc ngay)
+        //  NHẬN THƯỞNG (lệnh gửi máy chủ, có vòng chờ; Ngọc do máy chủ cộng)
         // ============================================================
 
-        /// <summary>Mở hộp quà. Trả số Ngọc đã cộng (0 = chưa đủ điểm / đã mở).</summary>
-        public static int OpenChest(QuestCatalog catalog, QuestChestDef c)
+        /// <summary>Mở hộp quà (lệnh questChest). done(số Ngọc nhận được) — 0 = chưa đủ điểm / đã mở / lỗi (đã báo, state đã tải lại).</summary>
+        public static void OpenChest(QuestCatalog catalog, QuestChestDef c, Action<int> done)
         {
-            Sync(catalog);
-            if (!ChestReady(catalog, c)) return 0;
-            var set = ReadSet(FChests);
-            set.Add(c.points.ToString());
-            WriteSet(FChests, set);
-            PlayerProfile.AddNgoc(c.ngoc);
-            return c.ngoc;
+            int index = catalog.chests.IndexOf(c);
+            if (index < 0) { done?.Invoke(0); return; }
+            CommandRunner.Run("questChest", new JObject { ["index"] = index }, r =>
+                done?.Invoke(r.Ok && r.Result != null ? (int)r.Result["ngoc"] : 0));
         }
 
-        /// <summary>Nhận thưởng một dòng Hành trình. Trả số Ngọc đã cộng.</summary>
-        public static int Claim(QuestDef q)
+        /// <summary>Nhận thưởng một dòng Hành trình (lệnh questClaim). done(số Ngọc nhận được) — 0 = không nhận được.</summary>
+        public static void Claim(QuestDef q, Action<int> done)
         {
-            if (!CanClaim(q)) return 0;
-            var set = ReadSet(FClaimed);
-            set.Add(q.id);
-            WriteSet(FClaimed, set);
-            PlayerProfile.AddNgoc(q.reward);
-            return q.reward;
+            CommandRunner.Run("questClaim", new JObject { ["id"] = q.id }, r =>
+                done?.Invoke(r.Ok && r.Result != null ? (int)r.Result["ngoc"] : 0));
         }
 
-        // ============================================================
-        //  LƯU (chuỗi "stat:n,stat:n" / "a,b,c")
-        // ============================================================
-
-        private static int Get(Dictionary<QuestStat, int> d, QuestStat s) => d.TryGetValue(s, out int n) ? n : 0;
-
-        private static Dictionary<QuestStat, int> ReadCounts(string field)
-        {
-            var d = new Dictionary<QuestStat, int>();
-            foreach (var part in PlayerProfile.QuestGet(field).Split(','))
-            {
-                int colon = part.IndexOf(':');
-                if (colon <= 0) continue;
-                if (Enum.TryParse(part.Substring(0, colon), out QuestStat s) && int.TryParse(part.Substring(colon + 1), out int n))
-                    d[s] = n;
-            }
-            return d;
-        }
-
-        private static void WriteCounts(string field, Dictionary<QuestStat, int> d)
-        {
-            var parts = new List<string>();
-            foreach (var kv in d) parts.Add($"{kv.Key}:{kv.Value}");
-            PlayerProfile.QuestSet(field, string.Join(",", parts));
-        }
-
-        private static HashSet<string> ReadSet(string field)
-        {
-            var set = new HashSet<string>();
-            foreach (var s in PlayerProfile.QuestGet(field).Split(','))
-                if (!string.IsNullOrWhiteSpace(s)) set.Add(s.Trim());
-            return set;
-        }
-
-        private static void WriteSet(string field, HashSet<string> set) => PlayerProfile.QuestSet(field, string.Join(",", set));
+        private static int Get(System.Collections.Generic.Dictionary<string, int> d, QuestStat s) => d.TryGetValue(s.ToString(), out int n) ? n : 0;
     }
 }

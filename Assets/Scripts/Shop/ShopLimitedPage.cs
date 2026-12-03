@@ -60,15 +60,24 @@ namespace Coinpybara.Shop
             }
 
             int quytBefore = PlayerProfile.Quyt;
-            var results = GachaService.Spin(catalog, count);
-            if (results == null) return;   // lỗi danh mục đã báo trong Console
+            GachaService.Spin(catalog, count, (results, code) =>
+            {
+                if (results == null)
+                {
+                    // Máy chủ báo thiếu Ngọc (state máy lệch) / hết hạn: màn tự báo như trước; lỗi khác CommandRunner đã báo.
+                    controller.RefreshAll();
+                    if (code == "insufficient") controller.ShowNoGems(cost);
+                    else if (code == "notActive") controller.ShowTab(ShopTab.Limited);   // hết hạn → báo "sắp ra mắt"
+                    return;
+                }
 
-            // Ngọc trừ ngay, Quýt chỉ hiện số mới khi lật kết quả.
-            controller.ShowBalances(quytBefore, PlayerProfile.Ngoc);
-            controller.SetBusy(true);
-            bool gold = results.Exists(r => r.IsLimited);
-            if (tree == null) { Reveal(results); return; }
-            tree.Shake(count, gold, () => Reveal(results));
+                // Ngọc đã trừ ở máy chủ, Quýt chỉ hiện số mới khi lật kết quả.
+                controller.ShowBalances(quytBefore, PlayerProfile.Ngoc);
+                controller.SetBusy(true);
+                bool gold = results.Exists(r => r.IsLimited);
+                if (tree == null) { Reveal(results); return; }
+                tree.Shake(count, gold, () => Reveal(results));
+            });
         }
 
         private void Reveal(System.Collections.Generic.List<GachaResult> results)

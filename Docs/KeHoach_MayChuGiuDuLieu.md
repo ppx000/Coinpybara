@@ -1,6 +1,6 @@
 # Kế hoạch: máy chủ giữ dữ liệu (bỏ "Lưu hộ")
 
-> **Tiến độ 04/12/2026:** Đợt 0, 1, 2, 3, 4 ✅ code xong (máy chủ, chưa deploy) — e87717c, 97e5f32, 89aab55 + commit Đợt 4. **Làm tiếp từ Đợt 5 (Unity).** Chi tiết: `Docs/BanGiao_03-12.md`.
+> **Tiến độ 04/12/2026:** Đợt 0–4 ✅ (máy chủ, đã deploy — bản `6e7b9a19`). Đợt 5 + 6 ✅ code xong GỘP một lượt (user chốt 04/12), biên dịch 0 lỗi, **chưa chạy Unity** — Phụ lục 74 walkthrough. **Còn: user thử trong Unity, rồi Đợt 7.** Chi tiết: `Docs/BanGiao_03-12.md`.
 
 Soạn 03/12/2026 từ khảo sát code (chưa sửa gì). Mục tiêu do user chốt ở `Docs/ChotLoi_02-12.md` (mục "Dự án máy chủ giữ dữ liệu"): mọi việc đụng tới tiền, đồ, tiến trình thành **lệnh gửi máy chủ**; app chỉ hiển thị. Gồm luôn #2, #3, #20–#23, #7, K16, K17, K21, K27, K32, K38. Nạp Ngọc thật (K40) làm sau dự án này.
 
@@ -112,6 +112,6 @@ Cấu hình: Unity là bản gốc. Mở rộng `Assets/Editor/ProfileServerExpo
 - **Đợt 2** — shop, daily (mốc ưu đãi chung), gacha (RNG máy chủ, pity, đổi trùng, lịch sử), topup (`TOPUP_FREE`), `expect`; test tỉ lệ / pity lượt 50 / quay 10 thử lại cùng trả lời / chuỗi 7 ngày / qua 0 giờ VN.
 - **Đợt 3** — matchStats, quests, achievements, tutorialProgress; `matchDO.ts` creditMatch, `matchHost.ts` lưu chỉ số sự kiện lúc rời; chặn online khi chưa xong HD 1–3; test trên ván mẫu `Server/golden`; e2e chơi một ván rồi kiểm nhiệm vụ.
 - ✅ **Đợt 4** (04/12) — mail (chữ trên máy chủ), provider trong auth, quà liên kết email (#7), `/v1/account/linked`, `/v1/players/{id}/card` (bot trống), nhân vật lấy từ `equipped`, `/v1/dev/reset`.
-- **Đợt 5** — Unity: `Net/GameApi.cs` (POST /v1/cmd/*, reqId, thử lại), `Account/ServerState.cs` (bản chụp, kiểm lượt đăng nhập, phát `ProfileChanged`), PlayerProfile chỉ đọc, bước tải state ở Loading thay CloudSaveStep, Shop/Gacha/Daily/Equip/TopUp qua lệnh, vòng chờ, MainMenu vẽ lại khi `ProfileChanged` (K16).
-- **Đợt 6** — Unity: Quest/Achievement chỉ đọc + lệnh nhận; ServerMailService (thư có chữ từ máy chủ, nút xoá — MailPopupBuilder); TutorialManager gửi tutorialComplete; Loading/GameManager đọc onboarding từ state; NetProfileService + ProfilePopup (K27); FirebaseAccountService bỏ AddGift, gọi init/linked.
+- ✅ **Đợt 5** (04/12, gộp với 6) — Unity: `Net/GameApi.cs` (POST /v1/cmd/*, reqId, thử lại), `Account/ServerState.cs` (bản chụp, kiểm lượt đăng nhập, phát `ProfileChanged`), PlayerProfile chỉ đọc, bước tải state ở Loading thay CloudSaveStep, Shop/Gacha/Daily/Equip/TopUp qua lệnh, vòng chờ, MainMenu vẽ lại khi `ProfileChanged` (K16).
+- ✅ **Đợt 6** (04/12, gộp với 5) — Unity: Quest/Achievement chỉ đọc + lệnh nhận; ServerMailService (thư có chữ từ máy chủ, nút xoá — MailPopupBuilder); TutorialManager gửi tutorialComplete; Loading/GameManager đọc onboarding từ state; NetProfileService + ProfilePopup (K27); FirebaseAccountService bỏ AddGift, gọi init/linked.
 - **Đợt 7** — dọn CloudSave.cs, profile.ts, profileCatalog.json, PUT /v1/profile, hàm ghi còn sót, LocalMailService; menu xoá tiến trình gọi /v1/dev/reset; nâng MIN_APP_VERSION; README + Phụ lục walkthrough; ✅ ChotLoi.

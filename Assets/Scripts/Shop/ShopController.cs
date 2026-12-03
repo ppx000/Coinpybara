@@ -281,23 +281,19 @@ namespace Coinpybara.Shop
                     if (confirmPopup != null) confirmPopup.Show(item, () => Purchase(item));
                     break;
                 case ShopItemState.Owned:
-                    ShopService.Equip(item);
-                    RefreshAll();
+                    ShopService.Equip(item, _ => RefreshAll());
                     break;
             }
         }
 
         private void Purchase(ShopItem item)
         {
-            if (!ShopService.Buy(catalog, item))
+            ShopService.Buy(catalog, item, ok =>
             {
-                Toast("Không đủ Quýt");
-                RefreshAll();
-                return;
-            }
-            RefreshAll();
-            if (receivedPopup != null)
-                receivedPopup.Show(item, () => { ShopService.Equip(item); RefreshAll(); }, RefreshAll);
+                RefreshAll();   // lỗi (không đủ Quýt, đã có, giá đổi…) đã được báo nhanh; state đã tải lại cho khớp
+                if (!ok || receivedPopup == null) return;
+                receivedPopup.Show(item, () => ShopService.Equip(item, _ => RefreshAll()), RefreshAll);
+            });
         }
 
         // ============================================================

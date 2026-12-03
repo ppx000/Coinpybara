@@ -203,7 +203,7 @@ namespace Coinpybara.Net
                 return;
             }
             // Rớt mạng giữa lúc ở phòng: vào lại bằng mã (máy chủ giữ ghế tới khi phòng tự đóng).
-            if (room != null && !leaving)
+            if (room != null && !leaving && code != Coinpybara.Account.ServerRefusal.CloseTutorial)   // 4424: chưa xong Hướng dẫn — không vào lại
             {
                 string code2 = room.code;
                 Debug.LogWarning($"[Phòng] Mất kết nối phòng {code2} ({code} {reason}) — 2 giây sau vào lại.");

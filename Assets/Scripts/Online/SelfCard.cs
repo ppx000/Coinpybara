@@ -5,7 +5,7 @@ using Coinpybara.Tutorial;
 
 namespace Coinpybara.Online
 {
-    /// <summary>Hồ sơ của chính mình — đọc thẳng dữ liệu trên máy (Nhiệm vụ, Thành tựu, đồ đang dùng).</summary>
+    /// <summary>Hồ sơ của chính mình — đọc bản chụp state máy chủ (Nhiệm vụ, Thành tựu, đồ đang dùng, hạng gần đây).</summary>
     public static class SelfCard
     {
         public static PlayerCard Build(ShopCatalog shop, AchievementCatalog achievements)

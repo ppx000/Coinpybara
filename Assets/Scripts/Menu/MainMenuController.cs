@@ -165,7 +165,10 @@ namespace Coinpybara.Menu
             if (charactersButton != null) charactersButton.onClick.AddListener(OpenCharacters);
             if (inventoryButton != null) inventoryButton.onClick.AddListener(OpenInventory);
             if (achievementButton != null) achievementButton.onClick.AddListener(OpenAchievements);
-            Coinpybara.Achievements.AchievementService.RecordVisit();   // chuỗi ngày "Chăm Ghé Hồ"
+            // Chuỗi ngày ghé "Chăm Ghé Hồ" do MÁY CHỦ ghi ở lần tải state đầu mỗi ngày (màn Loading) — app không ghi gì.
+            // Số dư, số đỏ, thư đổi (từ lệnh, tải lại state) thì vẽ lại khi màn hình chính đang hiện (K16).
+            Coinpybara.Account.ServerState.ProfileChanged += MarkDirty;
+            Coinpybara.Account.GameServices.Mail.Changed += MarkDirty;
             if (questButton != null && questPopup != null) questButton.onClick.AddListener(questPopup.Open);
             if (questPopup != null)
             {
@@ -304,6 +307,8 @@ namespace Coinpybara.Menu
 
         private void OnDestroy()
         {
+            Coinpybara.Account.ServerState.ProfileChanged -= MarkDirty;
+            Coinpybara.Account.GameServices.Mail.Changed -= MarkDirty;
             Coinpybara.Account.GameServices.Account.NameChanged -= ShowPlayerName;
             SceneManager.sceneLoaded -= OnOverlayLoaded;
         }
@@ -496,8 +501,22 @@ namespace Coinpybara.Menu
         private string questDay;
         private float questDayTimer;
 
+        private bool dirty;
+
+        /// <summary>State / thư đổi: vẽ lại ở khung hình kế (một lần cho nhiều thay đổi) nếu màn hình chính đang hiện.</summary>
+        private void MarkDirty() => dirty = true;
+
         private void Update()
         {
+            if (dirty)
+            {
+                var own = GetComponent<Canvas>();
+                if (own == null || own.enabled)
+                {
+                    dirty = false;
+                    Refresh();
+                }
+            }
             // Qua 0 giờ khi đang ở màn chính: nhiệm vụ Hằng ngày làm mới → số đỏ đổi.
             questDayTimer -= Time.unscaledDeltaTime;
             if (questDayTimer > 0f) return;

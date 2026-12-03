@@ -131,6 +131,9 @@ namespace Coinpybara.Core
         private Pending asking;
         private bool popSpotlightAfterThrow;
 
+        /// <summary>Mã ván máy chủ đang chơi (Hướng dẫn: gửi kèm lệnh tutorialComplete). null = chưa có ván.</summary>
+        public string ServerMatchId => net != null ? net.info.matchId : null;
+
         public void SetPhase(GamePhase phase) => currentPhase = phase;
 
         private void Awake()
@@ -141,8 +144,7 @@ namespace Coinpybara.Core
 
         private void Start()
         {
-            // Bộ đếm nhiệm vụ (ghế 0, chế độ Thường) — gắn trước khi tạo người chơi.
-            Coinpybara.Quests.QuestGameTracker.Attach();
+            // Nhiệm vụ / thành tựu / hạng: MÁY CHỦ tự tính lúc ván xong (Đợt 6) — app không còn đếm trong ván.
             // Rung nhẹ cho ghế 0 (tung xúc xắc, thắng đấu giá, tới lượt) — HANDOFF Cài đặt mục 5.1.
             Coinpybara.Settings.Haptics.AttachToMatch();
             // Nhạc ván + âm rút thẻ, tới lượt, đọc đồng xu — HANDOFF Âm thanh đợt 1.
@@ -331,9 +333,6 @@ namespace Coinpybara.Core
                             coins = Coinpybara.Net.NetJson.Int(row["coins"]);
                             if (row["relics"] is Newtonsoft.Json.Linq.JArray rel) foreach (var r in rel) if ((int)r >= 1 && (int)r <= 6) relics[(int)r - 1] = true;
                             status = row["status"]?.ToObject<PlayerStatus>(Coinpybara.Net.NetJson.Serializer) ?? default;
-                            // Cờ "đã từng vào tù" của mình sống qua lần dựng lại bàn / vào lại ván (rà lỗi 02/12 #47).
-                            if (k == 0 && row["everJailed"]?.Type == Newtonsoft.Json.Linq.JTokenType.Boolean && (bool)row["everJailed"])
-                                Coinpybara.Quests.QuestGameTracker.MarkHumanJailed();
                         }
                 string name = k == 0 ? Coinpybara.Account.GameServices.Account.DisplayName : who?.name ?? SeatName(id);
                 var go = new GameObject($"Player_{id + 1}_{name}");
@@ -366,7 +365,7 @@ namespace Coinpybara.Core
                 else Debug.LogError("[GameManager] Khong thay DeckPileView trong scene van dau — chay lai Coinpybara ▸ Dựng sân đấu.");
                 // Lá trong ảnh chụp đã có người mua (đang giải hiệu ứng, user chốt 30/11/2026): không dựng lại lá — giữa
                 // bàn để trống như lúc chơi bình thường sau khi lá đã bay về tay người mua; chỉ dựng lại đèn chiếu của lượt
-                // này (người mua / người đang tung tìm bảo vật). Không phát lại sự kiện nào (QuestGameTracker đếm AuctionWon)
+                // này (người mua / người đang tung tìm bảo vật). Không phát lại sự kiện nào
                 // và không phát TurnStarted giả (không thêm dòng bảng tin, không rung).
                 bool bought = cardId != null && RestoreSpotlight(s.events, netNext, cardId);
                 if (cardId != null && !bought)

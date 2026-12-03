@@ -100,7 +100,6 @@ namespace Coinpybara.Achievements
             if (cardTemplate != null) cardTemplate.gameObject.SetActive(false);
             if (toast != null) toast.SetActive(false);
 
-            AchievementService.CheckFullSet();
             shownNgoc = PlayerProfile.Ngoc;
             ShowArea(-1);
         }
@@ -260,18 +259,22 @@ namespace Coinpybara.Achievements
         private void Claim(AchievementCard card)
         {
             if (card.Def == null) return;
+            var def = card.Def;
             Vector3 src = card.claimButton != null ? card.claimButton.transform.position : card.transform.position;
-            int amount = AchievementService.Claim(card.Def);
-            if (amount <= 0) return;
-            PlayMedal(AchievementService.MedalLevel(card.Def));
-            Refresh();
-            FlyGems(src, amount, 0f);
-            Toast("+" + amount + " Ngọc");
+            AchievementService.Claim(def, amount =>
+            {
+                if (this == null) return;
+                Refresh();   // state đã là bản mới của máy chủ (kể cả khi lỗi: đã tải lại cho khớp)
+                if (amount <= 0) return;
+                PlayMedal(AchievementService.MedalLevel(def));
+                FlyGems(src, amount, 0f);
+                Toast("+" + amount + " Ngọc");
+            });
         }
 
         /// <summary>
-        /// Nhận mọi bậc đã đạt của mọi thành tựu trong khu đang xem; mỗi thẻ một chùm Ngọc từ nút NHẬN của thẻ đó,
-        /// nối nhau cách 0,12 s. Thẻ đang nằm ngoài vùng cuộn thì bay từ tâm nút NHẬN TẤT CẢ.
+        /// Nhận mọi bậc đã đạt của mọi thành tựu trong khu đang xem — gửi nhiều lệnh achClaim LẦN LƯỢT (chờ cái trước xong), dừng ở lỗi đầu
+        /// tiên. Mỗi thẻ một chùm Ngọc từ nút NHẬN của thẻ đó, nối nhau cách 0,12 s. Thẻ đang nằm ngoài vùng cuộn thì bay từ tâm nút NHẬN TẤT CẢ.
         /// </summary>
         private void ClaimAll()
         {
@@ -279,28 +282,52 @@ namespace Coinpybara.Achievements
             foreach (var card in cards)
                 if (card.gameObject.activeSelf && card.Def != null && AchievementService.CanClaim(card.Def))
                     sources.Add((card.Def, ClaimAllSource(card)));
+            ClaimAllStep(sources, 0, 0, 0, 0, 0f);
+        }
 
-            int total = 0, medal = 0;
-            float delay = 0f;
-            foreach (var (def, pos) in sources)
+        private void ClaimAllStep(List<(AchievementDef def, Vector3 pos)> list, int i, int sum, int total, int medal, float delay)
+        {
+            if (this == null) return;
+            if (i >= list.Count) { ClaimAllDone(total, medal); return; }
+            var (def, pos) = list[i];
+            if (!AchievementService.CanClaim(def))
             {
-                int sum = 0;
-                while (AchievementService.CanClaim(def))
+                // Xong thành tựu này (hết bậc nhận được): một chùm Ngọc cho cả số vừa nhận, rồi sang thành tựu kế.
+                if (sum > 0)
                 {
-                    int n = AchievementService.Claim(def);
-                    if (n <= 0) break;
-                    sum += n;
+                    FlyGems(pos, sum, delay);
+                    delay += claimAllStagger;
+                    medal = Mathf.Max(medal, AchievementService.MedalLevel(def));
                 }
-                if (sum <= 0) continue;
-                total += sum;
-                medal = Mathf.Max(medal, AchievementService.MedalLevel(def));
-                FlyGems(pos, sum, delay);
-                delay += claimAllStagger;
+                ClaimAllStep(list, i + 1, 0, total, medal, delay);
+                return;
             }
-            if (total <= 0) return;
-            PlayMedal(medal);   // một tiếng cho cả lượt, theo huy chương cao nhất vừa nhận
+            AchievementService.Claim(def, n =>
+            {
+                if (this == null) return;
+                if (n <= 0)
+                {
+                    // Lỗi (đã báo): dừng cả lượt, vẫn cho bay phần đã nhận.
+                    if (sum > 0)
+                    {
+                        FlyGems(pos, sum, delay);
+                        medal = Mathf.Max(medal, AchievementService.MedalLevel(def));
+                    }
+                    ClaimAllDone(total, medal);
+                    return;
+                }
+                ClaimAllStep(list, i, sum + n, total + n, medal, delay);
+            });
+        }
+
+        private void ClaimAllDone(int total, int medal)
+        {
+            if (total > 0)
+            {
+                PlayMedal(medal);   // một tiếng cho cả lượt, theo huy chương cao nhất vừa nhận
+                Toast("Nhận tất cả: +" + total + " Ngọc");
+            }
             Refresh();
-            Toast("Nhận tất cả: +" + total + " Ngọc");
         }
 
         private Vector3 ClaimAllSource(AchievementCard card)

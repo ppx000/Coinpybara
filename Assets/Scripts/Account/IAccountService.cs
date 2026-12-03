@@ -114,11 +114,10 @@ namespace Coinpybara.Account
     /// <summary>Chỗ lấy dịch vụ tài khoản / góp ý / hộp thư.</summary>
     public static class GameServices
     {
-        private static readonly LocalMailService LocalMail = new LocalMailService();
 
-        public static IMailService Mail { get; set; } = LocalMail;
+        public static IMailService Mail { get; set; } = new ServerMailService();
         /// <summary>Tài khoản thật qua Firebase Authentication (khách, Email, Google, Facebook).</summary>
-        public static IAccountService Account { get; set; } = new FirebaseAccountService(LocalMail);
+        public static IAccountService Account { get; set; } = new FirebaseAccountService();
         public static IFeedbackService Feedback { get; set; } = new ServerFeedbackService();
 
         // ---------- Chơi online (HANDOFF Chơi online bản 2 mục 3) — máy chủ thật (đợt 2, 29/11/2026; bản giả trên máy đã bỏ) ----------

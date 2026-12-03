@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Coinpybara.Quests
 {
     /// <summary>
-    /// Đường dẫn tới QuestCatalog cho ván đấu (QuestEvents cần mục tiêu để đếm "nhiệm vụ Hằng ngày đã xong").
+    /// Đường dẫn tới QuestCatalog cho ván đấu (danh mục nhiệm vụ cho ván đấu).
     /// Assets/Resources/QuestCatalogLink.asset — Coinpybara ▸ Dựng màn hình chính tạo lại mỗi lần chạy.
     /// </summary>
     public class QuestCatalogLink : ScriptableObject

@@ -14,7 +14,7 @@ namespace Coinpybara.Account
     /// không tốn lượt gói miễn phí: ping do Cloudflare tự trả lời). Rớt mạng thì tự nối lại (claim=0, 1 → 2 → 4 … 30 s).
     /// Mã phiên gửi kèm mọi yêu cầu (<see cref="ServerConfig.SessionId"/>), máy chủ chặn yêu cầu từ phiên cũ.
     ///
-    /// Bị đẩy ra (tin 'kicked' / đóng 4409 / lệnh nào đó trả 403 'kicked'): ngừng lưu hộ (<see cref="CloudSave.Halt"/>), về
+    /// Bị đẩy ra (tin 'kicked' / đóng 4409 / lệnh nào đó trả 403 'kicked'): bỏ bản chụp state (<see cref="ServerState.Clear"/>), về
     /// thẳng màn Loading và hiện hộp ĐĂNG NHẬP Ở MÁY KHÁC ở đó (<see cref="SessionLostWatcher.Kicked"/> — rà lỗi 02/12 #4–#6);
     /// bấm ĐĂNG NHẬP LẠI thì đăng xuất (user chốt 01/12/2026 — phải đăng nhập lại từ đầu) → màn Đăng nhập. Đăng nhập xong thì
     /// nhận phiên lại → máy kia bị đẩy ra.
@@ -130,7 +130,7 @@ namespace Coinpybara.Account
             // Bị đẩy ngay lúc đang nhận phiên (hiếm): không báo "mất kết nối" cho màn Loading — hộp dưới đây đưa về Loading.
             pending = null;
             Stop();
-            CloudSave.Halt();
+            ServerState.Clear();
             // Về thẳng màn Loading, hộp ĐĂNG NHẬP Ở MÁY KHÁC hiện ở đó (rà lỗi 02/12 #4–#6). Chưa đăng xuất ngay: gỡ Phòng chờ /
             // màn ghép còn phải gửi lệnh rời phòng / huỷ ghép (cần vé); bấm ĐĂNG NHẬP LẠI mới đăng xuất (vẫn phải đăng nhập lại
             // từ đầu — user chốt 01/12/2026).

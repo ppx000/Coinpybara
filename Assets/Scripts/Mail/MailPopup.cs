@@ -13,8 +13,8 @@ namespace Coinpybara.Mail
 {
     /// <summary>
     /// Pop-up HỘP THƯ 1500×800 ở màn hình chính (HANDOFF Đăng nhập mục 9.2 + Docs/mail-gift-mockup.dc.html):
-    /// cột trái danh sách thư, cột phải nội dung + ô quà đính kèm dính đáy. Mở thư thì MarkRead; NHẬN QUÀ thì cộng
-    /// Ngọc, Ngọc bay từ ô quà về ô Ngọc ở đầu pop-up, báo nhanh "+300 Ngọc". Thư có quà không hết hạn, chưa có xoá thư.
+    /// cột trái danh sách thư, cột phải nội dung + ô quà đính kèm dính đáy. Mở thư thì MarkRead; NHẬN QUÀ thì máy chủ
+    /// cộng Ngọc, Ngọc bay từ ô quà về ô Ngọc ở đầu pop-up, báo nhanh "+300 Ngọc". Thư có quà không hết hạn; XOÁ chỉ khi không có quà hoặc quà đã nhận.
     /// Dựng bằng MailPopupBuilder (gọi từ Coinpybara ▸ Dựng màn hình chính).
     /// </summary>
     public class MailPopup : MonoBehaviour
@@ -41,6 +41,8 @@ namespace Coinpybara.Mail
         public GameObject claimedMark;
         public RectTransform giftIcon;
         public ActionButton claimButton;
+        [Tooltip("Nút XOÁ ở góc trên phải cột nội dung — chỉ hiện khi thư không có quà hoặc quà đã nhận (K32).")]
+        public Button deleteButton;
 
         public GemFlyView gems;
         public SettingsToast toast;
@@ -56,6 +58,8 @@ namespace Coinpybara.Mail
         {
             closeButton.onClick.AddListener(Close);
             claimButton.button.onClick.AddListener(Claim);
+            if (deleteButton == null) Debug.LogError("[MailPopup] Chưa có nút XOÁ — chạy lại Coinpybara ▸ Dựng màn hình chính (MailPopupBuilder).");
+            else deleteButton.onClick.AddListener(AskDelete);
             rowTemplate.gameObject.SetActive(false);
         }
 
@@ -113,6 +117,7 @@ namespace Coinpybara.Mail
             sb.Append("\n<color=#1E3A5F><b>").Append(m.sender).Append("</b></color>");
             bodyText.text = sb.ToString();
 
+            if (deleteButton != null) deleteButton.gameObject.SetActive(!m.HasGift || m.claimed);
             giftBox.SetActive(m.HasGift);
             if (!m.HasGift) return;
             giftAmount.text = m.ngoc + " Ngọc";
@@ -121,6 +126,25 @@ namespace Coinpybara.Mail
             claimButton.label.text = m.claimed ? "ĐÃ NHẬN" : "NHẬN QUÀ";
             claimButton.SetDim(m.claimed);
             claimButton.button.interactable = !m.claimed;
+        }
+
+        private void AskDelete()
+        {
+            if (selected == null) return;
+            var box = NoticeDialog.Instance;
+            if (box != null) box.ShowConfirmDeleteMail(DeleteSelected);
+        }
+
+        private void DeleteSelected()
+        {
+            if (selected == null) return;
+            int index = rows.IndexOf(selected);
+            GameServices.Mail.Delete(selected.Item.id, ok =>
+            {
+                if (!ok || this == null) return;
+                BuildRows();   // chọn thư kế tiếp (vị trí cũ); hết thư thì chữ "Chưa có thư nào."
+                Select(rows.Count > 0 ? rows[Mathf.Min(index, rows.Count - 1)] : null);
+            });
         }
 
         private void Claim()
@@ -133,8 +157,11 @@ namespace Coinpybara.Mail
             GameServices.Mail.Claim(m.id, ok =>
             {
                 if (!ok || this == null) return;
-                selected.Refresh(true);
-                ShowDetail(m);
+                // Máy chủ trả danh sách thư mới (đối tượng mới): dựng lại hàng, chọn lại đúng thư vừa nhận.
+                BuildRows();
+                MailRow again = null;
+                foreach (var r in rows) if (r.Item.id == m.id) again = r;
+                Select(again);
                 toast.Show("+" + amount + " Ngọc");
                 // Ngọc đã cộng — hiệu ứng chỉ để nhìn: số trên ô Ngọc tăng dần theo từng viên tới đích.
                 int shown = before;

@@ -28,7 +28,49 @@ namespace Coinpybara.EditorTools
         {
             if (Build() != null)
                 Debug.Log($"<color=#FFB347>[{Who}] Xong.</color> Prefab {PrefabPath} (mất mạng, bảo trì, cập nhật, bị khoá, máy khác, " +
-                          "email trùng, tài khoản khách, nhắc liên kết).");
+                          "email trùng, tài khoản khách, nhắc liên kết, xoá thư).");
+            if (BuildWaitCover() != null)
+                Debug.Log($"<color=#FFB347>[{Who}] Xong.</color> Prefab {WaitPath} (lớp phủ chờ máy chủ: mờ + vòng xoay, chặn bấm).");
+        }
+
+        internal const string WaitPath = "Assets/Resources/" + WaitCover.ResourcePath + ".prefab";
+
+        /// <summary>
+        /// Lớp phủ chờ máy chủ (user chốt 04/12/2026): Canvas riêng sort 890 (dưới hộp báo 900); nền #0A142E 35% chặn bấm +
+        /// vòng xoay trắng Ø120 giữa màn. WaitCover bật lớp chặn bấm ngay, hiện mờ + vòng xoay sau 0,4 s.
+        /// </summary>
+        internal static WaitCover BuildWaitCover()
+        {
+            using (Output(OutDir))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(WaitPath));
+                var go = new GameObject("WaitCover", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+                var canvas = go.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = WaitCover.SortOrder;
+                canvas.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.Normal | AdditionalCanvasShaderChannels.Tangent;
+                var sc = go.GetComponent<CanvasScaler>();
+                sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                sc.referenceResolution = new Vector2(1920, 1080);
+                sc.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+                sc.matchWidthOrHeight = 0.5f;
+                var w = go.AddComponent<WaitCover>();
+                var host = SB.Stretch((RectTransform)go.transform, "Phu");
+                w.root = host.gameObject;
+                w.group = host.gameObject.AddComponent<CanvasGroup>();
+                var dim = GS.Dim(host, "PhuMo", Hex("#0A142E", 0.35f));
+                dim.raycastTarget = true;
+                var box = GS.Box(host, "Khung", 0, 0, 120, 120);
+                box.anchorMin = box.anchorMax = box.pivot = new Vector2(0.5f, 0.5f);
+                box.anchoredPosition = Vector2.zero;
+                OnlineKit.Spinner(box, "VongXoay", 0, 0, 120, 4f, "#FFFFFF", 1.1f);
+                host.gameObject.SetActive(false);
+
+                var saved = PrefabUtility.SaveAsPrefabAsset(go, WaitPath);
+                Object.DestroyImmediate(go);
+                AssetDatabase.SaveAssets();
+                return saved != null ? saved.GetComponent<WaitCover>() : null;
+            }
         }
 
         internal static bool Exists => AssetDatabase.LoadAssetAtPath<NoticeDialog>(PrefabPath) != null;

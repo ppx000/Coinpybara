@@ -1,11 +1,15 @@
 using System;
+using Newtonsoft.Json.Linq;
+using Coinpybara.Net;
 using Coinpybara.Tutorial;
 
 namespace Coinpybara.Shop
 {
     /// <summary>
-    /// Luật mua / trang bị / quà mỗi ngày / ưu đãi của Cửa hàng. Đọc ghi tiến trình qua PlayerProfile,
-    /// giá và món mặc định đọc từ ShopCatalog.
+    /// Mua / trang bị / quà mỗi ngày / ưu đãi của Cửa hàng. Máy chủ giữ dữ liệu (Đợt 5): đọc trạng thái từ bản chụp
+    /// (<see cref="PlayerProfile"/>), còn mua / trang bị / nhận quà là LỆNH gửi máy chủ (<see cref="CommandRunner"/>: vòng chờ, không
+    /// cập nhật trước) — xong mới gọi <c>done</c>, lúc đó bản chụp đã là state mới. Giá và món mặc định đọc từ ShopCatalog;
+    /// lệnh mua gửi kèm giá app đang hiện (<c>expect</c>), máy chủ từ chối nếu lệch (quên deploy).
     /// </summary>
     public static class ShopService
     {
@@ -29,26 +33,31 @@ namespace Coinpybara.Shop
             return PlayerProfile.Quyt >= item.price ? ShopItemState.Buy : ShopItemState.Short;
         }
 
-        /// <summary>Trừ Quýt và thêm món vào kho. false = không mua được (đã có, khoá, thiếu Quýt).</summary>
-        public static bool Buy(ShopCatalog catalog, ShopItem item)
+        /// <summary>
+        /// Mua món (lệnh <c>buy</c>): máy chủ trừ Quýt, thêm vào kho + nhãn MỚI, tính nhiệm vụ "Mua món đầu tiên". done(true) = đã mua;
+        /// done(false) = không mua được (lỗi đã báo: không đủ Quýt, đã có, giá đổi…). Trạng thái không cho mua thì không gửi gì.
+        /// </summary>
+        public static void Buy(ShopCatalog catalog, ShopItem item, Action<bool> done)
         {
-            if (State(catalog, item) != ShopItemState.Buy) return false;
-            if (!PlayerProfile.TrySpendQuyt(item.price)) return false;
-            PlayerProfile.UnlockItem(item.id);
-            Coinpybara.Quests.QuestEvents.Report(Coinpybara.Quests.QuestStat.ShopPurchase);   // Hành trình "Mua món đầu tiên"
-            return true;
+            if (State(catalog, item) != ShopItemState.Buy) { done?.Invoke(false); return; }
+            var args = new JObject
+            {
+                ["itemId"] = item.id,
+                ["expect"] = new JObject { ["currency"] = "quyt", ["price"] = item.price },
+            };
+            CommandRunner.Run("buy", args, r => done?.Invoke(r.Ok));
         }
 
-        public static void Equip(ShopItem item)
+        /// <summary>Dùng một món đang có (lệnh <c>equip</c>). Máy chủ lo luôn thành tựu "Diện Từ Đầu Tới Chân" và nhiệm vụ "dùng nhân vật khác".</summary>
+        public static void Equip(ShopItem item, Action<bool> done)
         {
-            if (!Owns(item)) return;
-            PlayerProfile.SetEquipped(Slot(item.category), item.id);
-            Coinpybara.Achievements.AchievementService.CheckFullSet();   // Thành tựu "Diện Từ Đầu Tới Chân"
+            if (!Owns(item)) { done?.Invoke(false); return; }
+            CommandRunner.Run("equip", new JObject { ["itemId"] = item.id }, r => done?.Invoke(r.Ok));
         }
 
         // ============================================================
         //  QUÀ MỖI NGÀY — chuỗi 7 ngày; lỡ một ngày thì về ngày 1; xong ngày 7 thì quay về ngày 1.
-        //  Ngày theo giờ máy chủ, sang ngày lúc 0 giờ giờ Việt Nam (ShopClock — Đợt 5).
+        //  Ngày theo giờ máy chủ, sang ngày lúc 0 giờ giờ Việt Nam (ShopClock). Máy chủ quyết khi nhận (lệnh daily).
         // ============================================================
 
         public struct DailyState
@@ -65,54 +74,45 @@ namespace Coinpybara.Shop
             // Chưa có giờ máy chủ (mở thẳng scene trong Editor — ShopClock đã log): không cho nhận.
             if (!ShopClock.TryToday(out var today)) return new DailyState { dayIndex = count % 7, canClaim = false };
             var last = ParseDay(PlayerProfile.DailyLastClaim);
-            if (last > today)
-            {
-                // Ngày nhận đã lưu nằm SAU hôm nay (lưu theo giờ điện thoại chạy sai, trước Đợt 5): giữ chuỗi, coi như chưa sang
-                // ngày mới — hôm nay đã nhận; ghi lại ngày nhận là hôm nay để mai nhận tiếp ngày kế.
-                PlayerProfile.SetDailyClaim(count, FormatDay(today));
-                last = today;
-            }
 
-            if (last == today) return new DailyState { dayIndex = count % 7, canClaim = false };
+            if (last >= today) return new DailyState { dayIndex = count % 7, canClaim = false };   // đã nhận hôm nay
             if (last == today.AddDays(-1)) return new DailyState { dayIndex = count % 7, canClaim = true };
             return new DailyState { dayIndex = 0, canClaim = true };   // chưa nhận bao giờ hoặc lỡ ngày
         }
 
-        /// <summary>Nhận quà hôm nay. Trả số Quýt đã cộng, 0 nếu hôm nay đã nhận (hoặc chưa có giờ máy chủ).</summary>
-        public static int ClaimDaily(ShopCatalog catalog)
+        /// <summary>Nhận quà hôm nay (lệnh <c>daily</c>). done(số Quýt đã cộng) — 0 nếu không nhận được (đã nhận rồi, lỗi…).</summary>
+        public static void ClaimDaily(Action<int> done)
         {
-            var st = Daily();
-            if (!st.canClaim || !ShopClock.TryToday(out var today)) return 0;
-            int amount = DailyAmount(catalog, st.dayIndex);
-            PlayerProfile.AddQuyt(amount);
-            PlayerProfile.SetDailyClaim(st.dayIndex + 1, FormatDay(today));
-            return amount;
+            if (!Daily().canClaim) { done?.Invoke(0); return; }
+            CommandRunner.Run("daily", new JObject(), r =>
+            {
+                int amount = 0;
+                if (r.Ok && r.Result != null && (bool?)r.Result["claimed"] == true) amount = (int)r.Result["amount"];
+                done?.Invoke(amount);
+            });
         }
 
         public static int DailyAmount(ShopCatalog catalog, int dayIndex)
             => catalog.dailyQuyt != null && dayIndex < catalog.dailyQuyt.Length ? catalog.dailyQuyt[dayIndex] : 0;
 
         // ============================================================
-        //  ƯU ĐÃI — đếm ngược theo chu kỳ offerPeriodDays, tính từ lần đầu mở Cửa hàng.
+        //  ƯU ĐÃI — đếm ngược theo chu kỳ offerPeriodDays từ MỘT mốc chung của cả game (ShopCatalog.offerStart — câu 5, 03/12/2026).
         // ============================================================
 
         /// <summary>Số ngày còn lại tới lần đổi ưu đãi kế tiếp (1..offerPeriodDays).</summary>
         public static int OfferDaysLeft(ShopCatalog catalog)
         {
             int period = Math.Max(1, catalog.offerPeriodDays);
-            if (!ShopClock.TryToday(out var today)) return period;   // chưa có giờ máy chủ (ShopClock đã log): không ghi gì
-            var start = ParseDay(PlayerProfile.OfferStart);
-            if (start == DateTime.MinValue || start > today)
+            if (!ShopClock.TryToday(out var today)) return period;   // chưa có giờ máy chủ (ShopClock đã log)
+            if (!ShopClock.TryParseDay(catalog.offerStart, out var start))
             {
-                PlayerProfile.SetOfferStart(FormatDay(today));
-                start = today;
+                UnityEngine.Debug.LogError($"[Shop] offerStart \"{catalog.offerStart}\" sai dạng yyyy-MM-dd — sửa trong ShopCatalog.");
+                return period;
             }
-            int passed = (int)(today - start).TotalDays;
+            int passed = Math.Max(0, (int)(today - start).TotalDays);
             return period - passed % period;
         }
 
         private static DateTime ParseDay(string s) => ShopClock.TryParseDay(s, out var d) ? d : DateTime.MinValue;
-
-        private static string FormatDay(DateTime d) => ShopClock.FormatDay(d);
     }
 }

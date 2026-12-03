@@ -5,7 +5,7 @@ namespace Coinpybara.Settings
 {
     /// <summary>
     /// Cài đặt của MÁY (Docs/HANDOFF_Coinpybara_CaiDat.md mục 6): PlayerPrefs tiền tố <c>coinpybara.set.*</c>.
-    /// Không thuộc tài khoản — PlayerProfile.ResetAll / Xoá tài khoản không đụng tới.
+    /// Không thuộc tài khoản — Xoá tài khoản không đụng tới.
     ///
     /// Đổi một giá trị là ghi ngay vào PlayerPrefs (bộ nhớ) và báo <see cref="Changed"/>; đồ họa áp dụng luôn.
     /// Âm lượng do AudioService nghe <see cref="Changed"/> mà đặt. Ghi xuống đĩa (<see cref="Save"/>) ngay khi đổi,

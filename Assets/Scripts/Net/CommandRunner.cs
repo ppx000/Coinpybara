@@ -1,0 +1,224 @@
+using System;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using Coinpybara.Account;
+using Coinpybara.Mail;
+using Coinpybara.UI;
+
+namespace Coinpybara.Net
+{
+    /// <summary>Kết quả một lệnh đã xử lý xong. Lỗi nghiệp vụ đã được <see cref="CommandRunner"/> báo (hoặc nằm trong <c>silentCodes</c> của người gọi).</summary>
+    public sealed class CmdResult
+    {
+        public bool Ok;
+        /// <summary>Mã lỗi (insufficient, owned, notActive…) khi không Ok.</summary>
+        public string Code = string.Empty;
+        /// <summary>Phần <c>result</c> của lệnh (Rung Cây: danh sách lượt quay…); null nếu không có.</summary>
+        public JToken Result;
+    }
+
+    /// <summary>
+    /// Chạy một lệnh gửi máy chủ (POST /v1/cmd/&lt;lệnh&gt;) kèm giao diện chờ — nơi DUY NHẤT mua / nhận / quay / trang bị đi qua:
+    ///   • Khoá cả app (<see cref="Busy"/>) + <see cref="WaitCover"/> (mờ + vòng xoay sau 0,4 s) tới khi có trả lời; KHÔNG cập nhật trước.
+    ///   • Mất mạng / máy chủ lỗi: hộp MẤT KẾT NỐI, THỬ LẠI gửi lại đúng lệnh với CÙNG reqId (máy chủ trả kết quả cũ nếu lần trước đã
+    ///     làm, nên không bị tính hai lần). Thử lại mà vẫn hỏng thì báo nhanh "Vẫn chưa có mạng" (như màn Đăng nhập).
+    ///   • Thành công: áp state (và hộp thư nếu có) rồi gọi <c>done</c>. Lỗi nghiệp vụ: tải lại state cho khớp rồi báo nhanh (chữ ở
+    ///     <see cref="MessageFor"/>), rồi vẫn gọi <c>done</c> với Ok = false để màn vẽ lại. Lời từ chối chung (bị đẩy ra, bảo trì…) và
+    ///     đổi tài khoản giữa chừng: dừng im lặng, không gọi <c>done</c> (app đang về màn Loading).
+    /// </summary>
+    public static class CommandRunner
+    {
+        public const string OfflineAgainText = "Vẫn chưa có mạng";
+        public const string OwnedText = "Bạn đã có món này rồi";
+        public const string PriceChangedText = "Giá món này vừa đổi, hãy cập nhật game lên bản mới nhất nhé";
+        public const string LimitText = "Số dư đã đầy, chưa nhận thêm được";
+        public const string TooManyText = "Bạn thao tác nhanh quá, đợi vài giây nhé";
+        public const string TopUpDisabledText = "Nạp Ngọc — sắp ra mắt!";
+        public const string NoQuytText = "Không đủ Quýt";
+        public const string TutorialRequiredText = "Hãy hoàn thành Hướng dẫn trước khi chơi online nhé";
+
+        /// <summary><c>notReady</c> của tutorialComplete: thử lại sau ngần này giây…</summary>
+        private const float NotReadyEvery = 0.3f;
+        /// <summary>… tối đa ngần này giây rồi coi như mất mạng.</summary>
+        private const float NotReadyMax = 5f;
+
+        /// <summary>Đang có một lệnh chờ trả lời — mọi nút gửi lệnh khác không được nhận bấm.</summary>
+        public static bool Busy { get; private set; }
+
+        /// <summary>
+        /// Gửi lệnh có vòng chờ. <paramref name="silentCodes"/>: mã lỗi người gọi tự báo (vd spin: insufficient, notActive) — không
+        /// hiện báo nhanh chung. <paramref name="retryNotReady"/>: tutorialComplete — máy chủ chưa có kết quả ván thì hỏi lại.
+        /// </summary>
+        public static void Run(string op, JObject args, Action<CmdResult> done, string[] silentCodes = null, bool retryNotReady = false)
+        {
+            if (Busy)
+            {
+                // Chỉ xảy ra khi hai chỗ cùng gửi lệnh (nút bị bấm đôi qua lớp chặn bấm hở): lệnh thứ hai không gửi, báo "không xong" để màn vẽ lại.
+                Debug.LogWarning($"[Lệnh] {op}: đang chờ một lệnh khác — bỏ lệnh này.");
+                done?.Invoke(new CmdResult { Ok = false, Code = "busy" });
+                return;
+            }
+            Busy = true;
+            WaitCover.Hold();
+            var call = new Call
+            {
+                op = op, args = args, reqId = GameApi.NewReqId(), done = done, silent = silentCodes,
+                retryNotReady = retryNotReady, startedAt = Time.realtimeSinceStartup,
+            };
+            Send(call);
+        }
+
+        /// <summary>
+        /// Lệnh lặng lẽ (không vòng chờ, không khoá): seen, mailRead, mailPopupShown. Lỗi chỉ ghi log. <paramref name="done"/>(ok).
+        /// </summary>
+        public static void RunQuiet(string op, JObject args, Action<bool> done)
+        {
+            GameApi.Command(op, args, GameApi.NewReqId(), r =>
+            {
+                if (r.Stale || r.Global) return;
+                if (r.Ok) { Apply(r); done?.Invoke(true); return; }
+                Debug.LogWarning($"[Lệnh] {op} chưa gửi được: HTTP {r.Http} {r.Code} {r.Reason}");
+                done?.Invoke(false);
+            });
+        }
+
+        // ============================================================
+
+        private sealed class Call
+        {
+            public string op, reqId;
+            public JObject args;
+            public Action<CmdResult> done;
+            public string[] silent;
+            public bool retryNotReady, retried;
+            public float startedAt;
+        }
+
+        private static void Send(Call c)
+        {
+            GameApi.Command(c.op, c.args, c.reqId, r =>
+            {
+                if (r.Stale || r.Global) { Finish(); return; }
+                if (r.Offline) { Offer(c); return; }
+                if (c.retryNotReady && r.Code == "notReady")
+                {
+                    if (Time.realtimeSinceStartup - c.startedAt < NotReadyMax)
+                    {
+                        ServiceRunner.After(NotReadyEvery, () => Send(c));
+                        return;
+                    }
+                    Debug.LogWarning($"[Lệnh] {c.op}: máy chủ vẫn chưa có kết quả sau {NotReadyMax:0} s — coi như mất mạng.");
+                    Offer(c);
+                    return;
+                }
+                if (r.Ok)
+                {
+                    Apply(r);
+                    var result = new CmdResult { Ok = true, Result = r.Result };
+                    Finish();
+                    c.done?.Invoke(result);
+                    return;
+                }
+                Fail(c, r);
+            });
+        }
+
+        /// <summary>Mất mạng: hộp MẤT KẾT NỐI, THỬ LẠI gửi lại cùng reqId.</summary>
+        private static void Offer(Call c)
+        {
+            WaitCover.Release();
+            var box = NoticeDialog.Instance;
+            if (box == null)
+            {
+                Debug.LogError($"[Lệnh] {c.op}: mất mạng nhưng không có NoticeDialog để báo.");
+                Busy = false;
+                return;
+            }
+            if (c.retried) box.Toast(OfflineAgainText);
+            box.ShowOffline(() =>
+            {
+                c.retried = true;
+                c.startedAt = Time.realtimeSinceStartup;
+                WaitCover.Hold();
+                Send(c);
+            });
+        }
+
+        private static void Fail(Call c, ApiReply r)
+        {
+            string code = r.Code;
+            if (r.Http == 404 && code == "noState")
+            {
+                Debug.LogWarning($"[Lệnh] {c.op}: máy chủ chưa có state của tài khoản — về màn Loading để tạo.");
+                Finish();
+                SessionLostWatcher.BackToLoading();
+                return;
+            }
+            if (r.Http == 401)
+            {
+                Debug.LogWarning($"[Lệnh] {c.op}: máy chủ từ chối vé ({code}) — đăng xuất, về màn Loading.");
+                Finish();
+                ServerState.Gone();
+                return;
+            }
+
+            bool silent = c.silent != null && Array.IndexOf(c.silent, code) >= 0;
+            string message = silent ? null : MessageFor(c.op, code, r.Reason);
+            // State trên máy lệch với máy chủ (đã có món, quà đã nhận, hết sự kiện…): tải lại cho khớp trước khi vẽ lại.
+            if (Stale(code))
+            {
+                ServerState.RefreshQuiet(() => End(c, code, message));
+                return;
+            }
+            End(c, code, message);
+        }
+
+        private static void End(Call c, string code, string message)
+        {
+            Finish();
+            if (!string.IsNullOrEmpty(message)) NoticeDialog.Instance?.Toast(message);
+            c.done?.Invoke(new CmdResult { Ok = false, Code = code });
+        }
+
+        private static bool Stale(string code)
+            => code == "owned" || code == "alreadyClaimed" || code == "notReady" || code == "locked" || code == "notActive"
+               || code == "insufficient" || code == "priceChanged" || code == "limit";
+
+        /// <summary>Câu báo nhanh cho một mã lỗi. null = không báo gì (màn tự vẽ lại). Lỗi lạ: ghi log lỗi + câu chung có sẵn.</summary>
+        private static string MessageFor(string op, string code, string reason)
+        {
+            switch (code)
+            {
+                case "insufficient": return op == "buy" ? NoQuytText : null;   // spin: hộp THIẾU NGỌC của màn Rung Cây
+                case "owned": return OwnedText;
+                case "priceChanged":
+                    Debug.LogError($"[Lệnh] {op}: giá app khác máy chủ ({reason}) — chạy Coinpybara ▸ Công cụ lẻ ▸ Xuất cấu hình cho máy chủ rồi deploy.");
+                    return PriceChangedText;
+                case "limit": return LimitText;
+                case "tooMany": return TooManyText;
+                case "disabled": return TopUpDisabledText;
+                case "alreadyClaimed":
+                case "notReady":
+                case "notActive":
+                    Debug.LogWarning($"[Lệnh] {op}: máy chủ báo {code} — state trên máy đã lệch, đã tải lại.");
+                    return null;
+                default:
+                    Debug.LogError($"[Lệnh] {op}: lỗi {code} {reason}.");
+                    return AuthText.FailedText;
+            }
+        }
+
+        private static void Finish()
+        {
+            WaitCover.Release();
+            Busy = false;
+        }
+
+        /// <summary>Áp state + hộp thư của một trả lời thành công.</summary>
+        private static void Apply(ApiReply r)
+        {
+            ServerState.ApplyCommand(r);
+            if (r.Mail != null) (GameServices.Mail as ServerMailService)?.Apply(r.Mail, r.State != null ? (int)r.State["rev"] : 0);
+        }
+    }
+}

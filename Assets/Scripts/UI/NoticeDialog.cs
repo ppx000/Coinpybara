@@ -212,6 +212,11 @@ namespace Coinpybara.UI
                     + providerName + ".",
                     B("HUỶ", Style.Gray, null), B("DÙNG EMAIL", Style.Blue, useEmail));
 
+        /// <summary>Hộp xác nhận xoá thư (K32, user chốt 04/12/2026): XOÁ / HUỶ.</summary>
+        public void ShowConfirmDeleteMail(Action delete)
+            => Show(Icon.Cloud, C(0xF25C5C), "XOÁ THƯ", "Xoá thư này?",
+                    B("HUỶ", Style.Gray, null), B("XOÁ", Style.Red, delete));
+
         public void ShowGuestInfo(Action play)
             => Show(Icon.User, C(0xFFB12E), "TÀI KHOẢN KHÁCH",
                     "Dữ liệu chỉ lưu trên máy này: xoá game hoặc đổi máy là mất hết. Bạn liên kết Google, Facebook hoặc Email lúc nào cũng được trong Cài đặt.",

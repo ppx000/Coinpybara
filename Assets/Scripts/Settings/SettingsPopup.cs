@@ -454,12 +454,9 @@ namespace Coinpybara.Settings
         {
             if (!deleteAccount)
             {
-                // Gửi nốt thay đổi chưa lưu lên máy chủ (CloudSave) rồi mới đăng xuất — hết phiên thì không gửi được nữa.
-                CloudSave.FlushThen(() =>
-                {
-                    GameServices.Account.Logout();
-                    GoLoading(message);
-                });
+                // Dữ liệu nằm ở máy chủ — không còn gì phải gửi nốt trước khi đăng xuất.
+                GameServices.Account.Logout();
+                GoLoading(message);
                 return;
             }
             GameServices.Account.DeleteAccount(r =>

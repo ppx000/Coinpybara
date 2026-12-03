@@ -325,9 +325,12 @@ namespace Coinpybara.Inventory
                 style = ButtonStyle.Green; label = "TRANG BỊ";
                 actionClick = () =>
                 {
-                    ShopService.Equip(item);
-                    Refresh();
-                    Toast($"Đã trang bị {item.displayName}!");
+                    ShopService.Equip(item, ok =>
+                    {
+                        if (this == null) return;
+                        Refresh();
+                        if (ok) Toast($"Đã trang bị {item.displayName}!");
+                    });
                 };
             }
             else if (item.unlockSource == UnlockSource.Tutorial)
@@ -350,16 +353,19 @@ namespace Coinpybara.Inventory
                     if (confirmPopup == null) return;
                     confirmPopup.Show(item, () =>
                     {
-                        if (!ShopService.Buy(catalog, item))
+                        ShopService.Buy(catalog, item, ok =>
                         {
-                            Toast("Không đủ Quýt");
-                            Refresh();
-                            return;
-                        }
+                            if (this == null) return;
+                            if (!ok)
+                            {
+                                Refresh();   // lỗi đã được báo nhanh, state đã tải lại cho khớp
+                                return;
+                            }
                         // Vừa mua thì đang xem rồi — không gắn MỚI cho chính món này (đã ở trên màn hình).
-                        PlayerProfile.MarkSeen(item.id);
-                        Refresh();
-                        Toast($"Đã nhận {item.displayName}! Bấm TRANG BỊ để dùng.");
+                            PlayerProfile.MarkSeen(item.id);
+                            Refresh();
+                            Toast($"Đã nhận {item.displayName}! Bấm TRANG BỊ để dùng.");
+                        });
                     });
                 };
             }

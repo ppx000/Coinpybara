@@ -2,16 +2,22 @@
 // Lose / GrantWinRewards và PlayerProfile.MarkLevelCompleted / RecordLoss / UnlockFeature. Hàm THUẦN.
 //
 // CÁCH KIỂM (không để lệnh phải đọc ván ở Durable Object khác giữa lúc đọc và ghi state):
-//   1. Ván Hướng dẫn xong ở MatchDO (lõi luật dừng vì hết bài kịch bản / có người thắng) → MatchDO tự phán `tutorialVerdict` trên chuỗi sự
+//   1. Ván Hướng dẫn xong ở MatchDO (lõi luật dừng vì hết bài kịch bản / có người thắng, hoặc — màn AllStepsDone — MatchDO chốt sớm
+//      khi app báo `tutorialComplete`, xem dưới) → MatchDO tự phán `tutorialVerdict` trên chuỗi sự
 //      kiện rồi gửi kết quả {matchId, level, won, lost} cho PlayerDO của người chơi ghế 0 (`recordTutorialResult`): cất vào
 //      `state.tutorialResults` (8 ván gần nhất), thua màn tốt nghiệp thì ghi luôn lần thua + mở tính năng nếu đủ số lần.
 //   2. App báo `tutorialComplete {level, matchId}` → lệnh chỉ TRA bảng đó: chưa có kết quả → notReady; sai màn / chưa đạt → invalid;
 //      đạt → phát thưởng MỘT lần (màn đã xong thì thôi, không phát lại).
 //   Nhờ vậy ván Hướng dẫn bị xoá khỏi MatchDO (10 phút sau khi xong) cũng không ảnh hưởng — kết quả đã nằm trong state.
 //
-// Điều kiện thắng theo màn (TutorialWinCondition): màn 1–9 (AllStepsDone, ScriptedDeckExhausted) = chồng bài kịch bản đã chạy hết
-// (DeckExhausted) VÀ ghế 0 đã mua mọi lá `PlayerMustBuy`; màn 10 (FinishFirst) = người thắng là ghế 0. Các bước dắt tay (chỉ dẫn, nút TIẾP)
-// chỉ chạy ở máy — máy chủ không kiểm được, chỉ kiểm phần ván.
+// Điều kiện thắng theo màn (TutorialWinCondition):
+//   • AllStepsDone (màn 1–3, dắt tay): app coi là thắng khi xong các bước — có thể TRƯỚC khi bàn hết bài (màn 1 xong ngay ở bước chạm lá bài,
+//     lá duy nhất còn chưa đấu giá), nên ván không tự kết thúc. Thắng = ghế 0 đã thắng đấu giá MỌI lá `PlayerMustBuy` (không đòi hết bài; màn 1
+//     không có lá bắt buộc nên luôn thắng). Khi app báo `tutorialComplete`, index.ts nhờ MatchDO chốt ván sớm (MatchDO.finishTutorial) để
+//     ván có kết quả để tra.
+//   • ScriptedDeckExhausted (màn 4–9) = chồng bài kịch bản đã chạy hết (DeckExhausted) VÀ ghế 0 đã mua mọi lá `PlayerMustBuy`.
+//   • FinishFirst (màn 10) = người thắng là ghế 0.
+// Các bước dắt tay (chỉ dẫn, nút TIẾP) chỉ chạy ở máy — máy chủ không kiểm được, chỉ kiểm phần ván.
 import type { MatchEvent } from '../../rules/matchEvents';
 import type { Handler, HandlerResult } from './commands';
 import { EconomyConfig, TutorialLevelRules } from './config';
@@ -40,8 +46,9 @@ export function tutorialVerdict(rules: TutorialLevelRules, events: readonly Matc
     const won = events.find(e => e.type === 'GameWon');
     return { won: won?.type === 'GameWon' && won.player === 0, lost: won?.type === 'GameWon' && won.player !== 0 };
   }
-  const deckDone = events.some(e => e.type === 'DeckExhausted');
   const bought = rules.mustBuy.every(id => events.some(e => e.type === 'AuctionWon' && e.player === 0 && e.cardId === id));
+  // AllStepsDone: ván có thể bị chốt trước khi hết bài → không đòi DeckExhausted.
+  const deckDone = rules.winCondition === 'AllStepsDone' || events.some(e => e.type === 'DeckExhausted');
   return { won: deckDone && bought, lost: false };
 }
 

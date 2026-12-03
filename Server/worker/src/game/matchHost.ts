@@ -463,6 +463,26 @@ export class MatchHost {
     this.out.push({ to: 'all', msg: { t: 'over', result: this.result } });
   }
 
+  /**
+   * Chốt sớm ván Hướng dẫn màn AllStepsDone (1–3) khi app báo xong các bước dù bàn chưa hết bài. Chỉ chốt khi: ván một người đang chạy
+   * (chưa bỏ), là ván Hướng dẫn đúng màn `level`, người gọi ngồi ghế 0, màn có điều kiện thắng `winCondition` = AllStepsDone, lõi luật đã mở.
+   * Chốt = như hết ván tự nhiên (result + endedAt + justEnded + tin 'over'), bỏ hẹn giờ; MatchDO.flush rồi chạy recordHistory như mọi ván
+   * xong. Trả mã cho log: 'finished' | 'already' (đã xong từ trước, gọi lại) | 'notApplicable'. Gọi lại không làm gì.
+   */
+  finishTutorial(uid: string, level: number, winCondition: string, now: number): 'finished' | 'already' | 'notApplicable' {
+    if (!this.solo || this.rec.tutorial == null || this.rec.tutorial !== level || this.seatOf(uid) !== 0) return 'notApplicable';
+    if (winCondition !== 'AllStepsDone' || this.abandoned) return 'notApplicable';
+    if (this.result != null) return 'already';
+    if (this.eng == null) return 'notApplicable';
+    this.lastActivity = now;
+    this.due = null;
+    this.result = this.computeResult();
+    this.endedAt = now;
+    this.justEnded = true;
+    this.out.push({ to: 'all', msg: { t: 'over', result: this.result } });
+    return 'finished';
+  }
+
   // ============================================================
   //  CHỜ LOAD
   // ============================================================

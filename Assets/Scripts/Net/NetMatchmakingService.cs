@@ -257,6 +257,14 @@ namespace Coinpybara.Net
         private void OnClosed(ServerSocket s, int code, string reason)
         {
             if (s != socket || !active) return;
+            // Chưa xong Hướng dẫn 1–3 (máy chủ đóng 4424; ServerRefusal đã báo nhanh): không nối lại, đóng màn ghép.
+            if (code == Coinpybara.Account.ServerRefusal.CloseTutorial)
+            {
+                Debug.LogWarning("[Ghép bàn] Máy chủ từ chối: chưa xong Hướng dẫn 1–3 — đóng màn ghép.");
+                Stop();
+                Cancelled?.Invoke(MatchCancelKind.TicketGone, null);
+                return;
+            }
             int e = epoch;
             object first;
             if (HasTicketId) first = new { t = "join", ticketId = ticket.ticketId };

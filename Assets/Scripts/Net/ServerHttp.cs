@@ -11,12 +11,12 @@ namespace Coinpybara.Net
         public const long NoToken = -1;
 
         /// <summary>done(mã HTTP — 0 = không kết nối được, <see cref="NoToken"/> = chưa đăng nhập, nội dung trả về).</summary>
-        public static void Send(string method, string path, string jsonBody, Action<long, string> done)
+        public static void Send(string method, string path, string jsonBody, Action<long, string> done, int timeoutSeconds = 15)
         {
             ServerConfig.Token(token =>
             {
                 if (string.IsNullOrEmpty(token)) { done?.Invoke(NoToken, null); return; }
-                var req = new UnityWebRequest(ServerConfig.Url(ServerConfig.BaseUrl, path), method) { downloadHandler = new DownloadHandlerBuffer(), timeout = 15 };
+                var req = new UnityWebRequest(ServerConfig.Url(ServerConfig.BaseUrl, path), method) { downloadHandler = new DownloadHandlerBuffer(), timeout = timeoutSeconds };
                 // Vé ở header, không ở địa chỉ (lỗi 6.6).
                 req.SetRequestHeader("Authorization", ServerConfig.AuthHeader(token));
                 req.SetRequestHeader(ServerConfig.VersionHeader, UnityEngine.Application.version);
@@ -84,6 +84,6 @@ namespace Coinpybara.Net
         /// </summary>
         public static void WarmUp() => Get("/v1/health", (code, _) =>
             UnityEngine.Debug.Log($"[Máy chủ] Làm ấm: {(code == 200 ? "ok" : $"mã {code}")}"));
-        public static void Post(string path, string jsonBody, Action<long, string> done) => Send("POST", path, jsonBody ?? "{}", done);
+        public static void Post(string path, string jsonBody, Action<long, string> done, int timeoutSeconds = 15) => Send("POST", path, jsonBody ?? "{}", done, timeoutSeconds);
     }
 }

@@ -1,9 +1,12 @@
 using System.Collections;
 using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Coinpybara.Account;
 using Coinpybara.Cards;
 using Coinpybara.Core;
+using Coinpybara.Net;
 using Coinpybara.Player;
 using Coinpybara.Rules;
 using Coinpybara.UI;
@@ -416,14 +419,16 @@ namespace Coinpybara.Tutorial
             if (level.winCondition == TutorialWinCondition.ScriptedDeckExhausted)
             {
                 Debug.Log("[Tutorial] Het chong bai kich ban -> kham pha hoan tat.");
-                // Ghi màn xong + thưởng NGAY lúc hết bài, không đợi bấm TIẾP TỤC — app bị tắt khi popup còn mở vẫn giữ
-                // tiến độ (30/11/2026). Nút TIẾP TỤC chỉ còn mở bảng kết quả.
-                if (!TryRecordWin(out var reward)) return;
-                if (overlay != null)
-                    overlay.ShowPopup("KHÁM PHÁ HOÀN TẤT!",
-                        "Bạn đã xem hết các lá bài của màn này.", "TIẾP TỤC",
-                        () => StartCoroutine(ShowResultAfterDelay(true, null, reward)));
-                else StartCoroutine(ShowResultAfterDelay(true, null, reward));
+                // Báo máy chủ NGAY lúc hết bài, không đợi bấm TIẾP TỤC (tutorialComplete — máy chủ kiểm ván rồi mới ghi màn xong + thưởng).
+                // Nút TIẾP TỤC chỉ còn mở bảng kết quả.
+                BeginWin(reward =>
+                {
+                    if (overlay != null)
+                        overlay.ShowPopup("KHÁM PHÁ HOÀN TẤT!",
+                            "Bạn đã xem hết các lá bài của màn này.", "TIẾP TỤC",
+                            () => StartCoroutine(ShowResultAfterDelay(true, null, reward)));
+                    else StartCoroutine(ShowResultAfterDelay(true, null, reward));
+                });
             }
             else
             {
@@ -443,21 +448,58 @@ namespace Coinpybara.Tutorial
         /// <summary>Lần thắng này có thưởng Quýt (lần đầu qua màn) — bảng kết quả hiện thì kêu quyt_gain.</summary>
         private bool quytRewarded;
 
-        private void Win()
-        {
-            if (TryRecordWin(out var reward)) StartCoroutine(ShowResultAfterDelay(true, null, reward));
-        }
+        private void Win() => BeginWin(reward => StartCoroutine(ShowResultAfterDelay(true, null, reward)));
 
-        /// <summary>Chốt thắng màn (một lần): dừng ván, lưu NGAY tiến trình + thưởng. false = đã chốt kết quả rồi.</summary>
-        private bool TryRecordWin(out string reward)
+        /// <summary>
+        /// Chốt thắng màn (một lần): dừng ván rồi báo máy chủ (lệnh <c>tutorialComplete {level, matchId}</c>, vòng chờ). Máy chủ tự kiểm ván
+        /// Hướng dẫn đó (chồng bài kịch bản chạy hết + lá bắt buộc đã mua / người thắng là ghế 0), ghi màn xong và phát thưởng MỘT lần
+        /// (Quýt, đồ, tính năng). Máy chủ chưa kịp có kết quả ván (notReady) thì hỏi lại tới ~5 giây (CommandRunner), rồi coi như mất
+        /// mạng (hộp MẤT KẾT NỐI, THỬ LẠI). Không công nhận thắng (invalid notVerified) → báo "Có lỗi xảy ra…", không phát thưởng.
+        /// <paramref name="withReward"/> nhận dòng chữ thưởng cho bảng kết quả (null = không có gì để báo). false = đã chốt kết quả rồi.
+        /// </summary>
+        private bool BeginWin(System.Action<string> withReward)
         {
-            reward = null;
             if (resultShown) return false;
             resultShown = true;
             levelOver = true;
-            // Lưu NGAY lúc thắng, không đợi bảng kết quả — thoát game giữa chừng vẫn giữ tiến trình.
-            reward = GrantWinRewards();
+            string matchId = GameManager.Instance != null ? GameManager.Instance.ServerMatchId : null;
+            if (string.IsNullOrEmpty(matchId))
+            {
+                Debug.LogError("[Tutorial] Không có mã ván máy chủ để báo xong màn — không phát thưởng.");
+                withReward(null);
+                return true;
+            }
+            int levelIndex = level.levelIndex;
+            CommandRunner.Run("tutorialComplete", new JObject { ["level"] = levelIndex, ["matchId"] = matchId }, r =>
+            {
+                if (this == null) return;
+                withReward(r.Ok ? RewardLines(r.Result) : null);
+            }, retryNotReady: true);
             return true;
+        }
+
+        /// <summary>
+        /// Dòng chữ thưởng cho bảng kết quả, theo <c>result</c> của tutorialComplete ({granted, quyt, itemId, features[]}) — thưởng do máy chủ
+        /// phát, state đã là bản mới. Màn đã xong từ trước (granted = false) thì báo "đã nhận thưởng ở lần trước".
+        /// </summary>
+        private string RewardLines(JToken result)
+        {
+            if (result == null || (bool?)result["granted"] != true) return "Bạn đã nhận thưởng màn này ở lần hoàn thành trước.";
+
+            var lines = new List<string>();
+            int quyt = (int)result["quyt"];
+            if (quyt > 0)
+            {
+                lines.Add($"+{quyt} Quýt");
+                quytRewarded = true;   // tiếng nhận Quýt phát lúc bảng kết quả hiện (ShowResultAfterDelay)
+            }
+            string itemId = (string)result["itemId"];
+            if (!string.IsNullOrEmpty(itemId)) lines.Add($"Mở khoá: {PlayerProfile.DisplayName(itemId)}");
+            if (result["features"] is JArray features)
+                foreach (var f in features) lines.Add($"Mở khoá tính năng: {PlayerProfile.DisplayName((string)f)}");
+
+            Debug.Log($"[Tutorial] Phat thuong man {level.levelIndex}: {string.Join(" | ", lines)}");
+            return lines.Count > 0 ? string.Join("\n", lines) : null;
         }
 
         private void Lose(PlayerController winner)
@@ -465,44 +507,18 @@ namespace Coinpybara.Tutorial
             if (resultShown) return;
             resultShown = true;
             levelOver = true;
-            string note = RecordLoss();
+            string note = LossNote();
             StartCoroutine(ShowResultAfterDelay(false, winner, note));
         }
 
         /// <summary>
-        /// Đánh dấu màn đã xong và phát thưởng — CHỈ ở lần hoàn thành đầu tiên.
-        /// Trả về dòng chữ cho bảng kết quả.
+        /// Chữ cho bảng "CHƯA VỀ NHẤT". Máy chủ TỰ ghi lần thua (và mở tính năng khi đủ số lần) lúc ván xong — app không gửi gì; chữ ở đây
+        /// tính theo luật đó từ state hiện có (+1 lần thua này). Lát sau tải lại state để màn hình chính thấy đúng.
         /// </summary>
-        private string GrantWinRewards()
+        private string LossNote()
         {
-            bool first = PlayerProfile.MarkLevelCompleted(level.levelIndex);
-            if (!first) return "Bạn đã nhận thưởng màn này ở lần hoàn thành trước.";
-
-            var lines = new List<string>();
-            var r = level.reward;
-            if (r != null && r.quyt > 0)
-            {
-                PlayerProfile.AddQuyt(r.quyt);
-                lines.Add($"+{r.quyt} Quýt");
-                quytRewarded = true;   // tiếng nhận Quýt phát lúc bảng kết quả hiện (ShowResultAfterDelay)
-            }
-            if (r != null && PlayerProfile.UnlockItem(r.unlockItemId))
-                lines.Add($"Mở khoá: {PlayerProfile.DisplayName(r.unlockItemId)}");
-            if (level.unlocksOnWin != null)
-                foreach (var f in level.unlocksOnWin)
-                    if (PlayerProfile.UnlockFeature(f)) lines.Add($"Mở khoá tính năng: {PlayerProfile.DisplayName(f)}");
-
-            Debug.Log($"[Tutorial] Phat thuong man {level.levelIndex}: {string.Join(" | ", lines)}");
-            return lines.Count > 0 ? string.Join("\n", lines) : null;
-        }
-
-        /// <summary>
-        /// Cộng một lần thua. Thua đủ số lần quy định thì vẫn mở khoá tính năng (Xếp hạng, Cửa hàng),
-        /// còn phần thưởng Quýt / vật phẩm thì chỉ có khi thắng.
-        /// </summary>
-        private string RecordLoss()
-        {
-            int losses = PlayerProfile.RecordLoss(level.levelIndex);
+            ServiceRunner.After(2.5f, () => ServerState.RefreshQuiet(null));
+            int losses = PlayerProfile.GetLosses(level.levelIndex) + 1;
             int need = level.unlockFeaturesAfterLosses;
             if (need <= 0 || level.unlocksOnWin == null || level.unlocksOnWin.Count == 0)
                 return $"Lần thử thứ {losses}.";
@@ -513,7 +529,7 @@ namespace Coinpybara.Tutorial
 
             var opened = new List<string>();
             foreach (var f in level.unlocksOnWin)
-                if (PlayerProfile.UnlockFeature(f)) opened.Add(PlayerProfile.DisplayName(f));
+                if (!PlayerProfile.IsFeatureUnlocked(f)) opened.Add(PlayerProfile.DisplayName(f));
             return opened.Count > 0
                 ? $"Lần thử thứ {losses} — đã mở khoá {string.Join(" và ", opened)}!\nThắng để nhận phần thưởng tốt nghiệp."
                 : $"Lần thử thứ {losses}. Thắng để nhận phần thưởng tốt nghiệp.";

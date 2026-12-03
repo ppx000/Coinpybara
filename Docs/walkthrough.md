@@ -4468,3 +4468,46 @@ User chốt 03/12: hộp **VÁN ĐÃ KẾT THÚC** giữ nguyên (bấm đồng 
 1. Deploy máy chủ (migration `v5`: xoá hai kho của bản THỬ deploy sáng 03/12 — `NameDO`, `FeedbackDO`, không có trong git, user chốt bỏ — và thêm `NameRegistryDO`, `FeedbackBoxDO`) và đặt mật mã quản trị — xem lệnh ở cuối tin nhắn phiên 03/12 hoặc: trong `Server/worker` chạy `npm run deploy`, rồi `npx wrangler secret put ADMIN_TOKEN` (dán một chuỗi dài ngẫu nhiên), ghi cùng chuỗi đó vào `Server/worker/.admin.env`.
 2. Chạy **Coinpybara ▸ Dựng giao diện online** (dựng lại `ProfilePopup.prefab`, tạo `MatchHistoryPopup.prefab`). Chưa chạy thì mở Hồ sơ sẽ lỗi vì prefab chưa có nút mới.
 3. Thử: đặt tên trùng (hai tài khoản), gửi góp ý rồi `npm run feedback`, chơi một ván rồi xem Lịch sử đấu. App cũ phải cài bản mới.
+
+## Phụ lục 74 — Máy chủ giữ dữ liệu: Đợt 5 + 6 (Unity) — 04/12/2026
+
+Theo `Docs/KeHoach_MayChuGiuDuLieu.md` (Đợt 5 và 6 gộp một lượt, ra chung một APK). Máy chủ Đợt 0–4 đã deploy. C# kiểm biên dịch 0 lỗi (Roslyn của Unity). **Chưa chạy thử trong Unity.**
+
+### Đổi gì (nói thường)
+
+Từ giờ **mọi thứ liên quan tiền, đồ, tiến trình do máy chủ giữ**; game chỉ hiển thị và gửi lệnh. Máy không còn lưu Quýt, Ngọc, đồ, màn Hướng dẫn, nhiệm vụ, thành tựu, thư trong `PlayerPrefs` nữa, và bỏ hẳn "Lưu hộ" (`CloudSave`).
+
+- **Vào game (màn Loading):** sau khi đăng nhập, game tải state + hộp thư của tài khoản từ máy chủ. Mỗi lần vào Loading (vào ván, về menu sau ván) đều tải lại, vì ván làm đổi nhiệm vụ / thành tựu / hạng ở phía máy chủ. Mất mạng thì hộp MẤT KẾT NỐI + THỬ LẠI như các bước khác. Tài khoản chưa có state (tài khoản mới sau màn Đặt tên, hoặc tài khoản thử cũ) được máy chủ tạo mới — **tài khoản thử cũ chơi lại từ đầu** (câu 2). Chỉ tạo state sau khi đã đặt tên: mọi đường vào màn Loading đều đi qua màn Đặt tên trước (đã kiểm: `LoadingScreenController` chỉ chạy bước tải state khi `!needsProfile`).
+- **Bấm mua / trang bị / quà ngày / Rung Cây / nạp / nhận nhiệm vụ / mở hộp quà / nhận thành tựu / nhận quà thư / xoá thư / báo xong màn Hướng dẫn:** game gửi một lệnh rồi **chờ máy chủ trả lời** mới cập nhật số dư, đồ. Trong lúc chờ: khoá bấm, và nếu chờ quá 0,4 giây thì phủ mờ nhẹ + vòng xoay giữa màn (`WaitCover`). Mất mạng giữa chừng: hộp MẤT KẾT NỐI, THỬ LẠI gửi lại **đúng lệnh đó** — máy chủ nhớ nên không bị tính hai lần (Rung Cây không quay lần hai). Thử lại mà vẫn hỏng: báo nhanh "Vẫn chưa có mạng".
+- **Chữ báo lỗi mới** (báo nhanh, user chốt 04/12): "Bạn đã có món này rồi" · "Giá món này vừa đổi, hãy cập nhật game lên bản mới nhất nhé" · "Số dư đã đầy, chưa nhận thêm được" · "Bạn thao tác nhanh quá, đợi vài giây nhé" · "Nạp Ngọc — sắp ra mắt!" (máy chủ tắt nạp thử) · "Hãy hoàn thành Hướng dẫn trước khi chơi online nhé" (ghép bàn / tạo phòng / vào phòng khi chưa xong màn 1–3). Các lỗi còn lại dùng chữ có sẵn ("Không đủ Quýt", hộp THIẾU NGỌC, "Có lỗi xảy ra, thử lại sau nhé"). Lệnh bị từ chối vì state máy lệch (đã có món, quà đã nhận, hết sự kiện…) thì game tải lại state cho khớp rồi vẽ lại.
+- **Chữ MỚI của món** là chỗ duy nhất cập nhật trước: bấm xem thì tắt ngay, lệnh `seen` gửi lặng lẽ sau ~0,5 giây (lỗi chỉ ghi log).
+- **Nhiệm vụ / thành tựu:** app **không đếm gì nữa**. Máy chủ tự tính lúc ván xong (Rời ván tính tới lúc rời, không tính thắng; ván Hướng dẫn không tính; chơi với máy vẫn tính). Số chỉ nhảy **sau khi ván xong và vào lại Loading**. Hằng ngày làm mới theo 0 giờ giờ Việt Nam do máy chủ (lần tải state đầu mỗi ngày); app chỉ hiện đúng khi qua 0 giờ lúc đang mở. NHẬN TẤT CẢ (nhiệm vụ Hành trình, thành tựu) gửi nhiều lệnh **lần lượt**, dừng ở lỗi đầu tiên.
+- **Hộp thư:** thư (chữ + quà) do máy chủ tạo, app chỉ vẽ (`ServerMailService` thay `LocalMailService`). Quà chào mừng tặng lúc tạo state (đăng ký bằng Google / Facebook / Email; khách không có). Quà liên kết: khách liên kết Google / Facebook xong thì game làm mới vé rồi gọi `/v1/account/linked`; gắn email xong cũng gọi dự phòng (máy chủ đã tặng lúc gắn). Lỗi mạng ở bước này chỉ ghi log, không chặn việc liên kết. **Nút XOÁ mới** ở góc trên phải thư (chỉ hiện khi thư không có quà hoặc quà đã nhận), bấm → hộp "Xoá thư này?" XOÁ / HUỶ → chọn thư kế tiếp.
+- **Hướng dẫn:** màn đã xong, số lần thua, tính năng mở đọc từ state. Thắng màn: game gửi `tutorialComplete {màn, mã ván}`; máy chủ kiểm ván rồi phát thưởng (Quýt, đồ, tính năng) — bảng kết quả hiện đúng thưởng máy chủ trả. Máy chủ chưa kịp có kết quả ván thì game hỏi lại mỗi 0,3 giây tới ~5 giây rồi coi như mất mạng. Không công nhận thắng thì báo "Có lỗi xảy ra…", không phát thưởng. Thua màn 10: máy chủ tự ghi, game chỉ hiện chữ (tính theo luật rồi tải lại state sau 2,5 giây). **Màn 1–3** (xong khi hết bước dắt tay, có thể trước lúc hết bài): khi nhận `tutorialComplete`, máy chủ chốt ván ngay và công nhận thắng nếu đã mua đủ lá bắt buộc (màn 1 không có lá bắt buộc) — user chốt 04/12, máy chủ bản `6e7b9a19`.
+- **Hồ sơ người khác:** `GET /v1/players/{id}/card` — số liệu thật (ván chơi, thắng, bảo vật, đấu giá, chuỗi ngày, 5 hạng gần đây, thành tựu 3 khu đầu). Bot, người chưa có state → ô số liệu trống như cũ. Hồ sơ của mình đọc từ state.
+- **Menu Xoá tiến trình người chơi (Editor):** giờ chỉ hiện hộp giải thích — xoá thật nối với `/v1/dev/reset` ở Đợt 7. Muốn tài khoản sạch: đăng nhập khách mới.
+
+### File
+- **Mới:** `Net/GameApi.cs` (gọi máy chủ, reqId), `Net/CommandRunner.cs` (vòng chờ, thử lại cùng reqId, mã lỗi), `Account/ServerState.cs` + `Account/PlayerState.cs` (bản chụp chỉ đọc, `ProfileChanged`, chặn trả lời muộn theo lượt đăng nhập + uid), `UI/WaitCover.cs`, `Loading/ServerStateStep.cs`, `Mail/ServerMailService.cs`.
+- **Xoá:** `Account/CloudSave.cs`, `Tutorial/PlayerProfile.Cloud.cs`, `Loading/CloudSaveStep.cs`, `Mail/LocalMailService.cs`, `Quests/QuestEvents.cs`, `Quests/QuestGameTracker.cs` (kèm `.meta`).
+- **Sửa chính:** `PlayerProfile` (chỉ đọc), `ShopService` / `GachaService` / `TopUpService`, màn Cửa hàng, Rung Cây, Nạp Ngọc, Nhân vật, Kho đồ, `QuestService` + `QuestPopup`, `AchievementService` + `AchievementScreen`, `MailPopup`, `TutorialManager`, `GameManager`, `MainMenuController` (vẽ lại khi state đổi), `FirebaseAccountService` (bỏ `AddGift`, thêm `NotifyLinked`), `NetProfileService`, `ServerRefusal` (4424), `ServerHttp` (tham số timeout lệnh 10 giây), `NoticeDialog` (hộp xoá thư).
+
+### Cần làm (user), theo thứ tự
+1. Trong Unity: **Coinpybara ▸ Dựng hộp báo** (dựng thêm `Resources/UI/WaitCover.prefab` — chưa chạy thì mọi lệnh vẫn chạy nhưng không có lớp phủ, Console báo lỗi).
+2. **Coinpybara ▸ Dựng màn hình chính** (thêm nút XOÁ vào `MailPopup` — chưa chạy thì mở Hộp thư báo lỗi Console, không xoá được thư).
+3. Nếu có sửa `ShopCatalog` / `QuestCatalog` / `AchievementCatalog` / tutorial từ lần xuất trước: **Coinpybara ▸ Công cụ lẻ ▸ Xuất cấu hình cho máy chủ**, deploy lại (giá lệch thì máy chủ trả "Giá món này vừa đổi…").
+4. Commit.
+
+### Thử trong Editor (gợi ý thứ tự)
+1. Đăng nhập khách mới → đặt tên → vào Hướng dẫn màn 1 → thắng 1–3 (xem bảng thưởng, vòng chờ lúc báo xong màn). Tài khoản cũ: sẽ được tạo state mới, chơi lại từ đầu.
+2. Màn hình chính: số Quýt / Ngọc đúng thưởng Hướng dẫn. Cửa hàng ▸ Quà mỗi ngày NHẬN (một lần/ngày).
+3. Mua món bằng Quýt (kể cả "Không đủ Quýt"); trang bị; vào Nhân vật / Kho đồ bấm xem món MỚI (chấm đỏ tắt ngay), mua tại đó.
+4. Rung Cây 1 và 10 lượt (cần Ngọc: Nạp Ngọc khi `TOPUP_FREE=1`); xem Lịch sử quay, hộp THIẾU NGỌC.
+5. Chơi một ván (online hoặc với máy) rồi về menu: Nhiệm vụ / Thành tựu nhảy số; nhận thưởng một dòng, NHẬN TẤT CẢ, mở hộp quà Hằng ngày.
+6. Thư: đăng nhập khách → Cài đặt ▸ liên kết Google → pop-up Quà liên kết → mở Hộp thư → NHẬN QUÀ → XOÁ thư (hộp xác nhận).
+7. Tắt mạng rồi bấm mua → hộp MẤT KẾT NỐI → bật mạng → THỬ LẠI: chỉ bị trừ một lần.
+8. Ván online có người thật: bấm tên người kia → Hồ sơ có số liệu thật; bot thì trống.
+9. Tài khoản chưa xong Hướng dẫn 1–3 mà ép vào ghép bàn: báo "Hãy hoàn thành Hướng dẫn trước khi chơi online nhé".
+
+### Còn lại cho Đợt 7
+Xoá khoá `profile` cũ + `PUT /v1/profile` ở máy chủ, `MIN_APP_VERSION`, menu xoá tiến trình gọi `/v1/dev/reset`, dọn khoá PlayerPrefs cũ trên máy người chơi (`coinpybara.quyt`… vẫn nằm trên máy tới lúc đó, không còn đọc). Câu 14 (ngày đổi bản) hỏi user khi xong.
