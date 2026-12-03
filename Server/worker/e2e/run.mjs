@@ -237,7 +237,8 @@ async function scenarioBan() {
   const ex = await D.wait(m => m.t === 'expelled', 60_000, 'expelled');
   check(ex.reason === 'SelfNotReady' && ex.ban?.level === 1, `bị đuổi, khoá mức ${ex.ban?.level}`);
   const left = (ex.ban.until - Date.now()) / 60_000;
-  check(left > 4.9 && left <= 5, `khoá còn ${left.toFixed(2)} phút`);
+  // Đồng hồ máy chủ chạy thử và đồng hồ của bộ kiểm lệch nhau vài ms → cho lệch tối đa 0,01 phút (trước so `<= 5` nên thỉnh thoảng hỏng).
+  check(left > 4.9 && left <= 5.01, `khoá còn ${left.toFixed(2)} phút`);
   check((await http('GET', '/v1/me', D.uid)).body.ban?.level === 1, '/v1/me báo đang bị khoá');
   // Nối lại bằng vé cũ (như máy rớt mạng lúc xác nhận): máy chủ gửi lại đúng tin 'expelled' kèm khoá.
   const dq = D.msgs.find(m => m.t === 'queued');

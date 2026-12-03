@@ -11,9 +11,9 @@ Viết cho phiên làm tiếp (người hoặc Claude). Đọc kèm: `Docs/ChotL
 | Đợt E — tài liệu (26 chỗ), chú thích code "bản giả" | Xong | 34fbf71 |
 | Đợt F — tên không trùng, góp ý lên máy chủ, Lịch sử đấu | Code xong, **đã deploy** (bản 7041e287), chưa chạy Unity (Phụ lục 73) | 34fbf71, 5e29ad2 |
 | Sửa danh mục Cửa hàng (Bạc Hà chỉ là quà màn 5; Rung Cây bỏ Capy Cá + Capy Gà) | Xong, chưa chạy Unity | 97e5f32 |
-| Máy chủ giữ dữ liệu — Đợt 0, 1, 2 | Code xong, **chưa deploy** | e87717c, 97e5f32 |
-| Máy chủ giữ dữ liệu — Đợt 3 | Code xong, **chưa deploy** — xem mục Đợt 3 | 89aab55 |
-| Máy chủ giữ dữ liệu — Đợt 4 | Code xong 04/12, **chưa deploy** — xem mục Đợt 4 | (commit Đợt 4) |
+| Máy chủ giữ dữ liệu — Đợt 0, 1, 2 | Code xong, **đã deploy 04/12** (d3d04ae3) | e87717c, 97e5f32 |
+| Máy chủ giữ dữ liệu — Đợt 3 | Code xong, **đã deploy 04/12** (d3d04ae3) — xem mục Đợt 3 | 89aab55 |
+| Máy chủ giữ dữ liệu — Đợt 4 | Code xong, **đã deploy 04/12** (d3d04ae3) — xem mục Đợt 4 | 9f49259 |
 | Máy chủ giữ dữ liệu — Đợt 5, 6, 7 | **Chưa làm** — làm tiếp từ Đợt 5 (Unity) | |
 
 ## Máy chủ giữ dữ liệu — đã có gì (Đợt 0–3, trong `Server/worker/src/game/economy/`)
@@ -41,17 +41,17 @@ Viết cho phiên làm tiếp (người hoặc Claude). Đọc kèm: `Docs/ChotL
 - **Hồ sơ người khác**: `GET /v1/players/{id}/card` → `{ ok, card }`; bot / chưa có state / vừa xoá → `card: null`. Tên lấy từ danh bạ (`NameRegistryDO.nameOf`).
 - **Nhân vật trong ván**: có state thì `/v1/solo`, `/v1/rooms/new`, `/v1/rooms/{mã}`, `/v1/mm` lấy `equipped.Character`, bỏ `?char=`.
 - **`POST /v1/dev/reset`**: chỉ khi `DEV_AUTH=1` hoặc header `X-Admin-Token`; xoá state + thư rồi init lại.
-- e2e: kịch bản 9 đổi uid thành `cr_${run}` (trùng "người thứ ba" của kịch bản 2). Kịch bản 4 có một dấu kiểm thỉnh thoảng hỏng (`khoá còn 5.00 phút`, so `left <= 5`) — lỗi cũ, chưa sửa.
+- e2e: kịch bản 9 đổi uid thành `cr_${run}` (trùng "người thứ ba" của kịch bản 2). Kịch bản 4: dấu kiểm `khoá còn 5.00 phút` thỉnh thoảng hỏng vì đồng hồ lệch vài ms — đã sửa 04/12 (cho lệch 0,01 phút).
 
 **Cho Đợt 5–6 (Unity) nhớ:** gọi `/v1/account/linked` sau khi liên kết + `TokenAsync(true)`, và gọi dự phòng cả sau khi gắn email; `card: null` → `PlayerCard.unknown = true`; `areaDone/areaTotal` trả mọi khu (app lấy 3 khu đầu); provider trong thư là `Google|Facebook|Apple|Email` (trùng enum `AuthProvider`); menu xoá tiến trình gọi `/v1/dev/reset`.
 
 ## Máy chủ đang chạy
 
-- Bản `7041e287` (= commit 5e29ad2): Đợt A, B, F. **Chưa có** Đợt 0–3 của dự án máy chủ giữ dữ liệu (các lệnh `/v1/state`, `/v1/cmd/*` chỉ có trong code).
+- Bản `d3d04ae3` (04/12, = commit 9f49259): Đợt A, B, F + máy chủ giữ dữ liệu Đợt 0–4 (`/v1/state`, `/v1/cmd/*`, `/v1/mail`, `/v1/account/linked`, `/v1/players/{id}/card`). App hiện tại chưa gọi tới các đường mới (Đợt 5–6 mới dùng).
 - Migration Durable Object đã tới **v5**. Tag mới tiếp theo: **v6**.
 - Secret: `FIREBASE_SERVICE_ACCOUNT`, `ADMIN_TOKEN` (mã nằm trong `Server/worker/.admin.env`, không lên git). Còn sót `ADMIN_KEY` của bản thử — không dùng, xoá được bằng `npx wrangler secret delete ADMIN_KEY` (lệnh này bị bộ lọc quyền chặn khi agent chạy).
 - Deploy: agent được phép chạy `npm run deploy` và `npx wrangler secret put ADMIN_TOKEN` (`.claude/settings.local.json`, chỉ máy này). Đặt secret bằng `cmd /c "npx wrangler secret put TÊN < file"` — pipe từ PowerShell gắn thêm xuống dòng vào giá trị.
-- Có thể deploy Đợt 0–3 bất cứ lúc nào: chỉ **thêm** đường mới, app hiện tại không dùng tới; tài khoản chưa có `state` được bỏ qua (không chặn, không cộng). Nhưng mỗi lần deploy đẩy mọi người ra khỏi ván (K36). `TOPUP_FREE` đang "1" trong `wrangler.jsonc`.
+- Các đường mới chỉ **thêm**, app hiện tại không dùng tới; tài khoản chưa có `state` được bỏ qua (không chặn, không cộng). Mỗi lần deploy đẩy mọi người ra khỏi ván (K36). `TOPUP_FREE` đang "1" trong `wrangler.jsonc` (bản thử — phát hành đặt "0").
 
 ## Sự cố hai máy (03/12)
 
