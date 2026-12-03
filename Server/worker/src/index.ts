@@ -24,14 +24,15 @@
 //                                                                     rev, profile } = máy khác đã ghi trước (bản đang cất)
 //   GET  /v1/state                     → { ok, rev, state, serverTime }   state của tài khoản (tiền, đồ, tiến trình — máy chủ giữ,
 //                                                                     src/game/economy/); chưa có → 404 { ok:false, code:'noState' };
-//                                                                     tài khoản vừa xoá → 401 { ok:false, code:'deleted' }
+//                                                                     tài khoản vừa xoá → 401 { ok:false, code:'deleted' }. Lần GET đầu mỗi ngày giờ Việt Nam
+//                                                                     còn GHI ngày ghé + chuỗi ngày và làm mới nhiệm vụ Hằng ngày (rev + 1)
 //   POST /v1/account/init              → { ok, created, rev, state, serverTime }  tạo state cho tài khoản mới (làm lại thì trả state
 //                                                                     đang có, created:false); sai phiên → 403 'kicked'
 //   POST /v1/cmd/<lệnh>                → { ok, rev, state, result?, serverTime }  body { reqId, ...tham số }; reqId 8–64 ký tự [A-Za-z0-9_-];
 //                                                                     gửi lại cùng reqId thì trả kết quả cũ, không làm lại. Lỗi: { ok:false,
 //                                                                     code, reason? } với code insufficient|owned|locked|notActive|priceChanged|
 //                                                                     alreadyClaimed|notReady|invalid|tooMany|disabled|notImplemented|noState|deleted|
-//                                                                     unknownOp|internal (src/game/economy/commands.ts). 20 lệnh / 10 s mỗi tài khoản
+//                                                                     unknownOp|limit|internal (src/game/economy/commands.ts). 20 lệnh / 10 s mỗi tài khoản
 //   POST /v1/account/delete            → { ok }                       xoá tài khoản Firebase của người gửi vé (CHỈ nhận
 //                                                                     vé ở header) — src/game/firebaseAdmin.ts
 //   POST /v1/account/email/start       → { ok, verified }             gắn email, bước 1: gửi thư xác minh, CHƯA gắn gì;
@@ -53,11 +54,13 @@
 // Chốt chặn trước Durable Object (src/game/gate.ts): bảo trì → 503 'maintenance', app cũ hơn MIN_APP_VERSION → 426 'update'
 // (mọi đường trừ /v1/health), tài khoản bị khoá → 403 'banned', sai / thiếu mã phiên → 403 'kicked'. WebSocket thì nhận rồi
 // đóng ngay bằng mã riêng (4503 / 4426 / 4423 / 4409) kèm một tin { t: <lỗi> }.
+// Chơi online (/v1/mm, /v1/rooms/new, /v1/rooms/{mã}): tài khoản CÓ state mà chưa xong Hướng dẫn màn 1–3 → 403 { error:'tutorialRequired' }
+// (WebSocket: tin { t:'tutorialRequired' } rồi đóng 4424); chưa có state (app cũ) thì được qua.
 // Tên + nhân vật: ?name=…&char=…  Tin nhắn WebSocket: src/game/protocol.ts.
 // Chốt chặn (lỗi 6.1): mở quá OPEN_LIMIT ván một người — hoặc phòng — trong OPEN_WINDOW_MS → 429 { error: 'tooMany',
 // retryAfterMs } (header Retry-After, giây); gửi tin WebSocket quá nhanh → đóng kết nối mã 4429 (do/common.tooFast).
 import { bearerToken, verifyIdToken } from './game/auth';
-import { BANNED, Refusal, VERSION_HEADER, serverGate } from './game/gate';
+import { BANNED, Refusal, TUTORIAL_REQUIRED, VERSION_HEADER, serverGate } from './game/gate';
 import { ERROR_STATUS, isCommandOp, validReqId } from './game/economy/commands';
 import { EmailDeps, finishEmailLink, startEmailLink } from './game/emailLink';
 import { adminAllowed, cleanAppVersion, parseFeedback, parseSince } from './game/feedback';
@@ -279,6 +282,11 @@ export default {
     if (guardedBySession(path, req.method)) {
       const r = (await sessionRefusal(env, req, who.uid)) ?? (await bannedRefusal(env, who.uid, false));
       if (r) return refuse(req, r);
+    }
+
+    // Chơi online (ghép bàn, tạo / vào phòng) phải xong Hướng dẫn màn 1–3 (quyết định 13) — tài khoản chưa có state thì được qua.
+    if (path === '/v1/mm' || path === '/v1/rooms/new' || /^\/v1\/rooms\/\d{6}$/.test(path)) {
+      if (!(await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).onlineAllowed(Date.now()))) return refuse(req, TUTORIAL_REQUIRED);
     }
 
     // Tên duy nhất (K19, src/game/names.ts). Trả lời dạng { ok, ... } / { ok:false, code } như lệnh tài khoản.

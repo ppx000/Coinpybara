@@ -512,7 +512,144 @@ async function scenarioGuards() {
   R.close();
 }
 
+/** POST có thân JSON (vé chạy thử ở query như mọi lệnh khác). */
+async function api(method, path, uid, body) {
+  const res = await fetch(`${BASE}${path}?${qs(uid, uid)}`, {
+    method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+
+let reqCounter = 0;
+const reqId = () => `e2e-${run}-${++reqCounter}`;
+
+/** Tự đánh một ván Hướng dẫn tới hết: mua lá `buy` (PlayerMustBuy) ở giá sàn, còn lại Bỏ cuộc / chọn bừa. Trả true nếu ván hết. */
+async function tutorialPlay(c, firstTurn, buy, ms = 45_000) {
+  let over = false;
+  const act = turn => {
+    if (!turn || over) return;
+    const p = turn.pending;
+    const cmd = p.kind === 'Bid' && buy.includes(p.cardId) ? { kind: 'Bid', amount: p.minBid } : simpleCmd(p);
+    setTimeout(() => c.send({ t: 'cmd', cmd }), SOLO_PACE_MS);
+  };
+  c.onMessage = m => { if (m.t === 'over') over = true; if (m.t === 'ev') act(m.turn); };
+  act(firstTurn);
+  const end = Date.now() + ms;
+  while (!over && Date.now() < end) await sleep(100);
+  c.onMessage = null;
+  return over;
+}
+
+/** Mở ván Hướng dẫn `level` cho `uid`, đánh tới hết, trả matchId. */
+async function playTutorialLevel(uid, level, buy) {
+  const r = await api('POST', '/v1/solo', uid, { mode: 'tutorial', level });
+  const C = new Client(uid, uid);
+  await C.open(`/v1/matches/${r.body.matchId}`);
+  const st = await C.wait(m => m.t === 'state', 5000, 'state');
+  const over = await tutorialPlay(C, st.turn, buy);
+  C.close();
+  check(over, `màn ${level} chạy tới hết`);
+  return r.body.matchId;
+}
+
+/** Báo xong màn; máy chủ phán ở cuối ván nên có thể chưa kịp (notReady) — thử lại vài lần như app sẽ làm. */
+async function completeTutorial(uid, level, matchId) {
+  let r;
+  for (let i = 0; i < 10; i++) {
+    r = await api('POST', '/v1/cmd/tutorialComplete', uid, { reqId: reqId(), level, matchId });
+    if (r.body?.code !== 'notReady') break;
+    await sleep(300);
+  }
+  return r;
+}
+
+async function scenarioEconomy() {
+  log('8. Máy chủ giữ dữ liệu Đợt 3: ngày ghé, chặn online khi chưa xong Hướng dẫn 1–3, ván Hướng dẫn được máy chủ kiểm rồi mới phát thưởng');
+  const uid = `e_${run}`;
+  const s0 = await api('GET', '/v1/state', uid);
+  check(s0.status === 404 && s0.body?.code === 'noState', 'chưa có state → 404 noState');
+  // Tài khoản chưa có state (app cũ) vẫn vào được phòng online (chuyển tiếp) — các kịch bản khác đã dùng uid như vậy.
+  const init = await api('POST', '/v1/account/init', uid);
+  check(init.status === 200 && init.body?.created === true, 'account/init tạo state');
+  const s1 = await api('GET', '/v1/state', uid);
+  check(s1.status === 200 && s1.body.state.ach.streak === 1 && s1.body.state.ach.lastDay.length === 10, 'GET /v1/state lần đầu trong ngày ghi chuỗi ngày = 1');
+  check(s1.body.rev === init.body.rev + 1, 'lần ghi đó tăng rev');
+  const s2 = await api('GET', '/v1/state', uid);
+  check(s2.body.rev === s1.body.rev, 'GET lần hai cùng ngày không ghi thêm');
+  check(!('idem' in s2.body.state) && !('credited' in s2.body.state) && !('tutorialResults' in s2.body.state), 'state gửi app không có phần chỉ máy chủ dùng');
+
+  // Chặn online.
+  for (const path of ['/v1/mm', '/v1/rooms/new']) {
+    const ws = await rawSocket(`${WS}${path}?${qs(uid, uid)}`);
+    for (let i = 0; i < 20 && ws.closeCode == null; i++) await sleep(100);
+    check(ws.closeCode === 4424 && ws.msgs.some(m => JSON.parse(m).t === 'tutorialRequired'), `chưa xong Hướng dẫn: ${path} → đóng ${ws.closeCode} + tin tutorialRequired`);
+  }
+
+  // Nhiệm vụ / thành tựu: chưa đủ thì từ chối.
+  const q = await api('POST', '/v1/cmd/questChest', uid, { reqId: reqId(), index: 0 });
+  check(q.status === 409 && q.body?.code === 'notReady', `hộp quà chưa đủ điểm → ${q.status} ${q.body?.code}`);
+  const a = await api('POST', '/v1/cmd/achClaim', uid, { reqId: reqId(), id: 'j_games', tier: 1 });
+  check(a.status === 409 && a.body?.code === 'notReady', `thành tựu chưa đủ mốc → ${a.status} ${a.body?.code}`);
+
+  // Hướng dẫn: màn 2 đánh sai (Bỏ cuộc lá phải mua) → máy chủ không phát thưởng; đánh đúng thì phát một lần.
+  const bad2 = await playTutorialLevel(uid, 2, []);
+  const rBad = await completeTutorial(uid, 2, bad2);
+  check(rBad.status === 400 && rBad.body?.code === 'invalid' && rBad.body?.reason === 'notVerified', `màn 2 không mua lá bắt buộc → ${rBad.status} ${rBad.body?.reason}`);
+  const m1 = await playTutorialLevel(uid, 1, []);
+  const r1 = await completeTutorial(uid, 1, m1);
+  check(r1.status === 200 && r1.body?.result?.granted === true && r1.body.state.quyt === 100 && r1.body.state.tutorial.completed.join() === '1',
+    `màn 1: phát 100 Quýt (${r1.status} ${JSON.stringify(r1.body?.result)})`);
+  const r1b = await completeTutorial(uid, 1, m1);
+  check(r1b.status === 200 && r1b.body?.result?.granted === false && r1b.body.state.quyt === 100, 'báo lại màn 1: không phát lần hai');
+  const r1c = await api('POST', '/v1/cmd/tutorialComplete', uid, { reqId: reqId(), level: 1, matchId: 'm_khongco00000' });
+  check(r1c.status === 409 && r1c.body?.code === 'notReady', 'mã ván lạ → notReady (không phải ván của tài khoản này)');
+  const m2 = await playTutorialLevel(uid, 2, ['ART_01']);
+  const r2 = await completeTutorial(uid, 2, m2);
+  check(r2.status === 200 && r2.body?.result?.granted === true, `màn 2 đánh đúng → phát (${r2.status} ${JSON.stringify(r2.body?.result)})`);
+  const m3 = await playTutorialLevel(uid, 3, ['ART_01']);
+  const r3 = await completeTutorial(uid, 3, m3);
+  check(r3.status === 200 && r3.body?.result?.itemId === 'dice_wood' && r3.body.state.tutorial.completed.length === 3, `màn 3 → mở xúc xắc gỗ (${r3.status} ${JSON.stringify(r3.body?.result)})`);
+
+  // Xong màn 1–3: vào được hàng ghép / phòng.
+  const ok = await rawSocket(`${WS}/v1/mm?${qs(uid, uid)}`);
+  await sleep(600);
+  check(ok.closeCode == null, 'xong Hướng dẫn 1–3: /v1/mm nhận kết nối');
+  ok.close();
+}
+
+/** Chơi với máy 2 người một ván TRỌN (người chơi chỉ Bỏ cuộc) → máy chủ tính nhiệm vụ / hạng / số liệu hồ sơ vào state (quyết định 11). */
+async function scenarioMatchCredit() {
+  log('9. Chơi với máy một ván trọn → nhiệm vụ, hạng, số liệu hồ sơ tính trên máy chủ (không tính hai lần)');
+  const uid = `c_${run}`;
+  await api('POST', '/v1/account/init', uid);
+  const r = await api('POST', '/v1/solo', uid, { mode: 'bots', players: 2 });
+  check(r.status === 200, `mở ván ${r.body?.matchId}`);
+  const S = new Client(uid, uid);
+  await S.open(`/v1/matches/${r.body.matchId}`);
+  await S.wait(m => m.t === 'state', 5000, 'state');
+  S.send({ t: 'loaded' });
+  const d = await S.wait(m => m.t === 'draw', 5000, 'draw');
+  S.send({ t: 'pick', slot: d.draw.cards - 1 });
+  await S.wait(m => m.t === 'drawReveal', 8000, 'drawReveal');
+  const ev0 = await S.wait(m => m.t === 'ev' && m.from === 0, 3000, 'ev mở ván');
+  const a = await soloAutoplay(S, ev0.turn, 5000, 200_000);
+  check(a.over, `ván chạy tới hết sau ${a.played} lệnh`);
+  S.close();
+  let st = null;
+  for (let i = 0; i < 20; i++) {   // máy chủ tính ở cuối ván — chờ một chút
+    st = (await api('GET', '/v1/state', uid)).body?.state;
+    if (st?.stats.played === 1) break;
+    await sleep(300);
+  }
+  check(st?.stats.played === 1 && st.quest.total.NormalGamePlayed === 1 && st.quest.daily.NormalGamePlayed === 1, `đã tính 1 ván: stats ${JSON.stringify(st?.stats)}`);
+  check(st?.recentRanks.length === 1 && st.recentRanks[0] >= 1 && st.recentRanks[0] <= 2, `hạng gần đây ${JSON.stringify(st?.recentRanks)}`);
+  const again = await api('GET', '/v1/state', uid);
+  check(again.body.state.stats.played === 1, 'tải lại state không cộng thêm');
+}
+
 try {
+  await scenarioMatchCredit();
+  await scenarioEconomy();
   await scenarioGuards();
   await scenarioSolo();
   await scenarioBasics();

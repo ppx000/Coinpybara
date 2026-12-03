@@ -16,6 +16,10 @@ export const IDEM_MAX = 32;
 export const RECENT_RANKS_MAX = 5;
 /** Huy chương nhận gần nhất. */
 export const ACH_RECENT_MAX = 9;
+/** Số mã ván đã tính nhiệm vụ / thành tựu máy chủ nhớ để không tính hai lần (Đợt 3 — creditMatch). */
+export const CREDITED_MAX = 20;
+/** Số kết quả ván Hướng dẫn máy chủ nhớ để lệnh `tutorialComplete` tra (Đợt 3). */
+export const TUTORIAL_RESULTS_MAX = 8;
 /** Tài khoản đã xoá: `state` / lệnh đến muộn bị từ chối trong ngần này (đủ dài hơn vé đăng nhập còn hạn ~1 giờ). */
 export const DELETED_KEEP_MS = 2 * 60 * 60_000;
 
@@ -50,6 +54,9 @@ export interface IdemEntry {
   rev: number;
   result?: unknown;
 }
+
+/** Kết quả một ván Hướng dẫn do MatchDO báo lúc ván xong (tutorialProgress.ts). `won` = máy chủ đã kiểm đạt điều kiện thắng màn. */
+export interface TutorialResult { matchId: string; level: number; won: boolean; at: number }
 
 export interface State {
   v: typeof STATE_VERSION;
@@ -109,15 +116,29 @@ export interface State {
   giftGiven: boolean;
   /** 32 lệnh gần nhất (mới cuối). Không gửi cho app. */
   idem: IdemEntry[];
+  /** Mã các ván gần nhất đã tính vào nhiệm vụ / thành tựu (mới cuối, tối đa CREDITED_MAX) — vắng cho tới ván đầu. Không gửi cho app. */
+  credited?: string[];
+  /** Kết quả các ván Hướng dẫn gần nhất (mới cuối, tối đa TUTORIAL_RESULTS_MAX) — vắng cho tới ván đầu. Không gửi cho app. */
+  tutorialResults?: TutorialResult[];
 }
 
-/** State gửi cho app: bỏ `idem`. */
-export type PublicState = Omit<State, 'idem'>;
+/** State gửi cho app: bỏ phần chỉ máy chủ dùng (`idem`, `credited`, `tutorialResults`). */
+export type PublicState = Omit<State, 'idem' | 'credited' | 'tutorialResults'>;
 
 export function publicState(s: State): PublicState {
-  const { idem: _idem, ...rest } = s;
-  void _idem;
+  const { idem: _idem, credited: _credited, tutorialResults: _tr, ...rest } = s;
+  void _idem; void _credited; void _tr;
   return rest;
+}
+
+/**
+ * Cộng tiền do MÁY CHỦ tự phát (không phải lệnh của người chơi): quá MONEY_MAX thì kẹp ở MONEY_MAX và ghi log, không để
+ * validateState làm hỏng cả lần ghi. Lệnh của người chơi thì ngược lại — chạm trần là lỗi `limit` (commands.ts).
+ */
+export function clampMoney(s: State, where: string): State {
+  if (s.quyt <= MONEY_MAX && s.ngoc <= MONEY_MAX) return s;
+  console.warn(`[state] ${where}: số dư vượt ${MONEY_MAX} (quyt ${s.quyt}, ngoc ${s.ngoc}) — kẹp lại`);
+  return { ...s, quyt: Math.min(s.quyt, MONEY_MAX), ngoc: Math.min(s.ngoc, MONEY_MAX) };
 }
 
 /** Ô trang bị → món mặc định của ô đó (món đầu tiên ownedByDefault, như ShopCatalog.DefaultFor). */
@@ -248,6 +269,15 @@ export function validateState(s: unknown, cfg: EconomyConfig): string | null {
       if (!isObj(p) || typeof p.orderId !== 'string' || p.orderId === '' || p.orderId.length > 256 || orders.has(p.orderId)) return 'purchases';
       if (typeof p.packId !== 'string' || !cfg.shop.topUps.some(t => t.id === p.packId) || !isInt(p.ngoc, 1, MONEY_MAX) || !isInt(p.at, 0, Number.MAX_SAFE_INTEGER)) return 'purchases';
       orders.add(p.orderId);
+    }
+  }
+
+  if (s.credited !== undefined && !uniqueStrings(s.credited, CREDITED_MAX, id => id !== '' && id.length <= 64)) return 'credited';
+  if (s.tutorialResults !== undefined) {
+    if (!Array.isArray(s.tutorialResults) || s.tutorialResults.length > TUTORIAL_RESULTS_MAX) return 'tutorialResults';
+    for (const r of s.tutorialResults) {
+      if (!isObj(r) || typeof r.matchId !== 'string' || r.matchId === '' || r.matchId.length > 64 || !isInt(r.level, 1, cfg.levels)
+        || typeof r.won !== 'boolean' || !isInt(r.at, 0, Number.MAX_SAFE_INTEGER)) return 'tutorialResults';
     }
   }
 

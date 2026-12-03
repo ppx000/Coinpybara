@@ -220,9 +220,9 @@ test('không có state → noState; op lạ → unknownOp; reqId sai dạng → 
   assert.equal(validReqId('3f2504e0-4f89-11d3-9a0c-0305e82c3301'), true);
 });
 
-test('lệnh chưa làm (Đợt 3–4) → notImplemented, không ghi gì', () => {
+test('lệnh chưa làm (Đợt 4: thư) → notImplemented, không ghi gì', () => {
   const s = newState(config, T0);
-  for (const op of COMMAND_OPS.filter(o => !['seen', 'equip', 'buy', 'daily', 'spin', 'topup'].includes(o))) {
+  for (const op of COMMAND_OPS.filter(o => !['seen', 'equip', 'buy', 'daily', 'spin', 'topup', 'questChest', 'questClaim', 'achClaim', 'tutorialComplete'].includes(o))) {
     const e = executeCommand(s, op, {}, rid(1), ctx());
     assert.equal(code(e.reply), 'notImplemented', op);
     assert.equal(e.next, null);
@@ -300,14 +300,19 @@ test('initState: tạo một lần, làm lại trả state đang có (created: f
   assert.equal(kv.puts, 1, 'không ghi lần hai');
 });
 
-test('getState: chưa có → noState; có rồi → state không kèm idem', async () => {
-  const { svc } = service();
+test('getState: chưa có → noState; có rồi → state không kèm phần chỉ máy chủ dùng (lần đầu trong ngày ghi ngày ghé: rev 2)', async () => {
+  const { kv, svc } = service();
   assert.deepEqual(await svc.getState(T0), { ok: false, code: 'noState' });
   await svc.initState(T0);
+  kv.puts = 0;
   const r = await svc.getState(T0);
   assert.ok(r.ok);
-  assert.equal(r.rev, 1);
-  assert.equal('idem' in r.state, false);
+  assert.equal(r.rev, 2, 'lần đầu trong ngày: ghi ngày ghé (quyết định 12)');
+  assert.equal(kv.puts, 1);
+  for (const k of ['idem', 'credited', 'tutorialResults']) assert.equal(k in r.state, false, k);
+  const again = await svc.getState(T0 + 60_000);
+  assert.ok(again.ok && again.rev === 2);
+  assert.equal(kv.puts, 1, 'lần sau cùng ngày không ghi thêm');
 });
 
 test('command: chưa init → noState (app phải gọi /v1/account/init), KHÔNG tự tạo state', async () => {

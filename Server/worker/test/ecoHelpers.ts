@@ -4,6 +4,7 @@ import { CommandContext, CommandReply, Executed, executeCommand } from '../src/g
 import { DAY_MS, dayStartMs } from '../src/game/economy/clock';
 import { economyConfig } from '../src/game/economy/config';
 import { State, newState } from '../src/game/economy/state';
+import { KvStore, STATE_KEY, StateService } from '../src/game/economy/stateService';
 import { Rand } from '../src/game/types';
 import { T0, seededRand } from './helpers';
 
@@ -59,4 +60,26 @@ export function applied(e: Executed): State {
 export function sequence(...values: number[]): Rand {
   let i = 0;
   return () => values[i++ % values.length];
+}
+
+/** Kho giả như ctx.storage của Durable Object (StateService): đếm số lần ghi, giữ bản sao (structuredClone) như bộ nhớ thật. */
+export class FakeKv implements KvStore {
+  data = new Map<string, unknown>();
+  puts = 0;
+  async get<T>(keys: string[]): Promise<Map<string, T>> {
+    const out = new Map<string, T>();
+    for (const k of keys) if (this.data.has(k)) out.set(k, structuredClone(this.data.get(k)) as T);
+    return out;
+  }
+  async put<T>(key: string, value: T): Promise<void> { this.puts++; this.data.set(key, structuredClone(value)); }
+  async delete(key: string): Promise<boolean> { return this.data.delete(key); }
+  /** State đang cất. */
+  get state(): State { return this.data.get(STATE_KEY) as State; }
+}
+
+/** StateService trên kho giả, đã tạo state (initState) lúc T0. */
+export async function newService(kv = new FakeKv(), now = T0): Promise<{ kv: FakeKv; svc: StateService }> {
+  const svc = new StateService(kv, seededRand(7), config);
+  await svc.initState(now);
+  return { kv, svc };
 }

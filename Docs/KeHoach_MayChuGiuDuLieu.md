@@ -1,5 +1,7 @@
 # Kế hoạch: máy chủ giữ dữ liệu (bỏ "Lưu hộ")
 
+> **Tiến độ 03/12/2026:** Đợt 0, 1, 2, 3 ✅ code xong (máy chủ, chưa deploy) — e87717c, 97e5f32 + commit bàn giao. **Làm tiếp từ Đợt 4.** Chi tiết: `Docs/BanGiao_03-12.md`.
+
 Soạn 03/12/2026 từ khảo sát code (chưa sửa gì). Mục tiêu do user chốt ở `Docs/ChotLoi_02-12.md` (mục "Dự án máy chủ giữ dữ liệu"): mọi việc đụng tới tiền, đồ, tiến trình thành **lệnh gửi máy chủ**; app chỉ hiển thị. Gồm luôn #2, #3, #20–#23, #7, K16, K17, K21, K27, K32, K38. Nạp Ngọc thật (K40) làm sau dự án này.
 
 ## Hiện trạng

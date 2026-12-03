@@ -83,6 +83,8 @@ export interface MatchSaved {
   cmds: Command[];
   botRng: number;
   left: number[];
+  /** `leftAt[i]` = số sự kiện đã phát lúc ghế `left[i]` bấm Rời ván (nhiệm vụ / thành tựu chỉ tính tới đó — economy/matchStats.ts). Bản lưu cũ không có = 0. */
+  leftAt?: number[];
   due: Due | null;
   endedAt: number | null;
   /** Ván một người: lệnh gần nhất, lần kiểm bỏ dở kế tiếp, đã bỏ (Rời ván / quá 1 giờ) chờ xoá. */
@@ -137,6 +139,8 @@ export class MatchHost {
   readonly cmds: Command[] = [];
   /** Ghế đã bấm Rời ván, theo thứ tự rời. */
   readonly left: number[] = [];
+  /** Song song với `left`: số sự kiện đã phát lúc từng ghế rời. */
+  readonly leftAt: number[] = [];
   readonly online = new Set<number>();
   /** Tin cần gửi đi sau mỗi thao tác — Durable Object lấy ra rồi gửi (test thì đọc trực tiếp). */
   out: MatchOut[] = [];
@@ -250,6 +254,7 @@ export class MatchHost {
     }
     h.botRng = new Rng(saved.botRng);
     h.left.push(...saved.left);
+    h.leftAt.push(...saved.left.map((_, i) => saved.leftAt?.[i] ?? 0));
     h.due = saved.due;
     h.endedAt = saved.endedAt;
     h.lastActivity = saved.lastActivity ?? saved.rec.createdAt;
@@ -262,7 +267,7 @@ export class MatchHost {
   save(): MatchSaved {
     return {
       rec: this.rec, loaded: [...this.loaded], draw: this.draw, cmds: this.cmds, botRng: this.botRng.State,
-      left: this.left, due: this.due, endedAt: this.endedAt,
+      left: this.left, leftAt: this.leftAt, due: this.due, endedAt: this.endedAt,
       ...(this.solo ? { lastActivity: this.lastActivity, idleCheckAt: this.idleCheckAt, abandoned: this.abandoned } : {}),
     };
   }
@@ -358,6 +363,7 @@ export class MatchHost {
     }
     if (seat < 0 || this.left.includes(seat) || this.ended) return;
     this.left.push(seat);
+    this.leftAt.push(this.events.length);
     this.online.delete(seat);
     this.presence(seat);
     this.handOverIfTheirTurn(seat, now);
@@ -697,6 +703,12 @@ export class MatchHost {
       seat: p.id, rank: i + 1, relics: p.relicCount, coins: p.coins, left: this.left.includes(p.id),
     }));
     return { winner, ranks };
+  }
+
+  /** Số sự kiện đã phát lúc ghế này bấm Rời ván; null = chưa Rời ván. */
+  leftAtOf(seat: number): number | null {
+    const i = this.left.indexOf(seat);
+    return i < 0 ? null : this.leftAt[i] ?? 0;
   }
 
   getResult(): MatchResult | null {

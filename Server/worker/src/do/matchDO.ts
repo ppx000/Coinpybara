@@ -1,6 +1,8 @@
 // Mỗi ván (online hoặc một người) một Durable Object — bọc MatchHost (src/game/matchHost.ts) vào WebSocket, lưu trữ và hẹn giờ.
 import { DurableObject } from 'cloudflare:workers';
 import { deployId } from '../game/deploy';
+import { economyConfig } from '../game/economy/config';
+import { matchSettlements } from '../game/economy/credit';
 import { buildHistoryEntry } from '../game/history';
 import { MatchHost, MatchRecord, MatchSaved } from '../game/matchHost';
 import { RateLimiter } from '../game/rateLimit';
@@ -226,8 +228,12 @@ export class MatchDO extends DurableObject<Env> {
   }
 
   /**
-   * Lịch sử đấu (K33, src/game/history.ts): ghi kết quả vào PlayerDO của MỌI người thật trong ván — kể cả người vắng. Ván
-   * Hướng dẫn không ghi. Lỗi thì ghi log rồi đi tiếp, không bao giờ làm hỏng việc kết thúc ván.
+   * Việc cuối ván cho MỌI người thật trong ván — kể cả người vắng / người đã Rời ván. Mỗi việc một khối try riêng: lỗi thì ghi log rồi
+   * đi tiếp, không bao giờ làm hỏng việc kết thúc ván.
+   *   • Lịch sử đấu (K33, src/game/history.ts) — ván Hướng dẫn không ghi.
+   *   • Nhiệm vụ / thành tựu / hạng / số liệu hồ sơ (Đợt 3, economy/credit.ts) — ván Thường online và Chơi với máy (quyết định 11); ván
+   *     Hướng dẫn không tính. Tài khoản chưa có `state` (bản app cũ) thì PlayerDO bỏ qua. Người Rời ván chỉ tính tới lúc rời, không tính thắng.
+   *   • Ván Hướng dẫn: máy chủ phán thắng / thua theo kịch bản rồi báo PlayerDO của người chơi (economy/tutorialProgress.ts).
    */
   private async recordHistory(h: MatchHost): Promise<void> {
     const result = h.getResult();
@@ -241,6 +247,19 @@ export class MatchDO extends DurableObject<Env> {
       } catch (e) {
         console.error(`[Lịch sử] Không ghi được ván ${h.rec.matchId} cho ${s.uid} — ${(e as Error)?.message ?? e}`);
       }
+    }
+    try {
+      for (const t of matchSettlements(h, result, economyConfig())) {
+        try {
+          const player = this.env.PLAYER.get(this.env.PLAYER.idFromName(t.uid));
+          if (t.kind === 'credit') await player.creditMatch(t.matchId, t.stats, endedAt);
+          else await player.tutorialResult({ matchId: t.matchId, level: t.level, won: t.won, lost: t.lost, at: endedAt }, endedAt);
+        } catch (e) {
+          console.error(`[Nhiệm vụ] Không tính được ván ${t.matchId} cho ${t.uid} — ${(e as Error)?.message ?? e}`);
+        }
+      }
+    } catch (e) {
+      console.error(`[Nhiệm vụ] Không dựng được việc cuối ván ${h.rec.matchId} — ${(e as Error)?.message ?? e}`);
     }
   }
 

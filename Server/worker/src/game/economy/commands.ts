@@ -8,14 +8,21 @@
 // Lệnh bị từ chối không ghi gì (không tốn dòng ghi, không đổi rev) — gửi lại cùng mã sẽ được xét lại từ đầu.
 //
 // Đợt 1 làm khung + hai lệnh `seen` và `equip`; Đợt 2 thêm `buy` (shop.ts), `daily` (daily.ts), `spin` (gacha.ts), `topup` (topup.ts);
-// các lệnh còn lại trả `notImplemented` (Đợt 3–4 lần lượt làm).
+// Đợt 3 thêm `questChest`, `questClaim` (quests.ts), `achClaim` (achievements.ts), `tutorialComplete` (tutorialProgress.ts);
+// các lệnh còn lại (thư) trả `notImplemented` (Đợt 4).
+//
+// Trần tiền: lệnh của người chơi mà làm Quýt / Ngọc vượt MONEY_MAX thì bị từ chối `limit` (409), không ghi gì. Khoản MÁY CHỦ tự cộng
+// (creditMatch, kết quả Hướng dẫn) thì kẹp ở MONEY_MAX + ghi log (state.ts clampMoney).
 import { Rand } from '../types';
+import { achClaimHandler } from './achievements';
 import { EconomyConfig } from './config';
 import { dailyHandler } from './daily';
 import { spinHandler } from './gacha';
+import { questChestHandler, questClaimHandler } from './quests';
 import { applyEquipEffects, buyHandler } from './shop';
 import { topupHandler } from './topup';
-import { IDEM_MAX, PublicState, State, publicState, validateState } from './state';
+import { tutorialCompleteHandler } from './tutorialProgress';
+import { IDEM_MAX, MONEY_MAX, PublicState, State, publicState, validateState } from './state';
 
 /** Mọi lệnh sẽ có (phụ lục B). Lệnh ngoài danh sách này → 404 `unknownOp`. */
 export const COMMAND_OPS = [
@@ -29,16 +36,17 @@ export const isCommandOp = (op: string): op is CommandOp => (COMMAND_OPS as read
 /**
  * Mã lỗi một lệnh trả về (ok: false). insufficient / owned / locked / notActive / priceChanged / alreadyClaimed / notReady /
  * invalid / tooMany theo phụ lục B; thêm notImplemented, noState (chưa có state — app gọi /v1/account/init), deleted (tài
- * khoản đã xoá), disabled (tính năng tắt ở máy chủ — nạp thử khi TOPUP_FREE ≠ 1), unknownOp, internal (lệnh làm state hỏng — chưa ghi, lỗi của máy chủ).
+ * khoản đã xoá), disabled (tính năng tắt ở máy chủ — nạp thử khi TOPUP_FREE ≠ 1), limit (Quýt / Ngọc sẽ vượt MONEY_MAX), unknownOp,
+ * internal (lệnh làm state hỏng — chưa ghi, lỗi của máy chủ).
  */
 export type ErrorCode =
   | 'insufficient' | 'owned' | 'locked' | 'notActive' | 'priceChanged' | 'alreadyClaimed' | 'notReady' | 'invalid' | 'tooMany'
-  | 'disabled' | 'notImplemented' | 'noState' | 'deleted' | 'unknownOp' | 'internal';
+  | 'disabled' | 'limit' | 'notImplemented' | 'noState' | 'deleted' | 'unknownOp' | 'internal';
 
 /** Mã HTTP của từng lỗi. Lỗi nghiệp vụ (hết tiền, đã có, chưa tới giờ...) là 409: yêu cầu đúng dạng nhưng trạng thái không cho. */
 export const ERROR_STATUS: Record<ErrorCode, number> = {
   insufficient: 409, owned: 409, locked: 409, notActive: 409, priceChanged: 409, alreadyClaimed: 409, notReady: 409,
-  invalid: 400, tooMany: 429, disabled: 403, notImplemented: 501, noState: 404, deleted: 401, unknownOp: 404, internal: 500,
+  invalid: 400, tooMany: 429, disabled: 403, limit: 409, notImplemented: 501, noState: 404, deleted: 401, unknownOp: 404, internal: 500,
 };
 
 export interface CommandContext {
@@ -95,8 +103,11 @@ const equip: Handler = (state, args, ctx) => {
   return { state: applyEquipEffects(placed, ctx) };
 };
 
-/** Các lệnh đã làm. Đợt 3–4 thêm vào đây. */
-export const HANDLERS: Partial<Record<CommandOp, Handler>> = { seen, equip, buy: buyHandler, daily: dailyHandler, spin: spinHandler, topup: topupHandler };
+/** Các lệnh đã làm. Đợt 4 thêm lệnh thư vào đây. */
+export const HANDLERS: Partial<Record<CommandOp, Handler>> = {
+  seen, equip, buy: buyHandler, daily: dailyHandler, spin: spinHandler, topup: topupHandler,
+  questChest: questChestHandler, questClaim: questClaimHandler, achClaim: achClaimHandler, tutorialComplete: tutorialCompleteHandler,
+};
 
 /** Chạy hàm xử lý của một lệnh (không đụng idem / rev). Lệnh chưa làm → notImplemented. `handlers` chỉ để test thay bằng hàm giả. */
 export function runHandler(op: CommandOp, state: State, args: Record<string, unknown>, ctx: CommandContext,
@@ -139,6 +150,9 @@ export function executeCommand(stored: State | null, op: string, args: Record<st
   const r = runHandler(op, stored, args, ctx, handlers);
   if ('error' in r) return refuse(r.error, r.reason);
   if (r.state === stored) return { reply: { ok: true, rev: stored.rev, state: publicState(stored), result: r.result }, next: null };
+
+  // Chạm trần tiền là lỗi của yêu cầu (người chơi giàu quá mức), không phải lỗi máy chủ: từ chối, không ghi.
+  if (r.state.quyt > MONEY_MAX || r.state.ngoc > MONEY_MAX) return refuse('limit');
 
   const rev = stored.rev + 1;
   const idem = [...stored.idem, { reqId, op, rev, ...(r.result === undefined ? {} : { result: r.result }) }].slice(-IDEM_MAX);

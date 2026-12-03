@@ -13,6 +13,7 @@ import { HistoryEntry, appendHistory } from '../game/history';
 import { EMAIL_SEND_LIMIT, EMAIL_SEND_WINDOW_MS, OpenCheck, OpenKind, OpenLimiter, slidingAllow } from '../game/rateLimit';
 import { Profile, PutResult, StoredProfile, applyPut } from '../game/profile';
 import { CommandReply } from '../game/economy/commands';
+import { SeatStats } from '../game/economy/matchStats';
 import { StateReply, StateService } from '../game/economy/stateService';
 import { CLOSE_KICKED, CLOSE_KICKED_REASON, onSessionConnect, sessionAllowed, validSessionId } from '../game/session';
 import { Env, autoPong, identityFrom, send, upgradeResponse } from './common';
@@ -171,6 +172,24 @@ export class PlayerDO extends DurableObject<Env> {
    */
   command(op: string, args: Record<string, unknown>, reqId: string, uid: string, now = Date.now()): Promise<CommandReply> {
     return this.game.command(op, args, reqId, now, uid, this.env.TOPUP_FREE === '1');
+  }
+
+  /** Chặn online (quyết định 13): worker hỏi trước khi cho vào hàng ghép bàn / phòng chờ. Chưa có state (app cũ) → được. */
+  onlineAllowed(now = Date.now()): Promise<boolean> {
+    return this.game.onlineAllowed(now);
+  }
+
+  /**
+   * MatchDO gọi khi ván Thường xong, cho từng người thật (kể cả người vắng): tính vào nhiệm vụ / thành tựu / hạng (economy/credit.ts).
+   * Không tính hai lần theo matchId; tài khoản chưa có state thì bỏ qua.
+   */
+  creditMatch(matchId: string, stats: SeatStats, now = Date.now()) {
+    return this.game.creditMatch(matchId, stats, now);
+  }
+
+  /** MatchDO gọi khi ván Hướng dẫn xong: cất kết quả để lệnh tutorialComplete tra; màn tốt nghiệp thua thì ghi lần thua. */
+  tutorialResult(r: { matchId: string; level: number; won: boolean; lost: boolean; at: number }, now = Date.now()) {
+    return this.game.tutorialResult(r, now);
   }
 
   /** Lịch sử đấu (src/game/history.ts), mới → cũ, tối đa HISTORY_MAX ván. */

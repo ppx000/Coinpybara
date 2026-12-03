@@ -17,13 +17,15 @@ export const VERSION_HEADER = 'X-Coinpybara-Version';
 export const CLOSE_MAINTENANCE = 4503;
 export const CLOSE_UPDATE = 4426;
 export const CLOSE_BANNED = 4423;   // 4403 đã dùng cho "không vào được phòng / ván" (roomDO, matchDO)
+export const CLOSE_TUTORIAL = 4424;
 
 /** Kiểm lại tài khoản bị khoá trên Firebase không dày hơn bấy lâu mỗi tài khoản (trừ lúc nhận phiên). */
 export const BAN_CHECK_EVERY_MS = 10 * 60_000;
 
 export interface Refusal {
   status: number;
-  body: { error: 'maintenance'; until: string } | { error: 'update'; minAppVersion: string } | { error: 'banned' } | { error: 'kicked' };
+  body: { error: 'maintenance'; until: string } | { error: 'update'; minAppVersion: string } | { error: 'banned' } | { error: 'kicked' }
+    | { error: 'tutorialRequired' };
   /** Mã đóng WebSocket tương ứng. */
   close: number;
 }
@@ -52,3 +54,9 @@ export function serverGate(v: StatusVars, appVersion: string | null, log?: (msg:
 }
 
 export const BANNED: Refusal = { status: 403, body: { error: 'banned' }, close: CLOSE_BANNED };
+
+/**
+ * Chưa xong Hướng dẫn màn 1–3 thì không được chơi online (Docs/KeHoach_MayChuGiuDuLieu.md quyết định 13): ghép bàn, tạo / vào phòng.
+ * Chỉ áp cho tài khoản ĐÃ có `state` — tài khoản chưa chuyển sang máy chủ giữ dữ liệu thì được qua (giai đoạn chuyển tiếp).
+ */
+export const TUTORIAL_REQUIRED: Refusal = { status: 403, body: { error: 'tutorialRequired' }, close: CLOSE_TUTORIAL };

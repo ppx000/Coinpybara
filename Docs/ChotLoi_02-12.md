@@ -8,7 +8,7 @@ Thứ tự làm (user chốt): **A → B → C → D → E → F**, rồi tới 
 
 Cần deploy thì cứ làm, không coi là điểm trừ khi chọn cách sửa (user 02/12: "không phải sợ deploy").
 
-> **Cập nhật 03/12: Đợt D (Phụ lục 72), E, F (Phụ lục 73) code xong; F chờ user deploy. Tiếp theo: kế hoạch dự án máy chủ giữ dữ liệu.** (Ghi chú dừng 02/12 tối:) xong A (Phụ lục 69), B (70), C (71); máy chủ đã deploy bản `5de4e1bc` (A + B), dự
+> **Cập nhật 03/12 tối: Đợt D (Phụ lục 72), E, F (Phụ lục 73) xong, F đã deploy (7041e287). Dự án máy chủ giữ dữ liệu: Đợt 0–3 code xong, làm tiếp từ Đợt 4 — xem `Docs/BanGiao_03-12.md`.** (Ghi chú dừng 02/12 tối:) xong A (Phụ lục 69), B (70), C (71); máy chủ đã deploy bản `5de4e1bc` (A + B), dự
 > án FMOD đã đồng bộ + build. Chưa chạy thử trong Unity. Việc user còn treo trước khi thử: chạy **Coinpybara ▸ Âm thanh ▸ FMOD:
 > đồng bộ + build**, **Dựng giao diện online**, **Dựng màn Loading + Đăng nhập**; sửa mẫu thư xác minh trên Firebase Console
 > (#27); nghe thử theo Phụ lục 71.
@@ -76,7 +76,7 @@ Cần deploy thì cứ làm, không coi là điểm trừ khi chọn cách sửa
 - [x] ✅ **K9** Ghi README: không dùng deploy từng phần (gradual deployment).
 - [x] ✅ **K34** Ghi vào handoff Xếp hạng: người Rời ván **thua thì vẫn bị trừ điểm, thắng thì không được cộng**; người còn lại tính điểm như thường (thay quyết định cũ "không tính điểm ván có người rời").
 
-## Đợt F — Tính năng mới (code xong 03/12, Phụ lục 73 — CHƯA deploy, chưa chạy thử trong Unity)
+## Đợt F — Tính năng mới (xong 03/12, Phụ lục 73 — đã deploy bản 7041e287, chưa chạy thử trong Unity)
 
 - [x] ✅ **K19** (user chốt 03/12: giống hệt từng chữ mới là trùng — hoa/thường, dấu khác là tên khác) Tên duy nhất: máy chủ giữ danh bạ tên (Durable Object); đặt / đổi tên thì kiểm và giữ chỗ, xoá tài khoản thì trả tên. Hỏi khi làm: so trùng có phân biệt hoa / thường, dấu không.
 - [x] ✅ **K20** (user chốt 03/12: đọc bằng `npm run feedback`) Góp ý gửi lên máy chủ (giới hạn số lần gửi), cất trong Durable Object. Hỏi khi làm: user đọc góp ý bằng cách nào.
