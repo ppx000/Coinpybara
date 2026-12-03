@@ -25,6 +25,11 @@ Sự kiện đóng 0 giờ **06/12/2026** (gachaStart 2026-11-24, gachaDays 12).
 ## Nhóm D — lỗi cũ
 12. `Menu/LinkReminder.cs:18-19`: cờ "đã nhắc liên kết" lưu theo máy → gắn uid tài khoản vào khoá.
 
+## Câu cần hỏi user khi tiếp tục (hỏi từng câu bằng hộp hỏi, TRƯỚC khi sửa)
+1. **Chỉnh thời gian sự kiện trên máy chủ, không cần build lại app?** Hiện ngày Rung Cây nằm cả trong APK (`ShopCatalog`, app tự kiểm mở / đóng + đếm ngược, đóng thì không gửi lệnh quay — `Shop/GachaService.cs:58-78, 124`) lẫn `shop.json` máy chủ (đổi phải deploy). Làm tính năng mới: app hỏi máy chủ ngày sự kiện lúc vào game. Nếu làm, hỏi thêm: (a) đổi ngày bằng cách nào — biến cấu hình máy chủ / lệnh quản trị (`npm run …`) / trang Cloudflare; (b) áp dụng luôn cho ưu đãi 14 ngày (`offers.start`) không.
+2. **Các mục "Nghi ngờ" dưới đây:** sửa luôn cùng đợt, hay chỉ sửa khi thử thấy lỗi.
+3. **Khi nào tắt nạp Ngọc miễn phí** (`TOPUP_FREE` đang "1" — câu 7: phát hành phải tắt).
+
 ## Nghi ngờ (chưa chắc, không sửa nếu không thấy khi thử)
 - `RefreshQuiet` / `Load` ghi đè không so rev — trả lời cũ về muộn có thể đè bản mới (tạm thời).
 - HTTP 200 không phải JSON (wifi công cộng) → "Có lỗi xảy ra" thay vì MẤT KẾT NỐI.
