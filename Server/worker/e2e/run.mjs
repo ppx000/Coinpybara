@@ -620,7 +620,8 @@ async function scenarioEconomy() {
 /** Chơi với máy 2 người một ván TRỌN (người chơi chỉ Bỏ cuộc) → máy chủ tính nhiệm vụ / hạng / số liệu hồ sơ vào state (quyết định 11). */
 async function scenarioMatchCredit() {
   log('9. Chơi với máy một ván trọn → nhiệm vụ, hạng, số liệu hồ sơ tính trên máy chủ (không tính hai lần)');
-  const uid = `c_${run}`;
+  // Không dùng `c_${run}`: kịch bản 2 dùng uid đó làm "người thứ ba" chưa có state — có state mà chưa xong Hướng dẫn thì bị chặn online (lỗi cũ từ Đợt 3).
+  const uid = `cr_${run}`;
   await api('POST', '/v1/account/init', uid);
   const r = await api('POST', '/v1/solo', uid, { mode: 'bots', players: 2 });
   check(r.status === 200, `mở ván ${r.body?.matchId}`);
@@ -647,7 +648,110 @@ async function scenarioMatchCredit() {
   check(again.body.state.stats.played === 1, 'tải lại state không cộng thêm');
 }
 
+/** Như api() nhưng nhận cả "vé" dev: `uid` hoặc `uid@google|facebook|apple|email` (cách đăng nhập trong vé — src/game/auth.ts). */
+async function apiT(method, path, ticket, body, extraQuery = '') {
+  const res = await fetch(`${BASE}${path}?token=dev:${ticket}&name=${encodeURIComponent(ticket.split('@')[0])}${extraQuery}`, {
+    method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+
+async function scenarioMail() {
+  log('10. Đợt 4: hộp thư + quà chào mừng / liên kết, hồ sơ người khác, dev/reset, nhân vật trong ván lấy từ máy chủ');
+
+  // (a) Đăng ký thẳng bằng Google: init tặng luôn thư Quà chào mừng; nhận quà; xoá thư.
+  const a = `ma_${run}`;
+  const noMail = await apiT('GET', '/v1/mail', `${a}@google`);
+  check(noMail.status === 404 && noMail.body?.code === 'noState', 'chưa có state: GET /v1/mail → 404 noState');
+  const initA = await apiT('POST', '/v1/account/init', `${a}@google`);
+  check(initA.status === 200 && initA.body?.created === true && initA.body.state.giftGiven === true, 'init bằng vé Google: created, giftGiven');
+  const mailA = await apiT('GET', '/v1/mail', `${a}@google`);
+  const m0 = mailA.body?.items?.[0];
+  check(mailA.status === 200 && mailA.body.items.length === 1 && m0.kind === 'welcome_gift' && m0.ngoc === 300 && m0.provider === 'Google'
+    && m0.sender === 'Nhóm Coinpybara' && m0.read === false && m0.claimed === false && /^[0-9a-f]{32}$/.test(m0.id) && typeof mailA.body.serverTime === 'number',
+    `có 1 thư Quà chào mừng (${m0?.subject})`);
+  const initA2 = await apiT('POST', '/v1/account/init', `${a}@google`);
+  check(initA2.body?.created === false, 'init lần hai: created:false');
+  check((await apiT('GET', '/v1/mail', `${a}@google`)).body.items.length === 1, 'init lần hai không thêm thư');
+  const delEarly = await apiT('POST', '/v1/cmd/mailDelete', `${a}`, { reqId: reqId(), id: m0.id });
+  check(delEarly.status === 409 && delEarly.body?.code === 'locked' && delEarly.body?.reason === 'unclaimedGift', 'xoá thư còn quà → 409 locked unclaimedGift');
+  const rd = await apiT('POST', '/v1/cmd/mailRead', a, { reqId: reqId(), id: m0.id });
+  check(rd.status === 200 && rd.body.mail[0].read === true, 'mailRead: đã đọc');
+  const bad = await apiT('POST', '/v1/cmd/mailRead', a, { reqId: reqId(), id: 'khong-co' });
+  check(bad.status === 400 && bad.body?.code === 'invalid' && bad.body?.reason === 'mailId', 'id lạ → 400 invalid mailId');
+  const claimId = reqId();
+  const cl = await apiT('POST', '/v1/cmd/mailClaim', a, { reqId: claimId, id: m0.id });
+  check(cl.status === 200 && cl.body.result?.ngoc === 300 && cl.body.state.ngoc === 300 && cl.body.mail[0].claimed === true, 'mailClaim: +300 Ngọc');
+  const cl2 = await apiT('POST', '/v1/cmd/mailClaim', a, { reqId: claimId, id: m0.id });
+  check(cl2.status === 200 && cl2.body.state.ngoc === 300 && cl2.body.rev === cl.body.rev && cl2.body.mail[0].claimed === true, 'gửi lại cùng reqId: không cộng hai lần, vẫn trả thư hiện tại');
+  const cl3 = await apiT('POST', '/v1/cmd/mailClaim', a, { reqId: reqId(), id: m0.id });
+  check(cl3.status === 409 && cl3.body?.code === 'alreadyClaimed', 'nhận lần hai (reqId mới) → alreadyClaimed');
+  const pop = await apiT('POST', '/v1/cmd/mailPopupShown', a, { reqId: reqId(), id: m0.id });
+  check(pop.status === 200 && pop.body.mail[0].popupShown === true, 'mailPopupShown');
+  const del = await apiT('POST', '/v1/cmd/mailDelete', a, { reqId: reqId(), id: m0.id });
+  check(del.status === 200 && del.body.mail.length === 0, 'mailDelete sau khi nhận: ok, hộp trống');
+  check((await apiT('GET', '/v1/mail', a)).body.items.length === 0, 'GET /v1/mail: trống');
+
+  // (b) Khách: init không có thư; /linked bằng vé còn là khách → không quà; bằng vé Google → có thư; gọi lại → given:false.
+  const g = `mg_${run}`;
+  const noState = await apiT('POST', '/v1/account/linked', `${g}@google`);
+  check(noState.status === 404 && noState.body?.code === 'noState', '/linked khi chưa có state → 404 noState');
+  await apiT('POST', '/v1/account/init', g);
+  check((await apiT('GET', '/v1/mail', g)).body.items.length === 0, 'khách: hộp thư trống');
+  const l0 = await apiT('POST', '/v1/account/linked', g);
+  check(l0.status === 200 && l0.body.ok === true && l0.body.given === false && l0.body.mail.length === 0, 'vé còn là khách: given:false');
+  const l1 = await apiT('POST', '/v1/account/linked', `${g}@google`);
+  check(l1.status === 200 && l1.body.given === true && l1.body.mail.length === 1 && l1.body.mail[0].kind === 'link_gift' && l1.body.state.giftGiven === true
+    && l1.body.rev > 1 && typeof l1.body.serverTime === 'number', 'vé Google: given:true, 1 thư link_gift');
+  const l2 = await apiT('POST', '/v1/account/linked', `${g}@google`);
+  check(l2.status === 200 && l2.body.given === false && l2.body.mail.length === 1, 'gọi lại: given:false, vẫn 1 thư');
+  const l3 = await apiT('POST', '/v1/account/linked', `${g}@facebook`);
+  check(l3.body.given === false && (await apiT('GET', '/v1/mail', g)).body.items.length === 1, 'đổi sang Facebook cũng không tặng thêm (một quà trong đời)');
+
+  // (c) Hồ sơ người khác.
+  const nm = await apiT('POST', '/v1/name/claim', a, { name: `Mail${run}` });
+  check(nm.status === 200, 'giữ chỗ tên cho tài khoản (a)');
+  const viewer = `mv_${run}`;
+  const card = await apiT('GET', `/v1/players/${a}/card`, viewer);
+  const c = card.body?.card;
+  check(card.status === 200 && c?.name === `Mail${run}` && c.characterId === 'char_capy_ca' && c.diceId === 'dice_capy_cam' && c.backId === 'back_capycoin'
+    && c.played === 0 && c.wins === 0 && c.relics === 0 && c.auctions === 0 && c.streak >= 0 && Array.isArray(c.recentRanks)
+    && c.areaDone.length === c.areaTotal.length && c.areaTotal.length >= 3 && c.areaTotal[0] === 9, `hồ sơ người khác: ${JSON.stringify(c)}`);
+  check(!('uid' in c) && !('email' in c) && !JSON.stringify(card.body).includes(a), 'hồ sơ không có uid / email');
+  const bot = await apiT('GET', '/v1/players/bot_1/card', viewer);
+  check(bot.status === 200 && bot.body?.ok === true && bot.body.card === null, 'bot_1 → card null');
+  const none = await apiT('GET', `/v1/players/khong_co_${run}/card`, viewer);
+  check(none.status === 200 && none.body?.card === null, 'người chưa có state → card null');
+  const badId = await apiT('GET', '/v1/players/a%20b/card', viewer);
+  check(badId.status === 400, 'id sai dạng → 400');
+
+  // (d) dev/reset: xoá state + thư, init lại (quà chào mừng theo vé).
+  const rs = await apiT('POST', '/v1/dev/reset', `${a}@google`);
+  check(rs.status === 200 && rs.body.created === true && rs.body.state.ngoc === 0 && rs.body.rev === 1 && rs.body.state.giftGiven === true, 'dev/reset: state mới');
+  const afterReset = await apiT('GET', '/v1/mail', a);
+  check(afterReset.body.items.length === 1 && afterReset.body.items[0].claimed === false && afterReset.body.items[0].id !== m0.id, 'dev/reset: có lại thư quà chào mừng mới');
+  const rsGuest = await apiT('POST', '/v1/dev/reset', g);
+  check(rsGuest.status === 200 && rsGuest.body.created === true && rsGuest.body.state.giftGiven === false
+    && (await apiT('GET', '/v1/mail', g)).body.items.length === 0, 'dev/reset bằng vé khách: hộp thư trống, chưa nhận quà');
+  check((await apiT('GET', '/v1/dev/reset', a)).status === 405, 'GET /v1/dev/reset → 405');
+
+  // (e) Nhân vật trong ván: tài khoản CÓ state → lấy từ state.equipped (bỏ ?char=); CHƯA có state → theo ?char=.
+  const soloSeatChar = async (ticket, char) => {
+    const r = await apiT('POST', '/v1/solo', ticket, { mode: 'bots', players: 2 }, `&char=${char}`);
+    if (r.status !== 200) return `HTTP ${r.status}`;
+    const C = new Client(ticket, ticket.split('@')[0]);
+    await C.open(`/v1/matches/${r.body.matchId}`);
+    const st = await C.wait(m => m.t === 'state', 5000, 'state');
+    C.send({ t: 'leave' });
+    C.close();
+    return st.seats[0].player.characterId;
+  };
+  check((await soloSeatChar(a, 'char_vit')) === 'char_capy_ca', 'solo: có state, ?char=char_vit → ghế mang nhân vật trong state (char_capy_ca)');
+  check((await soloSeatChar(`mo_${run}`, 'char_vit')) === 'char_vit', 'solo: chưa có state (app cũ) → theo ?char=');
+}
+
 try {
+  await scenarioMail();
   await scenarioMatchCredit();
   await scenarioEconomy();
   await scenarioGuards();

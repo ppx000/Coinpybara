@@ -103,13 +103,38 @@ function b64urlJson(s: string): Record<string, unknown> {
   return JSON.parse(new TextDecoder().decode(b64urlBytes(s)));
 }
 
-/** uid nếu vé hợp lệ, null nếu không. Không bao giờ ném lỗi vì vé sai. */
-export async function verifyIdToken(token: string, cfg: AuthConfig, nowMs = Date.now()): Promise<string | null> {
+/**
+ * Điều máy chủ đọc được từ một vé hợp lệ: uid + CÁCH ĐĂNG NHẬP (claim `firebase` của Firebase).
+ *   • signInProvider = `firebase.sign_in_provider` — cách đăng nhập của LẦN ĐĂNG NHẬP này ('anonymous', 'google.com', 'password'...).
+ *     Khách vừa liên kết Google xong, vé làm mới vẫn có thể ghi 'anonymous' — nên đừng dựa vào nó để biết đã liên kết chưa.
+ *   • identities = các KHOÁ của `firebase.identities` (google.com, facebook.com, apple.com, email...) — danh sách cách đăng nhập
+ *     đang gắn vào tài khoản. Khách thuần thì rỗng. Quà liên kết (economy/mail.ts giftProvider) dựa vào đây.
+ * Claim vắng thì '' / [].
+ */
+export interface TokenClaims {
+  uid: string;
+  signInProvider: string;
+  identities: string[];
+}
+
+/** Vé chạy thử (chỉ khi devAuth): dev:<uid> = khách; dev:<uid>@google | facebook | apple | email = tài khoản đã gắn cách đăng nhập đó. */
+const DEV_TOKEN = /^([A-Za-z0-9_-]{1,64})(?:@(google|facebook|apple|email))?$/;
+const DEV_IDENTITY: Record<string, { identity: string; signInProvider: string }> = {
+  google: { identity: 'google.com', signInProvider: 'google.com' },
+  facebook: { identity: 'facebook.com', signInProvider: 'facebook.com' },
+  apple: { identity: 'apple.com', signInProvider: 'apple.com' },
+  email: { identity: 'email', signInProvider: 'password' },
+};
+
+/** Claims nếu vé hợp lệ, null nếu không. Không bao giờ ném lỗi vì vé sai. */
+export async function verifyIdTokenClaims(token: string, cfg: AuthConfig, nowMs = Date.now()): Promise<TokenClaims | null> {
   if (typeof token !== 'string' || token.length === 0 || token.length > 4096) return null;
 
   if (token.startsWith('dev:')) {
-    const uid = token.slice(4);
-    return cfg.devAuth && /^[A-Za-z0-9_-]{1,64}$/.test(uid) ? uid : null;
+    const m = cfg.devAuth ? DEV_TOKEN.exec(token.slice(4)) : null;
+    if (m == null) return null;
+    const d = m[2] == null ? null : DEV_IDENTITY[m[2]];
+    return { uid: m[1], signInProvider: d?.signInProvider ?? 'anonymous', identities: d == null ? [] : [d.identity] };
   }
 
   try {
@@ -137,8 +162,22 @@ export async function verifyIdToken(token: string, cfg: AuthConfig, nowMs = Date
       { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
     const ok = await crypto.subtle.verify(
       'RSASSA-PKCS1-v1_5', key, b64urlBytes(parts[2]), new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
-    return ok ? sub : null;
+    if (!ok) return null;
+    // Chữ ký đã đúng thì claim `firebase` mới đáng tin. Sai dạng thì coi như vắng (không từ chối vé vì chuyện này).
+    const fb = payload.firebase;
+    const fbObj = typeof fb === 'object' && fb !== null && !Array.isArray(fb) ? (fb as Record<string, unknown>) : {};
+    const ids = fbObj.identities;
+    return {
+      uid: sub,
+      signInProvider: typeof fbObj.sign_in_provider === 'string' ? fbObj.sign_in_provider : '',
+      identities: typeof ids === 'object' && ids !== null && !Array.isArray(ids) ? Object.keys(ids) : [],
+    };
   } catch {
     return null;
   }
+}
+
+/** uid nếu vé hợp lệ, null nếu không (chỉ cần biết ai — chỗ nào cần cách đăng nhập thì dùng verifyIdTokenClaims). */
+export async function verifyIdToken(token: string, cfg: AuthConfig, nowMs = Date.now()): Promise<string | null> {
+  return (await verifyIdTokenClaims(token, cfg, nowMs))?.uid ?? null;
 }

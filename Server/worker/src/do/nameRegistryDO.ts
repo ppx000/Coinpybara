@@ -42,6 +42,11 @@ export class NameRegistryDO extends DurableObject<Env> {
     return this.ctx.storage.transactionSync(() => syncName(this.store(), uid, name));
   }
 
+  /** Tên uid đang giữ ('' nếu chưa có) — hồ sơ người khác xem (GET /v1/players/{id}/card). Chỉ đọc. */
+  async nameOf(uid: string): Promise<string> {
+    return this.store().nameOf(uid) ?? '';
+  }
+
   /** Xoá tài khoản: trả tên. */
   async release(uid: string): Promise<void> {
     this.ctx.storage.transactionSync(() => releaseName(this.store(), uid));

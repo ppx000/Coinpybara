@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CommandContext, CommandReply, Handler, COMMAND_OPS, ERROR_STATUS, SEEN_MAX_IDS, executeCommand, validReqId,
+  CommandContext, CommandReply, Handler, COMMAND_OPS, ERROR_STATUS, HANDLERS, SEEN_MAX_IDS, executeCommand, isMailOp, validReqId,
 } from '../src/game/economy/commands';
 import { economyConfig } from '../src/game/economy/config';
 import { DELETED_KEEP_MS, IDEM_MAX, State, newState } from '../src/game/economy/state';
@@ -30,7 +30,11 @@ class FakeKv implements KvStore {
     for (const k of keys) if (this.data.has(k)) out.set(k, structuredClone(this.data.get(k)) as T);
     return out;
   }
-  async put<T>(key: string, value: T): Promise<void> { this.puts++; this.data.set(key, structuredClone(value)); }
+  async put<T>(a: string | Record<string, T>, value?: T): Promise<void> {
+    this.puts++;   // một lần put (kể cả nhiều khoá) = MỘT lần ghi
+    if (typeof a === 'string') this.data.set(a, structuredClone(value));
+    else for (const [k, v] of Object.entries(a)) this.data.set(k, structuredClone(v));
+  }
   async delete(key: string): Promise<boolean> { return this.data.delete(key); }
 }
 
@@ -220,12 +224,16 @@ test('không có state → noState; op lạ → unknownOp; reqId sai dạng → 
   assert.equal(validReqId('3f2504e0-4f89-11d3-9a0c-0305e82c3301'), true);
 });
 
-test('lệnh chưa làm (Đợt 4: thư) → notImplemented, không ghi gì', () => {
+test('mọi lệnh đều có người xử lý: lệnh state thuần có hàm trong HANDLERS, lệnh thư đi đường mail.ts (executeCommand từ chối, không ghi)', () => {
   const s = newState(config, T0);
-  for (const op of COMMAND_OPS.filter(o => !['seen', 'equip', 'buy', 'daily', 'spin', 'topup', 'questChest', 'questClaim', 'achClaim', 'tutorialComplete'].includes(o))) {
-    const e = executeCommand(s, op, {}, rid(1), ctx());
-    assert.equal(code(e.reply), 'notImplemented', op);
-    assert.equal(e.next, null);
+  for (const op of COMMAND_OPS) {
+    if (isMailOp(op)) {
+      const e = executeCommand(s, op, {}, rid(1), ctx());
+      assert.equal(code(e.reply), 'internal', op);
+      assert.equal(e.next, null);
+    } else {
+      assert.ok(HANDLERS[op], `${op} phải có hàm xử lý`);
+    }
   }
   assert.equal(ERROR_STATUS.notImplemented, 501);
 });

@@ -28,8 +28,22 @@
 //                                                                     còn GHI ngày ghé + chuỗi ngày và làm mới nhiệm vụ Hằng ngày (rev + 1)
 //   POST /v1/account/init              → { ok, created, rev, state, serverTime }  tạo state cho tài khoản mới (làm lại thì trả state
 //                                                                     đang có, created:false); sai phiên → 403 'kicked'
-//   POST /v1/cmd/<lệnh>                → { ok, rev, state, result?, serverTime }  body { reqId, ...tham số }; reqId 8–64 ký tự [A-Za-z0-9_-];
-//                                                                     gửi lại cùng reqId thì trả kết quả cũ, không làm lại. Lỗi: { ok:false,
+//                                                                     Tài khoản mới đăng ký bằng Google / Facebook / Apple / Email (vé có cách đăng nhập thật — verifyIdTokenClaims)
+//                                                                     được tặng luôn thư Quà chào mừng (created:true mới có); khách thì không (src/game/economy/mail.ts)
+//   POST /v1/account/linked            → { ok, given, rev, state, mail, serverTime }  app gọi sau khi khách liên kết Google / Facebook và đã làm mới vé:
+//                                                                     vé có cách đăng nhập thật + state chưa nhận quà nào → thêm thư Quà liên kết (given:true, MỘT lần
+//                                                                     trong đời); gọi lại / vé vẫn là khách → given:false. Chưa có state → 404 noState; sai phiên → 403 'kicked'
+//   GET  /v1/mail                      → { ok, items, serverTime }    hộp thư (mới nhất ở đầu, ≤ 100 thư; chữ do máy chủ viết); chưa có state → 404 noState;
+//                                                                     tài khoản vừa xoá → 401 deleted. Đường đọc, không chặn theo phiên máy
+//   GET  /v1/players/{id}/card         → { ok, card }                 hồ sơ công khai của người khác (K27): { name, characterId, diceId, backId, played, wins,
+//                                                                     relics, auctions, streak, recentRanks, areaDone[], areaTotal[] } — không uid, email.
+//                                                                     Bot (id bắt đầu "bot_"), người chưa có state / không có / vừa xoá → { ok:true, card:null }
+//                                                                     (cùng dạng, không để lộ khác biệt); id sai dạng → 400. Đường đọc, không chặn theo phiên máy
+//   POST /v1/dev/reset                 → như /v1/account/init        CHỈ khi chạy thử (DEV_AUTH=1) hoặc header X-Admin-Token đúng ADMIN_TOKEN (không thì 404):
+//                                                                     xoá state + hộp thư của tài khoản trong vé (giữ lịch sử, tên, phiên) rồi init lại, kể cả quà chào mừng
+//   POST /v1/cmd/<lệnh>                → { ok, rev, state, result?, mail?, serverTime }  body { reqId, ...tham số }; reqId 8–64 ký tự [A-Za-z0-9_-];
+//                                                                     gửi lại cùng reqId thì trả kết quả cũ, không làm lại. Lệnh thư (mailRead|mailClaim|mailDelete|
+//                                                                     mailPopupShown, body { reqId, id }) trả thêm `mail` = hộp thư hiện tại. Lỗi: { ok:false,
 //                                                                     code, reason? } với code insufficient|owned|locked|notActive|priceChanged|
 //                                                                     alreadyClaimed|notReady|invalid|tooMany|disabled|notImplemented|noState|deleted|
 //                                                                     unknownOp|limit|internal (src/game/economy/commands.ts). 20 lệnh / 10 s mỗi tài khoản
@@ -38,7 +52,8 @@
 //   POST /v1/account/email/start       → { ok, verified }             gắn email, bước 1: gửi thư xác minh, CHƯA gắn gì;
 //                                                                     body { email } — src/game/emailLink.ts (lỗi 4.10)
 //   POST /v1/account/email/finish      → { ok }                       bước 2: email đã xác minh → gắn email + mật khẩu;
-//                                                                     body { email, password }. Cả hai CHỈ nhận vé ở header
+//                                                                     body { email, password }. Cả hai CHỈ nhận vé ở header. Gắn xong mà vé là của KHÁCH
+//                                                                     (chưa có cách đăng nhập nào) → tặng thư Quà liên kết (lỗi #7); tặng hỏng chỉ ghi log
 //   POST /v1/name/check                → { ok, taken }                tên đã có NGƯỜI KHÁC dùng chưa; body { name } (K19 — src/game/names.ts)
 //   POST /v1/name/claim                → { ok }                       giữ chỗ tên (đặt / đổi tên), trả tên cũ; body { name };
 //                                                                     409 { ok:false, code:'taken' }, 400 { ok:false, code:'invalid' }. So trùng chính xác
@@ -56,12 +71,15 @@
 // đóng ngay bằng mã riêng (4503 / 4426 / 4423 / 4409) kèm một tin { t: <lỗi> }.
 // Chơi online (/v1/mm, /v1/rooms/new, /v1/rooms/{mã}): tài khoản CÓ state mà chưa xong Hướng dẫn màn 1–3 → 403 { error:'tutorialRequired' }
 // (WebSocket: tin { t:'tutorialRequired' } rồi đóng 4424); chưa có state (app cũ) thì được qua.
-// Tên + nhân vật: ?name=…&char=…  Tin nhắn WebSocket: src/game/protocol.ts.
+// Tên: ?name=… (app khai). Nhân vật: tài khoản CÓ state thì máy chủ lấy từ state.equipped.Character (câu 10 — bỏ qua ?char=) ở /v1/solo,
+// /v1/rooms/new, /v1/rooms/{mã}, /v1/mm; chưa có state (app cũ) thì vẫn theo ?char=… Tin nhắn WebSocket: src/game/protocol.ts.
 // Chốt chặn (lỗi 6.1): mở quá OPEN_LIMIT ván một người — hoặc phòng — trong OPEN_WINDOW_MS → 429 { error: 'tooMany',
 // retryAfterMs } (header Retry-After, giây); gửi tin WebSocket quá nhanh → đóng kết nối mã 4429 (do/common.tooFast).
-import { bearerToken, verifyIdToken } from './game/auth';
+import { bearerToken, verifyIdToken, verifyIdTokenClaims } from './game/auth';
 import { BANNED, Refusal, TUTORIAL_REQUIRED, VERSION_HEADER, serverGate } from './game/gate';
 import { ERROR_STATUS, isCommandOp, validReqId } from './game/economy/commands';
+import { PlayerCard } from './game/economy/card';
+import { giftProvider } from './game/economy/mail';
 import { EmailDeps, finishEmailLink, startEmailLink } from './game/emailLink';
 import { adminAllowed, cleanAppVersion, parseFeedback, parseSince } from './game/feedback';
 import { AdminTokens, deleteAccount } from './game/firebaseAdmin';
@@ -85,13 +103,19 @@ export { FeedbackBoxDO } from './do/feedbackDO';
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
 
-async function identify(req: Request, url: URL, env: Env): Promise<Identity | null> {
+/** Danh tính từ vé + các cách đăng nhập đang gắn vào tài khoản (TokenClaims.identities — quà chào mừng / liên kết dựa vào đây). */
+interface Authed { who: Identity; identities: string[] }
+
+async function identify(req: Request, url: URL, env: Env): Promise<Authed | null> {
   // Header (cả WebSocket — lỗi 6.6). ?token= chỉ khi chạy trên máy (test e2e) — rà lỗi 02/12 K24.
   const dev = env.DEV_AUTH === '1';
   const token = bearerToken(req.headers.get('Authorization')) ?? (dev ? url.searchParams.get('token') : null) ?? '';
-  const uid = await verifyIdToken(token, { projectId: env.FIREBASE_PROJECT_ID, devAuth: env.DEV_AUTH === '1' });
-  if (uid == null) return null;
-  return { uid, name: cleanName(url.searchParams.get('name')), characterId: cleanCharacter(url.searchParams.get('char')) };
+  const claims = await verifyIdTokenClaims(token, { projectId: env.FIREBASE_PROJECT_ID, devAuth: env.DEV_AUTH === '1' });
+  if (claims == null) return null;
+  return {
+    who: { uid: claims.uid, name: cleanName(url.searchParams.get('name')), characterId: cleanCharacter(url.searchParams.get('char')) },
+    identities: claims.identities,
+  };
 }
 
 /**
@@ -160,11 +184,18 @@ async function bannedRefusal(env: Env, uid: string, force: boolean): Promise<Ref
 /** Access token quản trị Firebase — nhớ trong isolate tới gần hết hạn (src/game/firebaseAdmin.ts). */
 const adminTokens = new AdminTokens((u, init) => fetch(u, init), msg => console.error(msg));
 
+/** POST /v1/dev/reset được phép không: chạy thử trên máy (DEV_AUTH=1) hoặc header X-Admin-Token mang đúng ADMIN_TOKEN. */
+async function devResetAllowed(env: Env, req: Request): Promise<boolean> {
+  if (env.DEV_AUTH === '1') return true;
+  const token = req.headers.get('X-Admin-Token');
+  return token != null && (await adminAllowed(env.ADMIN_TOKEN, `Bearer ${token}`));
+}
+
 /** Đường phải đúng phiên máy mới được làm (src/game/session.ts). Đọc (GET hồ sơ, /v1/me, /resume), chat, rời / huỷ thì không. */
 function guardedBySession(path: string, method: string): boolean {
   if (path === '/v1/profile') return method === 'PUT';
   if (path === '/v1/feedback') return method === 'POST';
-  if (path === '/v1/account/init') return method === 'POST';
+  if (path === '/v1/account/init' || path === '/v1/account/linked') return method === 'POST';
   if (/^\/v1\/cmd\/[A-Za-z]+$/.test(path)) return method === 'POST';
   return path === '/v1/solo' || path === '/v1/rooms/new' || path === '/v1/mm'
     || /^\/v1\/rooms\/\d{6}$/.test(path) || /^\/v1\/matches\/m_[a-z0-9]{12}$/.test(path);
@@ -221,8 +252,9 @@ export default {
     if (path === '/v1/account/email/start' || path === '/v1/account/email/finish') {
       if (req.method !== 'POST') return json({ ok: false, code: 'method_not_allowed' }, 405);
       const token = bearerToken(req.headers.get('Authorization'));
-      const uid = token == null ? null : await verifyIdToken(token, { projectId: env.FIREBASE_PROJECT_ID, devAuth: false });
-      if (token == null || uid == null) return json({ ok: false, code: 'unauthorized' }, 401);
+      const claims = token == null ? null : await verifyIdTokenClaims(token, { projectId: env.FIREBASE_PROJECT_ID, devAuth: false });
+      if (token == null || claims == null) return json({ ok: false, code: 'unauthorized' }, 401);
+      const uid = claims.uid;
       const player = env.PLAYER.get(env.PLAYER.idFromName(uid));
       const stale = await sessionRefusal(env, req, uid);
       if (stale) return refuse(req, stale);
@@ -254,11 +286,25 @@ export default {
         }
       }
       const r = path.endsWith('/start') ? await startEmailLink(uid, token, body, deps) : await finishEmailLink(uid, body, deps);
+      // Gắn email xong cho KHÁCH (vé chưa có cách đăng nhập nào) → thư Quà liên kết (lỗi #7). Một lần trong đời nhờ state.giftGiven (gọi lại
+      // vì mất mạng cũng không tặng hai lần). Tặng hỏng KHÔNG làm hỏng trả lời gắn email — app gọi /v1/account/linked dự phòng.
+      if (path.endsWith('/finish') && r.body.ok && claims.identities.length === 0) {
+        try {
+          const g = await player.linked('Email', Date.now());
+          if (!g.ok) console.error(`[Quà] Gắn email xong nhưng chưa tặng được quà liên kết cho ${uid}: ${g.code}`);
+        } catch (e) {
+          console.error(`[Quà] Gắn email xong nhưng tặng quà liên kết cho ${uid} bị lỗi — ${(e as Error)?.message ?? e}`);
+        }
+      }
       return json(r.body, r.status);
     }
 
-    const who = await identify(req, url, env);
-    if (who == null) return json({ error: 'unauthorized' }, 401);
+    // Xoá làm lại tiến trình (#20): chỉ khi chạy thử (DEV_AUTH=1) hoặc có mã quản trị — không đủ quyền thì như không có đường này, kể cả khi vé sai.
+    if (path === '/v1/dev/reset' && !(await devResetAllowed(env, req))) return json({ error: 'notFound' }, 404);
+
+    const authed = await identify(req, url, env);
+    if (authed == null) return json({ error: 'unauthorized' }, 401);
+    let who = authed.who;
 
     // Phiên máy (mỗi tài khoản một máy — 01/12/2026, src/game/session.ts): kết nối giữ suốt từ màn Loading.
     if (path === '/v1/session') {
@@ -285,8 +331,11 @@ export default {
     }
 
     // Chơi online (ghép bàn, tạo / vào phòng) phải xong Hướng dẫn màn 1–3 (quyết định 13) — tài khoản chưa có state thì được qua.
+    // Cùng lần hỏi PlayerDO lấy nhân vật đang dùng: có state thì ván lấy nhân vật từ máy chủ, bỏ ?char= app khai (câu 10).
     if (path === '/v1/mm' || path === '/v1/rooms/new' || /^\/v1\/rooms\/\d{6}$/.test(path)) {
-      if (!(await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).onlineAllowed(Date.now()))) return refuse(req, TUTORIAL_REQUIRED);
+      const info = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).playInfo(Date.now());
+      if (!info.onlineAllowed) return refuse(req, TUTORIAL_REQUIRED);
+      if (info.characterId != null) who = { ...who, characterId: info.characterId };
     }
 
     // Tên duy nhất (K19, src/game/names.ts). Trả lời dạng { ok, ... } / { ok:false, code } như lệnh tài khoản.
@@ -342,7 +391,45 @@ export default {
 
     if (path === '/v1/account/init') {
       if (req.method !== 'POST') return json({ ok: false, code: 'methodNotAllowed' }, 405);
-      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).initState(Date.now());
+      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).initState(Date.now(), giftProvider(authed.identities));
+      return r.ok ? json({ ...r, serverTime: Date.now() }) : json(r, ERROR_STATUS[r.code]);
+    }
+
+    // Khách vừa liên kết Google / Facebook (app đã làm mới vé): đọc cách đăng nhập trong vé, tặng thư Quà liên kết một lần. Gọi lại thì given:false.
+    if (path === '/v1/account/linked') {
+      if (req.method !== 'POST') return json({ ok: false, code: 'methodNotAllowed' }, 405);
+      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).linked(giftProvider(authed.identities), Date.now());
+      return r.ok ? json({ ...r, serverTime: Date.now() }) : json(r, ERROR_STATUS[r.code]);
+    }
+
+    // Hộp thư (src/game/economy/mail.ts): đường đọc nên không chặn theo phiên máy.
+    if (path === '/v1/mail') {
+      if (req.method !== 'GET') return json({ ok: false, code: 'methodNotAllowed' }, 405);
+      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).getMail(Date.now());
+      return r.ok ? json({ ...r, serverTime: Date.now() }) : json(r, ERROR_STATUS[r.code]);
+    }
+
+    // Hồ sơ người khác (K27, src/game/economy/card.ts): đường đọc, cần vé nhưng không chặn theo phiên máy.
+    const cardOf = /^\/v1\/players\/([^/]+)\/card$/.exec(path);
+    if (cardOf) {
+      if (req.method !== 'GET') return json({ ok: false, code: 'methodNotAllowed' }, 405);
+      const id = cardOf[1];
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) return json({ ok: false, code: 'invalid' }, 400);
+      // Bot hiện trống (câu 9) — không gọi Durable Object nào. Người chưa có state / không tồn tại / vừa xoá cũng trả null, cùng dạng.
+      if (id.startsWith('bot_')) return json({ ok: true, card: null });
+      // Số liệu ở PlayerDO, tên ở danh bạ — hỏi song song.
+      const [stats, name] = await Promise.all([
+        env.PLAYER.get(env.PLAYER.idFromName(id)).cardStats(Date.now()),
+        env.NAME_REGISTRY.get(env.NAME_REGISTRY.idFromName('global')).nameOf(id),
+      ]);
+      const card: PlayerCard | null = stats == null ? null : { name, ...stats };
+      return json({ ok: true, card });
+    }
+
+    // Xoá state + hộp thư rồi init lại (đã kiểm quyền ở trên). Trả như /v1/account/init.
+    if (path === '/v1/dev/reset') {
+      if (req.method !== 'POST') return json({ ok: false, code: 'methodNotAllowed' }, 405);
+      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).devReset(giftProvider(authed.identities), Date.now());
       return r.ok ? json({ ...r, serverTime: Date.now() }) : json(r, ERROR_STATUS[r.code]);
     }
 
@@ -394,6 +481,9 @@ export default {
       if (spec == null) return json({ error: 'badRequest' }, 400);
       const limited = await openLimited(env, who.uid, 'solo');
       if (limited) return limited;
+      // Nhân vật lấy từ máy chủ (câu 10). Chơi với máy / Hướng dẫn KHÔNG bị chặn bởi Hướng dẫn 1–3 — chỉ lấy nhân vật.
+      const info = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).playInfo(Date.now());
+      if (info.characterId != null) who = { ...who, characterId: info.characterId };
       const matchId = newId(Math.random, 'm_');
       await env.MATCH.get(env.MATCH.idFromName(matchId)).init(soloRecord(matchId, newSeed(), who, spec, Date.now()));
       return json({ matchId });

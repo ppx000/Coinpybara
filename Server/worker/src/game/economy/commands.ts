@@ -9,7 +9,8 @@
 //
 // Đợt 1 làm khung + hai lệnh `seen` và `equip`; Đợt 2 thêm `buy` (shop.ts), `daily` (daily.ts), `spin` (gacha.ts), `topup` (topup.ts);
 // Đợt 3 thêm `questChest`, `questClaim` (quests.ts), `achClaim` (achievements.ts), `tutorialComplete` (tutorialProgress.ts);
-// các lệnh còn lại (thư) trả `notImplemented` (Đợt 4).
+// Đợt 4 thêm bốn lệnh thư (`mailRead`, `mailClaim`, `mailDelete`, `mailPopupShown`) — chúng đổi cả state lẫn hộp thư (khoá `mail` riêng) nên đi
+// đường `executeMailCommand` ở mail.ts (cùng luật reqId / rev / idem), KHÔNG qua executeCommand dưới đây.
 //
 // Trần tiền: lệnh của người chơi mà làm Quýt / Ngọc vượt MONEY_MAX thì bị từ chối `limit` (409), không ghi gì. Khoản MÁY CHỦ tự cộng
 // (creditMatch, kết quả Hướng dẫn) thì kẹp ở MONEY_MAX + ghi log (state.ts clampMoney).
@@ -18,6 +19,7 @@ import { achClaimHandler } from './achievements';
 import { EconomyConfig } from './config';
 import { dailyHandler } from './daily';
 import { spinHandler } from './gacha';
+import type { MailEntry } from './mail';
 import { questChestHandler, questClaimHandler } from './quests';
 import { applyEquipEffects, buyHandler } from './shop';
 import { topupHandler } from './topup';
@@ -30,6 +32,11 @@ export const COMMAND_OPS = [
   'mailRead', 'mailClaim', 'mailDelete', 'mailPopupShown',
 ] as const;
 export type CommandOp = (typeof COMMAND_OPS)[number];
+
+/** Lệnh thư — chạy trên state + hộp thư (economy/mail.ts), ghi hai khoá trong một lần. */
+export const MAIL_OPS = ['mailRead', 'mailClaim', 'mailDelete', 'mailPopupShown'] as const;
+export type MailOp = (typeof MAIL_OPS)[number];
+export const isMailOp = (op: string): op is MailOp => (MAIL_OPS as readonly string[]).includes(op);
 
 export const isCommandOp = (op: string): op is CommandOp => (COMMAND_OPS as readonly string[]).includes(op);
 
@@ -61,7 +68,8 @@ export interface CommandContext {
 }
 
 export type CommandReply =
-  | { ok: true; rev: number; state: PublicState; result?: unknown }
+  /** `mail`: chỉ lệnh thư có — danh sách thư HIỆN TẠI sau lệnh (mới nhất ở đầu). */
+  | { ok: true; rev: number; state: PublicState; result?: unknown; mail?: MailEntry[] }
   | { ok: false; code: ErrorCode; reason?: string; retryAfterMs?: number };
 
 /** Kết quả hàm xử lý một lệnh: state mới (cùng tham chiếu state cũ = không đổi gì) + `result` kèm trong trả lời. */
@@ -103,7 +111,7 @@ const equip: Handler = (state, args, ctx) => {
   return { state: applyEquipEffects(placed, ctx) };
 };
 
-/** Các lệnh đã làm. Đợt 4 thêm lệnh thư vào đây. */
+/** Các hàm xử lý lệnh trên state thuần (lệnh thư ở mail.ts MAIL_HANDLERS). */
 export const HANDLERS: Partial<Record<CommandOp, Handler>> = {
   seen, equip, buy: buyHandler, daily: dailyHandler, spin: spinHandler, topup: topupHandler,
   questChest: questChestHandler, questClaim: questClaimHandler, achClaim: achClaimHandler, tutorialComplete: tutorialCompleteHandler,
@@ -138,6 +146,8 @@ export function executeCommand(stored: State | null, op: string, args: Record<st
   handlers: Partial<Record<CommandOp, Handler>> = HANDLERS): Executed {
   const refuse = (code: ErrorCode, reason?: string): Executed => ({ reply: { ok: false, code, reason }, next: null });
   if (!isCommandOp(op)) return refuse('unknownOp');
+  // Lệnh thư cần cả hộp thư — gọi nhầm đường này là lỗi lập trình, không phải lỗi của người chơi.
+  if (isMailOp(op)) return refuse('internal', 'mailOpNeedsMailbox');
   if (!validReqId(reqId)) return refuse('invalid', 'reqId');
   if (stored == null) return refuse('noState');
 

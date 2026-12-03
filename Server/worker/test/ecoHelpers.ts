@@ -4,7 +4,7 @@ import { CommandContext, CommandReply, Executed, executeCommand } from '../src/g
 import { DAY_MS, dayStartMs } from '../src/game/economy/clock';
 import { economyConfig } from '../src/game/economy/config';
 import { State, newState } from '../src/game/economy/state';
-import { KvStore, STATE_KEY, StateService } from '../src/game/economy/stateService';
+import { KvStore, MAIL_KEY, STATE_KEY, StateService } from '../src/game/economy/stateService';
 import { Rand } from '../src/game/types';
 import { T0, seededRand } from './helpers';
 
@@ -66,15 +66,24 @@ export function sequence(...values: number[]): Rand {
 export class FakeKv implements KvStore {
   data = new Map<string, unknown>();
   puts = 0;
+  /** Danh sách khoá của từng lần đọc (kiểm "lệnh khác không đọc khoá mail"). */
+  reads: string[][] = [];
   async get<T>(keys: string[]): Promise<Map<string, T>> {
+    this.reads.push([...keys]);
     const out = new Map<string, T>();
     for (const k of keys) if (this.data.has(k)) out.set(k, structuredClone(this.data.get(k)) as T);
     return out;
   }
-  async put<T>(key: string, value: T): Promise<void> { this.puts++; this.data.set(key, structuredClone(value)); }
+  async put<T>(a: string | Record<string, T>, value?: T): Promise<void> {
+    this.puts++;   // một lần put (kể cả nhiều khoá) = MỘT lần ghi nguyên tử
+    if (typeof a === 'string') this.data.set(a, structuredClone(value));
+    else for (const [k, v] of Object.entries(a)) this.data.set(k, structuredClone(v));
+  }
   async delete(key: string): Promise<boolean> { return this.data.delete(key); }
   /** State đang cất. */
   get state(): State { return this.data.get(STATE_KEY) as State; }
+  /** Hộp thư đang cất (undefined = chưa có khoá). */
+  get mail(): { items: import('../src/game/economy/mail').MailEntry[] } | undefined { return this.data.get(MAIL_KEY) as never; }
 }
 
 /** StateService trên kho giả, đã tạo state (initState) lúc T0. */

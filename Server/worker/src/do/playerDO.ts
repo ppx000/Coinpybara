@@ -4,6 +4,8 @@
 // 30 phút) + số lần gửi thư xác minh gần đây (lưu lại), cùng bộ đếm số lần mở ván một người / phòng (chỉ trong bộ nhớ — lỗi 6.1).
 // Máy chủ giữ dữ liệu (Docs/KeHoach_MayChuGiuDuLieu.md Đợt 1, 03/12/2026): khoá `state` (tiền, đồ, tiến trình), lệnh `command`
 // (đọc → chạy hàm thuần → ghi MỘT lần) và dấu `deleted` của tài khoản vừa xoá (2 giờ) — phần logic ở src/game/economy/stateService.ts.
+// Đợt 4 (03/12/2026): khoá `mail` — hộp thư (≤ 100 thư, chữ do máy chủ viết — src/game/economy/mail.ts), KHÔNG nằm trong `state`; lệnh thư và
+// quà (chào mừng / liên kết) ghi `state` + `mail` trong MỘT lần put. Cũng ở đây: hồ sơ công khai cho người khác xem, nhân vật đang dùng cho ván.
 import { DurableObject } from 'cloudflare:workers';
 import { Ban, BanState, activeBan, recordViolation } from '../game/bans';
 import { EMAIL_PENDING_TTL_MS, EmailDeps, EmailPending, EmailStore, expireEmailLink } from '../game/emailLink';
@@ -12,9 +14,11 @@ import { BAN_CHECK_EVERY_MS } from '../game/gate';
 import { HistoryEntry, appendHistory } from '../game/history';
 import { EMAIL_SEND_LIMIT, EMAIL_SEND_WINDOW_MS, OpenCheck, OpenKind, OpenLimiter, slidingAllow } from '../game/rateLimit';
 import { Profile, PutResult, StoredProfile, applyPut } from '../game/profile';
+import { PlayerCardStats } from '../game/economy/card';
 import { CommandReply } from '../game/economy/commands';
+import { GiftProvider } from '../game/economy/mail';
 import { SeatStats } from '../game/economy/matchStats';
-import { StateReply, StateService } from '../game/economy/stateService';
+import { LinkedReply, MailReply, PlayInfo, StateReply, StateService } from '../game/economy/stateService';
 import { CLOSE_KICKED, CLOSE_KICKED_REASON, onSessionConnect, sessionAllowed, validSessionId } from '../game/session';
 import { Env, autoPong, identityFrom, send, upgradeResponse } from './common';
 
@@ -161,9 +165,32 @@ export class PlayerDO extends DurableObject<Env> {
     return this.game.getState(now);
   }
 
-  /** POST /v1/account/init: tạo state cho tài khoản mới; làm lại thì trả state đang có (created: false). */
-  initState(now = Date.now()): Promise<StateReply> {
-    return this.game.initState(now);
+  /**
+   * POST /v1/account/init: tạo state cho tài khoản mới; làm lại thì trả state đang có (created: false). `provider` = cách đăng nhập của vé
+   * (giftProvider — null = khách): state vừa tạo mà provider ≠ null thì tặng luôn thư Quà chào mừng.
+   */
+  initState(now = Date.now(), provider: GiftProvider | null = null): Promise<StateReply> {
+    return this.game.initState(now, provider);
+  }
+
+  /** POST /v1/account/linked (và gắn email xong): tặng thư Quà liên kết một lần. Xem StateService.linked. */
+  linked(provider: GiftProvider | null, now = Date.now()): Promise<LinkedReply> {
+    return this.game.linked(now, provider);
+  }
+
+  /** GET /v1/mail: hộp thư hiện tại (khoá `mail`). */
+  getMail(now = Date.now()): Promise<MailReply> {
+    return this.game.getMail(now);
+  }
+
+  /** POST /v1/dev/reset (chỉ chạy thử / quản trị): xoá state + mail rồi init lại. Xem StateService.devReset. */
+  devReset(provider: GiftProvider | null, now = Date.now()): Promise<StateReply> {
+    return this.game.devReset(now, provider);
+  }
+
+  /** GET /v1/players/{id}/card: số liệu công khai (không tên) hoặc null nếu chưa có state / vừa xoá. */
+  cardStats(now = Date.now()): Promise<PlayerCardStats | null> {
+    return this.game.cardStats(now);
   }
 
   /**
@@ -177,6 +204,11 @@ export class PlayerDO extends DurableObject<Env> {
   /** Chặn online (quyết định 13): worker hỏi trước khi cho vào hàng ghép bàn / phòng chờ. Chưa có state (app cũ) → được. */
   onlineAllowed(now = Date.now()): Promise<boolean> {
     return this.game.onlineAllowed(now);
+  }
+
+  /** Worker hỏi MỘT lần trước khi mở ván / phòng / ghép bàn: được chơi online chưa + nhân vật đang dùng (câu 10). Xem StateService.playInfo. */
+  playInfo(now = Date.now()): Promise<PlayInfo> {
+    return this.game.playInfo(now);
   }
 
   /**
@@ -246,7 +278,7 @@ export class PlayerDO extends DurableObject<Env> {
 
   /**
    * Tài khoản vừa bị xoá trên Firebase (POST /v1/account/delete — lỗi 4.3): xoá hết dữ liệu máy chủ giữ theo uid này —
-   * khoá ghép trận ('ban'), con trỏ "ván đang chơi" ('match'), hồ sơ lưu hộ ('profile'), lịch sử đấu ('history'), state ('state'), phiên
+   * khoá ghép trận ('ban'), con trỏ "ván đang chơi" ('match'), hồ sơ lưu hộ ('profile'), lịch sử đấu ('history'), state ('state'), hộp thư ('mail'), phiên
    * ('session') và lượt gắn email đang chờ ('emailLink' — xoá luôn tài khoản tạm của lượt đó, hỏng thì thôi). Rồi ghi dấu 'deleted'.
    */
   async wipe(): Promise<void> {

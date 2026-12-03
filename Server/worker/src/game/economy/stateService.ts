@@ -2,25 +2,32 @@
 // PlayerDO chỉ bọc lại: đưa ctx.storage + hàm ngẫu nhiên an toàn vào. Mọi lệnh đọc MỘT lần (state + dấu xoá), gọi hàm thuần
 // `executeCommand`, ghi nhiều nhất MỘT lần, không `await` gì khác ở giữa — Durable Object chạy từng lệnh một nên hai lệnh song song
 // không thể cùng đọc một số dư.
+// Hộp thư (Đợt 4) ở khoá riêng `mail`: chỉ lệnh thư, GET /v1/mail và quà (init / linked / dev reset) đọc nó — lệnh khác giữ nguyên số khoá
+// đọc. Thao tác đổi cả state lẫn mail (lệnh thư, tặng quà) ghi hai khoá trong MỘT lần put nên không bao giờ lệch nhau.
 import { Rand } from '../types';
 import { CMD_LIMIT, CMD_WINDOW_MS, slidingAllow } from '../rateLimit';
 import { recordVisit } from './achievements';
-import { CommandReply, Handler, CommandOp, executeCommand } from './commands';
+import { CommandReply, Handler, CommandOp, executeCommand, isMailOp } from './commands';
 import { EconomyConfig, economyConfig } from './config';
 import { alreadyCredited, creditMatch } from './credit';
+import { GiftProvider, MailBox, MailEntry, emptyMail, executeMailCommand, grantGift, validateMail } from './mail';
 import { SeatStats } from './matchStats';
+import { PlayerCardStats, buildCardStats } from './card';
 import { prepareQuest } from './questStat';
 import { PublicState, State, deletedStill, newState, publicState, validateState } from './state';
 import { onboardingDone, recordTutorialResult } from './tutorialProgress';
 
 export const STATE_KEY = 'state';
+/** Hộp thư — khoá riêng, KHÔNG nằm trong `state` (economy/mail.ts). */
+export const MAIL_KEY = 'mail';
 /** Lúc xoá tài khoản (ms). Còn hạn DELETED_KEEP_MS thì state / lệnh / init bị từ chối `deleted`. */
 export const DELETED_KEY = 'deleted';
 
-/** Phần tối thiểu của ctx.storage mà dịch vụ này dùng (DurableObjectStorage khớp sẵn). */
+/** Phần tối thiểu của ctx.storage mà dịch vụ này dùng (DurableObjectStorage khớp sẵn). `put` nhiều khoá = MỘT lần ghi nguyên tử. */
 export interface KvStore {
   get<T = unknown>(keys: string[]): Promise<Map<string, T>>;
   put<T>(key: string, value: T): Promise<void>;
+  put<T>(entries: Record<string, T>): Promise<void>;
   delete(key: string): Promise<boolean>;
 }
 
@@ -28,6 +35,24 @@ export interface KvStore {
 export type StateReply =
   | { ok: true; rev: number; state: PublicState; created?: boolean }
   | { ok: false; code: 'noState' | 'deleted' | 'internal'; reason?: string };
+
+/** Trả lời của GET /v1/mail. */
+export type MailReply =
+  | { ok: true; items: MailEntry[] }
+  | { ok: false; code: 'noState' | 'deleted' };
+
+/** Trả lời của POST /v1/account/linked: `given` = vừa tặng thư quà liên kết. */
+export type LinkedReply =
+  | { ok: true; given: boolean; rev: number; state: PublicState; mail: MailEntry[] }
+  | { ok: false; code: 'noState' | 'deleted' | 'internal'; reason?: string };
+
+/** Cái worker cần biết trước khi mở ván / phòng / ghép bàn (một lần hỏi PlayerDO). */
+export interface PlayInfo {
+  /** Được chơi online chưa (quyết định 13). Chưa có state (app cũ) → được. */
+  onlineAllowed: boolean;
+  /** Nhân vật đang dùng (câu 10: ván lấy từ máy chủ, không tin ?char=); null = chưa có state → giữ ?char= app khai. */
+  characterId: string | null;
+}
 
 export class StateService {
   /** Lúc nhận các lệnh gần đây (CMD_WINDOW_MS) — chỉ trong bộ nhớ như bộ đếm mở ván, không tốn dòng ghi. */
@@ -40,13 +65,16 @@ export class StateService {
     private readonly handlers?: Partial<Record<CommandOp, Handler>>,
   ) {}
 
-  /** Đọc state + dấu xoá trong MỘT lần đọc. Dấu quá hạn thì dọn (hiếm). */
-  private async load(now: number): Promise<{ state: State | null; deleted: boolean }> {
-    const got = await this.kv.get<unknown>([STATE_KEY, DELETED_KEY]);
+  /**
+   * Đọc state + dấu xoá trong MỘT lần đọc — thêm hộp thư (cùng lần đọc) khi `withMail`. Dấu quá hạn thì dọn (hiếm).
+   * `mail` null = chưa có khoá (hoặc không xin); chỗ cần thì dùng `emptyMail()`.
+   */
+  private async load(now: number, withMail = false): Promise<{ state: State | null; deleted: boolean; mail: MailBox | null }> {
+    const got = await this.kv.get<unknown>(withMail ? [STATE_KEY, DELETED_KEY, MAIL_KEY] : [STATE_KEY, DELETED_KEY]);
     const at = got.get(DELETED_KEY) as number | undefined;
     const deleted = deletedStill(at, now);
     if (at != null && !deleted) await this.kv.delete(DELETED_KEY);
-    return { state: (got.get(STATE_KEY) as State | undefined) ?? null, deleted };
+    return { state: (got.get(STATE_KEY) as State | undefined) ?? null, deleted, mail: (got.get(MAIL_KEY) as MailBox | undefined) ?? null };
   }
 
   /**
@@ -73,12 +101,42 @@ export class StateService {
   }
 
   /**
-   * Quyết định 13: được vào hàng ghép bàn / phòng chờ online chưa. Tài khoản CHƯA có state (bản app cũ, chưa chuyển sang máy chủ giữ
-   * dữ liệu) thì được; có state mà chưa xong Hướng dẫn màn 1–3 thì không.
+   * GET /v1/mail: hộp thư hiện tại (chỉ đọc, không ghi). Chưa có state → noState; tài khoản vừa xoá → deleted. Có state mà chưa có thư
+   * nào (khách) → danh sách rỗng.
+   */
+  async getMail(now: number): Promise<MailReply> {
+    const { state, deleted, mail } = await this.load(now, true);
+    if (deleted) return { ok: false, code: 'deleted' };
+    if (state == null) return { ok: false, code: 'noState' };
+    return { ok: true, items: (mail ?? emptyMail()).items };
+  }
+
+  /**
+   * Quyết định 13: được vào hàng ghép bàn / phòng chờ online chưa. Tài khoản CHƯA có state (bản app cũ, chưa chuyển sang máy chủ giữ dữ
+   * liệu) thì được; có state mà chưa xong Hướng dẫn màn 1–3 thì không.
    */
   async onlineAllowed(now: number): Promise<boolean> {
+    return (await this.playInfo(now)).onlineAllowed;
+  }
+
+  /**
+   * Một lần hỏi cho worker trước khi mở ván / phòng / ghép bàn: được chơi online chưa + nhân vật đang dùng (câu 10 — nhân vật trong ván lấy
+   * từ `state.equipped.Character`, bỏ ?char= app khai). Chưa có state → { onlineAllowed: true, characterId: null }.
+   */
+  async playInfo(now: number): Promise<PlayInfo> {
     const { state } = await this.load(now);
-    return state == null || onboardingDone(state);
+    if (state == null) return { onlineAllowed: true, characterId: null };
+    return { onlineAllowed: onboardingDone(state), characterId: state.equipped.Character ?? null };
+  }
+
+  /**
+   * GET /v1/players/{id}/card (K27): số liệu CÔNG KHAI của tài khoản này (không tên — tên ở danh bạ; không uid, email). Chưa có state hoặc vừa
+   * xoá → null (cùng dạng với bot, không để lộ khác biệt).
+   */
+  async cardStats(now: number): Promise<PlayerCardStats | null> {
+    const { state, deleted } = await this.load(now);
+    if (deleted || state == null) return null;
+    return buildCardStats(state, this.config);
   }
 
   /**
@@ -122,34 +180,87 @@ export class StateService {
    * POST /v1/account/init: tạo state cho tài khoản mới (sau màn Đặt tên). Làm lại thì trả state đang có (created: false) —
    * không bao giờ ghi đè. Tài khoản vừa xoá (trong DELETED_KEEP_MS) thì từ chối `deleted`. Tài khoản chỉ có state qua đường
    * này (không chuyển hồ sơ cũ — user chốt 03/12/2026).
+   * `provider` = cách đăng nhập của vé (giftProvider — null = khách): CHỈ khi state vừa được tạo và provider ≠ null thì tặng luôn thư
+   * Quà chào mừng (giftGiven = true), ghi state + mail trong MỘT put. Khách không có thư.
    */
-  async initState(now: number): Promise<StateReply> {
+  async initState(now: number, provider: GiftProvider | null = null): Promise<StateReply> {
     const { state, deleted } = await this.load(now);
     if (deleted) return { ok: false, code: 'deleted' };
     if (state != null) return { ok: true, rev: state.rev, state: publicState(state), created: false };
     const fresh = newState(this.config, now);
-    const bad = validateState(fresh, this.config);
+    const gift = provider == null ? null : grantGift(fresh, emptyMail(), 'welcome_gift', provider, now, this.rng);
+    const made = gift?.state ?? fresh;
+    const bad = validateState(made, this.config) ?? (gift?.given ? validateMail(gift.mail) : null);
     if (bad != null) {
-      console.error(`[state] newState không qua kiểm bất biến: ${bad}`);
+      console.error(`[state] tài khoản mới không qua kiểm bất biến: ${bad}`);
       return { ok: false, code: 'internal', reason: bad };
     }
-    await this.kv.put(STATE_KEY, fresh);
-    return { ok: true, rev: fresh.rev, state: publicState(fresh), created: true };
+    if (gift?.given) await this.kv.put({ [STATE_KEY]: made, [MAIL_KEY]: gift.mail });
+    else await this.kv.put(STATE_KEY, made);
+    return { ok: true, rev: made.rev, state: publicState(made), created: true };
+  }
+
+  /**
+   * POST /v1/account/linked (và quà liên kết email): tặng thư Quà liên kết tài khoản nếu `provider` ≠ null (vé đã có cách đăng nhập thật),
+   * tài khoản có state và chưa nhận quà nào (`giftGiven` false). Một lần put hai khoá, rev + 1. Gọi lại / còn là khách → given: false,
+   * không đổi gì (không phải lỗi). Chưa có state → noState; vừa xoá → deleted.
+   */
+  async linked(now: number, provider: GiftProvider | null): Promise<LinkedReply> {
+    const { state, deleted, mail } = await this.load(now, true);
+    if (deleted) return { ok: false, code: 'deleted' };
+    if (state == null) return { ok: false, code: 'noState' };
+    const box = mail ?? emptyMail();
+    const same: LinkedReply = { ok: true, given: false, rev: state.rev, state: publicState(state), mail: box.items };
+    if (provider == null || state.giftGiven) return same;
+    const gift = grantGift(state, box, 'link_gift', provider, now, this.rng);
+    if (!gift.given) return same;
+    const next: State = { ...gift.state, rev: state.rev + 1 };
+    const bad = validateState(next, this.config) ?? validateMail(gift.mail);
+    if (bad != null) {
+      console.error(`[state] quà liên kết làm state / thư hỏng, chưa ghi: ${bad}`);
+      return { ok: false, code: 'internal', reason: bad };
+    }
+    await this.kv.put({ [STATE_KEY]: next, [MAIL_KEY]: gift.mail });
+    return { ok: true, given: true, rev: next.rev, state: publicState(next), mail: gift.mail.items };
+  }
+
+  /**
+   * POST /v1/dev/reset (#20 — chỉ chạy thử / quản trị): xoá `state` + `mail` của tài khoản (giữ lịch sử, phiên, tên, khoá, lượt gắn
+   * email) rồi chạy lại ĐÚNG luồng initState (kể cả quà chào mừng theo `provider`). Tài khoản vừa xoá → deleted.
+   */
+  async devReset(now: number, provider: GiftProvider | null): Promise<StateReply> {
+    const { deleted } = await this.load(now);
+    if (deleted) return { ok: false, code: 'deleted' };
+    await this.kv.delete(STATE_KEY);
+    await this.kv.delete(MAIL_KEY);
+    return this.initState(now, provider);
   }
 
   /**
    * POST /v1/cmd/<op>: MỘT lệnh của tài khoản `uid` (index.ts truyền từ vé đã kiểm). `topUpFree` = biến TOPUP_FREE = "1".
    * Chốt tốc độ (CMD_LIMIT / CMD_WINDOW_MS) → đọc → `executeCommand` (kiểm reqId, chạy lệnh, kiểm
    * bất biến) → ghi một lần. Lệnh bị từ chối / không đổi gì thì không ghi.
+   * Lệnh thư (mailRead / mailClaim / mailDelete / mailPopupShown) đọc thêm khoá `mail` trong CÙNG lần đọc, chạy `executeMailCommand`
+   * và ghi state + mail trong MỘT put; trả lời kèm danh sách thư hiện tại.
    */
   async command(op: string, args: Record<string, unknown>, reqId: string, now: number, uid: string, topUpFree = false): Promise<CommandReply> {
     const rate = slidingAllow(this.cmdTimes, now, CMD_LIMIT, CMD_WINDOW_MS);
     this.cmdTimes = rate.times;
     if (!rate.check.ok) return { ok: false, code: 'tooMany', retryAfterMs: rate.check.retryAfterMs };
 
+    const ctx = { now, rng: this.rng, config: this.config, uid, topUpFree };
+    if (isMailOp(op)) {
+      const { state, deleted, mail } = await this.load(now, true);
+      if (deleted) return { ok: false, code: 'deleted' };
+      const { reply, next } = executeMailCommand(state, mail ?? emptyMail(), op, args, reqId, ctx);
+      if (!reply.ok && reply.code === 'internal') console.error(`[state] lệnh ${op} làm state / thư hỏng, chưa ghi: ${reply.reason}`);
+      if (next != null) await this.kv.put({ [STATE_KEY]: next.state, [MAIL_KEY]: next.mail });
+      return reply;
+    }
+
     const { state, deleted } = await this.load(now);
     if (deleted) return { ok: false, code: 'deleted' };
-    const { reply, next } = executeCommand(state, op, args, reqId, { now, rng: this.rng, config: this.config, uid, topUpFree }, this.handlers);
+    const { reply, next } = executeCommand(state, op, args, reqId, ctx, this.handlers);
     if (!reply.ok && reply.code === 'internal') console.error(`[state] lệnh ${op} làm state hỏng, chưa ghi: ${reply.reason}`);
     if (next != null) await this.kv.put(STATE_KEY, next);
     return reply;

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { AuthConfig, Jwk, KEY_REFRESH_GAP_MS, KeySet, bearerToken, keyStore, verifyIdToken } from '../src/game/auth';
+import { AuthConfig, Jwk, KEY_REFRESH_GAP_MS, KeySet, bearerToken, keyStore, verifyIdToken, verifyIdTokenClaims } from '../src/game/auth';
 
 const PROJECT = 'coinpybara-a7d66';
 const enc = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -110,4 +110,61 @@ test('vé chạy thử "dev:<uid>" chỉ nhận khi bật devAuth', async () => 
   assert.equal(await verifyIdToken('dev:u1', { projectId: PROJECT, devAuth: true, keys }), 'u1');
   assert.equal(await verifyIdToken('dev:u1', { projectId: PROJECT, devAuth: false, keys }), null);
   assert.equal(await verifyIdToken('dev:a b', { projectId: PROJECT, devAuth: true, keys }), null);
+});
+
+// ============================================================
+//  Cách đăng nhập trong vé (claims) — quà chào mừng / liên kết dựa vào đây
+// ============================================================
+
+test('verifyIdTokenClaims: đọc firebase.sign_in_provider + các KHOÁ của firebase.identities từ vé ký thật; claim vắng → \'\' / []', async () => {
+  const a = await keyPair('k1');
+  const cfg: AuthConfig = { projectId: PROJECT, devAuth: false, keys: async () => [a.jwk as Jwk] };
+  const at = nowS * 1000;
+
+  const google = await verifyIdTokenClaims(await sign(a.priv, 'k1', good({
+    firebase: { sign_in_provider: 'google.com', identities: { 'google.com': ['123'], email: ['a@b.c'] } },
+  })), cfg, at);
+  assert.deepEqual(google, { uid: 'uid_abc', signInProvider: 'google.com', identities: ['google.com', 'email'] });
+
+  // Khách vừa liên kết: vé làm mới vẫn có thể ghi 'anonymous' nhưng identities đã có google.com.
+  const linked = await verifyIdTokenClaims(await sign(a.priv, 'k1', good({
+    firebase: { sign_in_provider: 'anonymous', identities: { 'google.com': ['1'] } },
+  })), cfg, at);
+  assert.deepEqual(linked, { uid: 'uid_abc', signInProvider: 'anonymous', identities: ['google.com'] });
+
+  const guest = await verifyIdTokenClaims(await sign(a.priv, 'k1', good({ firebase: { sign_in_provider: 'anonymous', identities: {} } })), cfg, at);
+  assert.deepEqual(guest, { uid: 'uid_abc', signInProvider: 'anonymous', identities: [] });
+
+  // Thiếu / sai dạng claim → rỗng, vé vẫn hợp lệ.
+  assert.deepEqual(await verifyIdTokenClaims(await sign(a.priv, 'k1', good()), cfg, at), { uid: 'uid_abc', signInProvider: '', identities: [] });
+  assert.deepEqual(await verifyIdTokenClaims(await sign(a.priv, 'k1', good({ firebase: 'x' })), cfg, at), { uid: 'uid_abc', signInProvider: '', identities: [] });
+  assert.deepEqual(await verifyIdTokenClaims(await sign(a.priv, 'k1', good({ firebase: { sign_in_provider: 5, identities: ['google.com'] } })), cfg, at),
+    { uid: 'uid_abc', signInProvider: '', identities: [] });
+
+  // Vé sai thì null như verifyIdToken; verifyIdToken vẫn trả uid.
+  assert.equal(await verifyIdTokenClaims(await sign(a.priv, 'k1', good({ aud: 'khac' })), cfg, at), null);
+  assert.equal(await verifyIdToken(await sign(a.priv, 'k1', good({ firebase: { identities: { 'google.com': [] } } })), cfg, at), 'uid_abc');
+  // Sửa claim sau khi ký → chữ ký sai → null (không thể tự thêm google.com).
+  const t = (await sign(a.priv, 'k1', good({ firebase: { identities: {} } }))).split('.');
+  t[1] = enc(good({ firebase: { identities: { 'google.com': ['1'] } } }));
+  assert.equal(await verifyIdTokenClaims(t.join('.'), cfg, at), null);
+});
+
+test('vé chạy thử: dev:<uid> = khách; dev:<uid>@google|facebook|apple|email có cách đăng nhập tương ứng; chỉ khi devAuth', async () => {
+  const dev: AuthConfig = { projectId: PROJECT, devAuth: true };
+  const off: AuthConfig = { projectId: PROJECT, devAuth: false };
+  assert.deepEqual(await verifyIdTokenClaims('dev:abc_1', dev), { uid: 'abc_1', signInProvider: 'anonymous', identities: [] });
+  assert.deepEqual(await verifyIdTokenClaims('dev:abc_1@google', dev), { uid: 'abc_1', signInProvider: 'google.com', identities: ['google.com'] });
+  assert.deepEqual(await verifyIdTokenClaims('dev:abc_1@facebook', dev), { uid: 'abc_1', signInProvider: 'facebook.com', identities: ['facebook.com'] });
+  assert.deepEqual(await verifyIdTokenClaims('dev:abc_1@apple', dev), { uid: 'abc_1', signInProvider: 'apple.com', identities: ['apple.com'] });
+  assert.deepEqual(await verifyIdTokenClaims('dev:abc_1@email', dev), { uid: 'abc_1', signInProvider: 'password', identities: ['email'] });
+  assert.equal(await verifyIdToken('dev:abc_1@google', dev), 'abc_1');
+  // Sai: cách lạ, uid sai dạng, thừa @, tắt devAuth.
+  assert.equal(await verifyIdTokenClaims('dev:abc_1@yahoo', dev), null);
+  assert.equal(await verifyIdTokenClaims('dev:@google', dev), null);
+  assert.equal(await verifyIdTokenClaims('dev:a b@google', dev), null);
+  assert.equal(await verifyIdTokenClaims('dev:a@google@apple', dev), null);
+  assert.equal(await verifyIdTokenClaims('dev:' + 'x'.repeat(65), dev), null);
+  assert.equal(await verifyIdTokenClaims('dev:abc_1@google', off), null);
+  assert.equal(await verifyIdToken('dev:abc_1', off), null);
 });

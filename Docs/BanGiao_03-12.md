@@ -12,15 +12,16 @@ Viết cho phiên làm tiếp (người hoặc Claude). Đọc kèm: `Docs/ChotL
 | Đợt F — tên không trùng, góp ý lên máy chủ, Lịch sử đấu | Code xong, **đã deploy** (bản 7041e287), chưa chạy Unity (Phụ lục 73) | 34fbf71, 5e29ad2 |
 | Sửa danh mục Cửa hàng (Bạc Hà chỉ là quà màn 5; Rung Cây bỏ Capy Cá + Capy Gà) | Xong, chưa chạy Unity | 97e5f32 |
 | Máy chủ giữ dữ liệu — Đợt 0, 1, 2 | Code xong, **chưa deploy** | e87717c, 97e5f32 |
-| Máy chủ giữ dữ liệu — Đợt 3 | Code xong, **chưa deploy** — xem mục Đợt 3 | (commit bàn giao này) |
-| Máy chủ giữ dữ liệu — Đợt 4, 5, 6, 7 | **Chưa làm** — làm tiếp từ Đợt 4 | |
+| Máy chủ giữ dữ liệu — Đợt 3 | Code xong, **chưa deploy** — xem mục Đợt 3 | 89aab55 |
+| Máy chủ giữ dữ liệu — Đợt 4 | Code xong 04/12, **chưa deploy** — xem mục Đợt 4 | (commit Đợt 4) |
+| Máy chủ giữ dữ liệu — Đợt 5, 6, 7 | **Chưa làm** — làm tiếp từ Đợt 5 (Unity) | |
 
 ## Máy chủ giữ dữ liệu — đã có gì (Đợt 0–3, trong `Server/worker/src/game/economy/`)
 
 `npm test` 337/337; e2e (`e2e/run.mjs`, `wrangler dev` + vé `dev:`, không cần Firebase) qua cả kịch bản 8, 9 mới.
 
 - **Khung**: `GET /v1/state` (lần đầu mỗi ngày VN ghi ngày ghé + làm mới nhiệm vụ ngày), `POST /v1/account/init`, `POST /v1/cmd/<op>` có `reqId` chống gửi trùng (32 lệnh gần nhất), 20 lệnh / 10 s, dấu tài khoản đã xoá 2 giờ. Đọc–ghi một lần trong `stateService.ts`. Lệnh làm tiền vượt `MONEY_MAX` → 409 `limit`.
-- **Lệnh đã có**: `seen`, `equip` (+ `ach.fullset`, `EquippedOtherCharacter`), `buy` (kèm `expect` giá → `priceChanged`), `daily`, `spin` (RNG máy chủ, pity 50), `topup` (chỉ khi `TOPUP_FREE="1"` — **phát hành phải đặt "0"**), `questChest {index}`, `questClaim {id}`, `achClaim {id, tier}` (đúng bậc kế tiếp), `tutorialComplete {level, matchId}`. Còn `notImplemented`: các lệnh thư (Đợt 4).
+- **Lệnh đã có**: `seen`, `equip` (+ `ach.fullset`, `EquippedOtherCharacter`), `buy` (kèm `expect` giá → `priceChanged`), `daily`, `spin` (RNG máy chủ, pity 50), `topup` (chỉ khi `TOPUP_FREE="1"` — **phát hành phải đặt "0"**), `questChest {index}`, `questClaim {id}`, `achClaim {id, tier}` (đúng bậc kế tiếp), `tutorialComplete {level, matchId}`, lệnh thư (Đợt 4 — xem dưới).
 - **Cuối ván** (`MatchDO.recordHistory` → `matchSettlements` → `PlayerDO.creditMatch`): `matchStats.computeSeatStats` đếm như `QuestGameTracker`; cộng nhiệm vụ / thành tựu / 5 hạng gần nhất / `stats`; chống cộng lặp theo matchId (20 gần nhất). Chơi với máy được tính, Hướng dẫn không. Tài khoản chưa có `state` (app hiện tại) bị **bỏ qua**, không lỗi.
 - **Hướng dẫn**: ván HD xong, MatchDO phán `tutorialVerdict` (màn 1–9: có `DeckExhausted` + ghế 0 đã mua mọi lá `PlayerMustBuy`; màn 10: ghế 0 thắng) rồi gửi `PlayerDO.tutorialResult`; lệnh `tutorialComplete` chỉ tra kết quả đó — chưa có thì 409 `notReady` (**app phải thử lại vài trăm ms sau tin `over`**). Thua màn 10 tự ghi, đủ lần thì mở tính năng.
 - **Chặn online** (câu 13): `/v1/mm`, `/v1/rooms/new`, `/v1/rooms/{mã}` trả 403 `tutorialRequired` (WebSocket: tin `tutorialRequired` rồi đóng mã 4424) khi `state` có mà chưa xong HD 1–3. Chưa có `state` thì cho qua.
@@ -29,6 +30,20 @@ Viết cho phiên làm tiếp (người hoặc Claude). Đọc kèm: `Docs/ChotL
 - Người Rời ván chỉ được tính `played` nếu rời sau khi ván đã có sự kiện (rời lúc chờ load / bốc thẻ thì không tính gì — chặn mẹo thoát ngay để làm nhiệm vụ "chơi N ván"). App cũ không tính ván nào cho người rời.
 - Người Rời ván mà máy đánh thay về nhất: không tính thắng, nhưng 5 hạng gần nhất ghi hạng thật (theo chú thích cũ của `RecordRecentRank`).
 - Máy chủ không bắt xong màn N−1 mới nhận thưởng màn N (app có `IsLevelUnlocked`).
+
+## Đợt 4 (04/12) — đã có gì
+
+`npm test` 365/365; e2e 136 ✔ (kịch bản 10 mới). File mới: `economy/mail.ts`, `economy/card.ts`.
+
+- **Vé mang cách đăng nhập**: `auth.ts verifyIdTokenClaims` đọc `firebase.identities` (khách = rỗng). Vé chạy thử: `dev:<uid>@google|facebook|apple|email`.
+- **Hộp thư**: khoá riêng `mail` (≤ 100 thư, chữ do máy chủ viết — chép từ `LocalMailService.AddGift`). `GET /v1/mail`; lệnh `mailRead|mailClaim|mailDelete|mailPopupShown {reqId, id}` ghi state + mail trong MỘT lần, trả kèm `mail` = hộp hiện tại. Xoá thư còn quà → `locked` reason `unclaimedGift`.
+- **Quà một lần mỗi tài khoản** (`giftGiven`): chào mừng ở `/v1/account/init` khi vé có cách đăng nhập thật; `POST /v1/account/linked` (khách liên kết Google/Facebook rồi làm mới vé); gắn email xong cho khách → tặng ngay ở `/v1/account/email/finish` (#7; tặng hỏng chỉ ghi log).
+- **Hồ sơ người khác**: `GET /v1/players/{id}/card` → `{ ok, card }`; bot / chưa có state / vừa xoá → `card: null`. Tên lấy từ danh bạ (`NameRegistryDO.nameOf`).
+- **Nhân vật trong ván**: có state thì `/v1/solo`, `/v1/rooms/new`, `/v1/rooms/{mã}`, `/v1/mm` lấy `equipped.Character`, bỏ `?char=`.
+- **`POST /v1/dev/reset`**: chỉ khi `DEV_AUTH=1` hoặc header `X-Admin-Token`; xoá state + thư rồi init lại.
+- e2e: kịch bản 9 đổi uid thành `cr_${run}` (trùng "người thứ ba" của kịch bản 2). Kịch bản 4 có một dấu kiểm thỉnh thoảng hỏng (`khoá còn 5.00 phút`, so `left <= 5`) — lỗi cũ, chưa sửa.
+
+**Cho Đợt 5–6 (Unity) nhớ:** gọi `/v1/account/linked` sau khi liên kết + `TokenAsync(true)`, và gọi dự phòng cả sau khi gắn email; `card: null` → `PlayerCard.unknown = true`; `areaDone/areaTotal` trả mọi khu (app lấy 3 khu đầu); provider trong thư là `Google|Facebook|Apple|Email` (trùng enum `AuthProvider`); menu xoá tiến trình gọi `/v1/dev/reset`.
 
 ## Máy chủ đang chạy
 
@@ -65,7 +80,7 @@ Ngoài Unity: sửa mẫu thư xác minh trên Firebase Console (#27, chữ có 
 
 ## Làm tiếp (cho agent)
 
-1. Đợt 4 theo `Docs/KeHoach_MayChuGiuDuLieu.md` (thư + quà do máy chủ tạo, chữ thư trên máy chủ; `/v1/account/linked`; quà liên kết email #7; `/v1/players/{id}/card` — bot trả trống; nhân vật trong ván lấy từ `equipped`; `/v1/dev/reset`).
+1. ~~Đợt 4~~ — xong 04/12 (mục Đợt 4 ở trên).
 2. Đợt 5, 6 (Unity) — sau Đợt 6 hỏi user câu 14 (ngày đổi bản). Nhớ: gọi `tutorialComplete` sau tin `over` và thử lại khi `notReady`; nút "NHẬN TẤT CẢ" thành tựu gửi nhiều lệnh `achClaim` lần lượt; xử lý `tutorialRequired` / mã đóng 4424 ở ghép bàn / phòng chờ.
 3. Đợt 7 — dọn Lưu hộ, nâng `MIN_APP_VERSION`, xoá khoá `profile` cũ (câu 2: xoá sạch), Phụ lục walkthrough, ✅ ChotLoi.
 
