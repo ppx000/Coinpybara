@@ -1,5 +1,5 @@
 // Góp ý gửi lên máy chủ (rà lỗi 02/12 K20, user chốt 03/12/2026). POST /v1/feedback (vé như mọi lệnh người chơi) cất vào
-// Durable Object FeedbackDO (src/do/feedbackDO.ts, SQLite). Giới hạn mỗi tài khoản: 1 góp ý / 60 giây và 5 / ngày
+// Durable Object FeedbackBoxDO (src/do/feedbackDO.ts, SQLite). Giới hạn mỗi tài khoản: 1 góp ý / 60 giây và 5 / ngày
 // → 429 { ok:false, code:'too_many' }. Chủ game đọc bằng GET /v1/admin/feedback?since=<ms> kèm header
 // `Authorization: Bearer <ADMIN_TOKEN>` (secret của Worker; chưa đặt thì đường này trả 404) — `npm run feedback`.
 // TypeScript thuần — test trực tiếp.

@@ -8,7 +8,7 @@ import { Env } from './common';
 /** Đường quản trị trả tối đa bấy nhiêu góp ý MỚI NHẤT mỗi lần (cũ hơn thì tăng `since`). */
 export const ADMIN_LIST_MAX = 200;
 
-export class FeedbackDO extends DurableObject<Env> {
+export class FeedbackBoxDO extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {

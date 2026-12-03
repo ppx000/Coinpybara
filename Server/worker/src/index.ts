@@ -66,7 +66,7 @@ export { MatchmakerDO } from './do/matchmakerDO';
 export { MatchDO } from './do/matchDO';
 export { ChatDO } from './do/chatDO';
 export { NameRegistryDO } from './do/nameRegistryDO';
-export { FeedbackDO } from './do/feedbackDO';
+export { FeedbackBoxDO } from './do/feedbackDO';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
@@ -173,7 +173,7 @@ export default {
       if (req.method !== 'GET') return json({ error: 'methodNotAllowed' }, 405);
       const since = parseSince(url.searchParams.get('since'));
       if (since == null) return json({ error: 'badRequest' }, 400);
-      return json({ entries: await env.FEEDBACK.get(env.FEEDBACK.idFromName('global')).list(since) });
+      return json({ entries: await env.FEEDBACK_BOX.get(env.FEEDBACK_BOX.idFromName('global')).list(since) });
     }
 
     // Bảo trì / bắt cập nhật (rà lỗi 02/12 #34): chặn mọi đường còn lại.
@@ -192,7 +192,7 @@ export default {
         // Xoá tài khoản thì trả luôn tên đã giữ trong danh bạ (K19).
         wipePlayer: async uid => {
           await env.PLAYER.get(env.PLAYER.idFromName(uid)).wipe();
-          await env.NAMES.get(env.NAMES.idFromName('global')).release(uid);
+          await env.NAME_REGISTRY.get(env.NAME_REGISTRY.idFromName('global')).release(uid);
         },
         now: Date.now(),
         log: msg => console.error(msg),
@@ -254,7 +254,7 @@ export default {
       if (url.searchParams.get('claim') === '1') {
         const name = normalizeName(url.searchParams.get('name'));
         if (name != null) {
-          try { await env.NAMES.get(env.NAMES.idFromName('global')).sync(who.uid, name); }
+          try { await env.NAME_REGISTRY.get(env.NAME_REGISTRY.idFromName('global')).sync(who.uid, name); }
           catch (e) { console.error(`[Tên] Không ghi được tên của ${who.uid} vào danh bạ — ${(e as Error)?.message ?? e}`); }
         }
       }
@@ -275,7 +275,7 @@ export default {
       try { body = await req.json(); } catch { /* không phải JSON → báo sai dữ liệu */ }
       const name = normalizeName((body as { name?: unknown } | null)?.name);
       if (name == null) return json({ ok: false, code: 'invalid' }, 400);
-      const names = env.NAMES.get(env.NAMES.idFromName('global'));
+      const names = env.NAME_REGISTRY.get(env.NAME_REGISTRY.idFromName('global'));
       if (path === '/v1/name/check') return json({ ok: true, taken: await names.check(who.uid, name) });
       // Giữ chỗ: màn Đặt tên lần đầu chưa có phiên máy (không gửi mã) → cho qua; có gửi mã mà sai phiên thì chặn như lệnh ghi khác.
       const sid = req.headers.get(SESSION_HEADER);
@@ -283,14 +283,14 @@ export default {
       return (await names.claim(who.uid, name)) ? json({ ok: true }) : json({ ok: false, code: 'taken' }, 409);
     }
 
-    // Góp ý (K20, src/game/feedback.ts): cất vào FeedbackDO, tối đa 1 / 60 s và 5 / ngày mỗi tài khoản.
+    // Góp ý (K20, src/game/feedback.ts): cất vào FeedbackBoxDO, tối đa 1 / 60 s và 5 / ngày mỗi tài khoản.
     if (path === '/v1/feedback') {
       if (req.method !== 'POST') return json({ ok: false, code: 'method_not_allowed' }, 405);
       let body: unknown = null;
       try { body = await req.json(); } catch { /* không phải JSON → báo sai dữ liệu */ }
       const f = parseFeedback(body);
       if (f == null) return json({ ok: false, code: 'invalid' }, 400);
-      const r = await env.FEEDBACK.get(env.FEEDBACK.idFromName('global'))
+      const r = await env.FEEDBACK_BOX.get(env.FEEDBACK_BOX.idFromName('global'))
         .add(who.uid, who.name, cleanAppVersion(req.headers.get(VERSION_HEADER)), f, Date.now());
       if (!r.ok) {
         return new Response(JSON.stringify({ ok: false, code: 'too_many', retryAfterMs: r.retryAfterMs }), {

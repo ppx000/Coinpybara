@@ -4452,7 +4452,7 @@ User chốt 03/12: **giống hệt từng chữ mới tính là trùng** — "Ca
 ### K20: góp ý gửi lên máy chủ
 
 User chốt 03/12: đọc góp ý bằng lệnh trên máy tính.
-- Máy chủ: `POST /v1/feedback` cất vào Durable Object `FeedbackDO`; mỗi tài khoản tối đa 1 góp ý / 60 s và 5 / 24 giờ (quá thì `too_many`). `GET /v1/admin/feedback` cần mật mã `ADMIN_TOKEN` (secret của worker; chưa đặt thì trả 404).
+- Máy chủ: `POST /v1/feedback` cất vào Durable Object `FeedbackBoxDO`; mỗi tài khoản tối đa 1 góp ý / 60 s và 5 / 24 giờ (quá thì `too_many`). `GET /v1/admin/feedback` cần mật mã `ADMIN_TOKEN` (secret của worker; chưa đặt thì trả 404).
 - App: `ServerFeedbackService` thay `LocalFeedbackService` (đã xoá). Hộp Góp ý chỉ báo "Đã gửi. Cảm ơn bạn đã góp ý!" khi máy chủ nhận; lỗi thì báo lỗi, giữ nguyên chữ để gửi lại.
 - Đọc góp ý: trong `Server/worker` gõ `npm run feedback` (thêm `-- --since=<ms>` để lọc). Mật mã để trong `Server/worker/.admin.env` (không lên git): `ADMIN_TOKEN=...`.
 
@@ -4465,6 +4465,6 @@ User chốt 03/12: hộp **VÁN ĐÃ KẾT THÚC** giữ nguyên (bấm đồng 
 
 ### Cần làm (user)
 
-1. Deploy máy chủ (migration `v3` thêm `NameRegistryDO`, `FeedbackDO`) và đặt mật mã quản trị — xem lệnh ở cuối tin nhắn phiên 03/12 hoặc: trong `Server/worker` chạy `npm run deploy`, rồi `npx wrangler secret put ADMIN_TOKEN` (dán một chuỗi dài ngẫu nhiên), ghi cùng chuỗi đó vào `Server/worker/.admin.env`.
+1. Deploy máy chủ (migration `v5`: xoá hai kho của bản THỬ deploy sáng 03/12 — `NameDO`, `FeedbackDO`, không có trong git, user chốt bỏ — và thêm `NameRegistryDO`, `FeedbackBoxDO`) và đặt mật mã quản trị — xem lệnh ở cuối tin nhắn phiên 03/12 hoặc: trong `Server/worker` chạy `npm run deploy`, rồi `npx wrangler secret put ADMIN_TOKEN` (dán một chuỗi dài ngẫu nhiên), ghi cùng chuỗi đó vào `Server/worker/.admin.env`.
 2. Chạy **Coinpybara ▸ Dựng giao diện online** (dựng lại `ProfilePopup.prefab`, tạo `MatchHistoryPopup.prefab`). Chưa chạy thì mở Hồ sơ sẽ lỗi vì prefab chưa có nút mới.
 3. Thử: đặt tên trùng (hai tài khoản), gửi góp ý rồi `npm run feedback`, chơi một ván rồi xem Lịch sử đấu. App cũ phải cài bản mới.

@@ -64,3 +64,6 @@ Fmod/**/.user/
 Fmod/**/.unsaved/
 Fmod/**/ai_report.txt
 Fmod/**/Scripts/coinpybara_dir.js
+
+# Claude Code: cài đặt riêng từng máy
+.claude/settings.local.json

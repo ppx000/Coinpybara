@@ -1,6 +1,6 @@
 // Dùng chung cho các Durable Object: môi trường, kết nối WebSocket (kiểu "ngủ đông" — không tốn tiền khi không ai gửi gì).
 import type { ChatDO } from './chatDO';
-import type { FeedbackDO } from './feedbackDO';
+import type { FeedbackBoxDO } from './feedbackDO';
 import type { MatchDO } from './matchDO';
 import type { MatchmakerDO } from './matchmakerDO';
 import type { NameRegistryDO } from './nameRegistryDO';
@@ -18,9 +18,9 @@ export interface Env {
   MATCH: DurableObjectNamespace<MatchDO>;
   CHAT: DurableObjectNamespace<ChatDO>;
   /** Danh bạ tên duy nhất (src/game/names.ts) — một Durable Object tên "global". */
-  NAMES: DurableObjectNamespace<NameRegistryDO>;
+  NAME_REGISTRY: DurableObjectNamespace<NameRegistryDO>;
   /** Hộp góp ý (src/game/feedback.ts) — một Durable Object tên "global". */
-  FEEDBACK: DurableObjectNamespace<FeedbackDO>;
+  FEEDBACK_BOX: DurableObjectNamespace<FeedbackBoxDO>;
   FIREBASE_PROJECT_ID: string;
   /** "1" chỉ khi chạy thử trên máy (.dev.vars). */
   DEV_AUTH?: string;

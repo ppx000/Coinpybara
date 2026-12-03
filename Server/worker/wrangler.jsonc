@@ -36,8 +36,8 @@
       { "name": "MATCHMAKER", "class_name": "MatchmakerDO" },
       { "name": "MATCH", "class_name": "MatchDO" },
       { "name": "CHAT", "class_name": "ChatDO" },
-      { "name": "NAMES", "class_name": "NameRegistryDO" },
-      { "name": "FEEDBACK", "class_name": "FeedbackDO" }
+      { "name": "NAME_REGISTRY", "class_name": "NameRegistryDO" },
+      { "name": "FEEDBACK_BOX", "class_name": "FeedbackBoxDO" }
     ]
   },
   // Gói Free chỉ tạo được Durable Object loại SQLite.
@@ -45,8 +45,12 @@
     { "tag": "v1", "new_sqlite_classes": ["PlayerDO", "RoomDO", "MatchmakerDO", "MatchDO"] },
     // 29/11/2026: chat Thế giới.
     { "tag": "v2", "new_sqlite_classes": ["ChatDO"] },
-    // 03/12/2026: danh bạ tên duy nhất (K19) + hộp góp ý (K20).
-    { "tag": "v3", "new_sqlite_classes": ["NameRegistryDO", "FeedbackDO"] }
+    // 03/12/2026 sáng: bản THỬ tên + góp ý (NameDO, FeedbackDO) được deploy từ một bản code không có trong git — chép lại
+    // hai tag v3, v4 cho khớp máy chủ (nội dung không chạy lại). User chốt 03/12: bỏ bản thử, xoá hai kho đó ở v5.
+    { "tag": "v3", "new_sqlite_classes": ["NameDO", "FeedbackDO"] },
+    { "tag": "v4" },
+    // 03/12/2026: danh bạ tên duy nhất (K19) + hộp góp ý (K20). Hộp góp ý tên FeedbackBoxDO để không đụng kho thử FeedbackDO.
+    { "tag": "v5", "deleted_classes": ["NameDO", "FeedbackDO"], "new_sqlite_classes": ["NameRegistryDO", "FeedbackBoxDO"] }
   ],
   "observability": { "enabled": true }
 }
