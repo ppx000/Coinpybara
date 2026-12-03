@@ -16,7 +16,7 @@ namespace Coinpybara.EditorTools
     /// Server/worker/src/game/config/{shop,quests,achievements}.json cho máy chủ (Docs/KeHoach_MayChuGiuDuLieu.md Đợt 0,
     /// user chốt 03/12/2026: Unity là bản gốc, máy chủ giữ tiền / đồ / tiến trình và tự tính luật).
     /// Màn Hướng dẫn xuất ở <see cref="TutorialServerExport"/> (thêm winCondition, reward, unlocksOnWin,
-    /// unlockFeaturesAfterLosses), danh sách đồ kiểm hồ sơ cũ ở <see cref="ProfileServerExport"/> (bỏ ở Đợt 7).
+    /// unlockFeaturesAfterLosses).
     ///
     /// Lưu một trong ba asset là tự xuất lại; menu Công cụ lẻ ▸ Xuất cấu hình cho máy chủ chạy cả bốn bộ (tay).
     /// Enum xuất bằng TÊN (QuestStat, AchievementCounter...) — asset lưu số thứ tự nhưng máy chủ không được lệ thuộc thứ tự.
@@ -27,6 +27,7 @@ namespace Coinpybara.EditorTools
     internal static class ServerConfigExport
     {
         private const string Who = "ServerConfigExport";
+        internal const string ShopCatalogPath = "Assets/Data/ShopCatalog.asset";
         internal const string QuestCatalogPath = "Assets/Data/QuestCatalog.asset";
         internal const string AchievementCatalogPath = "Assets/Data/AchievementCatalog.asset";
         private const string Menu_ = "Coinpybara ▸ Công cụ lẻ ▸ Xuất cấu hình cho máy chủ";
@@ -38,8 +39,7 @@ namespace Coinpybara.EditorTools
         {
             bool ok = ExportAll(true);
             ok &= TutorialServerExport.Export(true);
-            ok &= ProfileServerExport.Export(true);
-            if (ok) Debug.Log($"<color=#FFB347>[{Who}]</color> Xong cả bốn bộ (Cửa hàng, Nhiệm vụ, Thành tựu, Hướng dẫn) + danh sách đồ cũ. Xem git diff rồi deploy máy chủ.");
+            if (ok) Debug.Log($"<color=#FFB347>[{Who}]</color> Xong cả bốn bộ (Cửa hàng, Nhiệm vụ, Thành tựu, Hướng dẫn). Xem git diff rồi deploy máy chủ.");
         }
 
         /// <summary>Xuất Cửa hàng + Nhiệm vụ + Thành tựu. Trả false nếu có lỗi dữ liệu (không ghi gì của bộ lỗi).</summary>
@@ -63,8 +63,8 @@ namespace Coinpybara.EditorTools
 
         private static bool ExportShop(bool verbose)
         {
-            var shop = AssetDatabase.LoadAssetAtPath<ShopCatalog>(ProfileServerExport.ShopCatalogPath);
-            if (shop == null) { Debug.LogError($"[{Who}] Không thấy {ProfileServerExport.ShopCatalogPath}."); return false; }
+            var shop = AssetDatabase.LoadAssetAtPath<ShopCatalog>(ShopCatalogPath);
+            if (shop == null) { Debug.LogError($"[{Who}] Không thấy {ShopCatalogPath}."); return false; }
 
             bool ok = true;
             void Err(string m) { Debug.LogError($"[{Who}] ShopCatalog: {m}"); ok = false; }
@@ -106,7 +106,7 @@ namespace Coinpybara.EditorTools
             if (!ok) return false;
 
             var sb = new StringBuilder("{\n");
-            Note(sb, ProfileServerExport.ShopCatalogPath);
+            Note(sb, ShopCatalogPath);
             sb.Append("  \"items\": [\n");
             sb.Append(string.Join(",\n", items.Select(it =>
                 $"    {{ \"id\": {Str(it.id.Trim())}, \"slot\": {Str(it.category.ToString())}, \"rarity\": {Str(it.rarity.ToString())}, " +
@@ -271,7 +271,7 @@ namespace Coinpybara.EditorTools
     {
         private static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
         {
-            bool Hit(string[] paths) => paths.Any(p => p == ProfileServerExport.ShopCatalogPath
+            bool Hit(string[] paths) => paths.Any(p => p == ServerConfigExport.ShopCatalogPath
                 || p == ServerConfigExport.QuestCatalogPath || p == ServerConfigExport.AchievementCatalogPath);
             if (!Hit(imported) && !Hit(deleted) && !Hit(moved) && !Hit(movedFrom)) return;
             EditorApplication.delayCall += () => ServerConfigExport.ExportAll(false);

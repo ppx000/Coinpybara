@@ -1,6 +1,6 @@
 # Kế hoạch: máy chủ giữ dữ liệu (bỏ "Lưu hộ")
 
-> **Tiến độ 04/12/2026:** Đợt 0–4 ✅ (máy chủ, đã deploy — bản `6e7b9a19`). Đợt 5 + 6 ✅ code xong GỘP một lượt (user chốt 04/12), biên dịch 0 lỗi, **chưa chạy Unity** — Phụ lục 74 walkthrough. **Còn: user thử trong Unity, rồi Đợt 7.** Chi tiết: `Docs/BanGiao_03-12.md`.
+> **Tiến độ 04/12/2026:** Đợt 0–4 ✅ (máy chủ, đã deploy). Đợt 5 + 6 ✅ code xong GỘP một lượt, biên dịch 0 lỗi — Phụ lục 74 walkthrough. **Đợt 7 ✅ code xong 04/12** (đổi bản ngay hôm nay: `MIN_APP_VERSION` 0.2.0, bỏ hẳn Lưu hộ, menu Xoá tiến trình gọi máy chủ, dọn khoá PlayerPrefs cũ) — Phụ lục 75; `npm test` qua, C# biên dịch 0 lỗi, **chưa deploy, chưa chạy thử Unity**. Chi tiết: `Docs/BanGiao_03-12.md`.
 
 Soạn 03/12/2026 từ khảo sát code (chưa sửa gì). Mục tiêu do user chốt ở `Docs/ChotLoi_02-12.md` (mục "Dự án máy chủ giữ dữ liệu"): mọi việc đụng tới tiền, đồ, tiến trình thành **lệnh gửi máy chủ**; app chỉ hiển thị. Gồm luôn #2, #3, #20–#23, #7, K16, K17, K21, K27, K32, K38. Nạp Ngọc thật (K40) làm sau dự án này.
 
@@ -57,7 +57,7 @@ User chốt từng câu ngày 03/12/2026.
 | 11 | Chơi với máy vẫn tính nhiệm vụ | Giữ, kèm chốt 10 ván / 10 phút sẵn có | Giữ, vẫn tính |
 | 12 | Ngày ghé (chuỗi ngày) ghi ở lần tải đầu mỗi ngày | Có | Lần vào game đầu tiên trong ngày (giờ VN) |
 | 13 | Máy chủ chặn chơi online khi chưa xong Hướng dẫn 1–3 | Có | Có, máy chủ chặn |
-| 14 | Ngày đổi sang bản mới (máy thử phải cài APK mới) | Chốt khi xong Đợt 6 | Hỏi lại khi xong Đợt 6 |
+| 14 | Ngày đổi sang bản mới (máy thử phải cài APK mới) | Chốt khi xong Đợt 6 | **Chốt (04/12/2026): đổi bản NGAY 04/12/2026 (`MIN_APP_VERSION` 0.2.0)** |
 
 ---
 
@@ -114,4 +114,4 @@ Cấu hình: Unity là bản gốc. Mở rộng `Assets/Editor/ProfileServerExpo
 - ✅ **Đợt 4** (04/12) — mail (chữ trên máy chủ), provider trong auth, quà liên kết email (#7), `/v1/account/linked`, `/v1/players/{id}/card` (bot trống), nhân vật lấy từ `equipped`, `/v1/dev/reset`.
 - ✅ **Đợt 5** (04/12, gộp với 6) — Unity: `Net/GameApi.cs` (POST /v1/cmd/*, reqId, thử lại), `Account/ServerState.cs` (bản chụp, kiểm lượt đăng nhập, phát `ProfileChanged`), PlayerProfile chỉ đọc, bước tải state ở Loading thay CloudSaveStep, Shop/Gacha/Daily/Equip/TopUp qua lệnh, vòng chờ, MainMenu vẽ lại khi `ProfileChanged` (K16).
 - ✅ **Đợt 6** (04/12, gộp với 5) — Unity: Quest/Achievement chỉ đọc + lệnh nhận; ServerMailService (thư có chữ từ máy chủ, nút xoá — MailPopupBuilder); TutorialManager gửi tutorialComplete; Loading/GameManager đọc onboarding từ state; NetProfileService + ProfilePopup (K27); FirebaseAccountService bỏ AddGift, gọi init/linked.
-- **Đợt 7** — dọn CloudSave.cs, profile.ts, profileCatalog.json, PUT /v1/profile, hàm ghi còn sót, LocalMailService; menu xoá tiến trình gọi /v1/dev/reset; nâng MIN_APP_VERSION; README + Phụ lục walkthrough; ✅ ChotLoi.
+- ✅ **Đợt 7** (04/12) — bỏ hẳn Lưu hộ (`/v1/profile`, `profile.ts`, `profileCatalog.json`, `ProfileServerExport.cs`, test), `initState` xoá khoá `profile` cũ, menu Xoá tiến trình gọi `/v1/dev/reset` (`DevResetProgress.cs`), `LegacyPrefsCleanup.cs` dọn khoá PlayerPrefs cũ (một lần ở Loading), `MIN_APP_VERSION` 0.2.0, README + Phụ lục 75, ✅ ChotLoi.

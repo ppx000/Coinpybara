@@ -18,10 +18,6 @@
 //                                                                     { t:'kicked' } + đóng 4409. Header X-Coinpybara-Session
 //                                                                     sai phiên → 403 { error:'kicked' } ở các đường ghi / mở ván
 //   GET  /v1/history                   → { ok, entries }              20 ván gần nhất của người gửi vé, mới → cũ (K33 — src/game/history.ts)
-//   GET  /v1/profile                   → { rev, profile }           hồ sơ lưu hộ (rev 0, profile null = chưa có)
-//   PUT  /v1/profile                   → { rev }                      body { baseRev, profile }; 400 { error:'invalid', reason }
-//                                                                     (kiểm mức 1 — src/game/profile.ts); 409 { error:'conflict',
-//                                                                     rev, profile } = máy khác đã ghi trước (bản đang cất)
 //   GET  /v1/state                     → { ok, rev, state, serverTime }   state của tài khoản (tiền, đồ, tiến trình — máy chủ giữ,
 //                                                                     src/game/economy/); chưa có → 404 { ok:false, code:'noState' };
 //                                                                     tài khoản vừa xoá → 401 { ok:false, code:'deleted' }. Lần GET đầu mỗi ngày giờ Việt Nam
@@ -86,7 +82,6 @@ import { EmailDeps, finishEmailLink, startEmailLink } from './game/emailLink';
 import { adminAllowed, cleanAppVersion, parseFeedback, parseSince } from './game/feedback';
 import { AdminTokens, deleteAccount } from './game/firebaseAdmin';
 import { normalizeName } from './game/names';
-import { PROFILE_MAX_CHARS, PutResult, parseProfilePut } from './game/profile';
 import { OpenKind } from './game/rateLimit';
 import { CLOSE_KICKED, SESSION_HEADER } from './game/session';
 import { healthBody } from './game/status';
@@ -195,7 +190,6 @@ async function devResetAllowed(env: Env, req: Request): Promise<boolean> {
 
 /** Đường phải đúng phiên máy mới được làm (src/game/session.ts). Đọc (GET hồ sơ, /v1/me, /resume), chat, rời / huỷ thì không. */
 function guardedBySession(path: string, method: string): boolean {
-  if (path === '/v1/profile') return method === 'PUT';
   if (path === '/v1/feedback') return method === 'POST';
   if (path === '/v1/account/init' || path === '/v1/account/linked') return method === 'POST';
   if (/^\/v1\/cmd\/[A-Za-z]+$/.test(path)) return method === 'POST';
@@ -384,7 +378,7 @@ export default {
       return json({ ok: true, entries: await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).getHistory() });
     }
 
-    // Máy chủ giữ dữ liệu (Docs/KeHoach_MayChuGiuDuLieu.md Đợt 1): state + lệnh. Chạy song song với PUT /v1/profile (lưu hộ) tới Đợt 7.
+    // Máy chủ giữ dữ liệu (Docs/KeHoach_MayChuGiuDuLieu.md Đợt 1): state + lệnh..
     if (path === '/v1/state') {
       if (req.method !== 'GET') return json({ ok: false, code: 'methodNotAllowed' }, 405);
       const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).getState(Date.now());
@@ -466,24 +460,6 @@ export default {
         });
       }
       return json(r, ERROR_STATUS[r.code]);
-    }
-
-    // Hồ sơ lưu hộ (01/12/2026, src/game/profile.ts).
-    if (path === '/v1/profile') {
-      const player = env.PLAYER.get(env.PLAYER.idFromName(who.uid));
-      if (req.method === 'GET') return json(await player.getProfile());
-      if (req.method !== 'PUT') return json({ error: 'methodNotAllowed' }, 405);
-      const size = Number(req.headers.get('content-length') ?? '0');
-      if (size > PROFILE_MAX_CHARS * 4) return json({ error: 'invalid', reason: 'tooBig' }, 413);
-      const put = parseProfilePut(await req.text());
-      if (typeof put === 'string') {
-        console.warn(`[profile] ${who.uid}: từ chối hồ sơ (${put})`);
-        return json({ error: 'invalid', reason: put }, 400);
-      }
-      // Kiểu trả qua RPC của Durable Object làm mất kiểu Record<string, unknown> — ép lại đúng kiểu putProfile trả.
-      const r = (await player.putProfile(put.baseRev, put.profile)) as unknown as PutResult;
-      if ('current' in r) return json({ error: 'conflict', rev: r.current.rev, profile: r.current.profile }, 409);
-      return json({ rev: r.rev });
     }
 
     if (path === '/v1/solo' && req.method === 'POST') {

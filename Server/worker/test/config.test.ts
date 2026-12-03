@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import achievementsData from '../src/game/config/achievements.json';
 import questsData from '../src/game/config/quests.json';
 import shopData from '../src/game/config/shop.json';
-import profileCatalog from '../src/game/profileCatalog.json';
 import tutorialData from '../src/game/tutorialLevels.json';
 import {
   ACHIEVEMENT_COUNTERS, EconomyConfig, QUEST_STATS, SLOTS, buildConfig, economyConfig,
@@ -225,23 +224,6 @@ test('Hướng dẫn: màn 1..N liền nhau, thưởng / tính năng đã biết
     assert.equal(l.winCondition, expected, `màn ${l.level} (${l.type})`);
   }
   assert.deepEqual(cfg.tutorial.filter(l => l.mustBuy.length > 0).map(l => l.level), [2, 3]);
-});
-
-// ============================================================
-//  KHỚP VỚI DANH SÁCH ĐỒ CŨ (profileCatalog.json, bỏ ở Đợt 7)
-// ============================================================
-
-test('khớp profileCatalog.json: cùng đồ, ô, mặc định, tính năng, số màn, gói Nạp', () => {
-  const old = profileCatalog as { items: { id: string; slot: string | null; default: boolean }[]; features: string[]; levels: number; topUps: string[] };
-  assert.deepEqual(old.items.map(i => i.id).sort(), [...cfg.itemById.keys()].sort());
-  for (const o of old.items) {
-    const it = cfg.itemById.get(o.id)!;
-    assert.equal(it.slot, o.slot, `${o.id}: ô`);
-    assert.equal(it.ownedByDefault, o.default, `${o.id}: mặc định`);
-  }
-  assert.deepEqual([...old.features].sort(), [...cfg.features].sort());
-  assert.equal(old.levels, cfg.levels);
-  assert.deepEqual([...old.topUps].sort(), cfg.shop.topUps.map(p => p.id).sort());
 });
 
 test('EconomyConfig: mọi bảng tra cứu khớp danh sách gốc', () => {

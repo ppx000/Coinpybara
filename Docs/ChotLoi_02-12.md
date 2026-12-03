@@ -86,9 +86,9 @@ Cần deploy thì cứ làm, không coi là điểm trừ khi chọn cách sửa
 
 Bỏ mức "Lưu hộ" (đổi quyết định 01/12): Cửa hàng, Rung Cây (ngẫu nhiên + pity trên máy chủ), quà 7 ngày, gói ưu đãi, nạp Ngọc, nhiệm vụ, thành tựu, hộp thư, mở tính năng, trang bị, tiến độ Hướng dẫn đều thành lệnh gửi máy chủ; app chỉ hiển thị. Gồm luôn:
 
-- **#2, #3, #20–#23** lỗi đồng bộ lưu hộ (tự hết khi bỏ lưu hộ; trước đó không sửa).
-- **#7** phần quà liên kết; **K16, K17, K21** (409 không cập nhật giao diện, khách xoá game mất dữ liệu, quà do máy tự tạo).
-- **K27** hồ sơ người khác có số liệu thật; **K32** xoá thư; **K38** bỏ kiểm "mức 1".
+- ✅ **#2, #3, #20–#23** lỗi đồng bộ lưu hộ (tự hết khi bỏ lưu hộ; trước đó không sửa). Xong 04/12 (code + deploy, chưa chạy thử Unity — Phụ lục 74–75).
+- ✅ **#7** phần quà liên kết; **K16, K17, K21** (409 không cập nhật giao diện, khách xoá game mất dữ liệu, quà do máy tự tạo). Xong 04/12 (code + deploy, chưa chạy thử Unity — Phụ lục 74–75).
+- ✅ **K27** hồ sơ người khác có số liệu thật; **K32** xoá thư; **K38** bỏ kiểm "mức 1". Xong 04/12 (code + deploy, chưa chạy thử Unity — Phụ lục 74–75).
 - **K40** nạp Ngọc thật (Google Play Billing, máy chủ xác nhận hoá đơn): làm sau dự án này, trước khi phát hành.
 
 ## Không sửa / đóng / để sau

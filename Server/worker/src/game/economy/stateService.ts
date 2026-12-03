@@ -22,6 +22,8 @@ export const STATE_KEY = 'state';
 export const MAIL_KEY = 'mail';
 /** Lúc xoá tài khoản (ms). Còn hạn DELETED_KEEP_MS thì state / lệnh / init bị từ chối `deleted`. */
 export const DELETED_KEY = 'deleted';
+/** Khoá hồ sơ "Lưu hộ" cũ (đã bỏ hẳn) — chỉ còn để xoá. */
+export const LEGACY_PROFILE_KEY = 'profile';
 
 /** Phần tối thiểu của ctx.storage mà dịch vụ này dùng (DurableObjectStorage khớp sẵn). `put` nhiều khoá = MỘT lần ghi nguyên tử. */
 export interface KvStore {
@@ -197,6 +199,8 @@ export class StateService {
     }
     if (gift?.given) await this.kv.put({ [STATE_KEY]: made, [MAIL_KEY]: gift.mail });
     else await this.kv.put(STATE_KEY, made);
+    // Quyết định 2: dữ liệu "Lưu hộ" cũ (khoá `profile`, bỏ ở Đợt 7) KHÔNG chuyển sang state — tạo state mới thì xoá luôn cho sạch.
+    await this.kv.delete(LEGACY_PROFILE_KEY);
     return { ok: true, rev: made.rev, state: publicState(made), created: true };
   }
 

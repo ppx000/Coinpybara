@@ -4485,7 +4485,7 @@ Từ giờ **mọi thứ liên quan tiền, đồ, tiến trình do máy chủ g
 - **Hộp thư:** thư (chữ + quà) do máy chủ tạo, app chỉ vẽ (`ServerMailService` thay `LocalMailService`). Quà chào mừng tặng lúc tạo state (đăng ký bằng Google / Facebook / Email; khách không có). Quà liên kết: khách liên kết Google / Facebook xong thì game làm mới vé rồi gọi `/v1/account/linked`; gắn email xong cũng gọi dự phòng (máy chủ đã tặng lúc gắn). Lỗi mạng ở bước này chỉ ghi log, không chặn việc liên kết. **Nút XOÁ mới** ở góc trên phải thư (chỉ hiện khi thư không có quà hoặc quà đã nhận), bấm → hộp "Xoá thư này?" XOÁ / HUỶ → chọn thư kế tiếp.
 - **Hướng dẫn:** màn đã xong, số lần thua, tính năng mở đọc từ state. Thắng màn: game gửi `tutorialComplete {màn, mã ván}`; máy chủ kiểm ván rồi phát thưởng (Quýt, đồ, tính năng) — bảng kết quả hiện đúng thưởng máy chủ trả. Máy chủ chưa kịp có kết quả ván thì game hỏi lại mỗi 0,3 giây tới ~5 giây rồi coi như mất mạng. Không công nhận thắng thì báo "Có lỗi xảy ra…", không phát thưởng. Thua màn 10: máy chủ tự ghi, game chỉ hiện chữ (tính theo luật rồi tải lại state sau 2,5 giây). **Màn 1–3** (xong khi hết bước dắt tay, có thể trước lúc hết bài): khi nhận `tutorialComplete`, máy chủ chốt ván ngay và công nhận thắng nếu đã mua đủ lá bắt buộc (màn 1 không có lá bắt buộc) — user chốt 04/12, máy chủ bản `6e7b9a19`.
 - **Hồ sơ người khác:** `GET /v1/players/{id}/card` — số liệu thật (ván chơi, thắng, bảo vật, đấu giá, chuỗi ngày, 5 hạng gần đây, thành tựu 3 khu đầu). Bot, người chưa có state → ô số liệu trống như cũ. Hồ sơ của mình đọc từ state.
-- **Menu Xoá tiến trình người chơi (Editor):** giờ chỉ hiện hộp giải thích — xoá thật nối với `/v1/dev/reset` ở Đợt 7. Muốn tài khoản sạch: đăng nhập khách mới.
+- **Menu Xoá tiến trình người chơi (Editor):** lúc làm Đợt 5 + 6 chỉ hiện hộp giải thích; từ Đợt 7 đã gọi máy chủ thật (Phụ lục 75).
 
 ### File
 - **Mới:** `Net/GameApi.cs` (gọi máy chủ, reqId), `Net/CommandRunner.cs` (vòng chờ, thử lại cùng reqId, mã lỗi), `Account/ServerState.cs` + `Account/PlayerState.cs` (bản chụp chỉ đọc, `ProfileChanged`, chặn trả lời muộn theo lượt đăng nhập + uid), `UI/WaitCover.cs`, `Loading/ServerStateStep.cs`, `Mail/ServerMailService.cs`.
@@ -4511,3 +4511,28 @@ Từ giờ **mọi thứ liên quan tiền, đồ, tiến trình do máy chủ g
 
 ### Còn lại cho Đợt 7
 Xoá khoá `profile` cũ + `PUT /v1/profile` ở máy chủ, `MIN_APP_VERSION`, menu xoá tiến trình gọi `/v1/dev/reset`, dọn khoá PlayerPrefs cũ trên máy người chơi (`coinpybara.quyt`… vẫn nằm trên máy tới lúc đó, không còn đọc). Câu 14 (ngày đổi bản) hỏi user khi xong.
+
+## Phụ lục 75 — Đợt 7: đổi sang bản mới (04/12/2026)
+
+Đợt cuối của dự án "máy chủ giữ dữ liệu" (`Docs/KeHoach_MayChuGiuDuLieu.md`). User chốt câu 14: **đổi bản ngay hôm nay 04/12/2026.** Máy chủ: `npm test` 359 qua (trước 367: bỏ 8 test hồ sơ lưu hộ + 1 test khớp danh sách đồ cũ, thêm 1 test xoá khoá `profile`). C# biên dịch 0 lỗi (Roslyn của Unity). **Chưa deploy, chưa chạy thử trong Unity.**
+
+### Đổi gì (nói thường)
+1. **App 0.2.0 bắt buộc từ hôm nay.** Máy chủ đặt `MIN_APP_VERSION` = 0.2.0: APK cũ (không gửi số bản, hoặc thấp hơn 0.2.0) vào game sẽ thấy hộp **CÓ BẢN MỚI**, không chơi được cho tới khi cài APK mới. (Số bản 0.2.0 đã đặt sẵn trong Player Settings.)
+2. **Dữ liệu cũ xoá sạch, không chuyển** (quyết định câu 2). Tài khoản vào bản mới được tạo state mới (chơi lại từ Hướng dẫn); khoá "Lưu hộ" cũ trên máy chủ bị xoá ngay lúc tạo state mới. Thêm nữa: lần đầu mở bản mới, mỗi máy tự xoá các khoá dữ liệu cũ nằm trong bộ nhớ máy (Quýt, Ngọc, đồ, nhiệm vụ, thư… của thời lưu trên máy) — chạy một lần ở đầu màn Loading, Console ghi `[LegacyPrefsCleanup] Đã dọn N khoá…`. Cài đặt, đăng nhập, tên, nhắc liên kết, chọn số người, cờ Editor giữ nguyên.
+3. **"Lưu hộ" bỏ hẳn:** máy chủ không còn `GET/PUT /v1/profile`, `profile.ts`, `profileCatalog.json`; Unity bỏ menu "Xuất danh sách đồ cho máy chủ" (`ProfileServerExport.cs`). Menu "Xuất cấu hình cho máy chủ" vẫn xuất Cửa hàng / Nhiệm vụ / Thành tựu / Hướng dẫn.
+4. **Menu Công cụ lẻ ▸ Xoá tiến trình người chơi** giờ xoá thật qua máy chủ (`POST /v1/dev/reset`): xoá state + hộp thư của tài khoản đang đăng nhập rồi tạo lại như mới, rồi game về màn Loading để mọi màn vẽ lại. Chỉ chạy trong **Play mode**, đã đăng nhập. Máy chủ thật cần mã quản trị: mã đọc từ file `Server/worker/.admin.env` (một dòng `ADMIN_TOKEN=<mã>`; file không vào git; menu không in mã ra Console). Thiếu file / không ở Play mode → hộp báo + lỗi Console nói rõ cách làm. Máy chủ trên máy (`npm run dev`, `DEV_AUTH=1`) không cần file này.
+5. Giữ `TOPUP_FREE` = "1" (bản thử: bấm gói Nạp Ngọc là nhận Ngọc miễn phí). **Bản phát hành thật phải đặt "0"** rồi deploy.
+
+### File
+- **Máy chủ — xoá:** `src/game/profile.ts`, `src/game/profileCatalog.json`, `test/profile.test.ts`. **Sửa:** `src/index.ts`, `src/do/playerDO.ts`, `src/game/economy/stateService.ts` (`initState` xoá khoá `profile`), `src/game/economy/state.ts` (chú thích), `test/config.test.ts`, `test/state.test.ts`, `wrangler.jsonc`, `Server/README.md`.
+- **Unity — xoá:** `Assets/Editor/ProfileServerExport.cs` (+ .meta). **Mới:** `Assets/Editor/DevResetProgress.cs`, `Assets/Scripts/Account/LegacyPrefsCleanup.cs`. **Sửa:** `MainMenuBuilder.cs` (menu gọi `DevResetProgress`), `ServerConfigExport.cs` (giữ hằng `ShopCatalogPath`, bỏ lời gọi xuất danh sách đồ cũ), `LoadingScreenController.cs` (gọi dọn khoá một lần).
+
+### Bản máy chủ sẽ deploy
+`97d8fe66` (deploy 04/12)
+
+### Cần làm (user), theo thứ tự
+1. Mở Unity: thấy số bản **0.2.0** trong Player Settings (Android: Bundle Version Code 2).
+2. Các menu của Phụ lục 74 nếu chưa chạy: **Coinpybara ▸ Dựng hộp báo**, **Dựng màn hình chính**; nếu có sửa catalog thì **Công cụ lẻ ▸ Xuất cấu hình cho máy chủ**.
+3. Thử trong Editor theo "Thử trong Editor" ở Phụ lục 74; thử thêm **Xoá tiến trình người chơi** (cần file `.admin.env` nếu đang dùng máy chủ thật).
+4. Build APK 0.2.0. Trên máy thử: **gỡ APK cũ**, cài APK mới.
+5. Commit, kể cả các `.meta` Unity sinh ra (cho `DevResetProgress.cs`, `LegacyPrefsCleanup.cs`).

@@ -15,7 +15,7 @@ Viết cho phiên làm tiếp (người hoặc Claude). Đọc kèm: `Docs/ChotL
 | Máy chủ giữ dữ liệu — Đợt 3 | Code xong, **đã deploy 04/12** (d3d04ae3) — xem mục Đợt 3 | 89aab55 |
 | Máy chủ giữ dữ liệu — Đợt 4 | Code xong, **đã deploy 04/12** (d3d04ae3) — xem mục Đợt 4 | 9f49259 |
 | Máy chủ giữ dữ liệu — Đợt 5 + 6 (gộp) | Code xong 04/12, biên dịch 0 lỗi, **chưa chạy Unity** — Phụ lục 74; máy chủ sửa chốt ván HD 1–3, đã deploy `6e7b9a19` | (commit này) |
-| Máy chủ giữ dữ liệu — Đợt 7 | **Chưa làm** — sau khi user thử Đợt 5 + 6 | |
+| Máy chủ giữ dữ liệu — Đợt 7 | Code xong 04/12 (npm test 359 qua, C# 0 lỗi), **chưa deploy, chưa chạy Unity** — Phụ lục 75; đổi bản ngay 04/12 (`MIN_APP_VERSION` 0.2.0) | |
 
 ## Máy chủ giữ dữ liệu — đã có gì (Đợt 0–3, trong `Server/worker/src/game/economy/`)
 
@@ -83,6 +83,6 @@ Ngoài Unity: sửa mẫu thư xác minh trên Firebase Console (#27, chữ có 
 
 1. ~~Đợt 4~~ — xong 04/12 (mục Đợt 4 ở trên).
 2. Đợt 5, 6 (Unity) — sau Đợt 6 hỏi user câu 14 (ngày đổi bản). Nhớ: gọi `tutorialComplete` sau tin `over` và thử lại khi `notReady`; nút "NHẬN TẤT CẢ" thành tựu gửi nhiều lệnh `achClaim` lần lượt; xử lý `tutorialRequired` / mã đóng 4424 ở ghép bàn / phòng chờ.
-3. Đợt 7 — dọn Lưu hộ, nâng `MIN_APP_VERSION`, xoá khoá `profile` cũ (câu 2: xoá sạch), Phụ lục walkthrough, ✅ ChotLoi.
+3. ~~Đợt 7~~ — code xong 04/12 (Phụ lục 75); còn deploy + việc của user.
 
 Cách làm đã dùng 03/12: giao từng đợt cho trợ lý phụ (Sonnet, mức cao cho đợt nhiều file; Haiku cho sửa chữ), tự rà chỗ rủi ro + `npm test` + kiểm biên dịch C# (Roslyn, xem memory `coinpybara-build-check`) rồi mới commit + push.

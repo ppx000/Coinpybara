@@ -33,7 +33,6 @@ Server/
       status.ts             GET /v1/health: giờ máy chủ, bảo trì, bản app tối thiểu, email hỗ trợ
       gate.ts               chốt chặn ở worker trước khi tới Durable Object: bảo trì, bắt cập nhật
       session.ts            mỗi tài khoản một máy: mã phiên, đẩy máy cũ ra
-      profile.ts            hồ sơ lưu hộ: dạng hồ sơ + kiểm mức 1
       solo.ts               ván một người (Chơi với máy, Hướng dẫn): POST /v1/solo
       tutorial.ts           kịch bản 10 màn Hướng dẫn trên máy chủ (đọc tutorialLevels.json)
       worldChat.ts          chat Thế giới (ChatDO bọc lại)
@@ -48,7 +47,7 @@ Server/
 
 | Tên | Mỗi cái là | Giữ gì |
 |---|---|---|
-| `PlayerDO` | một tài khoản | Khoá ghép trận; ván đang chơi (để mở lại game thì vào lại, hoặc biết ván đã xong khi mình vắng); hồ sơ người chơi lưu hộ (khoá `profile`, mục "Hồ sơ lưu hộ"); phiên máy đang dùng tài khoản (khoá `session` + kết nối WS, mục "Mỗi tài khoản một máy"); lượt gắn email đang chờ xác minh (khoá `emailLink` + hẹn giờ dọn tài khoản tạm sau 30 phút, mục "Gắn email"); số lần gửi thư xác minh trong 1 giờ gần nhất (khoá `emailSends`). Trong bộ nhớ (không lưu): số lần mở ván một người / phòng gần đây, lần hỏi Firebase "tài khoản có bị khoá không" gần nhất. Xoá tài khoản thì xoá sạch |
+| `PlayerDO` | một tài khoản | Khoá ghép trận; ván đang chơi (để mở lại game thì vào lại, hoặc biết ván đã xong khi mình vắng); dữ liệu người chơi (khoá `state`, `mail` — mục "Dữ liệu người chơi"); phiên máy đang dùng tài khoản (khoá `session` + kết nối WS, mục "Mỗi tài khoản một máy"); lượt gắn email đang chờ xác minh (khoá `emailLink` + hẹn giờ dọn tài khoản tạm sau 30 phút, mục "Gắn email"); số lần gửi thư xác minh trong 1 giờ gần nhất (khoá `emailSends`). Trong bộ nhớ (không lưu): số lần mở ván một người / phòng gần đây, lần hỏi Firebase "tài khoản có bị khoá không" gần nhất. Xoá tài khoản thì xoá sạch |
 | `RoomDO` | một mã phòng | Ghế, chủ phòng, ai sẵn sàng, ai đang rớt mạng, danh sách bị mời ra; tự đóng sau 10 phút chưa xuất phát |
 | `MatchmakerDO` | một cái chung (`global`) | Các vé ghép (một người, hoặc cả nhóm từ phòng) và các bàn đang ghép (khoá `mm`); kết quả vé vừa xong, giữ 10 phút (mỗi vé một khoá `r:<ticketId>`) |
 | `MatchDO` | một ván | Hạt giống + chuỗi lệnh. Thức dậy thì phát lại để dựng ván. Ván xong giữ thêm 24 giờ cho người vắng lúc ván xong |
@@ -60,7 +59,7 @@ Kết nối WebSocket dùng kiểu "ngủ đông" (hibernation): lúc không ai 
 - `MatchDO`: gửi `{ t: "error", code: "outdated" }`, gỡ "ván đang chơi" của mọi ghế, xoá ván (cả ván một người). Không tính kết quả cho ai. `/resume` ván đó trả 404 và cũng gỡ con trỏ.
 - `RoomDO`: người có ghế nhận `{ t: "closed", reason: "Update" }`, phòng bị xoá.
 - `MatchmakerDO`: xoá mọi vé đang tìm / xác nhận và mọi kết quả vé `r:`; ai đang nối nhận `{ t: "cancelled", reason: "update" }`.
-- `PlayerDO` (khoá ghép trận, con trỏ ván, hồ sơ lưu hộ), `ChatDO`: giữ nguyên.
+- `PlayerDO` (khoá ghép trận, con trỏ ván, state, hộp thư), `ChatDO`: giữ nguyên.
 
 **Người nối lại sau cũng nhận đúng lý do (lỗi soát Unity #2, 30/11/2026).** Lần dọn chạy ở lần đầu có người nối tới (hoặc ở hẹn giờ cũ), nên trước đây chỉ người đó nhận lý do "cập nhật"; người tới sau nhận "không có phòng / ván" hoặc lỗi `ticket`. Nay:
 - `RoomDO`, `MatchDO`: dọn xong ghi khoá `gone` (lúc dọn) và hẹn giờ xoá sau **10 phút** (`GONE_KEEP_MS`). Trong 10 phút đó, nối vào phòng được trả `closed Update` (đóng 4410) thay cho `joined NotFound`; nối vào ván được trả `error outdated` thay cho `notFound`. Mở phòng mới trùng mã thì bỏ dấu.
@@ -88,27 +87,19 @@ Kết nối WebSocket dùng kiểu "ngủ đông" (hibernation): lúc không ai 
 | | `POST /v1/account/email/start` | body `{ email }` → `{ ok, verified }`: gửi thư xác minh, CHƯA gắn email. Xem mục "Gắn email" |
 | | `POST /v1/account/email/finish` | body `{ email, password }` → `{ ok }`: email đã xác minh thì gắn email + mật khẩu |
 | WS | `/v1/session?sid=…&claim=1\|0` | phiên máy, xem mục "Mỗi tài khoản một máy" |
-| | `GET /v1/profile` | `{ rev, profile }`: hồ sơ lưu hộ (`rev` 0, `profile` null = chưa có) |
-| | `PUT /v1/profile` | body `{ baseRev, profile }` → `{ rev }`; 400 `{ error: "invalid", reason }`; 409 `{ error: "conflict", rev, profile }`. Xem mục "Hồ sơ lưu hộ" |
 
 ## Mỗi tài khoản một máy (user chốt 01/12/2026)
 
 Đúng HANDOFF Đăng nhập: máy vào sau đẩy máy trước ra, máy trước được báo **ngay** (`worker/src/game/session.ts`, `PlayerDO`).
 - Màn Loading (sau đăng nhập, trước khi tải hồ sơ) máy tạo mã phiên ngẫu nhiên (32 hex), mở WS `/v1/session?sid=…&claim=1`. `PlayerDO` ghi khoá `session` = mã đó, gửi `{ t: "session", ok: true }`, và gửi `{ t: "kicked" }` + đóng **4409** cho mọi kết nối phiên khác của tài khoản. Kết nối giữ suốt lần chơi; ping do Cloudflare tự trả lời nên rảnh thì không tốn.
 - Rớt mạng nối lại với `claim=0`: còn đúng phiên thì nhận, không thì bị đẩy ra luôn.
-- Máy gửi mã phiên ở header `X-Coinpybara-Session` với mọi yêu cầu. Lưu hồ sơ (PUT), mở ván một người, phòng (`/v1/rooms/new`, vào phòng), ghép bàn, nối ván, gắn email mà sai phiên **hoặc không gửi mã phiên** → **403 `{ error: "kicked" }`** (WebSocket: nhận rồi đóng **4409** kèm `{ t: "kicked" }`). Không gửi mã phiên chỉ được khi chạy máy chủ trên máy (`DEV_AUTH=1`, test e2e) — rà lỗi 02/12 K24 bỏ đường cho app cũ. Đọc (GET hồ sơ, `/v1/me`, `/resume`), chat, rời / huỷ không chặn.
+- Máy gửi mã phiên ở header `X-Coinpybara-Session` với mọi yêu cầu. Gửi lệnh đổi dữ liệu, mở ván một người, phòng (`/v1/rooms/new`, vào phòng), ghép bàn, nối ván, gắn email mà sai phiên **hoặc không gửi mã phiên** → **403 `{ error: "kicked" }`** (WebSocket: nhận rồi đóng **4409** kèm `{ t: "kicked" }`). Không gửi mã phiên chỉ được khi chạy máy chủ trên máy (`DEV_AUTH=1`, test e2e) — rà lỗi 02/12 K24 bỏ đường cho app cũ. Đọc (GET state / thư / hồ sơ người khác, `/v1/me`, `/resume`), chat, rời / huỷ không chặn.
 - Phía Unity: `Assets/Scripts/Account/SessionLink.cs`. Bị đẩy ra (tin `kicked`, đóng 4409, hay bất kỳ lệnh nào trả 403 `kicked` — `ServerRefusal.cs`) thì **về thẳng màn Loading** (`SessionLostWatcher.Kicked`, rà lỗi 02/12 #4–#6): gỡ Phòng chờ / màn ghép gửi lệnh rời phòng / huỷ ghép (lúc đó máy vẫn còn đăng nhập nên lệnh đi được), ván online thôi giữ kết nối (không Rời ván). Màn Loading hiện hộp ĐĂNG NHẬP Ở MÁY KHÁC; bấm ĐĂNG NHẬP LẠI mới đăng xuất → màn Đăng nhập; đăng nhập xong thì nhận phiên lại → máy kia bị đẩy ra.
 - Nhận phiên (`claim=1`) thì máy chủ hỏi Firebase tài khoản có bị khoá (vô hiệu hoá) không; các lệnh cần phiên hỏi lại mỗi **10 phút** (`PlayerDO.accountDisabled`, nhớ trong bộ nhớ). Bị khoá → **403 `{ error: "banned" }`** (WebSocket: đóng **4423**) → app về màn Loading, hiện hộp TÀI KHOẢN BỊ KHOÁ (rà lỗi 02/12 K22). Google lỗi / chưa có secret thì coi như không khoá.
 
-## Hồ sơ lưu hộ (user chốt 01/12/2026)
+## Dữ liệu người chơi (Đợt 7, 04/12/2026)
 
-Mức **"Lưu hộ"**: máy vẫn tự tính Quýt, Ngọc, đồ, gacha, nhiệm vụ, thành tựu, Hướng dẫn, hộp thư (PlayerPrefs); máy chủ chỉ cất bản sao theo tài khoản (`PlayerDO`, khoá `profile`) để đổi máy / cài lại vẫn còn. Cài đặt máy, tên, phiên đăng nhập không nằm trong hồ sơ.
-
-- **Kiểm mức 1** (`worker/src/game/profile.ts`): từ chối hồ sơ có số Quýt/Ngọc âm hoặc trên 10 triệu, đồ không có trong game, "MỚI" / trang bị món chưa có (món mặc định thì được), màn ngoài 1..số màn, ngày sai dạng, thiếu / thừa trường, thư hỏng, quá 64 KB. **Không** đối chiếu lý do cộng / trừ (mức 2, user không làm) — sửa số trong giới hạn vẫn lọt.
-- **Danh sách đồ:** `worker/src/game/profileCatalog.json`, do Unity xuất từ `Assets/Data/ShopCatalog.asset` + món thưởng `Assets/Tutorial/Levels` (Coinpybara ▸ Công cụ lẻ ▸ Xuất danh sách đồ cho máy chủ; **lưu ShopCatalog hoặc một màn là tự xuất**). Đừng sửa tay. **Thêm đồ mới phải deploy**, không thì máy chủ từ chối hồ sơ của ai có món đó.
-- **Hai máy cùng tài khoản:** mỗi lần ghi `rev` tăng 1; máy gửi với `baseRev` cũ thì nhận 409 kèm bản đang cất, máy đó lấy bản này, bỏ thay đổi chưa gửi.
-- Xoá tài khoản (`/v1/account/delete`) xoá luôn hồ sơ. Deploy không đụng hồ sơ.
-- Phía Unity: `Assets/Scripts/Account/CloudSave.cs` (tải lúc Loading, gửi gom 2 giây một lần), dạng JSON ở `Assets/Scripts/Tutorial/PlayerProfile.Cloud.cs` — đổi một bên phải đổi bên kia.
+Quýt, Ngọc, đồ, nhiệm vụ, thành tựu, Hướng dẫn, hộp thư do **máy chủ giữ** (`PlayerDO`, khoá `state` + `mail`); app chỉ gửi lệnh rồi vẽ state máy chủ trả. Chi tiết: `Docs/KeHoach_MayChuGiuDuLieu.md`, `Docs/walkthrough.md` Phụ lục 74–75. Cơ chế "Lưu hộ" cũ (`/v1/profile`, khoá `profile`) đã **bỏ hẳn**; tạo state cho tài khoản mới thì xoá luôn khoá `profile` còn sót. `MIN_APP_VERSION` = `0.2.0`: app cũ nhận 426 "có bản mới".
 
 ## Kết nối: vé, phiên bản, tên, tin nhắn
 
@@ -139,7 +130,7 @@ Mức **"Lưu hộ"**: máy vẫn tự tính Quýt, Ngọc, đồ, gacha, nhiệ
 
 | Trả về | Nghĩa |
 |---|---|
-| `200 { ok: true }` | Đã xoá (hoặc tài khoản vốn không còn) và đã dọn dữ liệu máy chủ của uid: `PlayerDO` (`wipe()`: khoá ghép trận, con trỏ "ván đang chơi", hồ sơ lưu hộ, phiên máy, lượt gắn email đang chờ kèm tài khoản tạm) |
+| `200 { ok: true }` | Đã xoá (hoặc tài khoản vốn không còn) và đã dọn dữ liệu máy chủ của uid: `PlayerDO` (`wipe()`: khoá ghép trận, con trỏ "ván đang chơi", state, hộp thư, phiên máy, lượt gắn email đang chờ kèm tài khoản tạm) |
 | `401 { ok: false, code: "unauthorized" }` | Thiếu vé / vé sai / hết hạn |
 | `405 { ok: false, code: "method_not_allowed" }` | Không phải POST |
 | `503 { ok: false, code: "not_configured" }` | Chưa đặt secret, khoá sai / bị thu hồi, khác dự án, hoặc service account thiếu quyền. Chưa xoá gì |
@@ -295,7 +286,7 @@ App (rà lỗi 02/12 #34, user chốt): nhận lời từ chối bảo trì / b�
 
 Địa chỉ: `https://coinpybara.coinpybara.workers.dev` (deploy lần đầu 29/11/2026; máy dev đã đăng nhập Wrangler).
 
-**Phải deploy lại** mỗi khi sửa code máy chủ, luật, bảng thẻ, màn Hướng dẫn (`tutorialLevels.json`), hoặc danh sách đồ (`profileCatalog.json`). Bản build Unity luôn gọi máy chủ thật, nên chưa deploy thì người chơi vẫn chạy bản cũ. Đổi luật làm khác kết quả thì tăng `RULES_VERSION` trước khi deploy.
+**Phải deploy lại** mỗi khi sửa code máy chủ, luật, bảng thẻ, màn Hướng dẫn (`tutorialLevels.json`), hoặc bảng cấu hình do Unity xuất (`Assets/Editor/ServerConfigExport.cs`). Bản build Unity luôn gọi máy chủ thật, nên chưa deploy thì người chơi vẫn chạy bản cũ. Đổi luật làm khác kết quả thì tăng `RULES_VERSION` trước khi deploy.
 
 **Mỗi lần deploy đưa mọi người ra:** ván đang chơi, phòng chờ, vé ghép bàn đều bị xoá, không ghi nhận gì (xem mục Durable Object). Cơ chế này giả định mỗi lần deploy là một phiên bản thay hẳn bản cũ (`npm run deploy`); **không dùng deploy từng phần** (gradual deployment — user chốt 02/12/2026).
 

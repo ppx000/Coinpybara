@@ -8,7 +8,7 @@ import { EconomyConfig, QUEST_STATS, SLOTS, Slot } from './config';
 
 /** Phiên bản dạng state (đổi dạng thì tăng). */
 export const STATE_VERSION = 2;
-/** Quýt / Ngọc tối đa — quá thì coi là vô lý (cùng mức hồ sơ lưu hộ cũ). */
+/** Quýt / Ngọc tối đa — quá thì coi là vô lý (cùng mức hồ sơ lưu hộ cũ, đã bỏ ở Đợt 7). */
 export const MONEY_MAX = 10_000_000;
 /** Số lệnh gần nhất máy chủ nhớ mã (reqId) + câu trả lời để trả lại nếu app gửi lại cùng mã. */
 export const IDEM_MAX = 32;

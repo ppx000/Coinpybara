@@ -15,7 +15,7 @@
     // MIN_APP_VERSION: app có Application.version thấp hơn thì phải cập nhật (vd "0.2.0").
     // SUPPORT_EMAIL: email trong hộp TÀI KHOẢN BỊ KHOÁ.
     "MAINTENANCE_UNTIL": "",
-    "MIN_APP_VERSION": "",
+    "MIN_APP_VERSION": "0.2.0",
     "SUPPORT_EMAIL": "phunb11052006@gmail.com",
     // Nạp Ngọc thử (src/game/economy/topup.ts): "1" = bấm gói là máy chủ tặng Ngọc miễn phí (bản thử, chưa có thanh toán thật); khác "1" =
     // lệnh nạp trả 403 'disabled'. BẢN PHÁT HÀNH PHẢI ĐẶT "0" (rồi npm run deploy) — để "1" thì ai cũng nhận Ngọc không mất tiền.

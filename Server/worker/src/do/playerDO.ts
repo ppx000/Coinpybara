@@ -1,5 +1,5 @@
 // Mỗi tài khoản một Durable Object: khoá ghép trận + ván online đang chơi (để mở lại game thì vào lại được), hồ sơ người
-// chơi lưu hộ (Quýt, Ngọc, đồ, tiến độ — 01/12/2026), phiên máy đang dùng tài khoản (mỗi lúc một máy — src/game/session.ts,
+// chơi (Quýt, Ngọc, đồ, tiến độ) do máy chủ giữ trong khoá `state` (xem dưới), phiên máy đang dùng tài khoản (mỗi lúc một máy — src/game/session.ts,
 // kết nối WebSocket /v1/session), lượt gắn email đang chờ xác minh (src/game/emailLink.ts — hẹn giờ dọn tài khoản tạm sau
 // 30 phút) + số lần gửi thư xác minh gần đây (lưu lại), cùng bộ đếm số lần mở ván một người / phòng (chỉ trong bộ nhớ — lỗi 6.1).
 // Máy chủ giữ dữ liệu (Docs/KeHoach_MayChuGiuDuLieu.md Đợt 1, 03/12/2026): khoá `state` (tiền, đồ, tiến trình), lệnh `command`
@@ -13,7 +13,6 @@ import { AdminTokens, lookupDisabled, parseServiceAccount } from '../game/fireba
 import { BAN_CHECK_EVERY_MS } from '../game/gate';
 import { HistoryEntry, appendHistory } from '../game/history';
 import { EMAIL_SEND_LIMIT, EMAIL_SEND_WINDOW_MS, OpenCheck, OpenKind, OpenLimiter, slidingAllow } from '../game/rateLimit';
-import { Profile, PutResult, StoredProfile, applyPut } from '../game/profile';
 import { PlayerCardStats } from '../game/economy/card';
 import { CommandReply } from '../game/economy/commands';
 import { GiftProvider } from '../game/economy/mail';
@@ -22,7 +21,6 @@ import { LinkedReply, MailReply, PlayInfo, StateReply, StateService } from '../g
 import { CLOSE_KICKED, CLOSE_KICKED_REASON, onSessionConnect, sessionAllowed, validSessionId } from '../game/session';
 import { Env, autoPong, identityFrom, send, upgradeResponse } from './common';
 
-const PROFILE_KEY = 'profile';
 const SESSION_KEY = 'session';
 const EMAIL_KEY = 'emailLink';
 const EMAIL_SENDS_KEY = 'emailSends';
@@ -148,18 +146,6 @@ export class PlayerDO extends DurableObject<Env> {
     return r.check;
   }
 
-  /** Hồ sơ lưu hộ (src/game/profile.ts). Chưa có → rev 0, profile null. */
-  async getProfile(): Promise<StoredProfile> {
-    return (await this.ctx.storage.get<StoredProfile>(PROFILE_KEY)) ?? { rev: 0, profile: null };
-  }
-
-  /** Ghi hồ sơ đã kiểm, chỉ khi máy gửi dựa trên đúng bản đang cất (applyPut). */
-  async putProfile(baseRev: number, profile: Profile): Promise<PutResult> {
-    const { result, next } = applyPut(await this.getProfile(), baseRev, profile);
-    if (next) await this.ctx.storage.put(PROFILE_KEY, next);
-    return result;
-  }
-
   /** GET /v1/state: state hiện tại (không có idem). Chưa có → noState (app gọi initState); tài khoản vừa xoá → deleted. */
   getState(now = Date.now()): Promise<StateReply> {
     return this.game.getState(now);
@@ -278,7 +264,7 @@ export class PlayerDO extends DurableObject<Env> {
 
   /**
    * Tài khoản vừa bị xoá trên Firebase (POST /v1/account/delete — lỗi 4.3): xoá hết dữ liệu máy chủ giữ theo uid này —
-   * khoá ghép trận ('ban'), con trỏ "ván đang chơi" ('match'), hồ sơ lưu hộ ('profile'), lịch sử đấu ('history'), state ('state'), hộp thư ('mail'), phiên
+   * khoá ghép trận ('ban'), con trỏ "ván đang chơi" ('match'), lịch sử đấu ('history'), state ('state'), hộp thư ('mail'), phiên
    * ('session') và lượt gắn email đang chờ ('emailLink' — xoá luôn tài khoản tạm của lượt đó, hỏng thì thôi). Rồi ghi dấu 'deleted'.
    */
   async wipe(): Promise<void> {

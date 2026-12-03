@@ -5,7 +5,9 @@ import { economyConfig } from '../src/game/economy/config';
 import {
   DELETED_KEEP_MS, IDEM_MAX, MONEY_MAX, State, defaultEquipped, deletedStill, newState, publicState, validateState,
 } from '../src/game/economy/state';
-import { T0 } from './helpers';
+import { LEGACY_PROFILE_KEY, STATE_KEY, StateService } from '../src/game/economy/stateService';
+import { FakeKv } from './ecoHelpers';
+import { T0, seededRand } from './helpers';
 
 const cfg = economyConfig();
 const fresh = () => newState(cfg, T0);
@@ -139,4 +141,15 @@ test('dấu đã xoá: còn hạn đúng 2 giờ', () => {
   assert.equal(deletedStill(T0, T0), true);
   assert.equal(deletedStill(T0, T0 + DELETED_KEEP_MS - 1), true);
   assert.equal(deletedStill(T0, T0 + DELETED_KEEP_MS), false);
+});
+
+test('initState: tạo state mới thì xoá khoá `profile` cũ (dữ liệu "Lưu hộ" không chuyển)', async () => {
+  const kv = new FakeKv();
+  kv.data.set(LEGACY_PROFILE_KEY, { rev: 5, profile: { quyt: 999 } });
+  const svc = new StateService(kv, seededRand(7), cfg);
+  const r = await svc.initState(T0);
+  assert.equal(r.ok && r.created, true);
+  assert.equal(kv.data.has(LEGACY_PROFILE_KEY), false);
+  assert.equal(kv.data.has(STATE_KEY), true);
+  assert.equal(kv.state.quyt, 0);
 });
