@@ -26,8 +26,9 @@ namespace Coinpybara.Account
     /// Thêm email (Cài đặt): máy chủ gửi thư xác minh trước, chỉ gắn email khi đã xác minh (lỗi 4.10 — <see cref="LinkEmail"/>).
     ///
     /// Bảo trì / bắt buộc cập nhật: máy chủ báo qua GET /v1/health (<see cref="ServerStatus"/>, 02/12/2026 — bản giả
-    /// LocalAccountService + FakeAuthConfig đã bỏ). Chưa làm thật: kiểm tên trùng (luôn "còn trống"); Hộp thư + quà tạo trên máy
-    /// (<see cref="LocalMailService"/>, lưu hộ lên máy chủ cùng hồ sơ). Apple: trả NotSupported.
+    /// LocalAccountService + FakeAuthConfig đã bỏ). Tên người chơi DUY NHẤT (K19, 03/12/2026): máy chủ giữ danh bạ tên, đặt / đổi tên
+    /// phải giữ chỗ được trước (<see cref="CheckName"/>, <see cref="ClaimNameOnServer"/>). Hộp thư + quà tạo trên máy
+    /// (<see cref="LocalMailService"/>) rồi lưu hộ lên máy chủ cùng hồ sơ (<see cref="CloudSave"/>). Apple: trả NotSupported.
     /// </summary>
     public class FirebaseAccountService : IAccountService
     {
@@ -61,6 +62,9 @@ namespace Coinpybara.Account
         /// <summary>Lệnh máy chủ gắn email sau khi xác minh (lỗi 4.10 — Server/worker/src/game/emailLink.ts).</summary>
         private const string EmailStartPath = "/v1/account/email/start";
         private const string EmailFinishPath = "/v1/account/email/finish";
+        /// <summary>Tên duy nhất (K19 — Server/worker/src/game/names.ts): hỏi tên đã có người khác dùng chưa / giữ chỗ tên.</summary>
+        private const string NameCheckPath = "/v1/name/check";
+        private const string NameClaimPath = "/v1/name/claim";
         private const int MaxTries = 5;
         private const int LockSeconds = 300;
 
@@ -194,12 +198,72 @@ namespace Coinpybara.Account
         //  TÊN
         // ============================================================
 
-        /// <summary>Chưa có cơ sở dữ liệu tên → luôn "còn trống" (đợt sau dùng Firestore).</summary>
-        public void CheckName(string name, Action<bool> done) => done?.Invoke(false);
+        /// <summary>
+        /// Hỏi máy chủ tên đã có NGƯỜI KHÁC dùng chưa (K19: so chính xác — hoa / thường và dấu là tên khác nhau; tên của chính
+        /// mình thì không tính). Chỉ để báo sớm cho người chơi: không giữ chỗ. Không hỏi được (mất mạng, máy chủ lỗi — đã log) thì
+        /// trả "chưa ai dùng"; bước LƯU / TẠO NHÂN VẬT giữ chỗ lại một lần nữa (<see cref="ClaimNameOnServer"/>) và báo lỗi thật.
+        /// </summary>
+        public void CheckName(string name, Action<bool> done)
+        {
+            ServerHttp.Post(NameCheckPath, new JObject { ["name"] = name }.ToString(Newtonsoft.Json.Formatting.None), (code, text) =>
+            {
+                JObject o = null;
+                try { if (!string.IsNullOrEmpty(text)) o = JObject.Parse(text); }
+                catch (Exception) { o = null; }
+                var taken = o?["taken"];
+                if (code == 200 && taken != null && taken.Type == JTokenType.Boolean)
+                {
+                    done?.Invoke((bool)taken);
+                    return;
+                }
+                if (code == 0) Debug.LogWarning($"[Tên] Không kiểm được tên trùng: không kết nối được {ServerConfig.Label}.");
+                else Debug.LogError($"[Tên] Máy chủ trả HTTP {code} khi kiểm tên trùng — {text}");
+                done?.Invoke(false);
+            });
+        }
 
         /// <summary>
-        /// Đổi tên (Đợt 4): chờ Firebase lưu xong mới ghi tên trên máy, báo <see cref="NameChanged"/> và trả Ok — lúc đó
-        /// DisplayName đã là tên mới. Lỗi thì không đụng gì (mất mạng → Offline).
+        /// Giữ chỗ tên ở máy chủ (K19): trống hoặc của chính tài khoản này thì Ok (tên cũ của tài khoản được trả lại), của người
+        /// khác thì NameTaken. Làm TRƯỚC khi lưu tên vào Firebase: tên bị lấy mất thì không đổi gì. Lỡ giữ chỗ xong mà Firebase
+        /// lưu hỏng thì lần nhận phiên sau máy chủ tự kéo danh bạ về đúng tên Firebase (syncName).
+        /// </summary>
+        private Task<AuthResult> ClaimNameOnServer(string name)
+        {
+            var reply = new TaskCompletionSource<AuthResult>();
+            ServerHttp.Post(NameClaimPath, new JObject { ["name"] = name }.ToString(Newtonsoft.Json.Formatting.None),
+                            (code, text) => reply.TrySetResult(NameClaimReply(code, text)));
+            return reply.Task;
+        }
+
+        /// <summary>Trả lời của POST /v1/name/claim → trạng thái.</summary>
+        private static AuthResult NameClaimReply(long code, string text)
+        {
+            if (code == 0)
+            {
+                Debug.LogWarning($"[Tên] Giữ chỗ tên: không kết nối được {ServerConfig.Label}.");
+                return AuthResult.Of(AuthStatus.Offline);
+            }
+            if (code == ServerHttp.NoToken) return AuthResult.Of(AuthStatus.SessionExpired);
+            JObject o = null;
+            try { if (!string.IsNullOrEmpty(text)) o = JObject.Parse(text); }
+            catch (Exception) { o = null; }
+            var okToken = o?["ok"];
+            if (code == 200 && okToken != null && okToken.Type == JTokenType.Boolean && (bool)okToken) return AuthResult.Of(AuthStatus.Ok);
+            string why = (string)o?["code"] ?? (string)o?["error"];
+            switch (why)
+            {
+                case "taken": return AuthResult.Of(AuthStatus.NameTaken);
+                case "unauthorized": return AuthResult.Of(AuthStatus.SessionExpired);
+                case "kicked": return AuthResult.Of(AuthStatus.Kicked);   // ServerHttp đã đưa về màn Loading (ServerRefusal)
+            }
+            if (code == 404) Debug.LogError($"[Tên] Máy chủ chưa có lệnh POST {NameClaimPath} (404) — chưa deploy? {ServerConfig.Label}.");
+            else Debug.LogError($"[Tên] Giữ chỗ tên: máy chủ trả HTTP {code} {why} — {text}");
+            return AuthResult.Of(AuthStatus.Failed);
+        }
+
+        /// <summary>
+        /// Đổi tên (Đợt 4): giữ chỗ tên ở máy chủ trước (K19 — tên của người khác → NameTaken), rồi chờ Firebase lưu xong mới ghi
+        /// tên trên máy, báo <see cref="NameChanged"/> và trả Ok — lúc đó DisplayName đã là tên mới. Lỗi thì không đụng gì (mất mạng → Offline).
         /// </summary>
         public void Rename(string name, Action<AuthResult> done)
         {
@@ -208,19 +272,23 @@ namespace Coinpybara.Account
                 var u = User;
                 if (u == null) return Task.FromResult(AuthResult.Of(AuthStatus.SessionExpired));
                 string n = name.Trim();
-                return u.UpdateUserProfileAsync(new FB.UserProfile { DisplayName = n }).ContinueWithOnMainThread(t =>
+                return ClaimNameOnServer(n).ContinueWithOnMainThread(c =>
                 {
-                    if (t.IsFaulted) return Map(t.Exception);
-                    if (t.IsCanceled)
+                    if (!c.Result.Ok) return Task.FromResult(c.Result);
+                    return u.UpdateUserProfileAsync(new FB.UserProfile { DisplayName = n }).ContinueWithOnMainThread(t =>
                     {
-                        Debug.LogError("[Firebase] Đổi tên bị huỷ giữa chừng.");
-                        return AuthResult.Of(AuthStatus.Failed);
-                    }
-                    PlayerPrefs.SetString(KName, n);
-                    PlayerPrefs.Save();
-                    NameChanged?.Invoke();
-                    return AuthResult.Of(AuthStatus.Ok);
-                });
+                        if (t.IsFaulted) return Map(t.Exception);
+                        if (t.IsCanceled)
+                        {
+                            Debug.LogError("[Firebase] Đổi tên bị huỷ giữa chừng.");
+                            return AuthResult.Of(AuthStatus.Failed);
+                        }
+                        PlayerPrefs.SetString(KName, n);
+                        PlayerPrefs.Save();
+                        NameChanged?.Invoke();
+                        return AuthResult.Of(AuthStatus.Ok);
+                    });
+                }).Unwrap();
             });
         }
 
@@ -480,22 +548,27 @@ namespace Coinpybara.Account
             {
                 var u = User;
                 if (u == null) return Task.FromResult(AuthResult.Of(AuthStatus.SessionExpired));
-                return u.UpdateUserProfileAsync(new FB.UserProfile { DisplayName = name.Trim() }).ContinueWithOnMainThread(t =>
+                // Giữ chỗ tên ở máy chủ trước (K19): tên có người lấy mất rồi thì NameTaken, màn Đặt tên báo "đã có người dùng".
+                return ClaimNameOnServer(name.Trim()).ContinueWithOnMainThread(c =>
                 {
-                    if (t.IsFaulted) return Map(t.Exception);
-                    // Tài khoản mới bắt đầu từ đầu: dữ liệu chơi trên máy (của lần chơi / tài khoản trước) xoá đi.
-                    // Từ giờ dữ liệu trên máy là của tài khoản này (lưu hộ trên máy chủ — CloudSave, 01/12/2026).
-                    PlayerProfile.ResetAll();
-                    CloudSave.Claim(PlayerId);
-                    PlayerPrefs.SetString(KName, name.Trim());
-                    PlayerPrefs.DeleteKey(KProfilePending + u.UserId);   // xong màn Đặt tên
-                    PlayerPrefs.Save();
-                    NameChanged?.Invoke();
-                    // Tạo tài khoản bằng cách thật ngay từ đầu cũng được quà (Hộp thư giả trên máy). Khách thì chưa.
-                    var links = Links;
-                    if (links.Count > 0) mail.AddGift(MailKinds.WelcomeGift, links[0].provider);
-                    return AuthResult.Of(AuthStatus.Ok);
-                });
+                    if (!c.Result.Ok) return Task.FromResult(c.Result);
+                    return u.UpdateUserProfileAsync(new FB.UserProfile { DisplayName = name.Trim() }).ContinueWithOnMainThread(t =>
+                    {
+                        if (t.IsFaulted) return Map(t.Exception);
+                        // Tài khoản mới bắt đầu từ đầu: dữ liệu chơi trên máy (của lần chơi / tài khoản trước) xoá đi.
+                        // Từ giờ dữ liệu trên máy là của tài khoản này (lưu hộ trên máy chủ — CloudSave, 01/12/2026).
+                        PlayerProfile.ResetAll();
+                        CloudSave.Claim(PlayerId);
+                        PlayerPrefs.SetString(KName, name.Trim());
+                        PlayerPrefs.DeleteKey(KProfilePending + u.UserId);   // xong màn Đặt tên
+                        PlayerPrefs.Save();
+                        NameChanged?.Invoke();
+                        // Tạo tài khoản bằng cách thật ngay từ đầu cũng được quà (quà tạo trên máy, LocalMailService). Khách thì chưa.
+                        var links = Links;
+                        if (links.Count > 0) mail.AddGift(MailKinds.WelcomeGift, links[0].provider);
+                        return AuthResult.Of(AuthStatus.Ok);
+                    });
+                }).Unwrap();
             });
         }
 

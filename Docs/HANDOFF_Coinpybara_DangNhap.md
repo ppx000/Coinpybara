@@ -1,5 +1,7 @@
 # Bàn giao: Đăng nhập, tài khoản khách, liên kết tài khoản và Quà liên kết — Coinpybara
 
+> **Ghi chú 03/12/2026 — tư liệu thiết kế, một số phần đã được thay.** Đã xoá ngày 02/12: `LocalAccountService`, `FakeAuthConfig` (+ asset) và `AuthSimulationMenu` (menu Giả lập) — mục 3.4 và mọi chỗ nhắc menu Giả lập không còn áp dụng. `IAccountService` không còn sự kiện `SessionLost` (mục 3.1, 3.3, 3.5, 12, 13, 14): đẩy máy / khoá tài khoản nay do `SessionLink` + `SessionLostWatcher` xử lý, theo máy chủ. Email hỗ trợ, bảo trì, bắt cập nhật nay do máy chủ trả (`/v1/health`). Hiện trạng thật: `Docs/walkthrough.md` Phụ lục 65–71.
+
 > Tài liệu cho **Claude Code**, làm việc trong project Unity `C:\Unity\Coinpybara`.
 > Ngày 24/11/2026. User đã chốt hai canvas mockup tương tác:
 > - **Luồng đăng nhập + Hộp thư:** https://claude.ai/artifact/1KL9jSTczcrqaqFicesiYw. Mã nguồn chép ở `Docs/login-flow-mockup.dc.html` (luồng đăng nhập) và `Docs/mail-gift-mockup.dc.html` (Hộp thư, thư Quà liên kết).

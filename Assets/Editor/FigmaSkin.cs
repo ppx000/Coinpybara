@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using UnityEditor;
@@ -20,6 +21,13 @@ namespace Coinpybara.EditorTools
     {
         internal const string DefaultOutDir = "Assets/Sprites/UI/Gameplay/Generated";
         internal const float Scale = 2f;
+
+        /// <summary>
+        /// Số thực → chuỗi KHÔNG phụ thuộc ngôn ngữ máy. Băm lưu ở userData PNG.meta được tính từ chuỗi mô tả hình;
+        /// nếu dùng float.ToString() mặc định thì máy dùng dấu phẩy thập phân (vi-VN) ra "0,5" còn máy en-US ra "0.5"
+        /// → băm lệch nhau → mỗi lần đổi máy là vẽ lại ảnh và sửa .meta hàng loạt (lỗi K5).
+        /// </summary>
+        internal static string F(float v) => v.ToString(CultureInfo.InvariantCulture);
 
         /// <summary>Thư mục ghi ảnh. Builder khác (Cửa hàng) đổi tạm bằng <c>using (FigmaSkin.Output(dir))</c>.</summary>
         internal static string OutDir { get; private set; } = DefaultOutDir;
@@ -59,7 +67,7 @@ namespace Coinpybara.EditorTools
             public override string ToString()
             {
                 var sb = new StringBuilder();
-                for (int i = 0; i < pos.Length; i++) sb.Append(pos[i].ToString("0.###")).Append(ColorUtility.ToHtmlStringRGBA(col[i]));
+                for (int i = 0; i < pos.Length; i++) sb.Append(pos[i].ToString("0.###", CultureInfo.InvariantCulture)).Append(ColorUtility.ToHtmlStringRGBA(col[i]));
                 return sb.ToString();
             }
         }
@@ -101,7 +109,7 @@ namespace Coinpybara.EditorTools
             public Color color;
             public Vector2 offset;
             public float blur, spread;
-            public override string ToString() => $"{(inner ? 'i' : 'd')}{ColorUtility.ToHtmlStringRGBA(color)}{offset}{blur}{spread}";
+            public override string ToString() => $"{(inner ? 'i' : 'd')}{ColorUtility.ToHtmlStringRGBA(color)}{offset}{F(blur)}{F(spread)}";
         }
 
         internal static Fx Drop(string hex, float a, float ox, float oy, float blur, float spread = 0f)
@@ -141,18 +149,18 @@ namespace Coinpybara.EditorTools
             public override string ToString()
             {
                 var sb = new StringBuilder();
-                sb.Append(rect).Append(radius).Append(circle).Append(fill).Append('|').Append(stroke).Append(strokeW)
+                sb.Append(rect).Append(F(radius)).Append(circle).Append(fill).Append('|').Append(stroke).Append(F(strokeW))
                   .Append(align);
                 foreach (var f in fx) sb.Append(f);
                 // Chỉ ghi phần mới khi có dùng, để băm của ảnh cũ không đổi (khỏi vẽ lại cả bộ ván đấu).
                 if (ellipse) sb.Append("|E");
-                if (hasClip) sb.Append("|C").Append(clipRect).Append(clipRadius);
+                if (hasClip) sb.Append("|C").Append(clipRect).Append(F(clipRadius));
                 if (radial != null) sb.Append("|R").Append(radial);
                 if (diagonal) sb.Append("|D");
                 if (horizontal) sb.Append("|H");
                 if (lines != null)
                 {
-                    sb.Append("|L").Append(lineW);
+                    sb.Append("|L").Append(F(lineW));
                     foreach (var pl in lines) { sb.Append(';'); foreach (var p in pl) sb.Append(p); }
                 }
                 return sb.ToString();
@@ -282,7 +290,7 @@ namespace Coinpybara.EditorTools
             }
 
             // v4 (24/11/2026): bóng dưới phần tô đặc không còn bị trừ ở mép → vẽ lại mọi ảnh khi chạy lại builder.
-            var key = new StringBuilder($"v4|{w}|{h}|{slice}|");
+            var key = new StringBuilder($"v4|{F(w)}|{F(h)}|{slice}|");
             foreach (var l in layers) key.Append(l).Append(';');
             string hash = Hash128.Compute(key.ToString()).ToString();
 
@@ -328,7 +336,7 @@ namespace Coinpybara.EditorTools
         internal static Baked BakeHoleCorner(string name, float r)
         {
             int n = Mathf.CeilToInt(r * Scale);
-            return BakePixels(name, n, n, $"corner|{r}", (x, y) =>
+            return BakePixels(name, n, n, $"corner|{F(r)}", (x, y) =>
             {
                 // y ảnh đếm từ dưới lên: tâm cung ở (n, 0) theo toạ độ ảnh = góc dưới-phải.
                 float dx = n - (x + 0.5f), dy = (y + 0.5f);

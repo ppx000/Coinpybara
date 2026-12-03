@@ -1,5 +1,7 @@
 # Bàn giao: pop-up Cài đặt — Coinpybara
 
+> **Ghi chú 03/12/2026:** tài liệu thiết kế cũ. Các chỗ nhắc bản giả `LocalAccountService` (mục về tài khoản, bảng file) không còn đúng: bản giả đã xoá 02/12, tài khoản chạy thật qua `FirebaseAccountService` + máy chủ (Phụ lục 65–68). Khung âm thanh `MainMixer.mixer` cũng đã bỏ, âm thanh chạy trên FMOD (Phụ lục 71).
+
 > Tài liệu cho **Claude Code**, làm việc trong project Unity `C:\Unity\Coinpybara`.
 > Ngày 24/11/2026. User đã chốt mockup tương tác: https://claude.ai/artifact/5Bv8wvgieEvV1wFgHZdSM2
 > Mã nguồn mockup chép kèm ở `Docs/settings-popup-mockup.dc.html`. Đây là HTML tham khảo, có toạ độ, màu, icon (path SVG trong hàm `icons()`) và logic trạng thái chính xác. Các link `/_blob/...` không mở được ngoài Claude.

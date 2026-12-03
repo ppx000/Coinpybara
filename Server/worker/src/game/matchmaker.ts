@@ -1,5 +1,5 @@
 // Ghép bàn (Durable Object Matchmaker, một cái chung). TypeScript thuần — test được bằng đồng hồ giả.
-// Làm theo bản giả Assets/Scripts/Online/LocalMatchmakingService.cs, thay "người lạ giả" bằng người thật + bot giấu kín:
+// Logic chép từ bản ghép trên máy trước đây (LocalMatchmakingService.cs, đã xoá 29/11/2026), thay "người lạ giả" bằng người thật + bot giấu kín:
 //   • vé vào bàn cùng cỡ còn đủ ghế cho cả nhóm (nhóm từ Phòng chờ luôn ngồi cùng bàn), không có thì mở bàn mới;
 //   • bàn tìm người thật BOT_AFTER_MS (30 s, user chốt 28/11); chưa đủ thì bot giấu kín vào lần lượt từng ghế;
 //   • đủ người thì đếm CONFIRM_MS (15 s). Ai cũng sẵn sàng → mở ván. Hết giờ: người thật chưa bấm bị khoá ghép trận

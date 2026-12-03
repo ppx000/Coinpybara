@@ -1,5 +1,7 @@
 # Bàn giao (bản 2): Giao diện chơi online — Coinpybara
 
+> **Ghi chú 03/12/2026:** tài liệu thiết kế cũ. `LocalRoomService`, `LocalMatchmakingService` và "cờ debug kiểu `FakeAuthConfig`" không còn trong project: phòng và ghép bàn chạy thật qua máy chủ Cloudflare (`Net*Service`, Phụ lục 53). Xem `Docs/walkthrough.md` Phụ lục 65–71 cho hiện trạng.
+
 > Tài liệu cho **Claude Code**, làm việc trong project Unity `C:\Unity\Coinpybara`.
 > Ngày 26/11/2026. **Bản này thay cho `Docs/HANDOFF_Coinpybara_ChoiOnline.md`** (bản 1, giữ nguyên để đối chiếu, **đừng làm theo bản 1**). Mockup bản 1 ở `Docs/online-mockup/` cũng đã cũ.
 >
@@ -31,6 +33,8 @@
 9. **Chơi với máy** chọn được 2 / 3 / 4 người (cần sửa `GameManager`, 5.1).
 
 **Không làm đợt này:** máy chủ thật, đồng bộ ván qua mạng (đợt 1–4 của phương án), Xếp hạng, hệ thống bạn bè. Hạng "Vàng II" trong Hồ sơ là chỗ giữ.
+
+**Quyết định Xếp hạng (user chốt 02/12/2026, K34):** người Rời ván mà **thua thì vẫn bị trừ điểm, còn nếu đáng ra thắng thì không được cộng điểm**; những người còn lại được tính điểm như thường. Quyết định này THAY quyết định cũ "không tính điểm ván có người Rời ván". (Chưa có handoff riêng cho Xếp hạng; khi làm thì chép quyết định này sang đó.)
 
 ---
 

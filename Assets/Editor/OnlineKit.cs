@@ -210,7 +210,7 @@ namespace Coinpybara.EditorTools
             float circ = 2f * Mathf.PI * mid;
             int count = Mathf.Max(4, Mathf.RoundToInt(circ / (dash + gap)));
             float period = circ / count, on = period * dash / (dash + gap);
-            string key = $"dash|{d}|{w}|{ColorUtility.ToHtmlStringRGBA(stroke)}|{ColorUtility.ToHtmlStringRGBA(fill)}";
+            string key = System.FormattableString.Invariant($"dash|{d}|{w}|{ColorUtility.ToHtmlStringRGBA(stroke)}|{ColorUtility.ToHtmlStringRGBA(fill)}");
             return BakePixels(name, n, n, key, (x, y) =>
             {
                 float dx = x + 0.5f - R, dy = y + 0.5f - R;
@@ -242,7 +242,7 @@ namespace Coinpybara.EditorTools
             var fill = Hex("#FFD54A");
             var stroke = Hex("#C99A00");
             const float sw = 1.4f;
-            return BakePixels(name, tw, th, $"crown|{w}|{h}", (x, y) =>
+            return BakePixels(name, tw, th, System.FormattableString.Invariant($"crown|{w}|{h}"), (x, y) =>
             {
                 var p = new Vector2((x + 0.5f) * kx, (th - 1 - y + 0.5f) * ky);
                 float dist = float.MaxValue;

@@ -256,7 +256,7 @@ namespace Coinpybara.EditorTools
             float dash = stroke * 3f * Scale, gap = stroke * 2f * Scale;
             int count = Mathf.Max(4, Mathf.RoundToInt(per / (dash + gap)));
             float period = per / count, on = period * dash / (dash + gap);
-            string key = $"dashpill|{w}|{h}|{stroke}|{ColorUtility.ToHtmlStringRGBA(color)}";
+            string key = System.FormattableString.Invariant($"dashpill|{w}|{h}|{stroke}|{ColorUtility.ToHtmlStringRGBA(color)}");
             return BakePixels(name, tw, th, key, (x, y) =>
             {
                 float px = x + 0.5f, py = y + 0.5f;

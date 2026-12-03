@@ -229,7 +229,10 @@ namespace Coinpybara.Core
             StopAllCoroutines();
             currentPhase = GamePhase.Setup;
             PresentationGate.Reset();   // phong truong hop van truoc co chot bi ket
-            ThrowSync.Reset();          // ... hoac con dem xuc xac / dong xu chua nam phang
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (!Coinpybara.Online.MatchRebuild.InProgress) PacingProbe.Reset();   // số đo nhịp: dựng lại bàn giữa ván thì giữ số liệu
+#endif
+            ThrowSync.Reset();         // ... hoac con dem xuc xac / dong xu chua nam phang
             TurnSpotlight.Reset();      // ... hoac con ket den chieu o ai do
             PanelTimer.Hide();          // ... hoặc còn viền thời gian của ván / màn trước (PanelTimer static sống qua lần nạp scene)
             PlayerPalette.ClearAvatarOverrides();   // ván online trước đè mặt các ghế
@@ -562,7 +565,7 @@ namespace Coinpybara.Core
             {
                 while (queue.Count > 0)
                 {
-                    var step = Play(queue.Dequeue());
+                    var step = PlayTimed(queue.Dequeue(), "dựng lại bàn");   // sự kiện tự tạo để bày lại bàn, không phải nhịp thật
                     while (step.MoveNext()) yield return step.Current;
                 }
                 // Danh sách có thể dài thêm (hoặc được thay cả bằng tin 'state' lúc nối lại) ngay trong lúc phát.
@@ -576,7 +579,7 @@ namespace Coinpybara.Core
                         var think = BotThinks(s.asks[netAsk++]);
                         while (think.MoveNext()) yield return think.Current;
                     }
-                    var step = Play(s.events[netNext++]);
+                    var step = PlayTimed(s.events[netNext++], null);
                     while (step.MoveNext()) yield return step.Current;
                 }
                 // Hết ván (GameWon đã phát — bảng xếp hạng lo phần sau; phiên ván đóng ngay lúc đó).
@@ -827,6 +830,23 @@ namespace Coinpybara.Core
         // ============================================================
         //  PHÁT SỰ KIỆN MÁY CHỦ
         // ============================================================
+
+        /// <summary>
+        /// Play kèm đo nhịp (K29, PacingProbe — chỉ Editor / bản development; bản thường là Play trơn). <paramref name="skip"/> =
+        /// lý do không tính vào số liệu (null = tính; màn Hướng dẫn luôn bị bỏ qua vì còn chờ người bấm).
+        /// </summary>
+        private IEnumerator PlayTimed(MatchEvent e, string skip)
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            PacingProbe.Begin(e, skip ?? (TutorialManager.IsActive ? "Hướng dẫn" : null));
+#endif
+            var step = Play(e);
+            while (step.MoveNext()) yield return step.Current;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            PacingProbe.End(e);
+            if (e is GameWon) PacingProbe.Summary();
+#endif
+        }
 
         private IEnumerator Play(MatchEvent e)
         {

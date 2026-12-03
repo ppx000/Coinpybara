@@ -24,6 +24,8 @@
   //   cmd /c "npx wrangler secret put FIREBASE_SERVICE_ACCOUNT < C:\khoa\coinpybara-admin.json"
   // Chưa đặt thì lệnh xoá trả 503 'not_configured', mọi thứ khác chạy bình thường. Đặt secret = một phiên bản Worker mới
   // (dọn ván / phòng / vé như một lần deploy). Các bước: Server/README.md mục "Xoá tài khoản".
+  // SECRET thứ hai: ADMIN_TOKEN = mã đọc hộp góp ý (GET /v1/admin/feedback, `npm run feedback` — src/game/feedback.ts). Tự nghĩ một
+  // chuỗi ngẫu nhiên dài rồi chạy: npx wrangler secret put ADMIN_TOKEN   (dán chuỗi vào ô hỏi). Chưa đặt thì đường đó trả 404.
   // Mã bản deploy (env.CF_VERSION_METADATA.id, đổi mỗi lần deploy): Phòng chờ, vé ghép bàn, ván đang chơi lưu kèm mã
   // này — khác bản đang chạy thì bị xoá (src/game/deploy.ts, user chốt 30/11/2026). `wrangler dev` cấp mã mới mỗi lần chạy.
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
@@ -33,14 +35,18 @@
       { "name": "ROOM", "class_name": "RoomDO" },
       { "name": "MATCHMAKER", "class_name": "MatchmakerDO" },
       { "name": "MATCH", "class_name": "MatchDO" },
-      { "name": "CHAT", "class_name": "ChatDO" }
+      { "name": "CHAT", "class_name": "ChatDO" },
+      { "name": "NAMES", "class_name": "NameRegistryDO" },
+      { "name": "FEEDBACK", "class_name": "FeedbackDO" }
     ]
   },
   // Gói Free chỉ tạo được Durable Object loại SQLite.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["PlayerDO", "RoomDO", "MatchmakerDO", "MatchDO"] },
     // 29/11/2026: chat Thế giới.
-    { "tag": "v2", "new_sqlite_classes": ["ChatDO"] }
+    { "tag": "v2", "new_sqlite_classes": ["ChatDO"] },
+    // 03/12/2026: danh bạ tên duy nhất (K19) + hộp góp ý (K20).
+    { "tag": "v3", "new_sqlite_classes": ["NameRegistryDO", "FeedbackDO"] }
   ],
   "observability": { "enabled": true }
 }

@@ -402,7 +402,7 @@ Tổng: 49 lỗi mới đã kiểm chứng (2 mức cao, 17 mức vừa, 30 mứ
 31. **[việc chưa làm] Cơ chế Xung khắc / Cộng hưởng của bảo vật chưa làm** — Tài liệu là bản tạm, chưa được code khi user chưa xác nhận. 9 câu hỏi ở §5 chưa có trả lời; điều kiện cần làm trước (luật chỉ còn bản TS) đã xong. _(Nguồn: Docs/HANDOFF_Coinpybara_XungKhacCongHuong.md (dòng 1–7, §5 dòng 180); Docs/HANDOFF_Coinpybara_LuatChayMayChu.md §8)_
 32. **[đã chốt để sau] Hộp thư chưa có xoá thư** — Thư có quà không hết hạn và không xoá được; chỉ khi xoá tài khoản mới xoá toàn bộ. Mỗi tài khoản hiện chỉ có vài thư nên chưa cần. _(Nguồn: Docs/walkthrough.md Phụ lục 35, dòng 2767; Docs/HANDOFF_Coinpybara_DangNhap.md dòng 634; Assets/Scripts/Mail/MailPopup.cs:17)_
 33. **[đã chốt để sau] Lịch sử đấu cho ván kết thúc lúc vắng: user thiết kế sau** — Ván xong lúc vắng chỉ hiện hộp VÁN ĐÃ KẾT THÚC, không có bục thắng. User đã nghe phản biện và vẫn giữ lựa chọn. _(Nguồn: Docs/walkthrough.md Phụ lục 57, dòng 3918; Assets/Scripts/Core/GameManager.cs:417)_
-34. **[đã chốt để sau] Khi làm Xếp hạng: không tính điểm ván có người Rời ván** — Máy chủ mới chỉ gắn cờ left vào dòng hạng. Cần nhớ áp dụng khi bắt đầu làm chế độ Xếp hạng. _(Nguồn: Docs/walkthrough.md Phụ lục 57, dòng 3923)_
+34. **[đã chốt để sau] Khi làm Xếp hạng: người Rời ván thua thì vẫn bị trừ điểm, thắng thì không được cộng; người còn lại tính điểm như thường** (user chốt lại 02/12, thay quyết định cũ "không tính điểm ván có người Rời ván") — Máy chủ mới chỉ gắn cờ left vào dòng hạng. Cần nhớ áp dụng khi bắt đầu làm chế độ Xếp hạng. _(Nguồn: Docs/walkthrough.md Phụ lục 57, dòng 3923)_
 35. **[đã chốt để sau] Lỗi 3.7: máy chủ hỏng giữa lúc báo kết quả ghép bàn** — Nếu tạo ván hoặc ghi vi phạm hỏng giữa chừng, người chơi được báo ghép xong nhưng vào ván thì gặp 'notFound'. User để sau trong giai đoạn thử nghiệm; mục 'Đã biết' của README chưa liệt kê. _(Nguồn: Docs/walkthrough.md Phụ lục 58, dòng 3970; Server/worker/src/game/matchmaker.ts:459-463)_
 36. **[đã chốt để sau] Mỗi lần deploy đưa mọi người ra, xoá ván / phòng / vé; RULES_VERSION tạm vô tác dụng** — Mỗi lần sửa máy chủ (kể cả đặt secret), người đang chơi, ở phòng hay đang ghép đều mất ván mà không được ghi nhận gì. User giữ cách này cho bản demo. _(Nguồn: Docs/walkthrough.md Phụ lục 58, dòng 3970, 3973; Server/worker/src/game/deploy.ts:1-2; Server/worker/src/game/version.ts:6-7)_
 37. **[đã chốt để sau] Lọc từ cấm chưa bắt kiểu viết tách; một số tên bị che nhầm (lỗi 6.3)** — Viết tách kiểu 'đ.m', 'v l' vẫn lọt ở chat Thế giới, Phòng chờ và tên. README còn ghi chuyện che nhầm tên ('VL Team', 'Dick') mà chưa thấy user quyết riêng; danh sách từ cấm phải giữ khớp với NameRules.cs. _(Nguồn: Server/worker/src/game/chatFilter.ts:6-7; Server/README.md:324; Docs/walkthrough.md Phụ lục 60)_
@@ -456,6 +456,8 @@ Tổng: 49 lỗi mới đã kiểm chứng (2 mức cao, 17 mức vừa, 30 mứ
 
 ## 4. Chỗ tài liệu cần sửa
 
+> Đã xử lý 03/12/2026 (Đợt E, `Docs/ChotLoi_02-12.md`), trừ số 12 (chú thích trong code, chờ sửa cùng đợt code).
+
 1. **HANDOFF FMOD còn ghi trạng thái cũ** (Docs/HANDOFF_Coinpybara_FMOD.md dòng 6, 21, 122–123, 167, 204–206) — Dòng 6 ghi user chưa chốt chuyển FMOD (đã chốt 30/11). Dòng 122–123 ghi Đợt 1 đang chờ user chạy (đã chạy, Phụ lục 62). Dòng 21 ghi 24 âm chưa vào danh mục (đã xong ở aa4e4c2/7983072). Câu 2 và câu 4 mục 9 đã có đáp án mà chưa ghi.
 2. **HANDOFF FMOD ghi sai đường dẫn dự án FMOD** (Docs/HANDOFF_Coinpybara_FMOD.md §4 (dòng 80), §6 Đợt 1 (dòng 140)) — Tài liệu ghi Fmod/Coinpybara.fspro, đường dẫn đúng là Fmod/Coinpybara/Coinpybara.fspro (theo sourceProjectPath trong FMODStudioSettings.asset).
 3. **Phụ lục 62 tự mâu thuẫn về việc Đợt 1 FMOD đã chạy trong Unity hay chưa** (Docs/walkthrough.md Phụ lục 62, dòng 4126 và 4133) — Dòng 4126 ghi Đợt 1 chưa chạy thử trong Unity, dòng 4133 lại ghi đã chạy được trong Editor ngày 30/11 và user nghe ổn. Bank đã được build và commit, nên dòng 4126 sai.
@@ -471,6 +473,8 @@ Tổng: 49 lỗi mới đã kiểm chứng (2 mức cao, 17 mức vừa, 30 mứ
 13. **Thay đổi chưa ghi trong tài liệu: chữ 'Gặp sự cố khi đăng nhập?' dời xuống giữa đáy; menu Bo góc ảnh thẻ** (Assets/Editor/LoginBuilder.cs:133-139 (commit 8e5a79e); Assets/Editor/CardRounding.cs:23) — Commit 8e5a79e dời dòng chữ vì logo FMOD đè lên, walkthrough không nhắc. Menu Công cụ lẻ ▸ Bo góc ảnh thẻ (user chốt 23/11) không có trong tài liệu nào.
 
 ## 5. Đã xong nhưng tài liệu vẫn ghi là chưa
+
+> Đã gạch / ghi chú trong tài liệu 03/12/2026 (Đợt E); số 13 giữ nguyên vì phụ lục cũ là nhật ký theo ngày.
 
 1. **Chạy lại menu dựng cho các sửa giao diện Phụ lục 55 (màn hình chính, Thành tựu, giao diện online, màn thắng)** — Đã dựng lại ở commit e36919d và 814d664, scene khớp bản builder cuối, nhưng Phụ lục 55 (dòng 3849–3857) vẫn ghi là cần chạy. MenuAvatarClip84.png (commit 8e5a79e) là file thừa, không scene nào dùng.
 2. **Chạy lại Dựng Phòng chờ, Dựng giao diện online, Đặt lại dữ liệu Hướng dẫn (đổi 'bot' thành 'máy')** — Xong ở commit 814d664: Lobby.unity có '+ THÊM MÁY', Level_10.asset đã đổi thành '3 máy'. Phụ lục 56 dòng 3897–3898 vẫn ghi là việc cần làm.

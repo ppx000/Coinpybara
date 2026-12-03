@@ -1,5 +1,7 @@
 # Bàn giao: Giao diện chơi online (Ghép nhanh, Lập đội, Phòng chờ, Hồ sơ, trong ván, vào lại) — Coinpybara
 
+> **Ghi chú 03/12/2026:** tài liệu thiết kế cũ (bản 1, đã có bản 2). `LocalRoomService`, `LocalMatchmakingService` và "cờ debug kiểu `FakeAuthConfig`" không còn trong project: phòng và ghép bàn chạy thật qua máy chủ Cloudflare (`Net*Service`, Phụ lục 53). Xem `Docs/walkthrough.md` Phụ lục 65–71 cho hiện trạng.
+
 > Tài liệu cho **Claude Code**, làm việc trong project Unity `C:\Unity\Coinpybara`.
 > Ngày 26/11/2026. User đã chốt canvas mockup tương tác: https://claude.ai/artifact/8uiWXN8RYZa1yWYWXpsZpp
 > Mã nguồn từng màn chép ở `Docs/online-mockup/*.dc.html` (kèm `canvas.json`).

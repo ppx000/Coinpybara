@@ -2774,7 +2774,7 @@ Bản giả chỉ có **một bộ dữ liệu chơi** trên máy (`PlayerProfil
 - Thêm `AuthStatus.NoSession` (không có phiên) và `FakeAuthConfig.sessionExpired` (để thử dải vàng). Handoff không liệt kê hai mục này.
 - **Quà chào mừng gửi lúc bấm BẮT ĐẦU CHƠI** (`CreateProfile`), không gửi lúc vừa đăng nhập Google. Nhờ vậy bấm "Dùng tài khoản khác" thì không có thư thừa.
 - Bị đẩy ra hoặc bị khoá giữa chừng thì bản giả xoá phiên trên máy. Về Loading là rơi vào màn Đăng nhập.
-- Giờ bảo trì, ngày khoá, email hỗ trợ trong hộp là chuỗi `[GIỜ XONG]` / `[NGÀY]` / `[EMAIL HỖ TRỢ]` trong `FakeAuthConfig`, giống mockup. Bản thật do máy chủ trả về.
+- Giờ bảo trì, ngày khoá, email hỗ trợ trong hộp là chuỗi `[GIỜ XONG]` / `[NGÀY]` / `[EMAIL HỖ TRỢ]` trong `FakeAuthConfig`, giống mockup. Bản thật do máy chủ trả về. **(Đã đổi 02/12/2026, Phụ lục 68: `FakeAuthConfig` đã xoá, email hỗ trợ / bảo trì do máy chủ trả qua `/v1/health`; hộp TÀI KHOẢN BỊ KHOÁ không còn chuỗi giữ chỗ.)**
 - Font Baloo 2 không có ký tự ✓, nên mọi chỗ "✓ …" dùng icon dấu tích: ô liên kết, dòng gợi ý tên, "Đã nhận".
 - Viền ô quà đính kèm vẽ nét liền (mockup nét đứt).
 - Ô mật khẩu trong hộp Thêm email không có nút mắt, như mockup Cài đặt.
@@ -2955,7 +2955,7 @@ Không cần chạy lại menu nào: chỉ đổi code chạy lúc chơi.
 
 ### Thử
 
-1. Menu **Coinpybara ▸ Giả lập ▸ Xoá phiên đăng nhập** và **Công cụ lẻ ▸ Xoá tiến trình người chơi**, rồi Play từ scene Loading.
+1. Menu **Coinpybara ▸ Giả lập ▸ Xoá phiên đăng nhập** (menu Giả lập đã xoá 02/12/2026 — nay dùng **Cài đặt ▸ Đăng xuất**) và **Công cụ lẻ ▸ Xoá tiến trình người chơi**, rồi Play từ scene Loading.
 2. Tạo tài khoản → màn 1. Mở Cài đặt: không có RỜI TRẬN. Thắng: chỉ có MÀN TIẾP ở giữa.
 3. Giữa màn 2, dừng Play rồi Play lại từ Loading → vào thẳng màn 2.
 4. Thắng màn 3: nút XUẤT PHÁT đếm 12 → 1, tự vào màn hình chính.
@@ -3716,7 +3716,7 @@ Còn giữ trong `Assets/Scripts/Rules/`, chỉ để đọc tin nhắn: `MatchE
 ### Bạn cần biết
 
 - Mở Unity lần đầu sau đợt này: Unity tự xoá các asset bản giả đã gỡ và nạp `CardCatalog.json`. **Không cần chạy lại menu dựng nào.**
-- Muốn thử rớt mạng thì tắt / bật Wi-Fi, hoặc tắt cửa sổ `npm run dev` một lúc. Các mục Giả lập đăng nhập vẫn còn.
+- Muốn thử rớt mạng thì tắt / bật Wi-Fi, hoặc tắt cửa sổ `npm run dev` một lúc. Các mục Giả lập đăng nhập vẫn còn (đã xoá 02/12/2026, Phụ lục 68).
 
 ---
 
@@ -3846,7 +3846,7 @@ User chốt từng điểm rồi sửa một lượt (chưa chạy Unity; đã b
 - **Capy cưỡi mây xoay được:** `MenuCapySpin` bỏ tự quay về (buông ra trôi chút rồi đứng yên); ô capy ở Hồ sơ / Phòng chờ (`CapyPortrait`) kéo ngang để xoay.
 - **Bục thắng:** ván 2–3 người máy quay dời cho cụm bục nằm giữa; capy trên bục **cưỡi mây** (Dựng màn thắng thêm Cloud + Rider, đổi nhân vật chỉ thay model dưới Rider); kéo ngang trên màn thắng xoay capy gần ngón tay nhất (chạm không kéo vẫn về màn hình chính). Chưa sửa "texture bục bẩn" — cần ảnh.
 
-**Cần chạy lại menu:** Coinpybara ▸ **Dựng màn hình chính** (viên Ngọc, avatar, thanh chat, pop-up Nhiệm vụ), **Dựng màn Thành tựu**, **Dựng giao diện online** (nút Lập đội), **Dựng màn thắng** (mây dưới capy).
+**Cần chạy lại menu:** ~~Coinpybara ▸ **Dựng màn hình chính** (viên Ngọc, avatar, thanh chat, pop-up Nhiệm vụ), **Dựng màn Thành tựu**, **Dựng giao diện online** (nút Lập đội), **Dựng màn thắng** (mây dưới capy)~~ — đã chạy xong ở commit e36919d và 814d664 (30/11): scene MainMenu, Achievements, Gameplay, các prefab Online đã dựng lại. `MenuAvatarClip84.png` (commit 8e5a79e) là file thừa, không scene nào dùng.
 - **Sửa thêm 30/11 (user xem ảnh):** viên **Ngọc sang BÊN PHẢI** viên Quýt; **nút + luôn hiện** (trước tự ẩn khi Cửa hàng còn khoá — làm thiếu); icon, số, nút + canh **giữa theo chiều dọc** viên tiền (trước canh mép trên nên icon lệch xuống). Hồ sơ: ô hạng dùng **khiên Đồng** (bậc thấp nhất) thay khiên Vàng. Cần chạy lại Dựng màn hình chính + Dựng giao diện online.
 - **Sửa thêm 30/11:** capy ở ô Hồ sơ / Phòng chờ chưa xoay được — `CapyPortrait` nhờ `MenuCapySpin` mà cụm CapyRig đã bỏ collider (MenuCapySpin bắt buộc collider) nên gắn không được; giờ `CapyPortrait` tự xoay (kéo ngang, buông ra trôi chút rồi đứng yên). **Avatar màn hình chính cắt góc theo khung:** phần nhìn thấy của Frame_Panel trong ô 112 chỉ ~89×89 bo ~16 mà ảnh mặt đặt 96×96 → thêm lớp cắt `AvatarClip` 84×84 bo 14 (Mask). Cần chạy lại Dựng màn hình chính.
 - **Sửa lại 30/11 (user báo làm ẩu 2 lần):**
@@ -3889,13 +3889,13 @@ Rà lỗi toàn dự án ngày 30/11 ra 55 lỗi, chia 7 đợt (trang "Âm than
 ### Máy chủ (cần deploy)
 - **Giành lại lượt khi có mạng lại** (user chốt). Rớt mạng đúng lượt mình thì máy làm hộ sau giờ nghĩ (đặt giá 3–5 s…) nhưng không muộn hơn hạn chót cũ. Có mạng lại trước khi máy quyết thì người đó giành lại lượt ngay, đồng hồ chạy tiếp tới đúng hạn cũ, không cộng giờ. Người rớt mạng từ trước, nối lại giữa lượt của mình, cũng giành lại được. Người bấm Rời ván thì không. `matchHost.ts`: `Due.humanAt`, `handOverIfTheirTurn`, `schedule`, `connect` (đổi lượt trước khi gửi 'state', gửi 'ev' rỗng cho cả bàn sau 'state'). Không tăng `RULES_VERSION`: bản lưu cũ thiếu `humanAt` thì máy làm nốt như trước. App cũ không cần cập nhật. Thêm 4 test (`matchHost.test.ts`).
 - Tên máy chủ phòng thêm ở Phòng chờ: "Bé Ong (máy)", "Bé Vịt (máy)" (`people.ts`).
-- Lệnh `npm test` gốc hỏng trên Node 24 (`node --test lib/test/` không nhận thư mục). Chạy: `npx tsc -p . && npx tsc -p tsconfig.worker.json && node --test "lib/test/*.test.js"`.
+- Lệnh `npm test` gốc hỏng trên Node 24 (`node --test lib/test/` không nhận thư mục) — **đã sửa ở Phụ lục 60 (lỗi 6.8): `npm test` nay chạy `node --test "lib/test/*.test.js"`**. Lúc đó chạy tay: `npx tsc -p . && npx tsc -p tsconfig.worker.json && node --test "lib/test/*.test.js"`.
 
 ### Chữ "bot" trên giao diện thành "máy" (user yêu cầu 30/11)
 "+ THÊM MÁY" (Phòng chờ), "Bỏ máy" (nút mời ra), "Đấu 3 máy ngay, không cần mạng." (thẻ Chơi với máy), lời giới thiệu màn 10 "3 máy", tên máy ở Phòng chờ. Chữ `{bot}` trong lời thoại Hướng dẫn là tên máy, không đổi.
 
 ### Cần làm để áp dụng
-1. Unity: chạy lại **Coinpybara ▸ Dựng Phòng chờ**, **Coinpybara ▸ Dựng giao diện online**, **Coinpybara ▸ Công cụ lẻ ▸ Đặt lại dữ liệu Hướng dẫn về mặc định** (ghi đè 10 màn — chỉ đổi chữ màn 10; menu tự xuất `tutorialLevels.json`).
+1. Unity: ~~chạy lại **Coinpybara ▸ Dựng Phòng chờ**, **Coinpybara ▸ Dựng giao diện online**, **Coinpybara ▸ Công cụ lẻ ▸ Đặt lại dữ liệu Hướng dẫn về mặc định**~~ — đã chạy xong ở commit 814d664 (Lobby.unity có "+ THÊM MÁY", Level_10.asset đã là "3 máy").
 2. Máy chủ: đã deploy (không cần làm gì thêm).
 
 ### Cách thử
@@ -3910,7 +3910,7 @@ Rà lỗi toàn dự án ngày 30/11 ra 55 lỗi, chia 7 đợt (trang "Âm than
 
 ## Phụ lục 57 — Sửa lỗi đợt 1: Kẹt và lệch khi chơi online — 30/11/2026
 
-Đợt 1 của bản rà lỗi 30/11 (10 lỗi, đều đã được hai tác tử kiểm chứng là thật). User chốt từng câu. Unity: biên dịch kiểm tra 0 lỗi, **chưa chạy thử trong Unity**. Máy chủ: test 66/66, e2e chạy trên `wrangler dev` cục bộ qua hết; **chưa deploy**. RULES_VERSION vẫn là 2.
+Đợt 1 của bản rà lỗi 30/11 (10 lỗi, đều đã được hai tác tử kiểm chứng là thật). User chốt từng câu. Unity: biên dịch kiểm tra 0 lỗi, **chưa chạy thử trong Unity**. Máy chủ: test 66/66, e2e chạy trên `wrangler dev` cục bộ qua hết; **chưa deploy** (sau đó đã deploy 30/11, bản 77f7e0d6, gộp Đợt 1, 3, 4, 6 — Phụ lục 60). RULES_VERSION vẫn là 2.
 
 ### Quyết định của user
 | Lỗi | Chốt |
@@ -3920,7 +3920,7 @@ Rà lỗi toàn dự án ngày 30/11 ra 55 lỗi, chia 7 đợt (trang "Âm than
 | Loading 80% mất kết nối | Chữ "Mất kết nối — đang kết nối lại…", không nút |
 | Rời app ≥ 3 s (ván online) | **Luôn dựng lại bàn** (đổi luật 29/11), trừ đang ở bục thắng |
 | Ngắt nhầm khi quay lại app | Không tính thời gian app bị dừng (phía máy); giữ ghế Phòng chờ làm ở Đợt 3 |
-| Hạng của người đã Rời ván | **Theo kết quả thật** như bục thắng; sau này làm xếp hạng thì không tính điểm ván đó |
+| Hạng của người đã Rời ván | **Theo kết quả thật** như bục thắng; khi làm Xếp hạng: người Rời ván thua thì vẫn bị trừ điểm, đáng ra thắng thì không được cộng, người còn lại tính điểm như thường (user chốt lại 02/12, K34 — thay quyết định cũ "không tính điểm ván đó") |
 | Ván xong lúc vắng, mở lại game | Hộp "Ván đã kết thúc" như trên, không hiện hạng (bỏ màn VÁN ĐÃ KHÉP LẠI) |
 | Bốc thẻ ván online | Máy chủ chờ thêm **1,5 s** rồi mới đếm 5 s (ván một người giữ nguyên) |
 | Rời ván lúc kết nối đang chết | Chờ máy chủ xác nhận, lệnh rời gửi qua WebSocket mới mở song song, dưới lớp mờ |
@@ -3934,7 +3934,7 @@ Rà lỗi toàn dự án ngày 30/11 ra 55 lỗi, chia 7 đợt (trang "Âm than
 - `Net/NetMatchService.cs`: `Leave(done)` mở phiên MỚI có cờ `leave` (chung đường `Replace` với dựng lại bàn), xong khi máy chủ xác nhận (presence left / seats[you].left / result / 'over'); `CheckUnfinished` bỏ `RecordRecentRank`, `FetchResume` dùng chung.
 - Hộp Rời ván (OnlineBuilder): "Rời rồi là không quay lại ván này được nữa, máy sẽ chơi thay bạn tới hết ván." (bỏ "bị tính về chót").
 
-### Máy chủ (chưa deploy)
+### Máy chủ (đã deploy 30/11, bản 77f7e0d6 — Phụ lục 60)
 - **Nhớ kết quả vé** (`matchmaker.ts` `results` / `replay` / `remember`, `matchmakerDO.ts` khoá `r:<ticketId>`): `join` một vé đã xong trong 10 phút thì gửi lại đúng tin đã gửi — `{t:'match', matchId, players, you}` hoặc `{t:'expelled', reason, ban}`; không có thì `{t:'error', code:'ticket'}`. Dọn sau 10 phút (gộp hẹn giờ, trễ tối đa 1 phút).
 - **Hạng** (`matchHost.computeResult`): người thắng → bảo vật → xu → ghế, mỗi ghế một dòng, `left` chỉ là cờ.
 - **Ván xong lúc vắng** (`matchDO.ts`): hết ván chỉ gỡ con trỏ "ván đang chơi" của người đang kết nối; người vắng được gỡ khi `/resume` trả `ended: true` hoặc khi nối WS vào ván đã xong; alarm hết hạn 24 giờ gỡ của mọi ghế trước `deleteAll`.
@@ -3942,8 +3942,8 @@ Rà lỗi toàn dự án ngày 30/11 ra 55 lỗi, chia 7 đợt (trang "Âm than
 - 7 test mới; sửa test "rời ván xếp chót" và 3 test so hạn chót bốc thẻ. `e2e/run.mjs` thêm kiểm join vé cũ, hạn chót bốc thẻ.
 
 ### Cần làm để áp dụng
-- Unity: không menu mới cho Đợt 1 ngoài **Dựng giao diện online** (chữ hộp Rời ván — đã có trong danh sách của Phụ lục 56).
-- Máy chủ: deploy (gộp với Đợt 3).
+- Unity: không menu mới cho Đợt 1 ngoài **Dựng giao diện online** (chữ hộp Rời ván — đã có trong danh sách của Phụ lục 56). ~~Cần chạy~~ Đã chạy ở commit 814d664.
+- Máy chủ: ~~deploy (gộp với Đợt 3)~~ đã deploy 30/11 (bản 77f7e0d6).
 
 ### Cách thử
 - Pop-up Bốc thẻ đang mở thì tắt mạng tới khi Console in "[Ván] Mất kết nối", bật lại → thẻ lật, pop-up đóng.
@@ -3954,7 +3954,7 @@ Rà lỗi toàn dự án ngày 30/11 ra 55 lỗi, chia 7 đợt (trang "Âm than
 
 ## Phụ lục 58 — Sửa lỗi đợt 3: Phòng chờ, ghép bàn; mỗi lần deploy dọn sạch; sửa sau soát — 30/11/2026
 
-Đợt 3 của bản rà lỗi 30/11, kèm các lỗi do một tác tử soát độc lập tìm ra trong thay đổi Đợt 1–2. Unity: biên dịch kiểm tra 0 lỗi, **chưa chạy thử trong Unity**. Máy chủ: 87/87 test, e2e trên `wrangler dev` cục bộ qua; **chưa deploy**. RULES_VERSION vẫn là 2 (từ nay mỗi lần deploy đã xoá mọi ván, nên số này tạm không có tác dụng riêng).
+Đợt 3 của bản rà lỗi 30/11, kèm các lỗi do một tác tử soát độc lập tìm ra trong thay đổi Đợt 1–2. Unity: biên dịch kiểm tra 0 lỗi, **chưa chạy thử trong Unity**. Máy chủ: 87/87 test, e2e trên `wrangler dev` cục bộ qua; **chưa deploy** (sau đó đã deploy 30/11, bản 77f7e0d6 — Phụ lục 60). RULES_VERSION vẫn là 2 (từ nay mỗi lần deploy đã xoá mọi ván, nên số này tạm không có tác dụng riêng).
 
 ### Quyết định của user
 | Lỗi | Chốt |
@@ -3984,8 +3984,8 @@ Rà lỗi toàn dự án ngày 30/11 ra 55 lỗi, chia 7 đợt (trang "Âm than
 - **Sửa sau soát:** hộp "Ván này không còn" không hiện lại khi rời app (Rebuild thoát khi ván đã mất); HUD chỉ nghe phiên ván hiện tại (không còn "X mất kết nối" hai lần); lớp mờ Rời ván nhường chỗ cho hộp "Đang kết nối lại…"; bục thắng ván online hoà thì xếp theo ghế máy chủ (khớp mọi máy và máy chủ); vé hết mà `/resume` báo ván đã xong thì vẫn hiện hộp "Ván đã kết thúc".
 
 ### Cần làm để áp dụng
-- Unity: chạy lại **Dựng giao diện online** (chữ nút MỞ PHÒNG), **Dựng Phòng chờ** (thông báo nhỏ). Chưa chạy thì Console báo LogError, nút không đổi chữ.
-- Máy chủ: deploy (gộp Đợt 1, 3, 4, 6). Sau deploy mọi người đang chơi bị đưa ra.
+- Unity: ~~chạy lại **Dựng giao diện online** (chữ nút MỞ PHÒNG), **Dựng Phòng chờ** (thông báo nhỏ)~~ — đã chạy xong ở commit 814d664 (Lobby.unity có KhungThongBao). Chưa chạy thì Console báo LogError, nút không đổi chữ.
+- Máy chủ: ~~deploy (gộp Đợt 1, 3, 4, 6)~~ đã deploy 30/11 (bản 77f7e0d6). Sau deploy mọi người đang chơi bị đưa ra.
 
 ### Cách thử
 - Ở phòng một mình nhập 000000 → báo lỗi, phòng vẫn dùng được; tắt mạng rồi bấm VÀO → "Không kết nối được máy chủ."
@@ -4026,7 +4026,7 @@ User nghe và chọn âm trên trang "Âm thanh Coinpybara" (https://claude.ai/a
 | 4.6 File OAuth máy tính bị đóng vào APK | Dời ra khỏi bản Android |
 | 4.8 CHUYỂN tài khoản | Bỏ CHUYỂN; báo tài khoản Google / Facebook đã được liên kết với tài khoản khác |
 | 4.9 Thoát ở màn Đặt tên thì lần sau bỏ qua | Nhớ "chưa đặt tên" theo từng tài khoản |
-| 4.10 Email gắn khi chưa xác minh | Sửa cùng đợt lưu tiến độ lên máy chủ (ghi ở Server/README "Đã biết") |
+| 4.10 Email gắn khi chưa xác minh | ~~Sửa cùng đợt lưu tiến độ lên máy chủ~~ Đã sửa ở Phụ lục 67 (02/12, máy chủ deploy bản 959e83a9; tài khoản đã lỡ gắn từ bản cũ vẫn ghi ở Server/README "Đã biết") |
 | 4.11 Cờ / kết nối không dọn khi mất phiên | Sửa ngay, màn tự dọn |
 | 5.1, 5.2 Ngày theo giờ máy | Chuyển sang giờ máy chủ ngay; không có mạng thì không vào game, báo lỗi mạng |
 | 6.1 Không giới hạn tần suất, tin nào cũng ghi | Bỏ ghi thừa + giới hạn tốc độ |
@@ -4077,8 +4077,8 @@ User chốt 30/11/2026: duyệt khi chạy thử game. Danh sách đầy đủ (
 "CHƯA ĐĂNG NHẬP ĐƯỢC"; "Không khởi động được dịch vụ đăng nhập. Hãy cập nhật Google Play services rồi thử lại."; "Tài khoản này không còn, đăng ký lại nhé"; "Phiên đăng nhập đã hết hạn. Hãy đăng xuất rồi đăng nhập lại nhé"; "Không đổi được tên. Kiểm tra mạng rồi thử lại."; "Tên có từ không phù hợp"; "<tên> mất kết nối quá lâu nên ghép bàn đã huỷ." / "Bạn cùng phòng mất kết nối quá lâu nên ghép bàn đã huỷ."; "Bạn vừa mở nhiều ván quá. Chờ 45 giây / 3 phút rồi thử lại nhé!"; cùng các câu Đợt 3 ở Phụ lục 58.
 
 ### Cần làm để áp dụng
-- Unity: không có menu dựng nào phải chạy lại cho đợt này. Mở Unity để tự sinh `.meta` cho `Net/ServerClock.cs`, `Loading/ServerClockStep.cs`, `Editor/DesktopOAuthBuildCopy.cs`, rồi commit cùng `Assets/Config.meta`. `Assets/StreamingAssets/google-services-desktop.json.meta` bị đổi GUID (có lẽ Firebase tự tạo lại), vô hại nếu không có gì tham chiếu GUID đó.
-- Máy chủ: đặt secret `FIREBASE_SERVICE_ACCOUNT` (Server/README "Xoá tài khoản") rồi `npm run deploy` (gộp Đợt 1, 3, 4, 6 và các sửa sau soát). Đặt secret cũng tạo phiên bản Worker mới, nên cũng đưa mọi người ra như một lần deploy. App mới dùng `POST /v1/rooms/{mã}/leave`, `POST /v1/mm/cancel` và lệnh xoá tài khoản: chưa deploy thì rời phòng / huỷ ghép / xoá tài khoản báo lỗi (Console có LogError).
+- Unity: không có menu dựng nào phải chạy lại cho đợt này. ~~Mở Unity để tự sinh `.meta` cho `Net/ServerClock.cs`, `Loading/ServerClockStep.cs`, `Editor/DesktopOAuthBuildCopy.cs`, rồi commit cùng `Assets/Config.meta`~~ (đã sinh và commit ở 814d664 và f6c75dd). `Assets/StreamingAssets/google-services-desktop.json.meta` bị đổi GUID (có lẽ Firebase tự tạo lại), vô hại nếu không có gì tham chiếu GUID đó.
+- Máy chủ: ~~đặt secret `FIREBASE_SERVICE_ACCOUNT` (Server/README "Xoá tài khoản") rồi `npm run deploy`~~ — đã làm 30/11 (bản 77f7e0d6, xem đầu mục này) (gộp Đợt 1, 3, 4, 6 và các sửa sau soát). Đặt secret cũng tạo phiên bản Worker mới, nên cũng đưa mọi người ra như một lần deploy. App mới dùng `POST /v1/rooms/{mã}/leave`, `POST /v1/mm/cancel` và lệnh xoá tài khoản: chưa deploy thì rời phòng / huỷ ghép / xoá tài khoản báo lỗi (Console có LogError).
 
 ### Cách thử
 - Tắt Wi-Fi rồi mở game → hộp MẤT KẾT NỐI ở Loading; bật lại, THỬ LẠI → vào game. Chỉnh ngày / múi giờ điện thoại → quà ngày không nhận lại được.
@@ -4123,7 +4123,7 @@ Tiếp Phụ lục 59. Unity biên dịch kiểm tra 0 lỗi, **chưa chạy th�
 
 ## Phụ lục 62 — Chuyển âm thanh sang FMOD: Đợt 0 + Đợt 1 — 30/11/2026
 
-Theo `Docs/HANDOFF_Coinpybara_FMOD.md`. Mục tiêu user chốt: **dùng AI để tích hợp FMOD** — phía FMOD Studio cũng tự động bằng script, user chỉ cài đặt, bấm menu, nghe thử. FMOD Studio 2.03.15 + FMOD for Unity 2.03.15. Unity biên dịch kiểm tra 0 lỗi; **Đợt 1 chưa chạy thử trong Unity**.
+Theo `Docs/HANDOFF_Coinpybara_FMOD.md`. Mục tiêu user chốt: **dùng AI để tích hợp FMOD** — phía FMOD Studio cũng tự động bằng script, user chỉ cài đặt, bấm menu, nghe thử. FMOD Studio 2.03.15 + FMOD for Unity 2.03.15. Unity biên dịch kiểm tra 0 lỗi; **Đợt 1 đã chạy được trong Editor 30/11** (xem tiêu đề Đợt 1 bên dưới; bank đã build và commit; chưa thử Android).
 
 ### Đợt 0 (đã chạy)
 - User cài FMOD Studio, lưu dự án `Fmod/Coinpybara/Coinpybara.fspro`, nhập gói FMOD for Unity (Setup Wizard để trống đường dẫn dự án — menu Unity điền lại).
@@ -4142,7 +4142,7 @@ Theo `Docs/HANDOFF_Coinpybara_FMOD.md`. Mục tiêu user chốt: **dùng AI đ�
 ### Logo + ghi công FMOD (giấy phép FMOD miễn phí; user chốt góc dưới màn Loading, 30/11/2026)
 - `LoadingBuilder`: chép `Assets/Plugins/FMOD/images/FMODLogoWhite.png` → `Assets/Sprites/UI/Loading/FMOD_Logo_White.png` (Sprite), đặt góc dưới trái cao 40, mờ 80% — đối xứng số phiên bản góc dưới phải.
 - `SettingsPopupBuilder`: "Made with FMOD Studio / by Firelight Technologies Pty Ltd." (chữ 15, nhạt) ngay trên "Phiên bản" ở chân cột trái; ẩn trong ván cùng chân cột. Câu chữ ghi vào `Docs/CauChu_ChoDuyet_30-11.md` mục 19.
-- Cần chạy lại: **Coinpybara ▸ Dựng màn Loading + Đăng nhập**, **Coinpybara ▸ Dựng pop-up Cài đặt**.
+- ~~Cần chạy lại: **Coinpybara ▸ Dựng màn Loading + Đăng nhập**, **Coinpybara ▸ Dựng pop-up Cài đặt**.~~ Đã chạy xong ở commit e3d211e và 8e5a79e (Loading.unity có `FmodLogo`, SettingsPopup.prefab có dòng ghi công).
 
 ### Còn lại (đợt sau)
 - Thử Android: thư viện FMOD trên BlueStacks, bank có trong APK, độ trễ, dung lượng.
@@ -4171,6 +4171,8 @@ Lần chạy đầu Đồng bộ toàn bộ: 40 sự kiện tạo, `ui_tap` dờ
 
 **User chạy thử 30/11:** đỡ hẳn, capy Gà vẫn hở một chút — chờ ảnh chụp gần để xem là đường nối hình học hay texture.
 
+**Cập nhật 03/12:** cách tắt mipmap ở trên chỉ là bản tạm. Sau đó user chốt (30/11) bake lại texture lên UV mới có đệm rộng rồi bật lại mipmap (tắt mipmap gây răng cưa, đốm trắng ở capy Gà): công cụ `ModelRebake`, xem **Phụ lục 72**.
+
 ---
 
 ## Phụ lục 64 — Chơi với máy: gần như không bao giờ chọn được thẻ lúc vào ván — 30/11/2026
@@ -4184,7 +4186,7 @@ Lần chạy đầu Đồng bộ toàn bộ: 40 sự kiện tạo, `ui_tap` dờ
 - Unity (`GameManager.ServerMatchFlow`): Chơi với máy gửi `loaded` khi sân đã dựng xong, ngay trước khi chờ tin `draw` và mở bảng bốc thẻ.
 - Test: `solo.test.ts` (hàm mở ván báo `loaded` như app; test mới: chưa báo thì chưa bốc, báo lúc 4 s vẫn đủ 5 s, không báo thì 60 s bốc luôn), `matchHost.test.ts`, kịch bản e2e số 5.
 
-**Cần làm:** deploy máy chủ (app mới + máy chủ cũ vẫn chạy như trước; app cũ + máy chủ mới thì Chơi với máy chờ 60 s mới bốc). Mỗi lần deploy đưa mọi người đang chơi ra.
+**Cần làm:** ~~deploy máy chủ~~ (đã deploy 01/12, bản 481b2504). Ghi chú: app mới + máy chủ cũ vẫn chạy như trước; app cũ + máy chủ mới thì Chơi với máy chờ 60 s mới bốc. Mỗi lần deploy đưa mọi người đang chơi ra.
 
 ---
 
@@ -4226,7 +4228,7 @@ Lần chạy đầu Đồng bộ toàn bộ: 40 sự kiện tạo, `ui_tap` dờ
 
 **Hệ quả:** máy bị đẩy ra **đăng xuất luôn** (user chốt 01/12 — phải đăng nhập lại từ đầu); bấm ĐĂNG NHẬP LẠI → màn Đăng nhập; đăng nhập xong thì máy đó đẩy máy kia ra (máy vào sau thắng). Đang giữa ván bị đẩy → ván vẫn chạy, máy mới vào được hỏi Vào lại. Thay đổi chưa gửi của máy bị đẩy (≤ 2 s) mất.
 
-**Cần làm:** deploy máy chủ (app cũ không gửi mã phiên → không bị chặn, nhưng cũng không đẩy được ai). Thử: đăng nhập cùng tài khoản trên BlueStacks rồi Editor → BlueStacks hiện hộp ngay.
+**Cần làm:** ~~deploy máy chủ~~ (đã deploy 01/12, bản 8191e3be). Ghi chú: app cũ không gửi mã phiên → không bị chặn, nhưng cũng không đẩy được ai. Thử: đăng nhập cùng tài khoản trên BlueStacks rồi Editor → BlueStacks hiện hộp ngay.
 
 ---
 
@@ -4390,3 +4392,79 @@ Theo `Docs/ChotLoi_02-12.md` + quyết định FMOD đã chốt (dời hẳn ph�
 2. Chạy lại **Dựng màn Loading + Đăng nhập** (ô mixer đã bỏ — không chạy cũng chạy được, chỉ để scene sạch).
 3. Nghe thử: nhạc menu → vào ván (lên dần 2 s), minigame ↔ nhạc ván, hết ván (nhạc tắt dần 2 s, `game_win` sau 0,6 s — nếu thấy đè thì báo), giọng đọc hạ nhạc (~4 dB), 5 giây cuối lượt đặt giá của mình (nhạc căng: bớt trầm, to hơn), tắt Hiệu ứng → nhạc không bị hạ khi đọc, nút trong ván có tiếng bấm, xu nhiều đồng cao dần.
 4. Thử Android (BlueStacks + máy thật) khi tiện.
+
+## Phụ lục 72 — Đợt D: công cụ Editor (03/12/2026)
+
+Theo `Docs/ChotLoi_02-12.md` Đợt D. Chỉ đổi code Editor và một script đo; **chưa chạy thử trong Unity**.
+
+### Công cụ Bake lại texture mô hình nhân vật (8 lỗi: #11, #12, #13, #42–#46)
+
+Nền: texture AI có hàng trăm mảnh UV sát nhau. Tắt mipmap (Phụ lục 63) thì capy Gà bị răng cưa, bật mipmap thì hở mép; user chốt 30/11 sửa tận gốc bằng cách trải lại UV có đệm rộng rồi bake texture sang UV mới (`Assets/Editor/ModelRebake.cs`, `ModelTextureFixer.cs`). Đợt này sửa 8 lỗi của công cụ:
+- Lấy UV gốc **sau khi** trải UV mới: hết lỗi `Mesh.uv4 is out of bounds`, bake chạy được.
+- **Gắn mô hình capy** không tắt mipmap ảnh `*_texture_baked` nữa.
+- FBX khai báo phụ thuộc vào ảnh bake và file mã băm, nên máy kia pull về sẽ tự import lại FBX. Phiên bản bộ xử lý import đổi 1 → 2.
+- Tự kiểm màu trước khi ghi ảnh. Đổi vật liệu hỏng thì xoá ảnh vừa ghi (không để file dở dang).
+- Nhận thư mục mô hình khi có ảnh gốc **hoặc** ảnh bake; tên FBX phải trùng tên thư mục.
+- File mới `<tên>_texture_baked.uvhash` lưu mã băm bố cục UV. Thay FBX mà chưa bake lại thì Console cảnh báo.
+- Thiếu ảnh gốc thì báo lỗi rõ và giữ ảnh bake cũ.
+- Câu log của menu **Sửa mép texture mô hình nhân vật** không còn nhắc `ModelUvInset` (không tồn tại).
+
+**Cần làm (user):** chạy **Coinpybara ▸ Công cụ lẻ ▸ Bake lại texture mô hình nhân vật** (mong đợi Console báo "Bake lại 6 mô hình"), rồi **Gắn mô hình capy**, xem capy Gà. Commit cả `*_texture_baked.png`, `*.uvhash`, `.meta` và `Material.001.mat`.
+
+(Chú thích đầu `ModelRebake.cs` đã sửa "Phụ lục 65" → "Phụ lục 72".)
+
+### K5: .meta của FigmaSkin đổi qua lại giữa hai máy
+
+**Nguyên nhân:** số thập phân viết theo ngôn ngữ của máy (máy này dấu chấm, máy kia nghi dấu phẩy) đi vào mã băm của khoá ảnh vẽ. Hai máy ra hai mã khác nhau nên mỗi lần chạy lại vẽ lại ảnh và ghi lại `.meta`. Ví dụ `LgBack72.png.meta`: `b8372819…` ↔ `426120…` qua các commit 560c762 / e3d211e / 8e5a79e.
+
+**Sửa:**
+- `FigmaSkin.cs` định dạng số cố định (`InvariantCulture`). Các khoá `BakePixels` ở `CharacterBuilder`, `OnlineKit`, `ShopSkin`, `TurnDrawBuilder`, `AchievementBuilder` cũng vậy.
+- Khoá bóng huy hiệu ở `AchievementBuilder` dùng mã băm nội dung file thay vì giờ sửa file (giờ sửa đổi mỗi lần checkout).
+
+**Hệ quả:** máy này không vẽ lại gì. Ảnh `AchEmblem*` / `Blur_*` vẽ lại một lần ở lần chạy **Dựng màn Thành tựu** tới. Máy kia lần đầu chạy sẽ ghi `.meta` về đúng giá trị đã commit (hoặc `git checkout` các `.meta` đó).
+
+### K29: log đo nhịp diễn sự kiện
+
+- `Assets/Scripts/Core/PacingProbe.cs` (mới) + `GameManager.PlayTimed` bọc `Play(MatchEvent)`. Chỉ chạy trong Editor và bản development.
+- Mỗi sự kiện in `[Nhip] <Loại> <ms> ms (pacing.ts: <ước tính> ms)`. Sự kiện dựng lại bàn, Hướng dẫn, app mất tiêu điểm ghi `[BỎ QUA: …]` và không tính.
+- Hết ván in TÓM TẮT theo loại: số lần, trung bình, lớn nhất.
+- Bảng ước tính trong `PacingProbe.Estimate` chép từ `Server/worker/src/game/pacing.ts` — **sửa `pacing.ts` thì sửa theo**.
+
+**Cần làm (user):** chơi vài ván online rồi gửi log. Editor: lọc `Nhip` trong Console hoặc `Editor.log`. BlueStacks bản development: `HD-Adb.exe logcat -s Unity | findstr Nhip`. Từ log mình chỉnh `pacing.ts`.
+
+### Ghi bù tài liệu (rà lỗi 02/12, mục 4 số 13)
+
+- Commit 8e5a79e dời dòng chữ "Gặp sự cố khi đăng nhập?" ở màn Đăng nhập xuống **giữa đáy** vì logo FMOD (góc dưới trái) đè lên (`LoginBuilder.cs`).
+- Menu **Coinpybara ▸ Công cụ lẻ ▸ Bo góc ảnh thẻ** (`Editor/CardRounding.cs`, user chốt 23/11): bo góc 7% chiều rộng ảnh thẻ trong `Assets/Resources/Cards` rồi ghi sang `Assets/Resources/CardsRounded` (`CardDatabase` đọc thư mục này). Chạy lại menu khi đổi ảnh thẻ gốc.
+
+## Phụ lục 73 — Đợt F: tên không trùng, góp ý lên máy chủ, Lịch sử đấu (03/12/2026)
+
+Theo `Docs/ChotLoi_02-12.md` Đợt F. Máy chủ `npm test` 181/181, C# kiểm biên dịch 0 lỗi. **Chưa deploy, chưa chạy thử trong Unity.**
+
+### K19: tên không trùng
+
+User chốt 03/12: **giống hệt từng chữ mới tính là trùng** — "Capy Lười", "capy lười", "Capy Luoi" là ba tên khác nhau (game không có gì để giả danh). Chỉ cắt khoảng trắng hai đầu và chuẩn hoá Unicode NFC (cùng chữ gõ bằng hai bộ gõ khác nhau vẫn là một).
+- Máy chủ: Durable Object mới `NameRegistryDO` (`src/do/nameRegistryDO.ts`, logic `src/game/names.ts`) giữ bảng tên ↔ tài khoản. Lệnh `POST /v1/name/check` (báo sớm, không giữ chỗ) và `POST /v1/name/claim` (giữ chỗ; tên của người khác → `taken`). Đổi tên thì trả tên cũ; xoá tài khoản thì trả tên.
+- Tài khoản cũ: lúc nhận phiên, máy chủ tự ghi tên hiện tại vào danh bạ nếu còn trống; đã có người giữ thì vẫn giữ tên (không bắt đổi).
+- App: `FirebaseAccountService.CheckName` hỏi máy chủ; `Rename` và tạo nhân vật giữ chỗ ở máy chủ trước rồi mới lưu Firebase. Hộp Đổi tên chờ 0,45 s sau lần gõ cuối mới hỏi, hiện "Đang kiểm tra tên…".
+- Đã biết: mất mạng thì ô tên vẫn hiện "Dùng được tên này" (không hỏi được máy chủ); bấm Lưu mới báo mất mạng / tên đã có người dùng.
+
+### K20: góp ý gửi lên máy chủ
+
+User chốt 03/12: đọc góp ý bằng lệnh trên máy tính.
+- Máy chủ: `POST /v1/feedback` cất vào Durable Object `FeedbackDO`; mỗi tài khoản tối đa 1 góp ý / 60 s và 5 / 24 giờ (quá thì `too_many`). `GET /v1/admin/feedback` cần mật mã `ADMIN_TOKEN` (secret của worker; chưa đặt thì trả 404).
+- App: `ServerFeedbackService` thay `LocalFeedbackService` (đã xoá). Hộp Góp ý chỉ báo "Đã gửi. Cảm ơn bạn đã góp ý!" khi máy chủ nhận; lỗi thì báo lỗi, giữ nguyên chữ để gửi lại.
+- Đọc góp ý: trong `Server/worker` gõ `npm run feedback` (thêm `-- --since=<ms>` để lọc). Mật mã để trong `Server/worker/.admin.env` (không lên git): `ADMIN_TOKEN=...`.
+
+### K33: Lịch sử đấu
+
+User chốt 03/12: hộp **VÁN ĐÃ KẾT THÚC** giữ nguyên (bấm đồng ý là xong), không chấm đỏ; ai muốn thì tự vào Hồ sơ ▸ **LỊCH SỬ ĐẤU**.
+- Máy chủ: ván online / Chơi với máy xong thì `MatchDO.recordHistory` ghi một dòng vào PlayerDO của từng người thật trong ván (kể cả người vắng), giữ 20 ván mới nhất (`src/game/history.ts`). Ván Hướng dẫn không ghi. `GET /v1/history` trả danh sách mới → cũ. Không gửi cờ "đây là máy" (bot giấu kín của Ghép nhanh phải trông như người).
+- App: nút **LỊCH SỬ ĐẤU** chỉ có ở hồ sơ của chính mình (`ProfilePopup.historyButton`), mở `MatchHistoryPopup` (giao diện tạm): giờ, Online / Chơi với máy, hạng, 2–4 người (hạng, tên, xu), dòng của mình tô sáng. Có trạng thái Đang tải / Chưa có ván nào / lỗi + THỬ LẠI.
+- Chỉ ghi các ván xong **sau khi deploy**; ván Chơi với máy bỏ ngang không có kết quả nên không ghi.
+
+### Cần làm (user)
+
+1. Deploy máy chủ (migration `v3` thêm `NameRegistryDO`, `FeedbackDO`) và đặt mật mã quản trị — xem lệnh ở cuối tin nhắn phiên 03/12 hoặc: trong `Server/worker` chạy `npm run deploy`, rồi `npx wrangler secret put ADMIN_TOKEN` (dán một chuỗi dài ngẫu nhiên), ghi cùng chuỗi đó vào `Server/worker/.admin.env`.
+2. Chạy **Coinpybara ▸ Dựng giao diện online** (dựng lại `ProfilePopup.prefab`, tạo `MatchHistoryPopup.prefab`). Chưa chạy thì mở Hồ sơ sẽ lỗi vì prefab chưa có nút mới.
+3. Thử: đặt tên trùng (hai tài khoản), gửi góp ý rồi `npm run feedback`, chơi một ván rồi xem Lịch sử đấu. App cũ phải cài bản mới.

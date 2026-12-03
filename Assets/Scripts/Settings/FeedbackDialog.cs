@@ -9,7 +9,7 @@ namespace Coinpybara.Settings
     /// <summary>
     /// Hộp HỖ TRỢ VÀ GÓP Ý 1000×740 (HANDOFF Cài đặt mục 3.6 b): loại (Báo lỗi / Góp ý / Khác), nội dung tối đa
     /// 500 ký tự, ô tích gửi kèm thông tin máy. GỬI luôn bấm được (user yêu cầu): chưa đủ 10 ký tự thì nút xám mờ
-    /// và chỉ báo nhắc.
+    /// và chỉ báo nhắc. Gửi lên máy chủ (K20): chỉ khi máy chủ đã cất mới đóng hộp và báo "Đã gửi"; lỗi thì hộp vẫn mở, giữ nội dung.
     /// </summary>
     public class FeedbackDialog : MonoBehaviour
     {
@@ -46,6 +46,10 @@ namespace Coinpybara.Settings
 
         private FeedbackType type;
         private bool attach;
+        /// <summary>Đang chờ máy chủ trả lời (bấm GỬI nữa không nhận).</summary>
+        private bool sending;
+        /// <summary>Tăng mỗi lần GỬI / đóng hộp — trả lời của lần gửi cũ thì bỏ qua.</summary>
+        private int sendToken;
 
         private void Awake()
         {
@@ -62,12 +66,19 @@ namespace Coinpybara.Settings
         {
             type = FeedbackType.Bug;
             attach = true;
+            sending = false;
+            sendToken++;
             root.SetActive(true);
             input.SetTextWithoutNotify(string.Empty);
             Refresh();
         }
 
-        public void Hide() => root.SetActive(false);
+        public void Hide()
+        {
+            sending = false;   // trả lời tới sau khi đóng hộp thì bỏ qua
+            sendToken++;
+            root.SetActive(false);
+        }
 
         private int TrimmedLength => (input.text ?? string.Empty).Trim().Length;
 
@@ -90,14 +101,37 @@ namespace Coinpybara.Settings
 
         private void Send()
         {
+            if (sending) return;
             if (TrimmedLength < MinLength)
             {
                 toast.Show("Viết ít nhất 10 ký tự rồi gửi nhé");
                 return;
             }
-            GameServices.Feedback.Send(type, input.text.Trim(), attach);
-            Hide();
-            toast.Show("Đã gửi. Cảm ơn bạn đã góp ý!");
+            sending = true;
+            int token = ++sendToken;
+            sendGroup.alpha = 0.5f;
+            GameServices.Feedback.Send(type, input.text.Trim(), attach, result =>
+            {
+                if (this == null || !sending || token != sendToken) return;   // đã đóng hộp / mở lại
+                sending = false;
+                Refresh();
+                switch (result)
+                {
+                    case FeedbackResult.Ok:
+                        Hide();
+                        toast.Show("Đã gửi. Cảm ơn bạn đã góp ý!");
+                        break;
+                    case FeedbackResult.Offline:
+                        toast.Show("Không gửi được. Kiểm tra mạng rồi thử lại nhé");
+                        break;
+                    case FeedbackResult.TooMany:
+                        toast.Show("Bạn gửi hơi nhiều rồi. Thử lại sau ít phút nhé");
+                        break;
+                    default:
+                        toast.Show(AuthText.FailedText);
+                        break;
+                }
+            });
         }
     }
 }

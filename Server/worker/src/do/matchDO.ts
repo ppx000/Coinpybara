@@ -1,6 +1,7 @@
 // Mỗi ván (online hoặc một người) một Durable Object — bọc MatchHost (src/game/matchHost.ts) vào WebSocket, lưu trữ và hẹn giờ.
 import { DurableObject } from 'cloudflare:workers';
 import { deployId } from '../game/deploy';
+import { buildHistoryEntry } from '../game/history';
 import { MatchHost, MatchRecord, MatchSaved } from '../game/matchHost';
 import { RateLimiter } from '../game/rateLimit';
 import { SaveGate, putIfChanged } from '../game/saveGate';
@@ -214,6 +215,7 @@ export class MatchDO extends DurableObject<Env> {
     }
     if (h.justEnded) {
       h.justEnded = false;
+      await this.recordHistory(h);
       // Chỉ người đang kết nối lúc ván xong (đã thấy kết quả ngay trong ván). Người vắng giữ "ván đang chơi" để mở lại
       // game thì /v1/me còn trả matchId → /resume báo ended = true (gỡ ở index.ts), hoặc nối vào ván (gỡ ở fetch);
       // không mở lại thì gỡ lúc ván hết hạn giữ (alarm).
@@ -221,6 +223,25 @@ export class MatchDO extends DurableObject<Env> {
     }
     await putIfChanged(this.ctx.storage, this.gate, 'm', { ...h.save(), deploy: this.deploy } satisfies MatchSaved);
     await setAlarm(this.ctx, h.nextWake());
+  }
+
+  /**
+   * Lịch sử đấu (K33, src/game/history.ts): ghi kết quả vào PlayerDO của MỌI người thật trong ván — kể cả người vắng. Ván
+   * Hướng dẫn không ghi. Lỗi thì ghi log rồi đi tiếp, không bao giờ làm hỏng việc kết thúc ván.
+   */
+  private async recordHistory(h: MatchHost): Promise<void> {
+    const result = h.getResult();
+    if (result == null) return;
+    const endedAt = Date.now();
+    for (const s of h.rec.seats) {
+      if (!s.uid) continue;
+      try {
+        const entry = buildHistoryEntry(h.rec, result, endedAt, s.seat);
+        if (entry) await this.env.PLAYER.get(this.env.PLAYER.idFromName(s.uid)).recordMatch(entry);
+      } catch (e) {
+        console.error(`[Lịch sử] Không ghi được ván ${h.rec.matchId} cho ${s.uid} — ${(e as Error)?.message ?? e}`);
+      }
+    }
   }
 
   /**

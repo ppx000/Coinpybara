@@ -1,4 +1,4 @@
-// Kiểu dữ liệu online dùng chung — khớp Assets/Scripts/Online/OnlineTypes.cs (bản giả phía Unity).
+// Kiểu dữ liệu online dùng chung — khớp Assets/Scripts/Online/OnlineTypes.cs (phía Unity).
 import { filterChat, replaceControls, stripInvisible } from './chatFilter';
 
 /** Một người trong phòng / bàn ghép / ván online. Bot giấu kín của Ghép nhanh: tên người, isBot = false. */

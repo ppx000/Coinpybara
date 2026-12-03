@@ -16,7 +16,8 @@ namespace Coinpybara.Profile
     /// avatar ở màn hình chính (hồ sơ của mình) và bảng người chơi trong ván online.
     ///   • Cột trái: capy 3D nhân vật đang diện trên mây + bục, tên, viên ID (bấm để chép). Của mình: nút bút đổi tên.
     ///   • Cột phải: hạng mùa (chỗ giữ cho Xếp hạng), 6 ô số liệu, phong độ 5 ván, Đang diện (+ ĐỔI ĐỒ nếu là mình và nơi mở cho
-    ///     phép), Thành tựu 3 khu "đã xong/9". Không có danh hiệu.
+    ///     phép), Thành tựu 3 khu "đã xong/9". Không có danh hiệu. Hồ sơ của mình có thêm nút LỊCH SỬ ĐẤU (K33, mở
+    ///     <see cref="MatchHistoryPopup"/>), góc trên phải cạnh khối hạng.
     /// Prefab Resources/Online/ProfilePopup (Canvas riêng), dựng bằng Coinpybara ▸ Dựng giao diện online. Mỗi scene tạo một bản
     /// khi cần (<see cref="Open"/>). Người khác: số liệu lấy từ <see cref="IProfileService"/>.
     /// </summary>
@@ -67,6 +68,9 @@ namespace Coinpybara.Profile
         public Image backImage;
         public TextMeshProUGUI backName;
         public Button changeOutfitButton;
+
+        [Header("Lich su dau (chi ho so cua minh)")]
+        public Button historyButton;
 
         [Header("Thanh tuu")]
         public TextMeshProUGUI[] areaDone = new TextMeshProUGUI[3];
@@ -129,6 +133,7 @@ namespace Coinpybara.Profile
                 Close();
                 act?.Invoke();
             });
+            historyButton.onClick.AddListener(MatchHistoryPopup.Open);
             renameDialog.Hide();
             root.SetActive(false);
         }
@@ -216,6 +221,7 @@ namespace Coinpybara.Profile
             SetItem(diceImage, diceName, c.diceId);
             SetItem(backImage, backName, c.backId);
             changeOutfitButton.gameObject.SetActive(c.self && changeOutfit != null);
+            historyButton.gameObject.SetActive(c.self);
 
             for (int i = 0; i < areaDone.Length; i++) areaDone[i].text = c.unknown ? blank : $"{c.areaDone[i]}/{c.areaTotal[i]}";
         }

@@ -3,7 +3,7 @@
 User nghe và chọn trên trang https://claude.ai/artifact/9BZ2n5sq85gv2hWmwj4pAP (lựa chọn lưu ở `picks/main` trong cơ sở dữ liệu của trang).
 Ứng viên lấy từ các dự án trong `D:\PlayableAds`.
 
-**Trạng thái (cập nhật 30/11/2026, tối):** 24 file đã chép vào `Assets/Audio/SFX/` và **đã gắn vào game** (code), xem mục 6 và walkthrough Phụ lục 61. Thêm vào `SoundCatalog`, đổi .ogg / .mp3 sang .wav, đặt âm lượng ban đầu: chạy menu **Coinpybara ▸ Âm thanh ▸ Dựng danh mục âm thanh**, rồi **Cắt khoảng lặng**. Chưa chạy thử trong Unity.
+**Trạng thái (cập nhật 30/11/2026, tối):** 24 file đã chép vào `Assets/Audio/SFX/` và **đã gắn vào game** (code), xem mục 6 và walkthrough Phụ lục 61. Thêm vào `SoundCatalog`, đổi .ogg / .mp3 sang .wav, đặt âm lượng ban đầu: **đã chạy** menu Dựng danh mục âm thanh và Cắt khoảng lặng (commit 7983072, 02/12); từ đó âm thanh chạy trên FMOD (Phụ lục 62, 71).
 
 ## 1. Âm đã chọn file — đã chép vào project
 
@@ -57,7 +57,7 @@ User nghe và chọn trên trang https://claude.ai/artifact/9BZ2n5sq85gv2hWmwj4p
 
 ## 5. Lưu ý trước khi gắn vào game
 
-- **9 file không phải .wav**: `gem_fly`, `shop_buy`, `bid_tick`, `relic_gain` là .ogg; `gacha_shake`, `gacha_drop`, `gacha_rare`, `freeze`, `game_win` là .mp3. Menu **Âm thanh ▸ Dựng danh mục âm thanh** và **Cắt khoảng lặng** hiện chỉ quét `*.wav`, nên các file này chưa được đặt import SFX (Decompress On Load, ADPCM, mono) và chưa được cắt lặng đầu. Cần đổi sang .wav hoặc mở rộng builder.
+- **(Đã xử lý, giữ làm tư liệu)** Lúc viết có **9 file không phải .wav**: `gem_fly`, `shop_buy`, `bid_tick`, `relic_gain` là .ogg; `gacha_shake`, `gacha_drop`, `gacha_rare`, `freeze`, `game_win` là .mp3. Menu **Âm thanh ▸ Dựng danh mục âm thanh** và **Cắt khoảng lặng** chỉ quét `*.wav`, nên các file này chưa được đặt import SFX. Nay đã đổi hết sang .wav: `Assets/Audio/SFX/` chỉ còn 27 file .wav (commit 7983072).
 - **Giấy phép:** các file từ `Feel/NiceVibrations` (coin_flip, auction_open, bid_place) và `Puzzle_Game` (gacha_legend, claw) thuộc gói mua trên Asset Store cho dự án khác; `level-win-6416.mp3` (game_win) có vẻ từ Pixabay. Các file còn lại chưa rõ nguồn. Kiểm giấy phép trước khi phát hành.
 - `gacha_legend.wav` (819 KB) và `claw.wav` (485 KB) khá dài so với âm hiệu ứng; nên xem lại độ dài khi gắn.
 

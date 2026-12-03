@@ -26,10 +26,17 @@ Server/
       pacing.ts             giờ suy nghĩ + ước thời gian hoạt ảnh (theo nhịp của GameManager)
       bans.ts               mức khoá 5/10/20/30 phút
       auth.ts               kiểm vé đăng nhập Firebase (JWT RS256, WebCrypto); kid lạ thì tải lại khoá Google
-      firebaseAdmin.ts      quyền quản trị Firebase (service account): POST /v1/account/delete
+      firebaseAdmin.ts      quyền quản trị Firebase (service account): xoá tài khoản (POST /v1/account/delete), gắn email (emailLink.ts), hỏi tài khoản có bị khoá không (K22)
       emailLink.ts          gắn email chỉ sau khi xác minh (tài khoản tạm + thư của Firebase): /v1/account/email/*
       rateLimit.ts          chốt tốc độ: xô token tin WebSocket, đếm số lần mở ván / phòng
       saveGate.ts           chỉ ghi bộ nhớ khi bản lưu thật sự đổi
+      status.ts             GET /v1/health: giờ máy chủ, bảo trì, bản app tối thiểu, email hỗ trợ
+      gate.ts               chốt chặn ở worker trước khi tới Durable Object: bảo trì, bắt cập nhật
+      session.ts            mỗi tài khoản một máy: mã phiên, đẩy máy cũ ra
+      profile.ts            hồ sơ lưu hộ: dạng hồ sơ + kiểm mức 1
+      solo.ts               ván một người (Chơi với máy, Hướng dẫn): POST /v1/solo
+      tutorial.ts           kịch bản 10 màn Hướng dẫn trên máy chủ (đọc tutorialLevels.json)
+      worldChat.ts          chat Thế giới (ChatDO bọc lại)
       chatFilter.ts         làm sạch + lọc từ cấm cho chat và tên
     src/do/                 Durable Object: bọc logic trên vào WebSocket, lưu trữ, hẹn giờ
     tools/golden.ts         sinh ván mẫu, xuất bảng thẻ cho Unity, tự đánh kiểm lõi (npm run golden / catalog / sim / dump)
@@ -45,6 +52,7 @@ Server/
 | `RoomDO` | một mã phòng | Ghế, chủ phòng, ai sẵn sàng, ai đang rớt mạng, danh sách bị mời ra; tự đóng sau 10 phút chưa xuất phát |
 | `MatchmakerDO` | một cái chung (`global`) | Các vé ghép (một người, hoặc cả nhóm từ phòng) và các bàn đang ghép (khoá `mm`); kết quả vé vừa xong, giữ 10 phút (mỗi vé một khoá `r:<ticketId>`) |
 | `MatchDO` | một ván | Hạt giống + chuỗi lệnh. Thức dậy thì phát lại để dựng ván. Ván xong giữ thêm 24 giờ cho người vắng lúc ván xong |
+| `ChatDO` | một cái chung (`world`) | Chat Thế giới: 20 tin gần nhất (mỗi tin một lần ghi), bọc `worker/src/game/worldChat.ts` |
 
 Kết nối WebSocket dùng kiểu "ngủ đông" (hibernation): lúc không ai gửi gì thì Durable Object không tốn thời gian chạy.
 
@@ -102,6 +110,8 @@ Mức **"Lưu hộ"**: máy vẫn tự tính Quýt, Ngọc, đồ, gacha, nhiệ
 - Xoá tài khoản (`/v1/account/delete`) xoá luôn hồ sơ. Deploy không đụng hồ sơ.
 - Phía Unity: `Assets/Scripts/Account/CloudSave.cs` (tải lúc Loading, gửi gom 2 giây một lần), dạng JSON ở `Assets/Scripts/Tutorial/PlayerProfile.Cloud.cs` — đổi một bên phải đổi bên kia.
 
+## Kết nối: vé, phiên bản, tên, tin nhắn
+
 - **Vé:** header `Authorization: Bearer <Firebase ID token>` cho mọi đường, kể cả WebSocket (lỗi 6.6). `?token=…` chỉ nhận khi chạy máy chủ trên máy (`DEV_AUTH=1` — test e2e, vì WebSocket của Node không đặt được header); bản thật bỏ hẳn (rà lỗi 02/12 K24). Worker không chuyển vé xuống Durable Object, không ghi vé vào log.
 - **Phiên bản app:** header `X-Coinpybara-Version` = `Application.version`, mọi yêu cầu (so với `MIN_APP_VERSION` — mục "Bảo trì, bắt buộc cập nhật").
 - **Tên và nhân vật:** `?name=…&char=…`. Tên bị bỏ ký tự điều khiển, ký tự vô hình, dấu `<` `>`, tối đa 24 ký tự, rồi lọc từ cấm như chat (từ cấm thành `***`). Đây là tên mọi người khác thấy: chat Thế giới, Phòng chờ, bàn ghép, ván.
@@ -129,7 +139,7 @@ Mức **"Lưu hộ"**: máy vẫn tự tính Quýt, Ngọc, đồ, gacha, nhiệ
 
 | Trả về | Nghĩa |
 |---|---|
-| `200 { ok: true }` | Đã xoá (hoặc tài khoản vốn không còn) và đã dọn dữ liệu máy chủ của uid: `PlayerDO` (khoá ghép trận, con trỏ "ván đang chơi") |
+| `200 { ok: true }` | Đã xoá (hoặc tài khoản vốn không còn) và đã dọn dữ liệu máy chủ của uid: `PlayerDO` (`wipe()`: khoá ghép trận, con trỏ "ván đang chơi", hồ sơ lưu hộ, phiên máy, lượt gắn email đang chờ kèm tài khoản tạm) |
 | `401 { ok: false, code: "unauthorized" }` | Thiếu vé / vé sai / hết hạn |
 | `405 { ok: false, code: "method_not_allowed" }` | Không phải POST |
 | `503 { ok: false, code: "not_configured" }` | Chưa đặt secret, khoá sai / bị thu hồi, khác dự án, hoặc service account thiếu quyền. Chưa xoá gì |
@@ -200,7 +210,7 @@ Trước đây app gắn email + mật khẩu vào tài khoản ngay rồi mới
   - Sau lật 1,55 s (giữ 1 s + đóng 0,55 s) mới tới hoạt ảnh mở ván. Vào lại giữa lúc bốc: `state.draw` có các lượt chọn và hạn chót.
 - **Rớt mạng:** tới lượt người đó thì bot làm hộ. Nối lại thì nhận toàn bộ sự kiện từ đầu ván để tua tới chỗ hiện tại, rồi tự đánh từ lượt sau.
 - **Rời ván:** bot đánh thay tới hết. Hạng tính như mọi người.
-- **Xếp hạng (user chốt 30/11/2026):** y hệt bục thắng (`VictoryPodiumView.Rank`): người thắng, rồi nhiều bảo vật, rồi nhiều xu, rồi ghế nhỏ. **Bỏ luật "rời ván xếp chót"**: người rời ván xếp như mọi người, dòng hạng chỉ mang cờ `left`. Mỗi ghế đúng một dòng.
+- **Xếp hạng (user chốt 30/11/2026):** y hệt bục thắng (`VictoryPodiumView.Rank`): người thắng, rồi nhiều bảo vật, rồi nhiều xu, rồi ghế nhỏ. **Bỏ luật "rời ván xếp chót"**: người rời ván xếp như mọi người, dòng hạng chỉ mang cờ `left`. Mỗi ghế đúng một dòng. **Khi làm Xếp hạng (user chốt 02/12/2026, K34):** người có cờ `left` mà thua thì vẫn bị trừ điểm, đáng ra thắng thì không được cộng; người còn lại tính điểm như thường (thay quyết định cũ "không tính điểm ván có người Rời ván").
 - **Ván xong khi mình vắng (user chốt 30/11/2026):** hết ván thì chỉ gỡ "ván đang chơi" của người **đang kết nối thật**: socket còn ping tự trả lời trong 15 s gần nhất (`getWebSocketAutoResponseTimestamp`, máy khách gửi chuỗi "ping" 4 s một lần). Socket đã chết mà chưa đóng không tính. Người vắng (rớt mạng, tắt game) giữ lại, nên `/v1/me` vẫn trả `matchId`. Mở lại game: `GET /v1/matches/{id}/resume` trả `ended: true` (hoặc nối WS: `state.result` khác null) và máy chủ gỡ con trỏ của người đó. Không mở lại thì gỡ lúc ván hết hạn giữ 24 giờ.
 - **Ghép nhanh:** bàn tìm người thật 30 s. Chưa đủ thì bot giấu kín (tên người, không nhãn) vào từng ghế, cách nhau 1,5 s. Đủ người thì xác nhận 15 s.
 - **Cả bàn xác nhận xong:** máy chủ tạo ván TRƯỚC rồi mới gửi `match`. Tạo ván hỏng (thử 2 lần) thì cả bàn về tìm tiếp (`requeued`, đủ ghế thì xác nhận lại), vé còn nguyên, không khoá ai, không nhớ tin `match` của ván hỏng (rà lỗi 02/12 K35, lỗi 3.7 — trước đây mọi người vẫn được báo ghép xong rồi vào ván gặp `notFound`).

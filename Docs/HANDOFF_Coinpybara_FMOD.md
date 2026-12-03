@@ -3,7 +3,7 @@
 > Tài liệu cho **Claude Code** và user, dùng khi bắt đầu làm việc này. Project Unity ở `d:\Coinpybara` (Unity 2022.3.62f3, Android ngang).
 > Viết ngày 30/11/2026 từ trang kế hoạch "Âm thanh Coinpybara" (https://claude.ai/artifact/9BZ2n5sq85gv2hWmwj4pAP, thẻ **Chuyển sang FMOD**), đã đối chiếu lại với code lúc viết.
 >
-> **Trạng thái: chưa làm, user chưa chốt có chuyển hay không.** Đây là kế hoạch để làm sau. Trước khi bắt đầu, đọc lại mục 1 của `HANDOFF_Coinpybara_TiepTuc_25-11.md` (cách làm việc) và hỏi user các điểm ở mục 9.
+> **Trạng thái (cập nhật 03/12/2026): user đã chốt chuyển sang FMOD ngày 30/11/2026 và việc chuyển đã làm xong** (Đợt 0–4, xem Phụ lục 62 và 71; còn chờ nghe thử trên Android). Các mục 1 và 8 bên dưới là bản viết trước khi làm, giữ lại làm tư liệu. Cách làm việc: đọc mục 1 của `HANDOFF_Coinpybara_TiepTuc_25-11.md` (file đó cũng đã cũ nhiều chỗ, xem Phụ lục 65–68).
 
 ---
 
@@ -18,7 +18,7 @@ Game phát âm bằng Unity Audio qua `Assets/Scripts/Audio/AudioService.cs` (36
 
 **15 âm đang có trong game:** `mus_menu`, `mus_game_base`, `mus_minigame` (bản tạm), `ui_tap`, `ui_back`, `card_draw` (bản tạm), `turn_you`, `vo_dice_1…6`, `vo_coin_sap`, `vo_coin_ngua`.
 
-**24 âm mới user đã chọn** đã chép vào `Assets/Audio/SFX/` nhưng chưa vào danh mục, chưa gắn (xem `Docs/AmThanh_LuaChon_30-11.md`, Phụ lục 59). 9 file trong số đó là .ogg / .mp3 mà builder hiện tại không xử lý. FMOD Studio nhận cả ba định dạng, nên chuyển sang FMOD thì vấn đề này tự hết.
+**24 âm mới user đã chọn** (xem `Docs/AmThanh_LuaChon_30-11.md`, Phụ lục 59): lúc viết mục này chưa vào danh mục. Nay đã xong: 24 âm đã gắn vào game (commit aa4e4c2) và đã chạy Dựng danh mục + Cắt khoảng lặng (commit 7983072), `Assets/Audio/SFX/` chỉ còn 27 file .wav.
 
 ### Chỗ gọi âm thanh ngoài `AudioService` (giữ nguyên khi chuyển)
 
@@ -77,7 +77,7 @@ Bus (đường trộn)                      VCA (thanh trong Cài đặt)
   Voice ──sidechain──▶ Music   (hạ nhạc khi đọc, thay DuckDb trong code)
 
 Bank: Master · Music · SFX (gồm UI) · Voice_vi (tách riêng để sau thêm ngôn ngữ)
-Dự án FMOD: Fmod/Coinpybara.fspro (trong repo, ngoài thư mục Assets)
+Dự án FMOD: Fmod/Coinpybara/Coinpybara.fspro (trong repo, ngoài thư mục Assets)
 ```
 
 ---
@@ -127,7 +127,7 @@ Giá trị đang dùng cho 15 âm (từ `SoundBuilder.cs`, dùng để chép san
 > snapshot `Popup` (không thêm hiệu ứng thừa); hạ nhạc cho âm lớn (stinger) chờ chơi thử; `amb_garden`, `mus_game_tense` chờ user
 > chọn. Chưa thử trên Android.
 >
-> **Tiến độ 30/11/2026:** Đợt 0 chạy xong trong Editor (thử Android để sau), Đợt 1 code xong, chờ user chạy — chi tiết
+> **Tiến độ 30/11/2026:** Đợt 0 chạy xong trong Editor (thử Android để sau), Đợt 1 code xong; user đã chạy Đợt 1 trong Editor 30/11 và nghe ổn — chi tiết
 > walkthrough Phụ lục 62. Khác kế hoạch: Đợt 1 giữ thông số từng âm (âm lượng, cao độ, cooldown, số bản chồng, hạ nhạc khi
 > đọc) trong `SoundCatalog` và áp lúc phát, FMOD chỉ lo phát / bus / VCA / bank — để chắc chắn "nghe y như cũ" và không phụ
 > thuộc tên thuộc tính FMOD chưa kiểm. Đợt 3 chuyển dần phần trộn sang FMOD.
@@ -145,7 +145,7 @@ Cài FMOD Studio 2.03 và gói FMOD for Unity 2.03 (hỗ trợ Unity 2022.3). M�
 
 ### Đợt 1 — Thay ruột, nghe y như cũ (khoảng 2 ngày)
 
-- Dự án FMOD `Fmod/Coinpybara.fspro`, bus + VCA như mục 4, 15 âm đang có thành sự kiện với giá trị ở mục 5.
+- Dự án FMOD `Fmod/Coinpybara/Coinpybara.fspro`, bus + VCA như mục 4, 15 âm đang có thành sự kiện với giá trị ở mục 5.
 - Viết lại ruột `AudioService` trên FMOD, giữ nguyên tên hàm công khai.
 - `SoundCatalog` đổi thành bảng mã → sự kiện. Builder tạo danh mục vẫn theo luật "chạy lại không ghi đè".
 - Cài đặt điều khiển VCA. Bước Loading chờ bank nạp xong.
@@ -172,7 +172,7 @@ Nếu user chọn gắn âm mới vào hệ thống hiện tại **trước** kh
 - Hạ nhạc khi có âm quan trọng (stinger).
 - Tham số `Tension` cho lớp nhạc căng (cần `mus_game_tense`, xem mục 9).
 - Tham số đếm tăng dần cho Ngọc và xu (cao độ tăng theo số viên).
-- Cao độ tiếng đặt giá theo mức giá.
+- Cao độ tiếng đặt giá theo mức giá (đã làm bằng code Unity ở `MatchAudio.cs`, chỗ phát `bid_place`, Phụ lục 61).
 - Âm nền khu vườn `amb_garden` (chưa chọn file).
 
 ### Đợt 4 — Dọn dẹp (khoảng nửa ngày)
@@ -199,7 +199,7 @@ Nếu user chọn gắn âm mới vào hệ thống hiện tại **trước** kh
 
 ## 8. Việc user cần làm
 
-1. Tạo tài khoản fmod.com (miễn phí), cài FMOD Studio 2.03 trên máy dựng.
+1. ~~Tạo tài khoản fmod.com, cài FMOD Studio 2.03 trên máy dựng.~~ Đã xong: user cài bản 2.03.15 và lưu dự án (Phụ lục 62).
 2. Quyết `mus_game_tense`: lớp nhạc căng phải cùng tempo và giọng với bài nhạc ván của user, nên không lấy được từ dự án khác. Cần soạn riêng, hoặc bỏ mục này.
 3. Chạy thử đợt 0 trên BlueStacks và máy thật (agent không chạy được Unity trên máy này).
 
@@ -209,9 +209,9 @@ Nếu user chọn gắn âm mới vào hệ thống hiện tại **trước** kh
 
 1. Có chuyển sang FMOD không, hay giữ Unity Audio. Nếu có: làm trước hay sau khi gắn 24 âm mới vào game.
    **Đã chốt 30/11/2026:** chuyển. Mục tiêu là **dùng AI để tích hợp FMOD**: tự động hoá cả phía FMOD Studio (sự kiện, bank, bus, VCA, build) bằng script / console từ xa của FMOD Studio, sinh từ `SoundCatalog`. User chỉ làm phần máy không làm được: tài khoản + tải, cài đặt, nhập gói Unity + wizard, chạy Unity, nghe thử. 24 âm đã gắn vào Unity Audio trước (Phụ lục 61), nên đợt 2 gần xong.
-2. Dự án FMOD đặt ở `Fmod/` trong repo được không.
-3. Có dùng Git LFS cho file âm và bank không.
-4. Logo FMOD đặt ở đâu trong màn Loading.
+2. Dự án FMOD đặt ở `Fmod/` trong repo được không. **Đã chốt: được** (`Fmod/Coinpybara/Coinpybara.fspro`).
+3. Có dùng Git LFS cho file âm và bank không. **Đã chốt: dùng LFS** cho file âm (`*.wav` trong `.gitattributes`).
+4. Logo FMOD đặt ở đâu trong màn Loading. **Đã chốt 30/11/2026: góc dưới trái màn Loading** (Phụ lục 62).
 
 ---
 

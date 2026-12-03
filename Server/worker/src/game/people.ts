@@ -1,4 +1,4 @@
-// Tên + nhân vật cho bot — chép từ Assets/Scripts/Online/FakePeople.cs và LocalRoomService.cs.
+// Tên + nhân vật cho bot — chép từ bản trên máy trước đây (FakePeople.cs, LocalRoomService.cs — đã xoá 29/11/2026).
 import { OnlinePlayer, Rand, newId, randInt } from './types';
 
 /** Tên bot giấu kín của Ghép nhanh (tên người, không có nhãn bot). */

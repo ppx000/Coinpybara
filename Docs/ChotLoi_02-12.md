@@ -8,7 +8,7 @@ Thứ tự làm (user chốt): **A → B → C → D → E → F**, rồi tới 
 
 Cần deploy thì cứ làm, không coi là điểm trừ khi chọn cách sửa (user 02/12: "không phải sợ deploy").
 
-> **Dừng 02/12 tối — làm tiếp từ Đợt D.** Xong A (Phụ lục 69), B (70), C (71); máy chủ đã deploy bản `5de4e1bc` (A + B), dự
+> **Cập nhật 03/12: Đợt D (Phụ lục 72), E, F (Phụ lục 73) code xong; F chờ user deploy. Tiếp theo: kế hoạch dự án máy chủ giữ dữ liệu.** (Ghi chú dừng 02/12 tối:) xong A (Phụ lục 69), B (70), C (71); máy chủ đã deploy bản `5de4e1bc` (A + B), dự
 > án FMOD đã đồng bộ + build. Chưa chạy thử trong Unity. Việc user còn treo trước khi thử: chạy **Coinpybara ▸ Âm thanh ▸ FMOD:
 > đồng bộ + build**, **Dựng giao diện online**, **Dựng màn Loading + Đăng nhập**; sửa mẫu thư xác minh trên Firebase Console
 > (#27); nghe thử theo Phụ lục 71.
@@ -63,24 +63,24 @@ Cần deploy thì cứ làm, không coi là điểm trừ khi chọn cách sửa
 - [x] ✅ **K14** Xu bay về cao dần theo từng đồng như Ngọc.
 - [x] ✅ Đợt 4 (K10, K11) và Đợt 3 như kế hoạch FMOD đã chốt: thông số từng âm vào FMOD, SoundCatalog chỉ giữ mã, bỏ MainMixer, menu build bank + menu kiểm tra sự kiện; sidechain giọng đọc; Tension 5 s cuối lượt đặt giá của mình. Không làm snapshot pop-up (K12 đóng); hạ nhạc cho âm lớn (K13) chờ chơi thử.
 
-## Đợt D — Công cụ Editor
+## Đợt D — Công cụ Editor (xong 03/12, Phụ lục 72 — chưa chạy thử trong Unity)
 
-- [ ] **#11–#13, #42–#46** Sửa cả 8 lỗi công cụ Bake lại texture mô hình nhân vật (UV gốc lấy sai lúc, mipmap bị tắt lại, thiếu khai báo phụ thuộc, file dở dang, nhận diện theo thư mục, menu nhắc ModelUvInset không tồn tại…). User chạy menu Bake rồi xem Capy Gà.
-- [ ] **K5** FigmaSkin ghi số theo chuẩn cố định để .meta không đổi qua lại giữa hai máy (kiểm nguyên nhân trước).
-- [ ] **K29** Log đo thời gian diễn từng loại sự kiện (Editor / bản dev). User chơi vài ván gửi log, mình chỉnh pacing.ts.
+- [x] ✅ **#11–#13, #42–#46** Sửa cả 8 lỗi công cụ Bake lại texture mô hình nhân vật (UV gốc lấy sai lúc, mipmap bị tắt lại, thiếu khai báo phụ thuộc, file dở dang, nhận diện theo thư mục, menu nhắc ModelUvInset không tồn tại…). User chạy menu Bake rồi xem Capy Gà.
+- [x] ✅ **K5** FigmaSkin ghi số theo chuẩn cố định để .meta không đổi qua lại giữa hai máy (kiểm nguyên nhân trước).
+- [x] ✅ **K29** Log đo thời gian diễn từng loại sự kiện (Editor / bản dev). User chơi vài ván gửi log, mình chỉnh pacing.ts.
 
-## Đợt E — Tài liệu
+## Đợt E — Tài liệu (xong 03/12)
 
-- [ ] 13 chỗ tài liệu sai và 13 mục đã xong nhưng tài liệu vẫn ghi chưa (Docs/BaoCao_RaLoi_02-12.md, mục 4 và 5).
-- [ ] **#1** Ghi Đã biết: máy có dữ liệu bản trước 01/12 mà đăng nhập ở màn Đăng nhập lần đầu thì dữ liệu trên máy bị xoá. Chỉ máy thử dính; không sửa.
+- [x] ✅ 13 chỗ tài liệu sai và 13 mục đã xong nhưng tài liệu vẫn ghi chưa (Docs/BaoCao_RaLoi_02-12.md, mục 4 và 5).
+- [x] ✅ **#1** Ghi Đã biết: máy có dữ liệu bản trước 01/12 mà đăng nhập ở màn Đăng nhập lần đầu thì dữ liệu trên máy bị xoá. Chỉ máy thử dính; không sửa.
 - [x] ✅ **K9** Ghi README: không dùng deploy từng phần (gradual deployment).
-- [ ] **K34** Ghi vào handoff Xếp hạng: người Rời ván **thua thì vẫn bị trừ điểm, thắng thì không được cộng**; người còn lại tính điểm như thường (thay quyết định cũ "không tính điểm ván có người rời").
+- [x] ✅ **K34** Ghi vào handoff Xếp hạng: người Rời ván **thua thì vẫn bị trừ điểm, thắng thì không được cộng**; người còn lại tính điểm như thường (thay quyết định cũ "không tính điểm ván có người rời").
 
-## Đợt F — Tính năng mới
+## Đợt F — Tính năng mới (code xong 03/12, Phụ lục 73 — CHƯA deploy, chưa chạy thử trong Unity)
 
-- [ ] **K19** Tên duy nhất: máy chủ giữ danh bạ tên (Durable Object); đặt / đổi tên thì kiểm và giữ chỗ, xoá tài khoản thì trả tên. Hỏi khi làm: so trùng có phân biệt hoa / thường, dấu không.
-- [ ] **K20** Góp ý gửi lên máy chủ (giới hạn số lần gửi), cất trong Durable Object. Hỏi khi làm: user đọc góp ý bằng cách nào.
-- [ ] **K33** Khung Lịch sử đấu cho ván kết thúc lúc vắng: dữ liệu + code + giao diện tạm, sau này chỉ gắn assets / đổi UI. Đề xuất 2–3 phương án thiết kế khi làm.
+- [x] ✅ **K19** (user chốt 03/12: giống hệt từng chữ mới là trùng — hoa/thường, dấu khác là tên khác) Tên duy nhất: máy chủ giữ danh bạ tên (Durable Object); đặt / đổi tên thì kiểm và giữ chỗ, xoá tài khoản thì trả tên. Hỏi khi làm: so trùng có phân biệt hoa / thường, dấu không.
+- [x] ✅ **K20** (user chốt 03/12: đọc bằng `npm run feedback`) Góp ý gửi lên máy chủ (giới hạn số lần gửi), cất trong Durable Object. Hỏi khi làm: user đọc góp ý bằng cách nào.
+- [x] ✅ **K33** (user chốt 03/12: giữ hộp VÁN ĐÃ KẾT THÚC, thêm Hồ sơ ▸ LỊCH SỬ ĐẤU 20 ván, không chấm đỏ) Khung Lịch sử đấu cho ván kết thúc lúc vắng: dữ liệu + code + giao diện tạm, sau này chỉ gắn assets / đổi UI. Đề xuất 2–3 phương án thiết kế khi làm.
 
 ## Dự án máy chủ giữ dữ liệu (sau F)
 

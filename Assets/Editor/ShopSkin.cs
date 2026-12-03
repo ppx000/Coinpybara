@@ -545,7 +545,7 @@ namespace Coinpybara.EditorTools
             var g = G(0f, "#FFF3B0", 0.85f, 0.35f, "#FFD54A", 0.45f, 1f, "#FFD54A", 0f);
             const int n = 1024;
             const float step = 20f, width = 8.4f;
-            return BakePixels("Rays", n, n, $"rays|{g}|{step}|{width}", (x, y) =>
+            return BakePixels("Rays", n, n, System.FormattableString.Invariant($"rays|{g}|{step}|{width}"), (x, y) =>
             {
                 float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;
                 float rad = Mathf.Sqrt(u * u + v * v);

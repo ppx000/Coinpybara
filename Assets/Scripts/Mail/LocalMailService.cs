@@ -7,8 +7,8 @@ using Coinpybara.Tutorial;
 namespace Coinpybara.Mail
 {
     /// <summary>
-    /// Hộp thư giả (HANDOFF Đăng nhập mục 3.5): JSON ở PlayerPrefs <see cref="KItems"/>. Bản thật do máy chủ gửi và
-    /// chỉ gửi quà MỘT lần mỗi tài khoản; bản giả chặn bằng cờ <see cref="KGiftSent"/>. Chữ thư để trong code (mục 9.3).
+    /// Hộp thư trên máy (HANDOFF Đăng nhập mục 3.5): JSON ở PlayerPrefs <see cref="KItems"/>. Hồ sơ lưu hộ
+    /// (PlayerProfile.Cloud, CloudSave) đưa cả hộp thư lên máy chủ. Quà chỉ phát MỘT lần mỗi tài khoản, chặn bằng cờ <see cref="KGiftSent"/>. Chữ thư để trong code (mục 9.3).
     /// </summary>
     public class LocalMailService : IMailService
     {

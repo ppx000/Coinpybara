@@ -7,6 +7,7 @@ import { Ban, BanState, activeBan, recordViolation } from '../game/bans';
 import { EMAIL_PENDING_TTL_MS, EmailDeps, EmailPending, EmailStore, expireEmailLink } from '../game/emailLink';
 import { AdminTokens, lookupDisabled, parseServiceAccount } from '../game/firebaseAdmin';
 import { BAN_CHECK_EVERY_MS } from '../game/gate';
+import { HistoryEntry, appendHistory } from '../game/history';
 import { EMAIL_SEND_LIMIT, EMAIL_SEND_WINDOW_MS, OpenCheck, OpenKind, OpenLimiter, slidingAllow } from '../game/rateLimit';
 import { Profile, PutResult, StoredProfile, applyPut } from '../game/profile';
 import { CLOSE_KICKED, CLOSE_KICKED_REASON, onSessionConnect, sessionAllowed, validSessionId } from '../game/session';
@@ -16,6 +17,7 @@ const PROFILE_KEY = 'profile';
 const SESSION_KEY = 'session';
 const EMAIL_KEY = 'emailLink';
 const EMAIL_SENDS_KEY = 'emailSends';
+const HISTORY_KEY = 'history';
 
 /** Access token quản trị Firebase cho hẹn giờ dọn tài khoản tạm — nhớ trong isolate (src/game/firebaseAdmin.ts). */
 const adminTokens = new AdminTokens((u, init) => fetch(u, init), msg => console.error(msg));
@@ -142,6 +144,18 @@ export class PlayerDO extends DurableObject<Env> {
     return result;
   }
 
+  /** Lịch sử đấu (src/game/history.ts), mới → cũ, tối đa HISTORY_MAX ván. */
+  async getHistory(): Promise<HistoryEntry[]> {
+    return (await this.ctx.storage.get<HistoryEntry[]>(HISTORY_KEY)) ?? [];
+  }
+
+  /** MatchDO gọi khi ván xong: thêm một dòng cho người này (cùng matchId thì bỏ qua — không tốn dòng ghi). */
+  async recordMatch(entry: HistoryEntry): Promise<void> {
+    const cur = await this.ctx.storage.get<HistoryEntry[]>(HISTORY_KEY);
+    const next = appendHistory(cur, entry);
+    if (next !== (cur ?? [])) await this.ctx.storage.put(HISTORY_KEY, next);
+  }
+
   /** Lượt gắn email đang chờ xác minh (src/game/emailLink.ts). */
   async getEmailLink(): Promise<EmailPending | null> {
     return (await this.ctx.storage.get<EmailPending>(EMAIL_KEY)) ?? null;
@@ -184,7 +198,7 @@ export class PlayerDO extends DurableObject<Env> {
 
   /**
    * Tài khoản vừa bị xoá trên Firebase (POST /v1/account/delete — lỗi 4.3): xoá hết dữ liệu máy chủ giữ theo uid này —
-   * khoá ghép trận ('ban'), con trỏ "ván đang chơi" ('match'), hồ sơ lưu hộ ('profile'), phiên ('session') và lượt gắn
+   * khoá ghép trận ('ban'), con trỏ "ván đang chơi" ('match'), hồ sơ lưu hộ ('profile'), lịch sử đấu ('history'), phiên ('session') và lượt gắn
    * email đang chờ ('emailLink' — xoá luôn tài khoản tạm của lượt đó, hỏng thì thôi).
    */
   async wipe(): Promise<void> {

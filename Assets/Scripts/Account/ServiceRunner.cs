@@ -5,8 +5,8 @@ using UnityEngine;
 namespace Coinpybara.Account
 {
     /// <summary>
-    /// Chỗ chạy coroutine cho các dịch vụ giả (không phải MonoBehaviour): GameObject ẩn, sống qua mọi scene.
-    /// Dùng để giả độ trễ máy chủ.
+    /// Chỗ chạy coroutine cho các dịch vụ tài khoản (không phải MonoBehaviour): GameObject ẩn, sống qua mọi scene.
+    /// Dùng để hẹn giờ (<see cref="After"/>), ví dụ chờ đăng nhập lưu trên máy để không treo màn Loading.
     /// </summary>
     public class ServiceRunner : MonoBehaviour
     {

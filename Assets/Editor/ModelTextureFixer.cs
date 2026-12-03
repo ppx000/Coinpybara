@@ -32,12 +32,12 @@ namespace Coinpybara.EditorTools
             int changed = Apply();
             int models = ReimportModels();
             Debug.Log($"<color=#FFB347>[{Who}] Xong.</color> Đổi thiết lập {changed} texture mô hình (tắt mipmap, nén màu chất lượng cao, " +
-                      $"metallic tắt sRGB); import lại {models} mô hình để thu mép UV (ModelUvInset). Mở ván xem capy còn đốm / vệt không.");
+                      $"metallic tắt sRGB); import lại {models} mô hình nhân vật (ModelRebakeImport trải lại UV; menu này không tự thu mép UV). Mở ván xem capy còn đốm / vệt không.");
         }
 
         /// <summary>
-        /// Import lại mọi mô hình nhân vật (thư mục có &lt;tên&gt;_texture.png) để ModelUvInset thu mép UV ngay — đốm trắng ở capy Gà
-        /// (30/11/2026). Unity cũng tự import lại khi bộ xử lý đổi phiên bản; gọi tay cho chắc.
+        /// Import lại mọi mô hình nhân vật (<see cref="ModelRebake.IsCharacterModel"/>) để ModelRebakeImport chạy lại ngay (trải lại UV,
+        /// đổi UV0 nếu đã bake). Unity cũng tự import lại khi bộ xử lý đổi phiên bản; gọi tay cho chắc.
         /// </summary>
         private static int ReimportModels()
         {
@@ -45,8 +45,7 @@ namespace Coinpybara.EditorTools
             foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { ModelFolder }))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
-                string dir = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
-                if (!System.IO.File.Exists($"{dir}/{System.IO.Path.GetFileName(dir)}_texture.png")) continue;
+                if (!ModelRebake.IsCharacterModel(path, out _, out _)) continue;
                 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
                 n++;
             }
@@ -67,6 +66,7 @@ namespace Coinpybara.EditorTools
                     var tex = mat.GetTexture(prop);
                     string path = tex != null ? AssetDatabase.GetAssetPath(tex) : null;
                     if (string.IsNullOrEmpty(path) || !path.StartsWith(ModelFolder)) continue;
+                    if (path.EndsWith("_texture_baked.png")) continue;   // ảnh bake cần mipmap — do ModelRebake thiết lập
                     kinds[path] = KindOf(prop, path);
                 }
             }

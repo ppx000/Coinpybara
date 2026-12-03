@@ -1,7 +1,9 @@
 // Dùng chung cho các Durable Object: môi trường, kết nối WebSocket (kiểu "ngủ đông" — không tốn tiền khi không ai gửi gì).
 import type { ChatDO } from './chatDO';
+import type { FeedbackDO } from './feedbackDO';
 import type { MatchDO } from './matchDO';
 import type { MatchmakerDO } from './matchmakerDO';
+import type { NameRegistryDO } from './nameRegistryDO';
 import type { PlayerDO } from './playerDO';
 import type { RoomDO } from './roomDO';
 import { GONE_KEEP_MS, GONE_KEY, goneStill } from '../game/deploy';
@@ -15,6 +17,10 @@ export interface Env {
   MATCHMAKER: DurableObjectNamespace<MatchmakerDO>;
   MATCH: DurableObjectNamespace<MatchDO>;
   CHAT: DurableObjectNamespace<ChatDO>;
+  /** Danh bạ tên duy nhất (src/game/names.ts) — một Durable Object tên "global". */
+  NAMES: DurableObjectNamespace<NameRegistryDO>;
+  /** Hộp góp ý (src/game/feedback.ts) — một Durable Object tên "global". */
+  FEEDBACK: DurableObjectNamespace<FeedbackDO>;
   FIREBASE_PROJECT_ID: string;
   /** "1" chỉ khi chạy thử trên máy (.dev.vars). */
   DEV_AUTH?: string;
@@ -35,6 +41,11 @@ export interface Env {
    * không phải bí mật). Gắn email (src/game/emailLink.ts) dùng để đăng nhập tài khoản tạm và nhờ Firebase gửi thư xác minh.
    */
   FIREBASE_WEB_API_KEY?: string;
+  /**
+   * SECRET — mã đọc hộp góp ý: GET /v1/admin/feedback chỉ nhận header `Authorization: Bearer <mã này>` (src/game/feedback.ts).
+   * Đặt bằng `npx wrangler secret put ADMIN_TOKEN`, KHÔNG ghi vào wrangler.jsonc / git. Chưa đặt thì đường đó trả 404.
+   */
+  ADMIN_TOKEN?: string;
   /** Bảo trì / phiên bản app thấp nhất / email hỗ trợ — GET /v1/health (src/game/status.ts). Trống = tắt / không có. */
   MAINTENANCE_UNTIL?: string;
   MIN_APP_VERSION?: string;

@@ -1,8 +1,10 @@
 # Bàn giao tiếp tục — Coinpybara (25/11/2026)
 
+> **Đã lỗi thời (ghi chú 03/12/2026).** Mục 1 (cách làm việc) vẫn đúng. Phần còn lại là bản 25/11: số phụ lục hiện tới **72** (không phải 36); bản giả `LocalAccountService` + `FakeAuthConfig` + menu Giả lập đã xoá 02/12 (tài khoản chạy thật bằng Firebase + máy chủ Cloudflare); gần hết danh sách "Vẫn là bản giả" đã làm thật (Google / Facebook, đẩy máy cũ, bảo trì, lưu dữ liệu lên máy chủ; riêng kiểm tên trùng còn chờ, là K19 Đợt F). Đọc `Docs/walkthrough.md` Phụ lục 65–72 và `Docs/ChotLoi_02-12.md` để biết hiện trạng. Script kiểm biên dịch ở mục 1 gắn cứng `C:UnityCoinpybara` — đổi đường dẫn nếu máy khác.
+
 > Dành cho agent tiếp nhận project Unity `C:\Unity\Coinpybara` (Unity 2022.3.62f3, URP, Android ngang).
 > Người dùng nói tiếng Việt. Mọi trao đổi, chú thích code, tài liệu đều viết **tiếng Việt có dấu**.
-> Tài liệu chính của project: `Docs/walkthrough.md`. Mỗi đợt việc xong thì thêm một **Phụ lục** đánh số tiếp theo (đang tới **Phụ lục 36**).
+> Tài liệu chính của project: `Docs/walkthrough.md`. Mỗi đợt việc xong thì thêm một **Phụ lục** đánh số tiếp theo (đã tới **Phụ lục 72** ở 03/12/2026).
 
 ---
 
@@ -62,7 +64,7 @@ Chi tiết ở **Phụ lục 35** (bản giả) và **Phụ lục 36** (Firebase
 - **Nhắc khách liên kết:** `Scripts/Menu/LinkReminder.cs`. Hộp nhắc cũng hiện trước lần nạp Ngọc đầu tiên (`ShopTopUpPage`).
 - **Đăng nhập thật bằng Firebase Authentication** (gói Spark miễn phí), project `coinpybara-a7d66`:
   - `GameServices.Account = new FirebaseAccountService(...)` trong `Scripts/Account/IAccountService.cs`;
-  - bản giả `LocalAccountService` + `FakeAuthConfig` vẫn giữ: đổi một dòng là chạy bằng dữ liệu thử;
+  - ~~bản giả `LocalAccountService` + `FakeAuthConfig` vẫn giữ~~ — đã xoá 02/12/2026 (Phụ lục 68);
   - đợt 1 làm thật: **khách ẩn danh + Email/mật khẩu**. Xác minh email và quên mật khẩu dùng **link trong thư**, không dùng mã 6 số (người dùng đã đồng ý đổi màn);
   - SDK Firebase Auth 14.2.0 đã import. Cấu hình ở `Assets/google-services.json` và `Assets/StreamingAssets/google-services-desktop.json`;
   - console đã bật Email/Password, Anonymous, Google (Google chỉ để đặt tên công khai, chưa dùng). Mẫu thư đã chọn tiếng Việt.
@@ -82,13 +84,13 @@ Chi tiết ở **Phụ lục 35** (bản giả) và **Phụ lục 36** (Firebase
 4. Dựng dữ liệu Hướng dẫn
 5. Dựng màn hình chính
 
-**Vẫn là bản giả (để đợt sau):**
+**Vẫn là bản giả (để đợt sau) — danh sách này là của 25/11, nay đã làm thật gần hết (xem ghi chú đầu file):**
 - Google, Facebook, Apple: đang báo "… sẽ có ở bản sau";
 - kiểm tên trùng: luôn trả "còn trống";
 - Hộp thư và quà: lưu trên máy;
-- đẩy máy cũ ra: chỉ có menu **Coinpybara ▸ Giả lập**;
-- bảo trì / bắt buộc cập nhật: đọc `FakeAuthConfig.server`;
-- **dữ liệu chơi (`PlayerProfile`) chỉ lưu trên máy.**
+- đẩy máy cũ ra: chỉ có menu **Coinpybara ▸ Giả lập** (nay do máy chủ, Phụ lục 66);
+- bảo trì / bắt buộc cập nhật: đọc `FakeAuthConfig.server` (nay do máy chủ trả qua `/v1/health`, Phụ lục 68, 70);
+- **dữ liệu chơi (`PlayerProfile`) chỉ lưu trên máy** (nay lưu hộ lên máy chủ, Phụ lục 65).
 
 ---
 

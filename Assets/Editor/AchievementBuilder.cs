@@ -872,7 +872,8 @@ namespace Coinpybara.EditorTools
             Object.DestroyImmediate(tex);
             if (blurred) for (int pass = 0; pass < 3; pass++) BoxBlur(a, size, 5);
 
-            string key = $"sil|{AssetDatabase.AssetPathToGUID(src)}|{File.GetLastWriteTimeUtc(src).Ticks}|{blurred}";
+            // Băm theo NỘI DUNG ảnh nguồn, không theo giờ sửa file: giờ sửa đổi theo mỗi lần git checkout nên mỗi máy ra một băm khác.
+            string key = $"sil|{AssetDatabase.AssetPathToGUID(src)}|{Hash128.Compute(File.ReadAllBytes(src))}|{blurred}";
             return BakePixels($"AchEmblem{(blurred ? "Blur" : "Sil")}_{area.id}", size, size, key,
                               (x, y) => new Color(1f, 1f, 1f, a[y * size + x]));
         }
@@ -960,7 +961,7 @@ namespace Coinpybara.EditorTools
             bool glow = detail && level == 3, inner = detail && level == 0;
             const int dashes = 30;
             float Cov(float sd) => Mathf.Clamp01(0.5f - sd * S);
-            string key = $"medal|{level}|{d}|{border}|{shadowY}|{shadowA}|{detail}|v1";
+            string key = System.FormattableString.Invariant($"medal|{level}|{d}|{border}|{shadowY}|{shadowA}|{detail}|v1");
             var baked = BakePixels($"AchMedal{d:0}_{level}", n, n, key, (x, y) =>
             {
                 float u = (x + 0.5f) / S - MedalPad, v = (n - y - 0.5f) / S - MedalPad;

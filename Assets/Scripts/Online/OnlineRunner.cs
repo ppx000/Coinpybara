@@ -5,8 +5,8 @@ using UnityEngine;
 namespace Coinpybara.Online
 {
     /// <summary>
-    /// Nhịp chạy cho các dịch vụ online giả (không phải MonoBehaviour): GameObject ẩn sống qua mọi scene, mỗi frame
-    /// gọi các hàm đã đăng ký. Giờ giả lập dùng <see cref="Now"/> (giờ thực, không theo timeScale).
+    /// Nhịp chạy cho các dịch vụ online (không phải MonoBehaviour): GameObject ẩn sống qua mọi scene, mỗi frame
+    /// gọi các hàm đã đăng ký. Mốc giờ chung là <see cref="Now"/> (giờ thực, không theo timeScale).
     /// </summary>
     public class OnlineRunner : MonoBehaviour
     {

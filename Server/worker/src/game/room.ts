@@ -1,5 +1,5 @@
 // Phòng chờ của Lập đội (Durable Object Room, mỗi mã phòng một cái). TypeScript thuần — test được bằng đồng hồ giả.
-// Làm theo bản giả Assets/Scripts/Online/LocalRoomService.cs:
+// Logic chép từ bản phòng trên máy trước đây (LocalRoomService.cs, đã xoá 29/11/2026):
 //   • mở phòng 2 ghế, người mở là chủ; chủ phòng đổi số ghế (2–4, không bớt ghế đang có người), thêm / bỏ bot, mời ra;
 //   • người vào bằng mã 6 số; bị mời ra thì không vào lại được phòng đó (Kicked); phòng đã xuất phát → Started; hết ghế → Full;
 //   • chủ phòng rời → vương miện sang người thật ngồi kế tiếp, có dòng chat hệ thống; không còn người thật → phòng giải tán;

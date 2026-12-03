@@ -159,7 +159,7 @@ namespace Coinpybara.Online
     public class MatchBan
     {
         public DateTime until;
-        /// <summary>Hạn khoá theo giờ máy chủ (ms từ epoch). 0 = không có (bản giả).</summary>
+        /// <summary>Hạn khoá theo giờ máy chủ (ms từ epoch). 0 = không có (máy chủ không gửi hạn).</summary>
         public long untilMs;
         public int level;
         /// <summary>
@@ -178,7 +178,7 @@ namespace Coinpybara.Online
         public string matchId;
         /// <summary>Người trong ván, MÌNH ĐỨNG ĐẦU rồi theo vòng bàn (người thứ i ngồi ghế MatchLayout.Seats(n)[i]).</summary>
         public List<OnlinePlayer> players = new List<OnlinePlayer>();
-        /// <summary>Ghế của mình bên máy chủ (để đổi số ghế, xem Net.SeatMap). Ván giả / chưa có máy chủ: 0.</summary>
+        /// <summary>Ghế của mình bên máy chủ (để đổi số ghế, xem Net.SeatMap). Ván một người (SoloMatch) hoặc chưa có máy chủ: 0.</summary>
         public int serverYou;
     }
 

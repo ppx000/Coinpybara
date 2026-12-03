@@ -184,7 +184,7 @@ namespace Coinpybara.Tutorial
         /// <summary>
         /// Đã đăng nhập (<paramref name="playerId"/> khác rỗng) mà chưa thắng màn <see cref="OnboardingLevels"/>:
         /// không vào được màn hình chính. Áp cho MỌI tài khoản, kể cả tài khoản tạo trước bản 25/11 (user chốt 25/11/2026).
-        /// Tiến trình chỉ lưu trên máy (chưa có lưu đám mây), nên cài lại game / đổi máy là phải chơi lại các màn này.
+        /// Tiến trình lưu trên máy và lưu hộ lên máy chủ theo tài khoản (CloudSave), nên đăng nhập trên máy khác vẫn có tiến trình.
         /// </summary>
         public static bool InOnboarding(string playerId) =>
             !string.IsNullOrEmpty(playerId) && !IsLevelCompleted(OnboardingLevels);

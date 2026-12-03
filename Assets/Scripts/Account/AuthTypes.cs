@@ -18,7 +18,7 @@ namespace Coinpybara.Account
         NameTaken,
         /// <summary>Không có phiên lưu trên máy (ResumeSession).</summary>
         NoSession,
-        /// <summary>Cách đăng nhập này chưa làm (Google / Facebook / Apple — đợt 2).</summary>
+        /// <summary>Cách đăng nhập này chưa có (Apple; hoặc nền tảng không hỗ trợ — Google / Facebook có từ đợt 2).</summary>
         NotSupported,
         /// <summary>Lỗi khác từ máy chủ (đã log).</summary>
         Failed,

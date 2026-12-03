@@ -23,7 +23,8 @@ namespace Coinpybara.EditorTools
     /// Dựng các prefab nạp lúc chạy từ Assets/Resources/Online/:
     ///   • CapyRig — cụm capy-trên-mây cho CapyPortrait (Phòng chờ, Hồ sơ);
     ///   • OnlineMenu — pop-up CHẾ ĐỘ, màn GHÉP BÀN, thông báo nhỏ tự mờ, hộp "Phòng đã đóng" (màn hình chính);
-    ///   • ProfilePopup — Hồ sơ người chơi;
+    ///   • ProfilePopup — Hồ sơ người chơi (của mình có nút LỊCH SỬ ĐẤU);
+    ///   • MatchHistoryPopup — Lịch sử đấu 20 ván gần nhất (K33), mở từ Hồ sơ của mình;
     ///   • OnlineMatchHud — chỉ báo mạng, rớt mạng, hộp Rời ván (trong ván online);
     ///   • ResumeMatch — màn Vào lại (màn Loading).
     /// Cần có trước: font (Đặt font chữ), mây + mô hình capy (Dựng sân đấu), ảnh màn hình chính / Cửa hàng / Thành tựu / Cài đặt.
@@ -34,7 +35,10 @@ namespace Coinpybara.EditorTools
         private const string Who = "OnlineBuilder";
         internal const string PrefabDir = "Assets/Resources/Online";
 
-        private const int MenuSort = 70, ProfileSort = 650, HudSort = 620, ResumeSort = 800;
+        private const int MenuSort = 70, ProfileSort = 650, HistorySort = 660, HudSort = 620, ResumeSort = 800;
+
+        /// <summary>Nền huy hiệu hạng 1..4: vàng, bạc, đồng, xám — dùng cho phong độ trong Hồ sơ và Lịch sử đấu.</summary>
+        private static readonly string[] RankColors = { "#FFB020", "#A9BCD0", "#D9925A", "#E6EDF5" };
 
         [MenuItem("Coinpybara/Dựng giao diện online", false, 32)]
         private static void Build()
@@ -50,6 +54,7 @@ namespace Coinpybara.EditorTools
                 if (!BuildCapyRig()) return;
                 BuildOnlineMenu();
                 BuildProfile();
+                BuildHistory();
                 BuildHud();
                 BuildResume();
             }
@@ -376,6 +381,11 @@ namespace Coinpybara.EditorTools
             p.closeButton = close.gameObject.AddComponent<Button>();
             p.closeButton.targetGraphic = closeBg;
 
+            // ---------- Nút LỊCH SỬ ĐẤU (K33, chỉ hồ sơ của mình): khoảng trống bên phải khối hạng, mép phải cách nút đóng 20 ----------
+            p.historyButton = HugButton(panel, "NutLichSu", 1680, 48, 60, new Vector2(1f, 1f),
+                                        WhiteBtn("OnOutlineBlue60", "#2A7FC0", 60, 22, 3, 0), 24, 0, out var history);
+            SB.HText(history, "Chu", "LỊCH SỬ ĐẤU", 26, true, Hex("#2A7FC0"), null);
+
             // ---------- Hạng (chỗ giữ) ----------
             // Chưa có chế độ Xếp hạng: chỉ VIỀN khiên bậc thấp nhất (Rank_Dong_Ghost — viền, mặt trong gần trong suốt, không sao),
             // tô xanh xám như chữ "HẠNG MÙA NÀY" (ảnh gốc trắng, nền kem thì không thấy). User chốt 30/11/2026.
@@ -425,8 +435,7 @@ namespace Coinpybara.EditorTools
             var formBox = GS.Box(panel, "PhongDo", 660, 438, 1110, 76);
             Place(formBox, WhiteBox(), "Nen");
             Text(formBox, "TieuDe", 24, 0, 500, 76, 28, true, Navy, TextAlignmentOptions.MidlineLeft, "Phong độ 5 ván gần đây").enableWordWrapping = false;
-            string[] formColors = { "#FFB020", "#A9BCD0", "#D9925A", "#E6EDF5" };
-            for (int r = 0; r < 4; r++) p.formSprites[r] = Bake($"OnForm{r + 1}", 56, 56, Slice.None, Circle(0, 0, 56, Solid(formColors[r]))).sprite;
+            for (int r = 0; r < 4; r++) p.formSprites[r] = Bake($"OnForm{r + 1}", 56, 56, Slice.None, Circle(0, 0, 56, Solid(RankColors[r]))).sprite;
             for (int i = 0; i < 5; i++)
             {
                 var dot = GS.Box(formBox, $"Van_{i + 1}", 758 + i * 68, 10, 56, 56);
@@ -478,6 +487,99 @@ namespace Coinpybara.EditorTools
             p.renameDialog = SP.BuildRename(root);
             host.gameObject.SetActive(true);   // ProfilePopup.Awake tự tắt
             SavePrefab<ProfilePopup>(root.gameObject, $"{PrefabDir}/ProfilePopup.prefab");
+        }
+
+        // ============================================================
+        //  LỊCH SỬ ĐẤU (K33) — giao diện tạm, 1800×860 tại (172, 50) như Hồ sơ
+        // ============================================================
+
+        private static void BuildHistory()
+        {
+            const float rowW = 1690f, rowH = 128f;
+            var root = CanvasRoot("MatchHistoryPopup", HistorySort);
+            var p = root.gameObject.AddComponent<MatchHistoryPopup>();
+            var host = SB.Stretch(root, "LichSu");
+            p.root = host.gameObject;
+            Dim(host, 0.55f, out p.outsideButton, true);
+            var frame = Frame(host);
+            var panel = GS.Box(frame, "Panel", 172, 50, 1800, 860);
+            Place(panel, SP.CreamPanel("OnPanel44", 44f), "Nen", raycast: true);
+
+            Text(panel, "TieuDe", 48, 20, 800, 88, 52, true, Navy, TextAlignmentOptions.MidlineLeft, "LỊCH SỬ ĐẤU").enableWordWrapping = false;
+            Text(panel, "PhuDe", 52, 104, 800, 42, 24, false, Hex("#6E86A6"), TextAlignmentOptions.MidlineLeft, "20 ván gần nhất").enableWordWrapping = false;
+
+            var close = GS.Box(panel, "NutDong", 1700, 22, 76, 76);
+            var closeBg = Place(close, SP.CloseButton76(), "Bg", raycast: true);
+            p.closeButton = close.gameObject.AddComponent<Button>();
+            p.closeButton.targetGraphic = closeBg;
+
+            // ---------- Danh sách: cuộn dọc, 48..1752 × 160..830 ----------
+            var scroll = GS.Box(panel, "DanhSach", 48, 160, 1704, 670);
+            var hit = scroll.gameObject.AddComponent<Image>();
+            hit.color = new Color(1f, 1f, 1f, 0f);
+            scroll.gameObject.AddComponent<RectMask2D>();
+            var sr = scroll.gameObject.AddComponent<ScrollRect>();
+            sr.horizontal = false;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+            var content = GS.Box(scroll, "NoiDung", 0, 0, 1704, 670);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.offsetMin = new Vector2(0f, content.offsetMin.y);
+            content.offsetMax = new Vector2(0f, content.offsetMax.y);
+            content.anchoredPosition = Vector2.zero;
+            var vl = content.gameObject.AddComponent<VerticalLayoutGroup>();
+            vl.spacing = 12;
+            vl.padding = new RectOffset(0, 14, 4, 12);   // 14 bên phải = chỗ ngón tay kéo, dòng rộng đúng rowW
+            vl.childAlignment = TextAnchor.UpperLeft;
+            vl.childControlWidth = vl.childControlHeight = true;
+            vl.childForceExpandWidth = true;
+            vl.childForceExpandHeight = false;
+            content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            sr.viewport = scroll;
+            sr.content = content;
+            p.scroll = sr;
+            p.content = content;
+
+            // ---------- Dòng mẫu (nhân bản lúc chạy) 1690×128: giờ + chế độ · hạng của mình · 4 ô người chơi ----------
+            var rt = GS.Box(content, "DongMau", 0, 0, rowW, rowH);
+            var le = rt.gameObject.AddComponent<LayoutElement>();
+            le.preferredHeight = le.minHeight = rowH;
+            var row = rt.gameObject.AddComponent<MatchHistoryRow>();
+            Place(rt, Bake("OnHistRow", 64, 64, Slice.Full, RR(0, 0, 64, 64, 24, Solid("#FFFFFF"), Solid("#DCE5EF"), 2)), "Nen");
+            row.timeText = Text(rt, "Gio", 24, 16, 260, 50, 30, true, Navy, TextAlignmentOptions.MidlineLeft, "01/01 00:00");
+            row.modeText = Text(rt, "CheDo", 24, 66, 260, 44, 24, false, Ink, TextAlignmentOptions.MidlineLeft, "Online");
+            row.myRankText = Text(rt, "Hang", 290, 32, 190, 64, 36, true, Navy, TextAlignmentOptions.MidlineLeft, "Hạng 1/4");
+            row.timeText.enableWordWrapping = row.modeText.enableWordWrapping = row.myRankText.enableWordWrapping = false;
+            row.cellNormal = Bake("OnHistCell", 64, 64, Slice.Full, RR(0, 0, 64, 64, 20, Solid("#F3F7FC"), Solid("#DCE5EF"), 2)).sprite;
+            row.cellMine = Bake("OnHistCellMine", 64, 64, Slice.Full, RR(0, 0, 64, 64, 20, Solid("#FFF3C4"), Solid("#F2B400"), 3)).sprite;
+            for (int r = 0; r < 4; r++) row.rankSprites[r] = Bake($"OnForm{r + 1}", 56, 56, Slice.None, Circle(0, 0, 56, Solid(RankColors[r]))).sprite;
+            for (int i = 0; i < 4; i++)
+            {
+                var cell = GS.Box(rt, $"Ghe_{i + 1}", 500 + i * 296, 14, 284, 100);
+                var c = new MatchHistoryRow.PlayerCell { root = cell.gameObject };
+                c.background = Place(cell, Bake("OnHistCell", 64, 64, Slice.Full, RR(0, 0, 64, 64, 20, Solid("#F3F7FC"), Solid("#DCE5EF"), 2)), "Nen");
+                var badge = GS.Box(cell, "Huy", 12, 28, 44, 44);
+                c.badge = badge.gameObject.AddComponent<Image>();
+                c.badge.sprite = row.rankSprites[0];
+                c.badge.raycastTarget = false;
+                c.rank = Text(badge, "Chu", 0, 0, 44, 44, 24, true, White, TextAlignmentOptions.Center, "1");
+                c.rank.enableWordWrapping = false;
+                c.playerName = Text(cell, "Ten", 64, 8, 212, 48, 26, true, Navy, TextAlignmentOptions.MidlineLeft, "Tên người chơi");
+                c.playerName.enableWordWrapping = false;
+                c.playerName.overflowMode = TextOverflowModes.Ellipsis;   // khung cao 48 ≥ 1,6 em nên không bị xoá sạch chữ
+                c.coins = Text(cell, "Xu", 64, 54, 212, 40, 22, false, Ink, TextAlignmentOptions.MidlineLeft, "0 xu");
+                c.coins.enableWordWrapping = false;
+                row.cells[i] = c;
+            }
+            p.rowTemplate = row;
+
+            // ---------- Giữa khung: Đang tải… / Chưa có ván nào. / lỗi + THỬ LẠI ----------
+            p.statusText = Centered(panel, "TrangThai", 48, 400, 1704, 36, true, Ink, "Đang tải…");
+            p.retryButton = Button(panel, "NutThuLai", 700, 450, 400, 84, Btn(Kind.Orange, 84, 28, 7), "THỬ LẠI", 34, null, out _);
+
+            host.gameObject.SetActive(true);   // MatchHistoryPopup.Awake tự tắt
+            SavePrefab<MatchHistoryPopup>(root.gameObject, $"{PrefabDir}/MatchHistoryPopup.prefab");
         }
 
         private static Baked WhiteBox() => Bake("OnWhiteBox28", 76, 76, Slice.Full, RR(0, 0, 76, 76, 28, Solid("#FFFFFF"), Solid("#E6DCC8"), 3));

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Coinpybara.EditorTools
 {
     /// <summary>
-    /// Bake lại texture mô hình nhân vật lên UV mới có khoảng đệm rộng (user chốt 30/11/2026 — Phụ lục 65).
+    /// Bake lại texture mô hình nhân vật lên UV mới có khoảng đệm rộng (user chốt 30/11/2026 — Phụ lục 72).
     ///
     /// Vì sao: texture AI (Assets/Model/&lt;tên&gt;/&lt;tên&gt;_texture.png) có hàng trăm mảnh UV nhỏ xếp sát nhau, không đệm. Capy nhỏ
     /// trên màn hình thì bật mipmap → màu các mảnh trộn nhau (vệt hở mép); tắt mipmap → răng cưa (đốm trắng lấm tấm, capy Gà).
@@ -38,15 +38,28 @@ namespace Coinpybara.EditorTools
         private const float MaxMeanError = 12f;
 
         internal static string BakedPath(string dir, string name) => $"{dir}/{name}_texture_baked.png";
+        /// <summary>File cạnh ảnh bake, ghi mã băm bố cục UV mới lúc bake — import so lại để biết FBX có bị đổi sau khi bake không.</summary>
+        internal static string HashPath(string dir, string name) => $"{dir}/{name}_texture_baked.uvhash";
 
-        /// <summary>FBX trong Assets/Model/&lt;tên&gt;/&lt;tên&gt;.fbx có &lt;tên&gt;_texture.png → mô hình nhân vật.</summary>
+        /// <summary>Mã băm (FNV-1a) của danh sách UV mới (kênh 1) — đổi FBX hay thiết lập import là mã đổi.</summary>
+        internal static string UvHash(List<Vector2> uv)
+        {
+            ulong h = 14695981039346656037UL;
+            void Mix(float f) { foreach (byte b in System.BitConverter.GetBytes(f)) { h ^= b; h *= 1099511628211UL; } }
+            Mix(uv.Count);
+            foreach (var v in uv) { Mix(v.x); Mix(v.y); }
+            return h.ToString("x16");
+        }
+
+        /// <summary>FBX trong Assets/Model/&lt;tên&gt;/&lt;tên&gt;.fbx, thư mục có &lt;tên&gt;_texture.png (gốc) hoặc &lt;tên&gt;_texture_baked.png (đã bake) → mô hình nhân vật.</summary>
         internal static bool IsCharacterModel(string assetPath, out string dir, out string name)
         {
             string p = assetPath.Replace('\\', '/');
             dir = Path.GetDirectoryName(p)?.Replace('\\', '/');
             name = dir != null ? Path.GetFileName(dir) : null;
             return p.StartsWith(ModelFolder) && p.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase)
-                   && name != null && File.Exists($"{dir}/{name}_texture.png");
+                   && name != null && Path.GetFileNameWithoutExtension(p) == name
+                   && (File.Exists($"{dir}/{name}_texture.png") || File.Exists(BakedPath(dir, name)));
         }
 
         internal static UnwrapParam Unwrap()
@@ -97,6 +110,11 @@ namespace Coinpybara.EditorTools
             }
 
             string srcPath = $"{dir}/{name}_texture.png";
+            if (!File.Exists(srcPath))
+            {
+                Debug.LogError($"[{Who}] {fbx}: thiếu texture gốc {srcPath} — không bake lại được (giữ nguyên ảnh bake hiện có).");
+                return false;
+            }
             var src = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             if (!src.LoadImage(File.ReadAllBytes(srcPath)))
             {
@@ -142,20 +160,26 @@ namespace Coinpybara.EditorTools
             float mean = samples > 0 ? err / samples : 0f;
 
             string outPath = BakedPath(dir, name);
+            if (mean > MaxMeanError)
+            {
+                Debug.LogError($"[{Who}] {fbx}: màu sau bake lệch trung bình {mean:0.0}/255 ở {samples} điểm (ngưỡng {MaxMeanError}) — " +
+                               "bake sai, KHÔNG ghi ảnh bake, KHÔNG đổi vật liệu.");
+                return false;
+            }
+            // Ảnh bake chỉ được để lại khi vật liệu đã chuyển sang nó: file có mặt = ModelRebakeImport đổi UV0.
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
             tex.SetPixels32(dst);
             File.WriteAllBytes(outPath, tex.EncodeToPNG());
             Object.DestroyImmediate(tex);
             AssetDatabase.ImportAsset(outPath, ImportAssetOptions.ForceUpdate);
             SetupBakedImporter(outPath);
-
-            if (mean > MaxMeanError)
+            if (!SwitchMaterial(dir, srcPath, outPath))
             {
-                Debug.LogError($"[{Who}] {fbx}: màu sau bake lệch trung bình {mean:0.0}/255 ở {samples} điểm (ngưỡng {MaxMeanError}) — " +
-                               $"bake sai, KHÔNG đổi vật liệu. Ảnh bake để xem: {outPath}.");
+                AssetDatabase.DeleteAsset(outPath);
                 return false;
             }
-            if (!SwitchMaterial(dir, srcPath, outPath)) return false;
+            File.WriteAllText(HashPath(dir, name), UvHash(fresh));
+            AssetDatabase.ImportAsset(HashPath(dir, name), ImportAssetOptions.ForceUpdate);
             // Import lại FBX: đã có texture bake → kênh 0 = UV mới.
             AssetDatabase.ImportAsset(fbx, ImportAssetOptions.ForceUpdate);
             Debug.Log($"[{Who}] {name}: bake {filled * 100 / (n * n)}% diện tích, lệch màu trung bình {mean:0.0}/255 ở {samples} điểm → {outPath}.");
@@ -269,7 +293,7 @@ namespace Coinpybara.EditorTools
     internal sealed class ModelRebakeImport : AssetPostprocessor
     {
         /// <summary>Đổi luật trải UV thì tăng số này (Unity import lại) — và bake lại.</summary>
-        private const uint Version = 1;
+        private const uint Version = 2;
 
         public override uint GetVersion() => Version;
 
@@ -281,18 +305,28 @@ namespace Coinpybara.EditorTools
             foreach (var sr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (sr.sharedMesh != null && !meshes.Contains(sr.sharedMesh)) meshes.Add(sr.sharedMesh);
             if (meshes.Count != 1) return;   // menu bake báo lỗi cho trường hợp này
             var mesh = meshes[0];
-            var orig = new List<Vector2>();
-            mesh.GetUVs(0, orig);
-            if (orig.Count == 0) return;
+            if (mesh.uv.Length == 0) return;
             if (!Unwrapping.GenerateSecondaryUVSet(mesh, ModelRebake.Unwrap()))
             {
                 Debug.LogError($"[{ModelRebake.Who}] {assetPath}: Unity không trải được UV mới — giữ UV gốc.");
                 return;
             }
+            // GenerateSecondaryUVSet tách đỉnh theo đường nối UV mới → đọc UV gốc SAU khi trải để cùng số đỉnh với UV mới.
+            var orig = new List<Vector2>();
+            mesh.GetUVs(0, orig);
             mesh.SetUVs(3, orig);
-            if (!File.Exists(ModelRebake.BakedPath(dir, name))) return;
+            string bakedPath = ModelRebake.BakedPath(dir, name);
+            string hashPath = ModelRebake.HashPath(dir, name);
+            // Kết quả import phụ thuộc ảnh bake và mã băm → hai file này đổi (kể cả có/không) là Unity import lại FBX.
+            context.DependsOnSourceAsset(bakedPath);
+            context.DependsOnSourceAsset(hashPath);
+            if (!File.Exists(bakedPath)) return;
             var fresh = new List<Vector2>();
             mesh.GetUVs(1, fresh);
+            string saved = File.Exists(hashPath) ? File.ReadAllText(hashPath).Trim() : null;
+            if (saved != ModelRebake.UvHash(fresh))
+                Debug.LogWarning($"[{ModelRebake.Who}] {assetPath}: FBX (hoặc thiết lập import) đã đổi so với lúc bake — ảnh {bakedPath} " +
+                                 "không còn khớp UV mới, capy sẽ loạn màu. Chạy lại Coinpybara ▸ Công cụ lẻ ▸ Bake lại texture mô hình nhân vật.");
             mesh.SetUVs(0, fresh);
             mesh.RecalculateTangents();
         }

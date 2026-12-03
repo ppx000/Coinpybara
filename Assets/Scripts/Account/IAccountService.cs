@@ -101,13 +101,17 @@ namespace Coinpybara.Account
 
     public enum FeedbackType { Bug, Idea, Other }
 
-    /// <summary>Gửi báo lỗi / góp ý (HANDOFF Cài đặt mục 7). Bản đang dùng: <see cref="LocalFeedbackService"/>.</summary>
+    /// <summary>Kết quả gửi góp ý. Ok = máy chủ đã cất; Offline = không nối được máy chủ; TooMany = gửi quá nhiều (1 / 60 giây, 5 / ngày); Failed = lỗi khác (đã log).</summary>
+    public enum FeedbackResult { Ok, Offline, TooMany, Failed }
+
+    /// <summary>Gửi báo lỗi / góp ý (HANDOFF Cài đặt mục 7). Bản đang dùng: <see cref="ServerFeedbackService"/> (K20 — gửi lên máy chủ).</summary>
     public interface IFeedbackService
     {
-        void Send(FeedbackType type, string text, bool attachDeviceInfo);
+        /// <summary>Kết quả trả qua <paramref name="done"/> trên luồng chính, có thể trễ.</summary>
+        void Send(FeedbackType type, string text, bool attachDeviceInfo, Action<FeedbackResult> done);
     }
 
-    /// <summary>Chỗ lấy dịch vụ tài khoản / góp ý / hộp thư. Góp ý (<see cref="LocalFeedbackService"/>) vẫn chỉ ghi trên máy.</summary>
+    /// <summary>Chỗ lấy dịch vụ tài khoản / góp ý / hộp thư.</summary>
     public static class GameServices
     {
         private static readonly LocalMailService LocalMail = new LocalMailService();
@@ -115,7 +119,7 @@ namespace Coinpybara.Account
         public static IMailService Mail { get; set; } = LocalMail;
         /// <summary>Tài khoản thật qua Firebase Authentication (khách, Email, Google, Facebook).</summary>
         public static IAccountService Account { get; set; } = new FirebaseAccountService(LocalMail);
-        public static IFeedbackService Feedback { get; set; } = new LocalFeedbackService();
+        public static IFeedbackService Feedback { get; set; } = new ServerFeedbackService();
 
         // ---------- Chơi online (HANDOFF Chơi online bản 2 mục 3) — máy chủ thật (đợt 2, 29/11/2026; bản giả trên máy đã bỏ) ----------
 

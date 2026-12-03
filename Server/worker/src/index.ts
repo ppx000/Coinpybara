@@ -17,7 +17,8 @@
 //   GET  /v1/session?sid=…&claim=1|0 (WS) phiên máy — mỗi tài khoản một máy (src/game/session.ts); { t:'session', ok } /
 //                                                                     { t:'kicked' } + đóng 4409. Header X-Coinpybara-Session
 //                                                                     sai phiên → 403 { error:'kicked' } ở các đường ghi / mở ván
-//   GET  /v1/profile                   → { rev, profile }             hồ sơ lưu hộ (rev 0, profile null = chưa có)
+//   GET  /v1/history                   → { ok, entries }              20 ván gần nhất của người gửi vé, mới → cũ (K33 — src/game/history.ts)
+//   GET  /v1/profile                   → { rev, profile }           hồ sơ lưu hộ (rev 0, profile null = chưa có)
 //   PUT  /v1/profile                   → { rev }                      body { baseRev, profile }; 400 { error:'invalid', reason }
 //                                                                     (kiểm mức 1 — src/game/profile.ts); 409 { error:'conflict',
 //                                                                     rev, profile } = máy khác đã ghi trước (bản đang cất)
@@ -27,6 +28,15 @@
 //                                                                     body { email } — src/game/emailLink.ts (lỗi 4.10)
 //   POST /v1/account/email/finish      → { ok }                       bước 2: email đã xác minh → gắn email + mật khẩu;
 //                                                                     body { email, password }. Cả hai CHỈ nhận vé ở header
+//   POST /v1/name/check                → { ok, taken }                tên đã có NGƯỜI KHÁC dùng chưa; body { name } (K19 — src/game/names.ts)
+//   POST /v1/name/claim                → { ok }                       giữ chỗ tên (đặt / đổi tên), trả tên cũ; body { name };
+//                                                                     409 { ok:false, code:'taken' }, 400 { ok:false, code:'invalid' }. So trùng chính xác
+//                                                                     (hoa / thường, dấu) sau khi cắt khoảng trắng + NFC. Mã phiên máy: có gửi thì phải đúng
+//                                                                     (màn Đặt tên lần đầu chưa có phiên nên không gửi)
+//   POST /v1/feedback                  → { ok }                       góp ý của người chơi; body { type: bug|idea|other, text, device? };
+//                                                                     429 { ok:false, code:'too_many', retryAfterMs } (1 / 60 s, 5 / ngày) — src/game/feedback.ts
+//   GET  /v1/admin/feedback?since=<ms> → { entries }                  đọc góp ý, cũ → mới; header Authorization: Bearer <ADMIN_TOKEN>;
+//                                                                     chưa đặt secret ADMIN_TOKEN → 404. Không cần vé người chơi (npm run feedback)
 //
 // Vé: header "Authorization: Bearer <Firebase ID token>" (mọi đường, kể cả WebSocket). ?token=… CHỈ nhận khi chạy máy chủ trên
 // máy (DEV_AUTH=1 — test e2e: WebSocket của Node không đặt được header); bản thật bỏ hẳn, cùng POST /v1/rooms (rà lỗi 02/12 K24).
@@ -39,7 +49,9 @@
 import { bearerToken, verifyIdToken } from './game/auth';
 import { BANNED, Refusal, VERSION_HEADER, serverGate } from './game/gate';
 import { EmailDeps, finishEmailLink, startEmailLink } from './game/emailLink';
+import { adminAllowed, cleanAppVersion, parseFeedback, parseSince } from './game/feedback';
 import { AdminTokens, deleteAccount } from './game/firebaseAdmin';
+import { normalizeName } from './game/names';
 import { PROFILE_MAX_CHARS, PutResult, parseProfilePut } from './game/profile';
 import { OpenKind } from './game/rateLimit';
 import { CLOSE_KICKED, SESSION_HEADER } from './game/session';
@@ -53,6 +65,8 @@ export { RoomDO } from './do/roomDO';
 export { MatchmakerDO } from './do/matchmakerDO';
 export { MatchDO } from './do/matchDO';
 export { ChatDO } from './do/chatDO';
+export { NameRegistryDO } from './do/nameRegistryDO';
+export { FeedbackDO } from './do/feedbackDO';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
@@ -135,6 +149,7 @@ const adminTokens = new AdminTokens((u, init) => fetch(u, init), msg => console.
 /** Đường phải đúng phiên máy mới được làm (src/game/session.ts). Đọc (GET hồ sơ, /v1/me, /resume), chat, rời / huỷ thì không. */
 function guardedBySession(path: string, method: string): boolean {
   if (path === '/v1/profile') return method === 'PUT';
+  if (path === '/v1/feedback') return method === 'POST';
   return path === '/v1/solo' || path === '/v1/rooms/new' || path === '/v1/mm'
     || /^\/v1\/rooms\/\d{6}$/.test(path) || /^\/v1\/matches\/m_[a-z0-9]{12}$/.test(path);
 }
@@ -151,6 +166,16 @@ export default {
     // Giờ máy chủ + bảo trì / phiên bản app thấp nhất / email hỗ trợ (src/game/status.ts — biến trong wrangler.jsonc).
     if (path === '/v1/health') return json(healthBody(env, Date.now(), msg => console.error(msg)));
 
+    // Đọc hộp góp ý (K20): không phải đường của app nên đứng trước chốt bảo trì / phiên bản (npm run feedback không gửi phiên bản).
+    if (path === '/v1/admin/feedback') {
+      if (!env.ADMIN_TOKEN) return json({ error: 'notFound' }, 404);
+      if (!(await adminAllowed(env.ADMIN_TOKEN, req.headers.get('Authorization')))) return json({ error: 'unauthorized' }, 401);
+      if (req.method !== 'GET') return json({ error: 'methodNotAllowed' }, 405);
+      const since = parseSince(url.searchParams.get('since'));
+      if (since == null) return json({ error: 'badRequest' }, 400);
+      return json({ entries: await env.FEEDBACK.get(env.FEEDBACK.idFromName('global')).list(since) });
+    }
+
     // Bảo trì / bắt cập nhật (rà lỗi 02/12 #34): chặn mọi đường còn lại.
     const gate = serverGate(env, req.headers.get(VERSION_HEADER));
     if (gate) return refuse(req, gate);
@@ -164,7 +189,11 @@ export default {
         verify: token => verifyIdToken(token, { projectId: env.FIREBASE_PROJECT_ID, devAuth: false }),
         tokens: adminTokens,
         fetcher: (u, init) => fetch(u, init),
-        wipePlayer: uid => env.PLAYER.get(env.PLAYER.idFromName(uid)).wipe(),
+        // Xoá tài khoản thì trả luôn tên đã giữ trong danh bạ (K19).
+        wipePlayer: async uid => {
+          await env.PLAYER.get(env.PLAYER.idFromName(uid)).wipe();
+          await env.NAMES.get(env.NAMES.idFromName('global')).release(uid);
+        },
         now: Date.now(),
         log: msg => console.error(msg),
       });
@@ -220,6 +249,15 @@ export default {
       // Nhận phiên (claim=1, mỗi lần vào game) thì hỏi Firebase ngay tài khoản có bị khoá không (rà lỗi 02/12 K22).
       const banned = await bannedRefusal(env, who.uid, url.searchParams.get('claim') === '1');
       if (banned) return refuse(req, banned);
+      // Tài khoản cũ (có tên từ trước danh bạ) được ghi tên lười lúc nhận phiên — src/game/names.ts syncName. Máy gửi kèm ?name=
+      // (tên Firebase) và chỉ nhận phiên sau màn Đặt tên. Danh bạ lỗi thì không chặn vào game (log, lần nhận phiên sau thử lại).
+      if (url.searchParams.get('claim') === '1') {
+        const name = normalizeName(url.searchParams.get('name'));
+        if (name != null) {
+          try { await env.NAMES.get(env.NAMES.idFromName('global')).sync(who.uid, name); }
+          catch (e) { console.error(`[Tên] Không ghi được tên của ${who.uid} vào danh bạ — ${(e as Error)?.message ?? e}`); }
+        }
+      }
       return forward(req, env.PLAYER.get(env.PLAYER.idFromName(who.uid)), who);
     }
 
@@ -230,9 +268,48 @@ export default {
       if (r) return refuse(req, r);
     }
 
+    // Tên duy nhất (K19, src/game/names.ts). Trả lời dạng { ok, ... } / { ok:false, code } như lệnh tài khoản.
+    if (path === '/v1/name/check' || path === '/v1/name/claim') {
+      if (req.method !== 'POST') return json({ ok: false, code: 'method_not_allowed' }, 405);
+      let body: unknown = null;
+      try { body = await req.json(); } catch { /* không phải JSON → báo sai dữ liệu */ }
+      const name = normalizeName((body as { name?: unknown } | null)?.name);
+      if (name == null) return json({ ok: false, code: 'invalid' }, 400);
+      const names = env.NAMES.get(env.NAMES.idFromName('global'));
+      if (path === '/v1/name/check') return json({ ok: true, taken: await names.check(who.uid, name) });
+      // Giữ chỗ: màn Đặt tên lần đầu chưa có phiên máy (không gửi mã) → cho qua; có gửi mã mà sai phiên thì chặn như lệnh ghi khác.
+      const sid = req.headers.get(SESSION_HEADER);
+      if (sid && !(await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).sessionOk(sid))) return refuse(req, KICKED);
+      return (await names.claim(who.uid, name)) ? json({ ok: true }) : json({ ok: false, code: 'taken' }, 409);
+    }
+
+    // Góp ý (K20, src/game/feedback.ts): cất vào FeedbackDO, tối đa 1 / 60 s và 5 / ngày mỗi tài khoản.
+    if (path === '/v1/feedback') {
+      if (req.method !== 'POST') return json({ ok: false, code: 'method_not_allowed' }, 405);
+      let body: unknown = null;
+      try { body = await req.json(); } catch { /* không phải JSON → báo sai dữ liệu */ }
+      const f = parseFeedback(body);
+      if (f == null) return json({ ok: false, code: 'invalid' }, 400);
+      const r = await env.FEEDBACK.get(env.FEEDBACK.idFromName('global'))
+        .add(who.uid, who.name, cleanAppVersion(req.headers.get(VERSION_HEADER)), f, Date.now());
+      if (!r.ok) {
+        return new Response(JSON.stringify({ ok: false, code: 'too_many', retryAfterMs: r.retryAfterMs }), {
+          status: 429,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'retry-after': String(Math.ceil(r.retryAfterMs / 1000)) },
+        });
+      }
+      return json({ ok: true });
+    }
+
     if (path === '/v1/me' && req.method === 'GET') {
       const s = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).status(Date.now());
       return json({ uid: who.uid, ...s });
+    }
+
+    // Lịch sử đấu (K33, src/game/history.ts): 20 ván gần nhất của CHÍNH người gửi vé, mới → cũ. Đường đọc nên không chặn theo phiên máy.
+    if (path === '/v1/history') {
+      if (req.method !== 'GET') return json({ error: 'methodNotAllowed' }, 405);
+      return json({ ok: true, entries: await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).getHistory() });
     }
 
     // Hồ sơ lưu hộ (01/12/2026, src/game/profile.ts).

@@ -673,7 +673,7 @@ namespace Coinpybara.EditorTools
             int tw = Mathf.RoundToInt(w * s), th = Mathf.RoundToInt(h * s);
             var border = Hex("#B7C7D8");
             var inside = new Color(1f, 1f, 1f, 0.7f);
-            return BakePixels($"CharOutfitSlot_{tw}x{th}", tw, th, $"dash2|{tw}|{th}|{r}|{bw}|{dash}|{gapLen}", (px, py) =>
+            return BakePixels($"CharOutfitSlot_{tw}x{th}", tw, th, System.FormattableString.Invariant($"dash2|{tw}|{th}|{r}|{bw}|{dash}|{gapLen}"), (px, py) =>
             {
                 float x = (px + 0.5f) / s, y = (py + 0.5f) / s;
                 // Khoảng cách có dấu tới mép chữ nhật bo góc (âm = bên trong).
