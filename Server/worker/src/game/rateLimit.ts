@@ -116,6 +116,18 @@ export class OpenLimiter {
 export const EMAIL_SEND_LIMIT = 5;
 export const EMAIL_SEND_WINDOW_MS = 60 * 60_000;
 
+// ============================================================
+//  LỆNH GIỮ DỮ LIỆU (POST /v1/cmd/*): cửa sổ trượt trong bộ nhớ, đếm ở PlayerDO
+// ============================================================
+
+/**
+ * Mỗi tài khoản gửi tối đa bấy nhiêu lệnh (mua, trang bị, quay, nhận...) trong CMD_WINDOW_MS (Docs/KeHoach_MayChuGiuDuLieu.md
+ * Đợt 1). Người chơi thật bấm tay: vài lệnh một lúc đã là nhiều; ngưỡng chỉ chặn máy gửi dồn dập. Đếm trong bộ nhớ như
+ * mở ván một người (không tốn dòng ghi); quá thì 429 `tooMany` kèm thời gian chờ.
+ */
+export const CMD_LIMIT = 20;
+export const CMD_WINDOW_MS = 10_000;
+
 /**
  * Cửa sổ trượt dạng hàm thuần trên danh sách mốc đã lưu: trả mốc mới (bỏ mốc quá cửa sổ; được thì thêm `now`) để người gọi
  * cất lại. Bị từ chối thì không thêm mốc.

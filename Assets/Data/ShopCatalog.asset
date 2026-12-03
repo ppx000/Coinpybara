@@ -262,6 +262,7 @@ MonoBehaviour:
   - dice_keo_dau
   - face_capy_quyt
   offerPeriodDays: 14
+  offerStart: 2026-12-03
   bannerItemId: char_bumblebara
   bannerTag: "S\u1EF0 KI\u1EC6N GI\u1EDAI H\u1EA0N"
   bannerLines:

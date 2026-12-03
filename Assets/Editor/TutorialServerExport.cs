@@ -81,6 +81,12 @@ namespace Coinpybara.EditorTools
                     .Select(e => $"{{ \"cardId\": {Str(e.cardId)}, \"action\": {Str(e.action.ToString())}, \"upTo\": {e.upTo} }}")) + "]");
                 Field(sb, "cardRoles", "[" + string.Join(", ", (l.cardRoles ?? new List<CardRoleEntry>()).Where(e => e != null)
                     .Select(e => $"{{ \"cardId\": {Str(e.cardId)}, \"role\": {Str(e.role.ToString())} }}")) + "]");
+                // Đợt 0 máy chủ giữ dữ liệu (03/12/2026): máy chủ tự phát thưởng / mở tính năng khi xác nhận xong màn.
+                Field(sb, "winCondition", Str(l.winCondition.ToString()));
+                string rewardItem = l.reward?.unlockItemId?.Trim();
+                Field(sb, "reward", $"{{ \"quyt\": {(l.reward?.quyt ?? 0).ToString(CultureInfo.InvariantCulture)}, \"unlockItemId\": {(string.IsNullOrEmpty(rewardItem) ? "null" : Str(rewardItem))} }}");
+                Field(sb, "unlocksOnWin", "[" + string.Join(", ", (l.unlocksOnWin ?? new List<string>()).Where(f => !string.IsNullOrWhiteSpace(f)).Select(f => Str(f.Trim()))) + "]");
+                Field(sb, "unlockFeaturesAfterLosses", l.unlockFeaturesAfterLosses.ToString(CultureInfo.InvariantCulture));
                 sb.Append(" }").Append(i < levels.Count - 1 ? ",\n" : "\n");
             }
             sb.Append("  ]\n}\n");

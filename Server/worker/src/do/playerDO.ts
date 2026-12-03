@@ -2,6 +2,8 @@
 // chơi lưu hộ (Quýt, Ngọc, đồ, tiến độ — 01/12/2026), phiên máy đang dùng tài khoản (mỗi lúc một máy — src/game/session.ts,
 // kết nối WebSocket /v1/session), lượt gắn email đang chờ xác minh (src/game/emailLink.ts — hẹn giờ dọn tài khoản tạm sau
 // 30 phút) + số lần gửi thư xác minh gần đây (lưu lại), cùng bộ đếm số lần mở ván một người / phòng (chỉ trong bộ nhớ — lỗi 6.1).
+// Máy chủ giữ dữ liệu (Docs/KeHoach_MayChuGiuDuLieu.md Đợt 1, 03/12/2026): khoá `state` (tiền, đồ, tiến trình), lệnh `command`
+// (đọc → chạy hàm thuần → ghi MỘT lần) và dấu `deleted` của tài khoản vừa xoá (2 giờ) — phần logic ở src/game/economy/stateService.ts.
 import { DurableObject } from 'cloudflare:workers';
 import { Ban, BanState, activeBan, recordViolation } from '../game/bans';
 import { EMAIL_PENDING_TTL_MS, EmailDeps, EmailPending, EmailStore, expireEmailLink } from '../game/emailLink';
@@ -10,6 +12,8 @@ import { BAN_CHECK_EVERY_MS } from '../game/gate';
 import { HistoryEntry, appendHistory } from '../game/history';
 import { EMAIL_SEND_LIMIT, EMAIL_SEND_WINDOW_MS, OpenCheck, OpenKind, OpenLimiter, slidingAllow } from '../game/rateLimit';
 import { Profile, PutResult, StoredProfile, applyPut } from '../game/profile';
+import { CommandReply } from '../game/economy/commands';
+import { StateReply, StateService } from '../game/economy/stateService';
 import { CLOSE_KICKED, CLOSE_KICKED_REASON, onSessionConnect, sessionAllowed, validSessionId } from '../game/session';
 import { Env, autoPong, identityFrom, send, upgradeResponse } from './common';
 
@@ -18,6 +22,9 @@ const SESSION_KEY = 'session';
 const EMAIL_KEY = 'emailLink';
 const EMAIL_SENDS_KEY = 'emailSends';
 const HISTORY_KEY = 'history';
+
+/** Hàm ngẫu nhiên [0,1) an toàn (crypto) — Rung Cây ở Đợt 2 dùng. */
+const secureRand = (): number => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 
 /** Access token quản trị Firebase cho hẹn giờ dọn tài khoản tạm — nhớ trong isolate (src/game/firebaseAdmin.ts). */
 const adminTokens = new AdminTokens((u, init) => fetch(u, init), msg => console.error(msg));
@@ -29,8 +36,12 @@ export class PlayerDO extends DurableObject<Env> {
    */
   private readonly opens: Record<OpenKind, OpenLimiter> = { solo: new OpenLimiter(), room: new OpenLimiter() };
 
+  /** Khối `state` (tiền, đồ, tiến trình) + lệnh. */
+  private readonly game: StateService;
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    this.game = new StateService(ctx.storage, secureRand, ctx.id.name ?? '');
     // Máy gửi "ping" mỗi 4 s: Cloudflare tự trả "pong", không đánh thức Durable Object (kết nối phiên rảnh thì không tốn).
     autoPong(ctx);
   }
@@ -144,6 +155,21 @@ export class PlayerDO extends DurableObject<Env> {
     return result;
   }
 
+  /** GET /v1/state: state hiện tại (không có idem). Chưa có → noState (app gọi initState); tài khoản vừa xoá → deleted. */
+  getState(now = Date.now()): Promise<StateReply> {
+    return this.game.getState(now);
+  }
+
+  /** POST /v1/account/init: tạo state cho tài khoản mới; làm lại thì trả state đang có (created: false). */
+  initState(now = Date.now()): Promise<StateReply> {
+    return this.game.initState(now);
+  }
+
+  /** POST /v1/cmd/<op>: một lệnh — chốt tốc độ, đọc, chạy hàm thuần, ghi một lần (StateService.command). */
+  command(op: string, args: Record<string, unknown>, reqId: string, now = Date.now()): Promise<CommandReply> {
+    return this.game.command(op, args, reqId, now);
+  }
+
   /** Lịch sử đấu (src/game/history.ts), mới → cũ, tối đa HISTORY_MAX ván. */
   async getHistory(): Promise<HistoryEntry[]> {
     return (await this.ctx.storage.get<HistoryEntry[]>(HISTORY_KEY)) ?? [];
@@ -198,8 +224,8 @@ export class PlayerDO extends DurableObject<Env> {
 
   /**
    * Tài khoản vừa bị xoá trên Firebase (POST /v1/account/delete — lỗi 4.3): xoá hết dữ liệu máy chủ giữ theo uid này —
-   * khoá ghép trận ('ban'), con trỏ "ván đang chơi" ('match'), hồ sơ lưu hộ ('profile'), lịch sử đấu ('history'), phiên ('session') và lượt gắn
-   * email đang chờ ('emailLink' — xoá luôn tài khoản tạm của lượt đó, hỏng thì thôi).
+   * khoá ghép trận ('ban'), con trỏ "ván đang chơi" ('match'), hồ sơ lưu hộ ('profile'), lịch sử đấu ('history'), state ('state'), phiên
+   * ('session') và lượt gắn email đang chờ ('emailLink' — xoá luôn tài khoản tạm của lượt đó, hỏng thì thôi). Rồi ghi dấu 'deleted'.
    */
   async wipe(): Promise<void> {
     try {
@@ -209,6 +235,8 @@ export class PlayerDO extends DurableObject<Env> {
     }
     await this.ctx.storage.deleteAll();
     await this.ctx.storage.deleteAlarm();
+    // Dấu "đã xoá" 2 giờ: vé đăng nhập cũ còn hạn ~1 giờ, lệnh / init đến muộn không được tạo lại hay đụng vào state (lỗi #23).
+    await this.game.markDeleted(Date.now());
   }
 }
 

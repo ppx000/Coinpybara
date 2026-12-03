@@ -1,0 +1,38 @@
+{
+  "note": "Tự sinh từ Assets/Data/AchievementCatalog.asset bằng Coinpybara ▸ Công cụ lẻ ▸ Xuất cấu hình cho máy chủ — đừng sửa tay.",
+  "areas": [
+    { "id": "collect", "locked": false, "achievements": [
+      { "id": "c_chars", "counter": "CharactersOwned", "targets": [3, 5, 6], "rewards": [10, 20, 40], "secret": false, "locked": false },
+      { "id": "c_dice", "counter": "DiceOwned", "targets": [3, 5, 6], "rewards": [10, 20, 40], "secret": false, "locked": false },
+      { "id": "c_backs", "counter": "CardBacksOwned", "targets": [2, 3], "rewards": [10, 30], "secret": false, "locked": false },
+      { "id": "c_faces", "counter": "NonDefaultFaceOwned", "targets": [1], "rewards": [30], "secret": false, "locked": false },
+      { "id": "c_items", "counter": "ItemsOwned", "targets": [10, 15, 17], "rewards": [10, 20, 40], "secret": false, "locked": false },
+      { "id": "c_fullset", "counter": "FullSetEquipped", "targets": [1], "rewards": [30], "secret": false, "locked": false },
+      { "id": "c_bee", "counter": "BumblebaraOwned", "targets": [1], "rewards": [50], "secret": false, "locked": false },
+      { "id": "c_legend", "counter": "LegendaryOwned", "targets": [1, 3], "rewards": [20, 50], "secret": false, "locked": false },
+      { "id": "c_tree", "counter": "GachaSpins", "targets": [10, 50, 100], "rewards": [10, 20, 40], "secret": false, "locked": false }
+    ] },
+    { "id": "journey", "locked": false, "achievements": [
+      { "id": "j_grad", "counter": "TutorialLevelsDone", "targets": [10], "rewards": [30], "secret": false, "locked": false },
+      { "id": "j_games", "counter": "NormalGamePlayed", "targets": [10, 50, 200], "rewards": [10, 20, 40], "secret": false, "locked": false },
+      { "id": "j_bids", "counter": "AuctionWon", "targets": [20, 100, 500], "rewards": [10, 20, 40], "secret": false, "locked": false },
+      { "id": "j_relics", "counter": "RelicGained", "targets": [50, 200, 1000], "rewards": [10, 20, 40], "secret": false, "locked": false },
+      { "id": "j_wins", "counter": "NormalGameWon", "targets": [5, 25, 100], "rewards": [10, 20, 40], "secret": false, "locked": false },
+      { "id": "j_rich", "counter": "CoinsHeldMax", "targets": [30], "rewards": [30], "secret": false, "locked": false },
+      { "id": "j_streak", "counter": "DayStreakBest", "targets": [7, 30], "rewards": [20, 50], "secret": false, "locked": false },
+      { "id": "j_friends", "counter": "None", "targets": [1, 5, 10], "rewards": [10, 20, 40], "secret": false, "locked": true },
+      { "id": "j_secret", "counter": "JailWinner", "targets": [1], "rewards": [50], "secret": true, "locked": false }
+    ] },
+    { "id": "glory", "locked": true, "achievements": [
+      { "id": "r_first", "counter": "None", "targets": [1], "rewards": [20], "secret": false, "locked": true },
+      { "id": "r_silver", "counter": "None", "targets": [1], "rewards": [20], "secret": false, "locked": true },
+      { "id": "r_gold", "counter": "None", "targets": [1], "rewards": [30], "secret": false, "locked": true },
+      { "id": "r_plat", "counter": "None", "targets": [1], "rewards": [40], "secret": false, "locked": true },
+      { "id": "r_dia", "counter": "None", "targets": [1], "rewards": [50], "secret": false, "locked": true },
+      { "id": "r_master", "counter": "None", "targets": [1], "rewards": [100], "secret": false, "locked": true },
+      { "id": "r_keep", "counter": "None", "targets": [3], "rewards": [50], "secret": false, "locked": true },
+      { "id": "r_seasons", "counter": "None", "targets": [3, 10], "rewards": [20, 50], "secret": false, "locked": true },
+      { "id": "r_top", "counter": "None", "targets": [3], "rewards": [50], "secret": false, "locked": true }
+    ] }
+  ]
+}

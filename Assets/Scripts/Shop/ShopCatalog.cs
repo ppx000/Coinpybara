@@ -93,6 +93,8 @@ namespace Coinpybara.Shop
         public string[] offerIds = new string[4];
         [Tooltip("Uu dai doi moi sau bao nhieu ngay")]
         public int offerPeriodDays = 14;
+        [Tooltip("Ngay bat dau chu ky uu dai CHUNG cho moi nguoi, dang yyyy-MM-dd (0 gio gio Viet Nam). Chu ky k: start + k * offerPeriodDays. May chu dung de dem nguoc (Dot 0 may chu giu du lieu, 03/12/2026)")]
+        public string offerStart = "2026-12-03";
 
         [Header("Banner Noi bat")]
         public string bannerItemId = ShopIds.Bumblebara;

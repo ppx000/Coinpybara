@@ -22,6 +22,16 @@
 //   PUT  /v1/profile                   → { rev }                      body { baseRev, profile }; 400 { error:'invalid', reason }
 //                                                                     (kiểm mức 1 — src/game/profile.ts); 409 { error:'conflict',
 //                                                                     rev, profile } = máy khác đã ghi trước (bản đang cất)
+//   GET  /v1/state                     → { ok, rev, state, serverTime }   state của tài khoản (tiền, đồ, tiến trình — máy chủ giữ,
+//                                                                     src/game/economy/); chưa có → 404 { ok:false, code:'noState' };
+//                                                                     tài khoản vừa xoá → 401 { ok:false, code:'deleted' }
+//   POST /v1/account/init              → { ok, created, rev, state, serverTime }  tạo state cho tài khoản mới (làm lại thì trả state
+//                                                                     đang có, created:false); sai phiên → 403 'kicked'
+//   POST /v1/cmd/<lệnh>                → { ok, rev, state, result?, serverTime }  body { reqId, ...tham số }; reqId 8–64 ký tự [A-Za-z0-9_-];
+//                                                                     gửi lại cùng reqId thì trả kết quả cũ, không làm lại. Lỗi: { ok:false,
+//                                                                     code, reason? } với code insufficient|owned|locked|notActive|priceChanged|
+//                                                                     alreadyClaimed|notReady|invalid|tooMany|notImplemented|noState|deleted|
+//                                                                     unknownOp|internal (src/game/economy/commands.ts). 20 lệnh / 10 s mỗi tài khoản
 //   POST /v1/account/delete            → { ok }                       xoá tài khoản Firebase của người gửi vé (CHỈ nhận
 //                                                                     vé ở header) — src/game/firebaseAdmin.ts
 //   POST /v1/account/email/start       → { ok, verified }             gắn email, bước 1: gửi thư xác minh, CHƯA gắn gì;
@@ -48,6 +58,7 @@
 // retryAfterMs } (header Retry-After, giây); gửi tin WebSocket quá nhanh → đóng kết nối mã 4429 (do/common.tooFast).
 import { bearerToken, verifyIdToken } from './game/auth';
 import { BANNED, Refusal, VERSION_HEADER, serverGate } from './game/gate';
+import { ERROR_STATUS, isCommandOp, validReqId } from './game/economy/commands';
 import { EmailDeps, finishEmailLink, startEmailLink } from './game/emailLink';
 import { adminAllowed, cleanAppVersion, parseFeedback, parseSince } from './game/feedback';
 import { AdminTokens, deleteAccount } from './game/firebaseAdmin';
@@ -150,6 +161,8 @@ const adminTokens = new AdminTokens((u, init) => fetch(u, init), msg => console.
 function guardedBySession(path: string, method: string): boolean {
   if (path === '/v1/profile') return method === 'PUT';
   if (path === '/v1/feedback') return method === 'POST';
+  if (path === '/v1/account/init') return method === 'POST';
+  if (/^\/v1\/cmd\/[A-Za-z]+$/.test(path)) return method === 'POST';
   return path === '/v1/solo' || path === '/v1/rooms/new' || path === '/v1/mm'
     || /^\/v1\/rooms\/\d{6}$/.test(path) || /^\/v1\/matches\/m_[a-z0-9]{12}$/.test(path);
 }
@@ -310,6 +323,42 @@ export default {
     if (path === '/v1/history') {
       if (req.method !== 'GET') return json({ error: 'methodNotAllowed' }, 405);
       return json({ ok: true, entries: await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).getHistory() });
+    }
+
+    // Máy chủ giữ dữ liệu (Docs/KeHoach_MayChuGiuDuLieu.md Đợt 1): state + lệnh. Chạy song song với PUT /v1/profile (lưu hộ) tới Đợt 7.
+    if (path === '/v1/state') {
+      if (req.method !== 'GET') return json({ ok: false, code: 'methodNotAllowed' }, 405);
+      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).getState(Date.now());
+      return r.ok ? json({ ...r, serverTime: Date.now() }) : json(r, ERROR_STATUS[r.code]);
+    }
+
+    if (path === '/v1/account/init') {
+      if (req.method !== 'POST') return json({ ok: false, code: 'methodNotAllowed' }, 405);
+      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).initState(Date.now());
+      return r.ok ? json({ ...r, serverTime: Date.now() }) : json(r, ERROR_STATUS[r.code]);
+    }
+
+    const cmd = /^\/v1\/cmd\/([A-Za-z]+)$/.exec(path);
+    if (cmd) {
+      if (req.method !== 'POST') return json({ ok: false, code: 'methodNotAllowed' }, 405);
+      if (!isCommandOp(cmd[1])) return json({ ok: false, code: 'unknownOp' }, ERROR_STATUS.unknownOp);
+      let body: unknown = null;
+      const text = await req.text();
+      if (text.length > 16 * 1024) return json({ ok: false, code: 'invalid', reason: 'tooBig' }, 413);
+      try { body = JSON.parse(text); } catch { /* không phải JSON → invalid */ }
+      if (body == null || typeof body !== 'object' || Array.isArray(body)) return json({ ok: false, code: 'invalid', reason: 'body' }, 400);
+      const { reqId, ...args } = body as Record<string, unknown>;
+      if (!validReqId(reqId)) return json({ ok: false, code: 'invalid', reason: 'reqId' }, 400);
+      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).command(cmd[1], args, reqId, Date.now());
+      if (r.ok) return json({ ...r, serverTime: Date.now() });
+      if (r.code === 'tooMany') {
+        const retry = r.retryAfterMs ?? 1000;
+        return new Response(JSON.stringify(r), {
+          status: 429,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'retry-after': String(Math.ceil(retry / 1000)) },
+        });
+      }
+      return json(r, ERROR_STATUS[r.code]);
     }
 
     // Hồ sơ lưu hộ (01/12/2026, src/game/profile.ts).

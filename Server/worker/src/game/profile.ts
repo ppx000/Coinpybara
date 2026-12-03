@@ -8,6 +8,10 @@
 // đồ cho máy chủ; lưu ShopCatalog.asset hoặc một màn Hướng dẫn là tự xuất). Thêm đồ mới mà chưa deploy thì máy chủ từ chối
 // hồ sơ có món đó.
 import catalogData from './profileCatalog.json';
+import { MONEY_MAX, RECENT_RANKS_MAX } from './economy/state';
+
+// Dùng chung giới hạn với khối state mới (một chỗ định nghĩa) — file này bỏ ở Đợt 7 dự án máy chủ giữ dữ liệu.
+export { MONEY_MAX, RECENT_RANKS_MAX };
 
 export interface ProfileCatalog {
   items: { id: string; slot: string | null; default: boolean }[];
@@ -20,13 +24,9 @@ export const PROFILE_CATALOG: ProfileCatalog = catalogData as ProfileCatalog;
 
 /** Thân PUT /v1/profile tối đa (ký tự JSON). Hồ sơ thật cỡ vài KB; lịch sử quay tối đa 100 dòng. */
 export const PROFILE_MAX_CHARS = 64 * 1024;
-/** Quýt / Ngọc tối đa — quá thì coi là vô lý. */
-export const MONEY_MAX = 10_000_000;
-
 export const EQUIP_SLOTS = ['Character', 'Dice', 'CardBack', 'CardFace', 'Outfit'] as const;
 export const QUEST_FIELDS = ['day', 'daily', 'total', 'chests', 'dailyCounted', 'claimed', 'migrated'] as const;
 export const ACH_FIELDS = ['tiers', 'recent', 'coinsMax', 'streak', 'streakBest', 'lastDay', 'fullset'] as const;
-export const RECENT_RANKS_MAX = 5;
 
 const TEXT_FIELD_MAX = 4096;
 const HISTORY_MAX = 16 * 1024;
