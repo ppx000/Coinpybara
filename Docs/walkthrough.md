@@ -4536,3 +4536,41 @@ Xoá khoá `profile` cũ + `PUT /v1/profile` ở máy chủ, `MIN_APP_VERSION`, 
 3. Thử trong Editor theo "Thử trong Editor" ở Phụ lục 74; thử thêm **Xoá tiến trình người chơi** (cần file `.admin.env` nếu đang dùng máy chủ thật).
 4. Build APK 0.2.0. Trên máy thử: **gỡ APK cũ**, cài APK mới.
 5. Commit, kể cả các `.meta` Unity sinh ra (cho `DevResetProgress.cs`, `LegacyPrefsCleanup.cs`).
+
+## Phụ lục 76 — Cấu hình trên máy chủ + trang quản trị (04/12/2026)
+
+Dự án `Docs/KeHoach_CauHinhMayChu.md` (Đợt 1–4). Chỉnh giá, tỉ lệ Rung Cây, ngày sự kiện, nhiệm vụ, thành tựu, quà, bảo trì… **trên trang web, không build lại app, không deploy.** Máy chủ: `npm test` 422 qua, e2e 158 qua, **đã deploy `9e952568`** (KV `coinpybara-config`). Unity: biên dịch 0 lỗi, **chưa chạy thử**. Số bản app **giữ 0.2.0** (user chốt).
+
+### Đổi gì (nói thường)
+1. **Trang quản trị** `https://coinpybara.coinpybara.workers.dev/admin` (mở được trên điện thoại, cần mật khẩu): các thẻ Cửa hàng · Rung Cây · Nhiệm vụ · Thành tựu · Phần thưởng · Ghép bàn · Bảo trì · Lịch sử. Bấm LƯU → máy chủ kiểm, sai thì ô sai tô đỏ kèm câu giải thích, không lưu gì. **Người chơi thấy số mới sau 1–2 phút** (lần mở Cửa hàng / Nhiệm vụ / Thành tựu kế tiếp).
+2. **App tải cấu hình lúc vào game** (màn Loading) và mỗi lần mở Cửa hàng / Nhiệm vụ / Thành tựu. Không tải được → hộp MẤT KẾT NỐI (không dùng số nằm trong app). Bấm mua đúng lúc giá vừa đổi → báo "Giá món này vừa đổi" rồi hiện giá mới.
+3. **Ô "Ẩn" cho từng món** (Unity ▸ ShopCatalog, và trên trang quản trị): món ẩn không bán, không hiện ở Cửa hàng; ở màn Nhân vật / Kho đồ cũng **giấu hẳn** nếu người chơi chưa có. Dùng để cài sẵn món vào app rồi tới sự kiện mới bật.
+4. **Tên nhiệm vụ / thành tựu có số** (vd "Chơi {0} ván") tự điền số theo cấu hình — sửa mốc trên web thì chữ đổi theo.
+5. **Cửa hàng mở khi thắng màn 3 Hướng dẫn** (trước: màn 10). Tài khoản đã thắng màn 3 từ trước tự có Cửa hàng ở lần vào game kế. Xếp hạng vẫn mở ở màn 10; hộp nhắc liên kết tài khoản vẫn hiện sau màn 10 như cũ.
+6. **Bảo trì + bản app thấp nhất** giờ bật/tắt trên trang quản trị (thẻ Bảo trì) — không còn là biến `MAINTENANCE_UNTIL` / `MIN_APP_VERSION`, không cần deploy.
+
+### Cần làm (user), theo thứ tự
+1. **Đặt mật khẩu quản trị** (dài, ≥ 12 ký tự, không gửi qua chat): mở Terminal trong VS Code →
+   `cd C:\Unity\Coinpybara\Server\worker` → `npx wrangler secret put ADMIN_PASSWORD` → dán mật khẩu → Enter. Có hiệu lực ngay, không cần deploy. Quên mật khẩu thì chạy lại lệnh này (mọi phiên đăng nhập cũ mất).
+2. Mở trang quản trị, đăng nhập, xem các thẻ (lúc này món hiện bằng MÃ, vd `dice_bac_ha` — xong bước 3 mới có tên).
+3. **Mở Unity** cho nó nhận script mới (ShopCatalog có thêm ô "Ẩn", mặc định tắt). Chạy **Coinpybara ▸ Công cụ lẻ ▸ Xuất cấu hình cho máy chủ** → báo agent để deploy lại (để trang quản trị có tên tiếng Việt của món, nhiệm vụ, thành tựu).
+4. **Thử trong Editor:** vào game qua Loading → Cửa hàng hiện đúng giá → trên web đổi giá một món, LƯU → đợi 1–2 phút → mở lại Cửa hàng thấy giá mới; thử bấm mua ở giá cũ → "Giá món này vừa đổi". Mở Nhiệm vụ: tên có số đúng. Thắng màn 3 Hướng dẫn → bảng kết quả có "Mở khoá tính năng: Cửa hàng". Thử xong bấm "Về số gốc" ở thẻ đã sửa.
+5. Build APK (vẫn 0.2.0), gỡ APK cũ trên máy thử, cài APK mới.
+6. Commit, kể cả các `.meta` Unity sinh ra cho script mới (`GameConfig.cs`, `GameConfigData.cs`, `ConfigStep.cs`, `ShopConfig.cs`, `QuestConfig.cs`, `AchievementConfig.cs`).
+
+### Cách dùng trang quản trị
+- **Đổi giá:** thẻ Cửa hàng → sửa ô giá → LƯU. Bên cạnh hiện "gốc: …" (số trong Unity) khi khác gốc.
+- **Ẩn / hiện món:** thẻ Cửa hàng → ô Ẩn → LƯU.
+- **Ưu đãi:** thẻ Cửa hàng → chọn món, ngày bắt đầu, chu kỳ (ngày) → LƯU. Món ẩn / không bán được thì báo lỗi.
+- **Rung Cây:** thẻ Rung Cây → ngày mở + số ngày (trang hiện luôn ngày đóng), giá 1 / 10 lượt, trọng số từng loại (trang hiện % tự tính), bảo hiểm → LƯU.
+- **Bảo trì:** thẻ Bảo trì → BẬT + ghi "Dự kiến xong lúc …" → LƯU (hỏi xác nhận: người chơi không vào được game). Xong thì TẮT → LƯU. "Bản app thấp nhất": app thấp hơn số này thấy hộp CÓ BẢN MỚI.
+- **Quay lại bản cũ:** thẻ Lịch sử → chọn mục → KHÔI PHỤC ở bản muốn lấy (giữ 30 bản mỗi mục). **Về số gốc** ở mỗi thẻ = bỏ phần chỉnh, dùng lại số trong Unity.
+- **Lưu ý:**
+  - Mục nào **đã chỉnh trên web thì đổi số đó trong Unity không còn tác dụng** — muốn dùng lại số Unity thì bấm "Về số gốc".
+  - **Món mới** vẫn phải thêm trong Unity + build app + xuất cấu hình + deploy. Muốn cài sẵn rồi bật sau thì đánh dấu "Ẩn" trong Unity trước khi xuất.
+  - Gói Cloudflare miễn phí cho ~1.000 lượt ghi / ngày (mỗi lần LƯU tốn ~4) — bình thường không chạm tới.
+  - **Sửa khẩn khi không vào được trang:** trang Cloudflare ▸ Storage & Databases ▸ KV ▸ `coinpybara-config` ▸ khoá `config` (chữ JSON). Gõ sai thì máy chủ chạy theo bản đúng gần nhất (khoá `good`) và trang quản trị hiện dải đỏ chỉ chỗ sai.
+
+### File
+- **Máy chủ — mới:** `src/game/economy/liveConfig.ts`, `overrides.ts`, `src/game/appConfig.ts`, `adminApi.ts`, `adminGuard.ts`, `src/do/adminGuardDO.ts`, `src/admin/page.ts`, `src/game/config/gate.json`, test `configKv.ts`, `overrides`, `liveConfig`, `appConfig`, `configEffects`, `adminApi`, `adminPage`. **Sửa:** `config.ts`, `shop.json` (`hidden`), `mail.ts`, `shop.ts`, `stateService.ts`, `tutorialProgress.ts` (`catchUpFeatures`), `tutorialLevels.json` (màn 3 mở `CuaHang`), `playerDO.ts`, `matchDO.ts`, `matchmaker.ts`, `matchmakerDO.ts`, `status.ts`, `gate.ts`, `common.ts`, `index.ts`, `wrangler.jsonc` (KV, migration v6, bỏ 2 biến), `e2e/run.mjs`, `Server/README.md`.
+- **Unity — mới:** `Net/GameConfig.cs`, `Net/GameConfigData.cs`, `Loading/ConfigStep.cs`, `Shop/ShopConfig.cs`, `Quests/QuestConfig.cs`, `Achievements/AchievementConfig.cs`. **Sửa:** Cửa hàng / Rung Cây / Nạp (`Shop/*`), `Quests/*`, `Achievements/*`, `CharacterScreen`, `InventoryScreen`, `LoadingScreenController`, `MainMenuController`, `LinkReminder`, `CommandRunner`, `ServerHttp`, `Editor/ServerConfigExport.cs` (`hidden`, `name`), `QuestPopupBuilder.cs`, `AchievementBuilder.cs`; asset `QuestCatalog.asset`, `AchievementCatalog.asset` (số trong tên → `{0}` / `{t}`), `Tutorial/Levels/Level_03.asset` (mở `CuaHang`).

@@ -1,6 +1,6 @@
 # Kế hoạch: cấu hình trên máy chủ + thống kê người chơi
 
-Mục tiêu: chỉnh số liệu game trên máy chủ **không build lại app, không deploy**; sau đó xem thống kê người chơi. Bắt đầu 04/12/2026 (sau ChotLoi_04-12). **Trạng thái: user duyệt 04/12 ("rà lại một lần, hợp lý thì làm trước sửa sau") — đang làm Đợt 1 + Đợt 3 song song.**
+Mục tiêu: chỉnh số liệu game trên máy chủ **không build lại app, không deploy**; sau đó xem thống kê người chơi. Bắt đầu 04/12/2026 (sau ChotLoi_04-12). **Trạng thái (04/12): Đợt 1 ✅ (f91800a) · Đợt 2 ✅ (1695068) · Đợt 3 ✅ (f91800a, chưa chạy Unity) · Đợt 4: đã deploy 9e952568 + KV; chờ user đặt ADMIN_PASSWORD, xuất cấu hình từ Unity (tên), thử, build APK — Phụ lục 76 walkthrough. Số bản app giữ 0.2.0 (user chốt).**
 
 ## Quyết định đã chốt (hỏi từng câu, 04/12)
 1. **Phạm vi chỉnh được:**
@@ -47,7 +47,7 @@ Bên dưới (KV `coinpybara-config`): khoá `config` chứa mọi mục (chỉ 
 - Đợt 3 thêm việc: chữ nhiệm vụ / thành tựu có số viết cứng ("Chơi 2 ván") → đổi sang lấy số từ cấu hình.
 - Đợt 3 (app) chạy SONG SONG Đợt 1 theo đặc tả `GET /v1/config` ở Phụ lục.
 
-### Đợt 1 — Máy chủ đọc cấu hình từ Cloudflare KV
+### Đợt 1 — Máy chủ đọc cấu hình từ Cloudflare KV ✅
 - Tạo KV `coinpybara-config` (binding `CONFIG`), gắn vào worker (Durable Object dùng chung `env`).
 - Đọc khoá `config` (nhớ đệm 60 s mỗi máy chủ), ghép với bản gốc trong code, kiểm hợp lệ (Phụ lục). Sai (sửa tay trên trang Cloudflare) → dùng `good` (bản đúng gần nhất, ghi lúc lưu trên web) + log lỗi.
 - Mỗi lần lưu → cất bản cũ của mục vào `history:<mục>:<giờ>`, giữ 30 bản mỗi mục.
@@ -56,10 +56,10 @@ Bên dưới (KV `coinpybara-config`): khoá `config` chứa mọi mục (chỉ 
 - API quản trị `/admin/api/…` + `AdminGuardDO`; `/admin` trả trang (Đợt 2 làm nội dung).
 - Test (`npm test`) + e2e.
 
-### Đợt 2 — Trang web quản trị (chỉnh cấu hình)
+### Đợt 2 — Trang web quản trị (chỉnh cấu hình) ✅
 - Máy chủ phục vụ trang `/admin` (một trang HTML, không cần nơi chứa khác). Đăng nhập, các mục ở bảng trên, ô nhập theo loại (số, ngày bằng lịch, bật/tắt), % Rung Cây tự tính, báo lỗi tại ô, lịch sử + KHÔI PHỤC. Dùng tốt trên điện thoại.
 
-### Đợt 3 — App dùng cấu hình tải về
+### Đợt 3 — App dùng cấu hình tải về ✅ (chưa chạy Unity)
 - Bước Loading tải `/v1/config`; lỗi → MẤT KẾT NỐI + THỬ LẠI (như tải state) — không dùng số nằm trong app.
 - Cửa hàng, ưu đãi, Rung Cây (giá lượt, mở/đóng, đếm ngược, bảng tỉ lệ), quà 7 ngày, gói Nạp, Nhiệm vụ, Thành tựu đọc số từ bản tải về; hình + tên vẫn trong app. Áp vào bản sao trong bộ nhớ (không ghi đè file asset khi chạy trong Editor).
 - Mở Cửa hàng / Rung Cây / Nhiệm vụ / Thành tựu → hỏi máy chủ có bản mới không; có thì vẽ lại.
@@ -72,7 +72,7 @@ Bên dưới (KV `coinpybara-config`): khoá `config` chứa mọi mục (chỉ 
 ### Đợt 4 — Deploy + bàn giao
 - User đặt mật khẩu quản trị (gõ trong lệnh, không gửi qua chat). Deploy, đưa bản đầu lên KV, thử đổi một giá trên web → app thấy.
 - Tài liệu từng bước: đổi giá, mở sự kiện, bật bảo trì, khôi phục bản cũ, sửa khẩn trên trang Cloudflare.
-- Bản app mới bắt buộc (app cũ vẫn hiện giá cũ trong app) — hỏi ngày đổi bản như lần trước.
+- ~~Bản app mới bắt buộc~~ — user chốt 04/12: **giữ số bản 0.2.0**, không ép cập nhật.
 
 ### Sau đó — Thống kê (dự án riêng, hỏi chi tiết khi bắt đầu)
 - Đợt 5: Firebase Analytics trong app.
