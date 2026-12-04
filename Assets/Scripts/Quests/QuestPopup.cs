@@ -71,8 +71,6 @@ namespace Coinpybara.Quests
         [SerializeField] private Vector2 dailyListYH = new Vector2(370f, 458f);
         [SerializeField] private Vector2 journeyListYH = new Vector2(200f, 628f);
 
-        [SerializeField] private float claimAllStagger = 0.12f;
-
         /// <summary>Nút ĐI (pop-up đã đóng).</summary>
         public event Action<QuestGo> GoRequested;
         public event Action Closed;

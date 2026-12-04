@@ -28,6 +28,9 @@ namespace Coinpybara.EditorTools
     {
         internal const string Who = "ModelRebake";
         internal const string ModelFolder = "Assets/Model/";
+
+        /// <summary>FBX menu Bake đang xử lý — ModelRebakeImport không cảnh báo lệch mã băm cho file này.</summary>
+        internal static readonly HashSet<string> BakingNow = new HashSet<string>();
         /// <summary>Cỡ texture bake (cạnh, px) — capy hiện nhỏ, 2048 dư.</summary>
         private const int BakeSize = 2048;
         /// <summary>Đệm giữa các mảnh UV mới, tính theo pixel texture bake → mỗi mảnh ~12 px màu của chính nó.</summary>
@@ -81,7 +84,11 @@ namespace Coinpybara.EditorTools
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 if (!IsCharacterModel(path, out string dir, out string name)) continue;
-                if (Bake(path, dir, name)) ok++; else failed++;
+                // Lúc bake, FBX bị import lại vài lần trước khi kịp ghi mã băm mới → đừng cảnh báo "ảnh bake lệch UV"
+                // lúc đó (user thấy 12 cảnh báo báo nhầm ở lần bake đầu, 04/12/2026). Bake hỏng thì Bake() tự báo lỗi đỏ.
+                BakingNow.Add(path);
+                try { if (Bake(path, dir, name)) ok++; else failed++; }
+                finally { BakingNow.Remove(path); }
             }
             Debug.Log($"<color=#FFB347>[{Who}] Xong.</color> Bake lại {ok} mô hình{(failed > 0 ? $", {failed} lỗi (xem log đỏ)" : "")}. " +
                       "Chạy tiếp Coinpybara ▸ Công cụ lẻ ▸ Gắn mô hình capy để chụp lại avatar, rồi mở ván xem capy ở cỡ nhỏ.");
@@ -324,7 +331,7 @@ namespace Coinpybara.EditorTools
             var fresh = new List<Vector2>();
             mesh.GetUVs(1, fresh);
             string saved = File.Exists(hashPath) ? File.ReadAllText(hashPath).Trim() : null;
-            if (saved != ModelRebake.UvHash(fresh))
+            if (saved != ModelRebake.UvHash(fresh) && !ModelRebake.BakingNow.Contains(assetPath))
                 Debug.LogWarning($"[{ModelRebake.Who}] {assetPath}: FBX (hoặc thiết lập import) đã đổi so với lúc bake — ảnh {bakedPath} " +
                                  "không còn khớp UV mới, capy sẽ loạn màu. Chạy lại Coinpybara ▸ Công cụ lẻ ▸ Bake lại texture mô hình nhân vật.");
             mesh.SetUVs(0, fresh);
