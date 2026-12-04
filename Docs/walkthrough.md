@@ -4606,7 +4606,7 @@ Thử trong Editor theo Phụ lục 74 ("Thử trong Editor") và Phụ lục 76
 
 ## Phụ lục 78 — Thống kê người chơi (04/12/2026)
 
-Dự án `Docs/KeHoach_ThongKe.md` (Đợt 5–7). Máy chủ ghi số liệu vào Cloudflare Analytics Engine, xem ở **trang quản trị ▸ thẻ Thống kê**; app gửi Firebase Analytics + Crashlytics (chỉ Android / iOS). Máy chủ: `npm test` 516/516, e2e qua; commit `b8d7acf` (Đợt 5 + 6), `0b5c046` (Đợt 7). **CHƯA deploy** — máy chủ thật chưa đếm gì cho tới khi deploy. Unity: biên dịch 0 lỗi (nhánh Editor + Android), **chưa chạy thử, chưa build APK**.
+Dự án `Docs/KeHoach_ThongKe.md` (Đợt 5–7). Máy chủ ghi số liệu vào Cloudflare Analytics Engine, xem ở **trang quản trị ▸ thẻ Thống kê**; app gửi Firebase Analytics + Crashlytics (chỉ Android / iOS). Máy chủ: `npm test` 516/516, e2e qua; commit `b8d7acf` (Đợt 5 + 6), `0b5c046` (Đợt 7). **ĐÃ DEPLOY 04/12 bản `702b015e`** (user chạy; trước đó tạo dataset `coinpybara_stats` binding `STATS` trên trang Cloudflare) — máy chủ bắt đầu đếm từ lúc này. Kiểm: /v1/health 200, /admin 200, /admin/api/stats + /testers 401 khi chưa đăng nhập. Unity: biên dịch 0 lỗi (nhánh Editor + Android), **chưa chạy thử, chưa build APK**.
 
 ### Đổi gì (nói thường)
 1. **Thẻ Thống kê** trên trang quản trị: 8 mục — Người chơi mới · Tiền · Ván đấu · Hướng dẫn · Cân bằng thẻ · Nhiệm vụ / Thành tựu / Quà · Phễu người mới · Sức khoẻ kỹ thuật. Chọn 7 hoặc 30 ngày. Biểu đồ có **vạch đứng ở ngày đổi cấu hình** (đổi giá, tỉ lệ…) để so trước / sau. Bảng thẻ bài bấm tiêu đề cột để xếp. Số mới nhất chậm tối đa ~10 phút.
