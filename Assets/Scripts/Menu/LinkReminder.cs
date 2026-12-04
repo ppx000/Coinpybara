@@ -15,8 +15,9 @@ namespace Coinpybara.Menu
     /// </summary>
     public static class LinkReminder
     {
-        public const string KLast = "coinpybara.link.remindLast";
-        public const string KAfterTutorial = "coinpybara.link.remindedAfterTutorial";
+        // Cờ gắn theo uid tài khoản đang đăng nhập (không dùng chung cả máy): đổi tài khoản / đăng nhập khách mới thì có lượt nhắc riêng.
+        public static string KLast => "coinpybara.link.remindLast." + ServerState.CurrentUid;
+        public static string KAfterTutorial => "coinpybara.link.remindedAfterTutorial." + ServerState.CurrentUid;
         private const int GapDays = 3;
 
         /// <summary>Đã xét điều kiện (2) trong lần mở game này chưa.</summary>

@@ -95,11 +95,12 @@ namespace Coinpybara.Tutorial
         public const int OnboardingLevels = 3;
 
         /// <summary>
-        /// Đã đăng nhập (<paramref name="playerId"/> khác rỗng) mà chưa thắng màn <see cref="OnboardingLevels"/>:
-        /// không vào được màn hình chính. Áp cho MỌI tài khoản (user chốt 25/11/2026). Đọc từ state máy chủ nên đăng nhập máy khác vẫn có tiến trình.
+        /// Đã đăng nhập (<paramref name="playerId"/> khác rỗng) mà chưa thắng ĐỦ các màn 1..<see cref="OnboardingLevels"/>
+        /// (khớp onboardingDone ở máy chủ — tutorialProgress.ts): không vào được màn hình chính. Áp cho MỌI tài khoản (user chốt 25/11/2026).
+        /// Đọc từ state máy chủ nên đăng nhập máy khác vẫn có tiến trình.
         /// </summary>
         public static bool InOnboarding(string playerId) =>
-            !string.IsNullOrEmpty(playerId) && !IsLevelCompleted(OnboardingLevels);
+            !string.IsNullOrEmpty(playerId) && NextOnboardingLevel() != -1;
 
         /// <summary>Màn đầu tiên trong 1..<see cref="OnboardingLevels"/> chưa thắng; thắng hết thì -1.</summary>
         public static int NextOnboardingLevel()

@@ -1,6 +1,8 @@
 using System.Collections;
+using UnityEngine;
 using Coinpybara.Account;
 using Coinpybara.Mail;
+using Coinpybara.Net;
 
 namespace Coinpybara.Loading
 {
@@ -64,9 +66,33 @@ namespace Coinpybara.Loading
             (GameServices.Mail as ServerMailService)?.Load(ok =>
             {
                 if (!ok) { Failed = true; return; }
+                CatchUpLinkGift();
                 Progress = 1f;
                 Done = true;
             });
         }
+
+        /// <summary>
+        /// Quà liên kết có thể mất nếu lần POST /v1/account/linked lúc liên kết bị hỏng (FirebaseAccountService.NotifyLinked chỉ ghi log):
+        /// tài khoản KHÔNG phải khách mà state còn <c>giftGiven == false</c> → gọi lại MỘT lần (máy chủ chỉ tặng một lần trong đời).
+        /// Không chờ trả lời (Loading không bị giữ); trả lời tới sau thì áp state + hộp thư như lúc liên kết.
+        /// </summary>
+        private void CatchUpLinkGift()
+        {
+            if (linkGiftAsked || GameServices.Account.IsGuest || ServerState.Read.giftGiven) return;
+            linkGiftAsked = true;
+            GameApi.Linked(r =>
+            {
+                if (r.Ok && !r.Stale && r.State != null)
+                {
+                    ServerState.ApplyCommand(r);
+                    if (r.Mail != null) (GameServices.Mail as ServerMailService)?.Apply(r.Mail, (int)r.State["rev"]);
+                }
+                else if (!r.Stale && !r.Global)
+                    Debug.LogWarning($"[ServerState] Quà liên kết bù: POST /v1/account/linked chưa được ({r.Http} {r.Code}) — {ServerConfig.Label}.");
+            });
+        }
+
+        private bool linkGiftAsked;
     }
 }

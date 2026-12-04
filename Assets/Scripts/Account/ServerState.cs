@@ -119,9 +119,10 @@ namespace Coinpybara.Account
         {
             if (r.Stale) return LoadStatus.Stale;
             if (r.Global) return LoadStatus.Refused;
-            if (r.Http == 401)
+            // Chỉ 'deleted' mới đăng xuất; 401 khác (vé hết hạn, máy chủ trục trặc) là Failed → MẤT KẾT NỐI + THỬ LẠI (rà 04/12 lỗi 2).
+            if (r.Deleted)
             {
-                Debug.LogWarning($"[ServerState] Máy chủ từ chối vé khi {what} (401 {r.Code}) — đăng xuất, về màn Loading.");
+                Debug.LogWarning($"[ServerState] Tài khoản đã bị xoá trên máy chủ ({what}) — đăng xuất, về màn Loading.");
                 Gone();
                 return LoadStatus.Gone;
             }
@@ -157,12 +158,21 @@ namespace Coinpybara.Account
             return true;
         }
 
-        /// <summary>Tải lại state lặng lẽ (sau lệnh bị từ chối vì state máy lệch — owned, alreadyClaimed…). Ghi đè, không hộp báo.</summary>
+        /// <summary>
+        /// Tải lại state lặng lẽ (sau lệnh bị từ chối vì state máy lệch — owned, alreadyClaimed…). Không hộp báo. Khác <see cref="Load"/>:
+        /// bản về có rev CŨ HƠN bản đang giữ (một lệnh khác đã áp state mới trong lúc chờ) thì bỏ, không đè lùi (rà 04/12 nghi ngờ 1).
+        /// </summary>
         public static void RefreshQuiet(Action done)
         {
             GameApi.GetState(r =>
             {
-                if (r.Ok && !r.Stale && !r.Global) Take(r);
+                if (r.Ok && !r.Stale && !r.Global)
+                {
+                    long rev = r.State?["rev"] != null && r.State["rev"].Type == JTokenType.Integer ? (long)r.State["rev"] : -1;
+                    if (current != null && rev >= 0 && rev < current.rev)
+                        Debug.Log($"[ServerState] Bỏ state làm mới (rev {rev}) — đang giữ bản mới hơn (rev {current.rev}).");
+                    else Take(r);
+                }
                 else if (!r.Ok && !r.Stale && !r.Global) Debug.LogWarning($"[ServerState] Chưa làm mới được state: HTTP {r.Http} {r.Code}");
                 done?.Invoke();
             });

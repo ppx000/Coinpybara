@@ -149,14 +149,23 @@ namespace Coinpybara.Shop
         public static List<GachaResult> History()
         {
             var list = new List<GachaResult>();
-            foreach (var e in PlayerProfile.GachaHistory) list.Add(FromEntry(e));
+            foreach (var e in PlayerProfile.GachaHistory)
+            {
+                try { list.Add(FromEntry(e)); }
+                catch (FormatException ex)
+                {
+                    // Dòng lạ (máy chủ có loại quay mới mà app cũ chưa biết…): báo lỗi rõ, bỏ riêng dòng đó — không đoán loại.
+                    Debug.LogError($"[Shop] Lịch sử Rung Cây lượt {e.n}: {ex.Message} — không hiện dòng này.");
+                }
+            }
             return list;
         }
 
         /// <summary>Dòng của máy chủ → GachaResult (giờ máy chủ → giờ Việt Nam, như ShopClock).</summary>
         private static GachaResult FromEntry(GachaEntry e)
         {
-            if (!Enum.TryParse(e.kind, out GachaKind kind))
+            // IsDefined: TryParse nhận cả chuỗi số ("99") thành giá trị ngoài enum.
+            if (!Enum.TryParse(e.kind, out GachaKind kind) || !Enum.IsDefined(typeof(GachaKind), kind))
                 throw new FormatException($"Loại lượt quay lạ \"{e.kind}\".");
             var vn = DateTimeOffset.FromUnixTimeMilliseconds(e.at).UtcDateTime + ShopClock.VietnamOffset;
             return new GachaResult

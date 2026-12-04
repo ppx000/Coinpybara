@@ -31,6 +31,8 @@ namespace Coinpybara.Account
     {
         public int rev;
         public int quyt, ngoc;
+        /// <summary>Máy chủ đã tặng thư quà (chào mừng / liên kết) cho tài khoản này — mỗi tài khoản một lần trong đời.</summary>
+        public bool giftGiven;
         public readonly HashSet<string> items = new HashSet<string>();
         public readonly HashSet<string> unseen = new HashSet<string>();
         public readonly HashSet<string> features = new HashSet<string>();
@@ -68,7 +70,7 @@ namespace Coinpybara.Account
             if (o == null) throw new ArgumentNullException(nameof(o));
             var s = new PlayerState
             {
-                rev = (int)o["rev"], quyt = (int)o["quyt"], ngoc = (int)o["ngoc"],
+                rev = (int)o["rev"], quyt = (int)o["quyt"], ngoc = (int)o["ngoc"], giftGiven = (bool)o["giftGiven"],
             };
             Fill(s.items, o["items"]);
             Fill(s.unseen, o["unseen"]);

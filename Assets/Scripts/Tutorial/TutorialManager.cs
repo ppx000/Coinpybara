@@ -473,7 +473,12 @@ namespace Coinpybara.Tutorial
             CommandRunner.Run("tutorialComplete", new JObject { ["level"] = levelIndex, ["matchId"] = matchId }, r =>
             {
                 if (this == null) return;
-                withReward(r.Ok ? RewardLines(r.Result) : null);
+                if (r.Ok) { withReward(RewardLines(r.Result)); return; }
+                // Lỗi thật (invalid notVerified…): CommandRunner đã báo nhanh "Có lỗi xảy ra, thử lại sau nhé" (mã lạ → MessageFor mặc định).
+                // Lời từ chối chung (bảo trì / cập nhật), mất mạng, màn chồng đổi tài khoản: CommandRunner không gọi lại đây.
+                Debug.LogError($"[Tutorial] Máy chủ không công nhận thắng màn {levelIndex} (mã {r.Code}) — hiện bảng thua, không phát thưởng.");
+                if (r.Code == "busy") NoticeDialog.Instance?.Toast(AuthText.FailedText);   // chưa gửi được lệnh nên CommandRunner chưa báo gì
+                StartCoroutine(ShowResultAfterDelay(false, null, null));   // bảng thua có sẵn (user chốt 04/12), báo nhanh ở trên là đủ
             }, retryNotReady: true);
             return true;
         }

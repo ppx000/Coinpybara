@@ -63,7 +63,7 @@ namespace Coinpybara.Mail
                     done(false);
                     return;
                 }
-                if (r.Http == 401) { ServerState.Gone(); return; }
+                if (r.Http == 401 && r.Code == "deleted") { ServerState.Gone(); return; }   // 401 khác (vé / khoá Google lỗi tạm) = lỗi thường, THỬ LẠI được
                 Debug.LogWarning($"[Mail] Chưa tải được hộp thư: HTTP {r.Http} {r.Code} — {ServerConfig.Label}");
                 done(false);
             });
@@ -128,7 +128,7 @@ namespace Coinpybara.Mail
             m.read = true;
             pendingRead.Add(id);
             Changed?.Invoke();
-            CommandRunner.RunQuiet("mailRead", new JObject { ["id"] = id }, _ => pendingRead.Remove(id));
+            CommandRunner.RunQuiet("mailRead", new JObject { ["id"] = id }, ok => { if (ok) pendingRead.Remove(id); });   // lỗi thì giữ cờ (đã log) — bỏ cờ sẽ làm thư hiện lại là chưa đọc khi thư tải lại (04/12)
         }
 
         public void MarkGiftPopupShown(string id)
@@ -138,20 +138,30 @@ namespace Coinpybara.Mail
             m.giftPopupShown = true;
             pendingShown.Add(id);
             Changed?.Invoke();
-            CommandRunner.RunQuiet("mailPopupShown", new JObject { ["id"] = id }, _ => pendingShown.Remove(id));
+            CommandRunner.RunQuiet("mailPopupShown", new JObject { ["id"] = id }, ok => { if (ok) pendingShown.Remove(id); });   // lỗi thì giữ cờ (đã log) — bỏ cờ sẽ làm pop-up quà hiện lại khi thư tải lại
         }
 
         public void Claim(string id, Action<bool> done)
         {
             var m = Find(id);
             if (m == null || !m.HasGift || m.claimed) { done?.Invoke(false); return; }
-            CommandRunner.Run("mailClaim", new JObject { ["id"] = id }, r => done?.Invoke(r.Ok));
+            CommandRunner.Run("mailClaim", new JObject { ["id"] = id }, r => { ReloadAfterFail(r); done?.Invoke(r.Ok); });
         }
 
         public void Delete(string id, Action<bool> done)
         {
             if (Find(id) == null) { done?.Invoke(false); return; }
-            CommandRunner.Run("mailDelete", new JObject { ["id"] = id }, r => done?.Invoke(r.Ok));
+            CommandRunner.Run("mailDelete", new JObject { ["id"] = id }, r => { ReloadAfterFail(r); done?.Invoke(r.Ok); });
+        }
+
+        /// <summary>
+        /// Lệnh thư bị từ chối vì nghiệp vụ (alreadyClaimed, invalid mailId, locked…): CommandRunner chỉ tải lại STATE, còn danh sách
+        /// thư trên máy đã lệch với máy chủ → tải lại luôn hộp thư (Changed làm màn Hộp thư vẽ lại). "busy" = lệnh chưa được gửi, bỏ qua.
+        /// </summary>
+        private void ReloadAfterFail(CmdResult r)
+        {
+            if (r.Ok || r.Code == "busy") return;
+            Load(ok => { if (!ok) Debug.LogWarning("[Mail] Không tải lại được hộp thư sau lệnh bị từ chối."); });
         }
 
         private MailItem Find(string id)

@@ -42,8 +42,11 @@ namespace Coinpybara.Net
         /// <summary>… tối đa ngần này giây rồi coi như mất mạng.</summary>
         private const float NotReadyMax = 5f;
 
+        /// <summary>Lệnh đang giữ khoá (chờ trả lời, hoặc chờ người chơi bấm THỬ LẠI). null = rảnh.</summary>
+        private static Call active;
+
         /// <summary>Đang có một lệnh chờ trả lời — mọi nút gửi lệnh khác không được nhận bấm.</summary>
-        public static bool Busy { get; private set; }
+        public static bool Busy => active != null;
 
         /// <summary>
         /// Gửi lệnh có vòng chờ. <paramref name="silentCodes"/>: mã lỗi người gọi tự báo (vd spin: insufficient, notActive) — không
@@ -51,22 +54,34 @@ namespace Coinpybara.Net
         /// </summary>
         public static void Run(string op, JObject args, Action<CmdResult> done, string[] silentCodes = null, bool retryNotReady = false)
         {
-            if (Busy)
+            if (active != null)
             {
-                // Chỉ xảy ra khi hai chỗ cùng gửi lệnh (nút bị bấm đôi qua lớp chặn bấm hở): lệnh thứ hai không gửi, báo "không xong" để màn vẽ lại.
-                Debug.LogWarning($"[Lệnh] {op}: đang chờ một lệnh khác — bỏ lệnh này.");
-                done?.Invoke(new CmdResult { Ok = false, Code = "busy" });
-                return;
+                if (!Abandoned(active))
+                {
+                    // Chỉ xảy ra khi hai chỗ cùng gửi lệnh (nút bị bấm đôi qua lớp chặn bấm hở): lệnh thứ hai không gửi, báo "không xong" để màn vẽ lại.
+                    Debug.LogWarning($"[Lệnh] {op}: đang chờ một lệnh khác — bỏ lệnh này.");
+                    done?.Invoke(new CmdResult { Ok = false, Code = "busy" });
+                    return;
+                }
+                Debug.LogWarning($"[Lệnh] {active.op} bị bỏ dở (đổi lượt đăng nhập / hộp MẤT KẾT NỐI đã mất cùng màn cũ) — gỡ khoá để gửi {op}.");
+                Finish(active);
             }
-            Busy = true;
-            WaitCover.Hold();
             var call = new Call
             {
                 op = op, args = args, reqId = GameApi.NewReqId(), done = done, silent = silentCodes,
-                retryNotReady = retryNotReady, startedAt = Time.realtimeSinceStartup,
+                retryNotReady = retryNotReady, startedAt = Time.realtimeSinceStartup, epoch = ServerState.Epoch,
             };
+            active = call;
+            Hold(call);
             Send(call);
         }
+
+        /// <summary>
+        /// Lệnh đang giữ khoá không còn ai chờ nó (rà 04/12 lỗi 4): đã đổi lượt đăng nhập (bị đẩy ra, đăng xuất — mọi trả lời của nó
+        /// thành "muộn"), hoặc hộp MẤT KẾT NỐI của nó đã mất (scene bị thay — về màn Loading vì bảo trì…) nên không ai bấm THỬ LẠI được.
+        /// </summary>
+        private static bool Abandoned(Call c)
+            => c.epoch != ServerState.Epoch || (c.offered && (c.offerBox == null || !c.offerBox.IsOpen));
 
         /// <summary>
         /// Lệnh lặng lẽ (không vòng chờ, không khoá): seen, mailRead, mailPopupShown. Lỗi chỉ ghi log. <paramref name="done"/>(ok).
@@ -92,19 +107,42 @@ namespace Coinpybara.Net
             public string[] silent;
             public bool retryNotReady, retried;
             public float startedAt;
+            /// <summary><see cref="ServerState.Epoch"/> lúc bấm.</summary>
+            public int epoch;
+            /// <summary>Đang giữ một lần <see cref="WaitCover.Hold"/>.</summary>
+            public bool holding;
+            /// <summary>Đang chờ người chơi bấm THỬ LẠI trên hộp <see cref="offerBox"/>.</summary>
+            public bool offered;
+            public NoticeDialog offerBox;
+        }
+
+        private static void Hold(Call c)
+        {
+            if (c.holding) return;
+            c.holding = true;
+            WaitCover.Hold();
+        }
+
+        private static void Unhold(Call c)
+        {
+            if (!c.holding) return;
+            c.holding = false;
+            WaitCover.Release();
         }
 
         private static void Send(Call c)
         {
             GameApi.Command(c.op, c.args, c.reqId, r =>
             {
-                if (r.Stale || r.Global) { Finish(); return; }
+                // Lệnh đã bị gỡ khoá (Abandoned) rồi trả lời mới về: không ai chờ nữa, bỏ.
+                if (c != active) { Debug.LogWarning($"[Lệnh] {c.op}: trả lời về sau khi lệnh đã bị bỏ dở — bỏ qua."); return; }
+                if (r.Stale || r.Global) { Finish(c); return; }
                 if (r.Offline) { Offer(c); return; }
                 if (c.retryNotReady && r.Code == "notReady")
                 {
                     if (Time.realtimeSinceStartup - c.startedAt < NotReadyMax)
                     {
-                        ServiceRunner.After(NotReadyEvery, () => Send(c));
+                        ServiceRunner.After(NotReadyEvery, () => { if (c == active) Send(c); });
                         return;
                     }
                     Debug.LogWarning($"[Lệnh] {c.op}: máy chủ vẫn chưa có kết quả sau {NotReadyMax:0} s — coi như mất mạng.");
@@ -113,10 +151,10 @@ namespace Coinpybara.Net
                 }
                 if (r.Ok)
                 {
-                    Apply(r);
-                    var result = new CmdResult { Ok = true, Result = r.Result };
-                    Finish();
-                    c.done?.Invoke(result);
+                    // Apply ném lỗi (state sai dạng…) vẫn phải gỡ khoá, không thì cả app kẹt (rà 04/12 lỗi 7).
+                    try { Apply(r); }
+                    finally { Finish(c); }
+                    c.done?.Invoke(new CmdResult { Ok = true, Result = r.Result });
                     return;
                 }
                 Fail(c, r);
@@ -126,20 +164,25 @@ namespace Coinpybara.Net
         /// <summary>Mất mạng: hộp MẤT KẾT NỐI, THỬ LẠI gửi lại cùng reqId.</summary>
         private static void Offer(Call c)
         {
-            WaitCover.Release();
+            Unhold(c);
             var box = NoticeDialog.Instance;
             if (box == null)
             {
                 Debug.LogError($"[Lệnh] {c.op}: mất mạng nhưng không có NoticeDialog để báo.");
-                Busy = false;
+                Finish(c);
                 return;
             }
             if (c.retried) box.Toast(OfflineAgainText);
+            c.offered = true;
+            c.offerBox = box;
             box.ShowOffline(() =>
             {
+                c.offered = false;
+                c.offerBox = null;
+                if (c != active) return;   // đã bị gỡ khoá trong lúc hộp mở
                 c.retried = true;
                 c.startedAt = Time.realtimeSinceStartup;
-                WaitCover.Hold();
+                Hold(c);
                 Send(c);
             });
         }
@@ -150,14 +193,15 @@ namespace Coinpybara.Net
             if (r.Http == 404 && code == "noState")
             {
                 Debug.LogWarning($"[Lệnh] {c.op}: máy chủ chưa có state của tài khoản — về màn Loading để tạo.");
-                Finish();
+                Finish(c);
                 SessionLostWatcher.BackToLoading();
                 return;
             }
-            if (r.Http == 401)
+            // 401 khác 'deleted' đã là Offline (hộp MẤT KẾT NỐI) — tới đây chỉ còn tài khoản đã bị xoá (rà 04/12 lỗi 2).
+            if (r.Deleted)
             {
-                Debug.LogWarning($"[Lệnh] {c.op}: máy chủ từ chối vé ({code}) — đăng xuất, về màn Loading.");
-                Finish();
+                Debug.LogWarning($"[Lệnh] {c.op}: tài khoản đã bị xoá trên máy chủ — đăng xuất, về màn Loading.");
+                Finish(c);
                 ServerState.Gone();
                 return;
             }
@@ -175,7 +219,8 @@ namespace Coinpybara.Net
 
         private static void End(Call c, string code, string message)
         {
-            Finish();
+            if (c != active) return;   // bị gỡ khoá trong lúc tải lại state
+            Finish(c);
             if (!string.IsNullOrEmpty(message)) NoticeDialog.Instance?.Toast(message);
             c.done?.Invoke(new CmdResult { Ok = false, Code = code });
         }
@@ -208,10 +253,14 @@ namespace Coinpybara.Net
             }
         }
 
-        private static void Finish()
+        /// <summary>Gỡ khoá của <paramref name="c"/> (không làm gì nếu nó không còn là lệnh đang giữ khoá).</summary>
+        private static void Finish(Call c)
         {
-            WaitCover.Release();
-            Busy = false;
+            if (c != active) return;
+            Unhold(c);
+            c.offered = false;
+            c.offerBox = null;
+            active = null;
         }
 
         /// <summary>Áp state + hộp thư của một trả lời thành công.</summary>

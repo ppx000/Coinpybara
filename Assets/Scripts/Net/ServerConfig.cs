@@ -71,9 +71,13 @@ namespace Coinpybara.Net
         /// </summary>
         public static string ProfileQuery()
         {
+            string name = $"name={Uri.EscapeDataString(GameServices.Account.DisplayName ?? "")}";
+            // Chưa có bản chụp state (các lệnh gọi lúc Loading: nhận phiên, GET /v1/state…): bỏ phần nhân vật — máy chủ tự lấy từ state của
+            // tài khoản; đọc EquippedCharacter lúc này chỉ ra bản trống và ghi lỗi giả "Chưa tải state".
+            if (!ServerState.Has) return name;
             string ch = EquippedCharacter.CurrentId;
             if (string.IsNullOrEmpty(ch)) ch = ShopIds.CapyCa;
-            return $"name={Uri.EscapeDataString(GameServices.Account.DisplayName ?? "")}&char={Uri.EscapeDataString(ch)}";
+            return $"{name}&char={Uri.EscapeDataString(ch)}";
         }
 
         /// <summary>

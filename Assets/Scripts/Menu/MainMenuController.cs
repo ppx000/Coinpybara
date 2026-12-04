@@ -379,6 +379,21 @@ namespace Coinpybara.Menu
         {
             if (catalog == null || cardTemplate == null || levelGrid == null) return;
 
+            // Đã dựng rồi (mỗi ProfileChanged — Quýt, số đỏ, thư đổi cũng vào đây): chỉ gán lại dữ liệu cho thẻ có sẵn, KHÔNG xoá dựng lại —
+            // dựng lại làm bảng chọn màn đang mở bị giật, mất vị trí cuộn / ô đang nhấn.
+            int levelCount = 0;
+            foreach (var level in catalog.levels) if (level != null) levelCount++;
+            if (cards.Count == levelCount && cards.TrueForAll(c => c != null))
+            {
+                int i = 0;
+                foreach (var level in catalog.levels)
+                {
+                    if (level == null) continue;
+                    cards[i++].Bind(level, PlayTutorial);
+                }
+                return;
+            }
+
             foreach (var c in cards) if (c != null) Destroy(c.gameObject);
             cards.Clear();
 
@@ -602,6 +617,9 @@ namespace Coinpybara.Menu
             foreach (var go in gameObject.scene.GetRootGameObjects())
             {
                 if (go == gameObject || !go.activeSelf) continue;
+                // Hộp báo + vòng chờ dùng chung cho cả màn chồng (Cửa hàng, Nhân vật, Kho đồ…): tắt chúng thì lệnh ở màn chồng mất vòng
+                // chờ, mất báo nhanh, mất hộp MẤT KẾT NỐI và kẹt khoá (rà 04/12 lỗi 1).
+                if (go.GetComponent<Coinpybara.UI.NoticeDialog>() != null || go.GetComponent<Coinpybara.UI.WaitCover>() != null) continue;
                 go.SetActive(false);
                 hiddenForShop.Add(go);
             }

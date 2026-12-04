@@ -29,11 +29,30 @@ namespace Coinpybara.Net
         /// <summary>Đã đổi tài khoản / đăng xuất giữa lúc gửi và lúc nhận — bỏ trả lời này (lỗi #3).</summary>
         public bool Stale => Epoch != ServerState.Epoch || Uid != ServerState.CurrentUid;
 
-        /// <summary>Lời từ chối chung đã được <see cref="ServerRefusal"/> xử lý (về màn Loading…): bên gọi chỉ cần dừng im lặng.</summary>
-        public bool Global => Http == 426 || Http == 503 || (Http == 403 && (Code == "kicked" || Code == "banned" || Code == "tutorialRequired"));
+        /// <summary>Có trả lời HTTP nhưng nội dung không phải JSON — wifi công cộng chưa đăng nhập trả trang của nó, proxy / Cloudflare trả trang lỗi.</summary>
+        public bool NotJson;
 
-        /// <summary>Không tới được máy chủ / lỗi máy chủ không rõ: hộp MẤT KẾT NỐI + THỬ LẠI (cùng mã lệnh).</summary>
-        public bool Offline => !Global && (Http == 0 || Http == ServerHttp.NoToken || (Http >= 500 && string.IsNullOrEmpty(Code)));
+        /// <summary>
+        /// Lời từ chối chung đã được <see cref="ServerRefusal"/> xử lý (về màn Loading…): bên gọi chỉ cần dừng im lặng. Phải khớp đúng
+        /// những gì ServerRefusal.Handle nhận — 503 / 426 khác (vd 503 not_configured) KHÔNG phải lời từ chối chung (rà 04/12 lỗi 3).
+        /// </summary>
+        public bool Global => (Http == 403 && (Code == "kicked" || Code == "banned" || Code == "tutorialRequired"))
+                              || ((Http == 503 || Http == 426) && (Code == "maintenance" || Code == "update"));
+
+        /// <summary>
+        /// Không tới được máy chủ / lỗi máy chủ không rõ: hộp MẤT KẾT NỐI + THỬ LẠI (cùng mã lệnh). Gồm cả (rà 04/12):
+        ///   • 401 không phải 'deleted' — vé hết hạn, máy chủ tạm không tải được khoá Google… Chỉ 'deleted' mới là tài khoản không còn;
+        ///     đăng xuất vì 401 khác thì khách mất hẳn tài khoản (lỗi 2).
+        ///   • 503 / 426 không phải bảo trì / cập nhật (lỗi 3).
+        ///   • Trả lời không phải JSON (<see cref="NotJson"/>).
+        /// </summary>
+        public bool Offline => !Global && (Http == 0 || Http == ServerHttp.NoToken || NotJson
+                                           || (Http >= 500 && string.IsNullOrEmpty(Code))
+                                           || Http == 503 || Http == 426
+                                           || (Http == 401 && !Deleted));
+
+        /// <summary>Máy chủ báo tài khoản đã bị xoá (401 'deleted') — trường hợp DUY NHẤT phải đăng xuất.</summary>
+        public bool Deleted => Http == 401 && Code == "deleted";
     }
 
     /// <summary>
@@ -91,6 +110,11 @@ namespace Coinpybara.Net
                         r.Mail = (o["mail"] ?? o["items"]) as JArray;
                         var ok = o["ok"];
                         r.Ok = http == 200 && ok != null && ok.Type == JTokenType.Boolean && (bool)ok;
+                    }
+                    else if (http > 0)
+                    {
+                        r.NotJson = true;
+                        Debug.LogWarning($"[Máy chủ] Trả lời {path} không phải JSON (HTTP {http}) — coi như mất mạng (wifi công cộng chưa đăng nhập?).");
                     }
                 }
                 catch (Exception e)
