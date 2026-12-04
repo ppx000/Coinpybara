@@ -4615,7 +4615,7 @@ Dự án `Docs/KeHoach_ThongKe.md` (Đợt 5–7). Máy chủ ghi số liệu v�
 4. Một vài số trống có chủ ý: "tiền vào từ ván thường" luôn 0 (ván không cộng tiền); Hướng dẫn không có số "bỏ cuộc" riêng — bỏ cuộc = lượt vào màn − (thắng + thua). Tài khoản tạo trước lúc deploy chỉ được tính mốc phễu (qua màn 3 / 10…) muộn một lần.
 
 ### Cần làm (user), theo thứ tự
-1. **Deploy máy chủ** (agent bị chặn quyền chạy lệnh này): Terminal VS Code → `cd C:\Unity\Coinpybara\Server\worker` → `npx.cmd wrangler deploy`. Lần đầu Cloudflare tự tạo kho thống kê `coinpybara_stats`. Nếu báo lỗi kiểu "Analytics Engine chưa bật": trên trang Cloudflare gõ "Analytics Engine" vào ô tìm kiếm ▸ bấm bật (Set up / Enable), rồi chạy lại lệnh; vẫn lỗi thì chép dòng lỗi gửi agent. Deploy xong ván / phòng / vé ghép đang chạy bị dọn như mọi lần deploy.
+1. **Deploy máy chủ** (agent bị chặn quyền chạy lệnh này): Terminal VS Code → `cd C:\Unity\Coinpybara\Server\worker` → `npx.cmd wrangler deploy`. Lần đầu Cloudflare tự tạo kho thống kê `coinpybara_stats`. Lần đầu (04/12) báo lỗi "You need to enable Analytics Engine" [code 10089] → mở https://dash.cloudflare.com/c99a95fad02234a43abc570910268e5f/workers/analytics-engine ▸ bấm bật (Set up / Enable), rồi chạy lại lệnh. Deploy hỏng thì máy chủ giữ nguyên bản cũ. Deploy xong ván / phòng / vé ghép đang chạy bị dọn như mọi lần deploy.
 2. **Tạo khoá chỉ đọc thống kê** (để thẻ Thống kê hỏi được số):
    1. dash.cloudflare.com ▸ biểu tượng người (góc phải trên) ▸ **My Profile** ▸ **API Tokens** ▸ **Create Token**.
    2. Kéo xuống **Custom token** ▸ **Get started**.
