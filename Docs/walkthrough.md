@@ -4555,7 +4555,7 @@ Dự án `Docs/KeHoach_CauHinhMayChu.md` (Đợt 1–4). Chỉnh giá, tỉ lệ
 2. Mở trang quản trị, đăng nhập, xem các thẻ (lúc này món hiện bằng MÃ, vd `dice_bac_ha` — xong bước 3 mới có tên).
 3. **Mở Unity** cho nó nhận script mới (ShopCatalog có thêm ô "Ẩn", mặc định tắt). Chạy **Coinpybara ▸ Công cụ lẻ ▸ Xuất cấu hình cho máy chủ** → báo agent để deploy lại (để trang quản trị có tên tiếng Việt của món, nhiệm vụ, thành tựu).
 4. **Thử trong Editor:** vào game qua Loading → Cửa hàng hiện đúng giá → trên web đổi giá một món, LƯU → đợi 1–2 phút → mở lại Cửa hàng thấy giá mới; thử bấm mua ở giá cũ → "Giá món này vừa đổi". Mở Nhiệm vụ: tên có số đúng. Thắng màn 3 Hướng dẫn → bảng kết quả có "Mở khoá tính năng: Cửa hàng". Thử xong bấm "Về số gốc" ở thẻ đã sửa.
-5. Build APK (vẫn 0.2.0), gỡ APK cũ trên máy thử, cài APK mới.
+5. Khi muốn thử trên điện thoại thì build APK (0.2.0). Tới 04/12 **chưa có APK 0.2.0 nào** nên không có máy nào còn giá cũ nằm trong app; APK đời trước 0.2.0 (nếu còn trên máy / BlueStacks) đã bị máy chủ chặn bằng hộp CÓ BẢN MỚI — đổi giá trên web lúc nào cũng được.
 6. Commit, kể cả các `.meta` Unity sinh ra cho script mới (`GameConfig.cs`, `GameConfigData.cs`, `ConfigStep.cs`, `ShopConfig.cs`, `QuestConfig.cs`, `AchievementConfig.cs`).
 
 ### Cách dùng trang quản trị
