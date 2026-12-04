@@ -26,11 +26,14 @@ namespace Coinpybara.Achievements
         [Tooltip("Chu tren pill khoa. Trong = khong khoa")]
         public string lockLabel;
 
-        public int Tiers => targets != null ? targets.Length : 0;
+        /// <summary>Số bậc theo cấu hình máy chủ (0 nếu cấu hình không có thành tựu này — thẻ không hiện). <see cref="targets"/> / <see cref="rewards"/> trong asset chỉ là SỐ GỐC xuất cho máy chủ.</summary>
+        public int Tiers => AchievementConfig.Tiers(this);
         public bool IsLocked => !string.IsNullOrEmpty(lockLabel);
 
-        public int Target(int tier) => Tiers == 0 ? 0 : targets[Mathf.Clamp(tier, 0, Tiers - 1)];
-        public int Reward(int tier) => rewards == null || rewards.Length == 0 ? 0 : rewards[Mathf.Clamp(tier, 0, rewards.Length - 1)];
+        /// <summary>Mốc của bậc <paramref name="tier"/> theo cấu hình máy chủ.</summary>
+        public int Target(int tier) => AchievementConfig.Target(this, tier);
+        /// <summary>Ngọc của bậc <paramref name="tier"/> theo cấu hình máy chủ.</summary>
+        public int Reward(int tier) => AchievementConfig.Reward(this, tier);
 
         /// <summary>Mô tả của bậc <paramref name="tier"/> ("{t}" → mốc).</summary>
         public string Describe(int tier) => (description ?? string.Empty).Replace("{t}", Target(tier).ToString());
@@ -53,6 +56,14 @@ namespace Coinpybara.Achievements
         public List<AchievementDef> achievements = new List<AchievementDef>();
 
         public bool IsLocked => !string.IsNullOrEmpty(lockLabel);
+
+        /// <summary>Thành tựu của khu mà cấu hình máy chủ có, theo thứ tự trong asset (cái cấu hình không có thì không hiện + LogWarning). Màn Thành tựu đọc danh sách này, không đọc <see cref="achievements"/>.</summary>
+        public List<AchievementDef> Listed()
+        {
+            var list = new List<AchievementDef>();
+            foreach (var a in achievements) if (a != null && AchievementConfig.Has(a)) list.Add(a);
+            return list;
+        }
     }
 
     /// <summary>Một hạng Xếp hạng: ảnh đầy đủ (đã đạt) và ảnh chỉ có viền (chưa đạt) — cùng cỡ, cùng vị trí hình.</summary>

@@ -22,7 +22,7 @@ namespace Coinpybara.Net
     ///   • Khoá cả app (<see cref="Busy"/>) + <see cref="WaitCover"/> (mờ + vòng xoay sau 0,4 s) tới khi có trả lời; KHÔNG cập nhật trước.
     ///   • Mất mạng / máy chủ lỗi: hộp MẤT KẾT NỐI, THỬ LẠI gửi lại đúng lệnh với CÙNG reqId (máy chủ trả kết quả cũ nếu lần trước đã
     ///     làm, nên không bị tính hai lần). Thử lại mà vẫn hỏng thì báo nhanh "Vẫn chưa có mạng" (như màn Đăng nhập).
-    ///   • Thành công: áp state (và hộp thư nếu có) rồi gọi <c>done</c>. Lỗi nghiệp vụ: tải lại state cho khớp rồi báo nhanh (chữ ở
+    ///   • Thành công: áp state (và hộp thư nếu có) rồi gọi <c>done</c>. Lỗi nghiệp vụ: tải lại state cho khớp (priceChanged / notActive: tải lại cả cấu hình máy chủ) rồi báo nhanh (chữ ở
     ///     <see cref="MessageFor"/>), rồi vẫn gọi <c>done</c> với Ok = false để màn vẽ lại. Lời từ chối chung (bị đẩy ra, bảo trì…) và
     ///     đổi tài khoản giữa chừng: dừng im lặng, không gọi <c>done</c> (app đang về màn Loading).
     /// </summary>
@@ -30,7 +30,7 @@ namespace Coinpybara.Net
     {
         public const string OfflineAgainText = "Vẫn chưa có mạng";
         public const string OwnedText = "Bạn đã có món này rồi";
-        public const string PriceChangedText = "Giá món này vừa đổi, hãy cập nhật game lên bản mới nhất nhé";
+        public const string PriceChangedText = "Giá món này vừa đổi";
         public const string LimitText = "Số dư đã đầy, chưa nhận thêm được";
         public const string TooManyText = "Bạn thao tác nhanh quá, đợi vài giây nhé";
         public const string TopUpDisabledText = "Nạp Ngọc — sắp ra mắt!";
@@ -211,7 +211,13 @@ namespace Coinpybara.Net
             // State trên máy lệch với máy chủ (đã có món, quà đã nhận, hết sự kiện…): tải lại cho khớp trước khi vẽ lại.
             if (Stale(code))
             {
-                ServerState.RefreshQuiet(() => End(c, code, message));
+                // Giá vừa đổi / món ẩn / sự kiện hết: cấu hình trên máy cũng đã cũ — tải lại luôn (Changed vẽ lại các màn đang mở), rồi mới báo.
+                bool configStale = code == "priceChanged" || code == "notActive";
+                ServerState.RefreshQuiet(() =>
+                {
+                    if (configStale) GameConfig.Refresh(_ => End(c, code, message));
+                    else End(c, code, message);
+                });
                 return;
             }
             End(c, code, message);
@@ -237,7 +243,8 @@ namespace Coinpybara.Net
                 case "insufficient": return op == "buy" ? NoQuytText : null;   // spin: hộp THIẾU NGỌC của màn Rung Cây
                 case "owned": return OwnedText;
                 case "priceChanged":
-                    Debug.LogError($"[Lệnh] {op}: giá app khác máy chủ ({reason}) — chạy Coinpybara ▸ Công cụ lẻ ▸ Xuất cấu hình cho máy chủ rồi deploy.");
+                    // Giá đổi trên trang quản trị đúng lúc bấm mua: chuyện bình thường (không phải lỗi). Đã tải lại cấu hình — màn vẽ lại với giá mới.
+                    Debug.LogWarning($"[Lệnh] {op}: giá vừa đổi trên máy chủ ({reason}) — đã tải lại cấu hình.");
                     return PriceChangedText;
                 case "limit": return LimitText;
                 case "tooMany": return TooManyText;

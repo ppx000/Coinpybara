@@ -120,7 +120,7 @@ MonoBehaviour:
     - id: j_grad
       icon: {fileID: 21300000, guid: 70a801b8c3943014dbc809f7e0b5a2c9, type: 3}
       name: "Capy T\u1ED1t Nghi\u1EC7p"
-      description: "Ho\xE0n th\xE0nh 10 m\xE0n H\u01B0\u1EDBng d\u1EABn"
+      description: "Ho\xE0n th\xE0nh {t} m\xE0n H\u01B0\u1EDBng d\u1EABn"
       counter: 10
       targets: 0a000000
       rewards: 1e000000

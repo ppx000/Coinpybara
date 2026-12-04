@@ -41,8 +41,9 @@ namespace Coinpybara.Shop
 
         public void Refresh()
         {
-            var list = controller.Catalog.topUpPacks;
-            int n = list != null ? list.Length : 0;
+            // Gói app có mà cấu hình máy chủ không có thì không hiện (ShopConfig.TopUp đã cảnh báo).
+            var list = ShopConfig.TopUpPacks(controller.Catalog);
+            int n = list.Count;
             if (n > packs.Length)
                 Debug.LogError($"[Shop] Danh mục có {n} gói Nạp Ngọc nhưng màn chỉ có {packs.Length} ô — chạy lại Coinpybara ▸ Dựng màn Cửa hàng.");
             for (int i = 0; i < packs.Length; i++)

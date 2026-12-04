@@ -36,6 +36,8 @@ namespace Coinpybara.Shop
             var catalog = controller.Catalog;
             items.Clear();
             items.AddRange(catalog.InCategory(category));
+            // Món ẩn trên máy chủ (cài sẵn, chưa bán) hoặc cấu hình chưa có món → không hiện (ShopConfig.Listed đã cảnh báo).
+            items.RemoveAll(i => !ShopConfig.Listed(i));
             // Lưng mặc định (Bộ lưng Capycoin) không bán, không hiện trong lưới Cửa hàng (user chốt 11/11, nhắc lại 24/11);
             // trang Lưng thẻ chỉ có 2 ô. Xem / trang bị lưng mặc định ở màn Kho đồ.
             if (category == ShopCategory.CardBack) items.RemoveAll(i => i.ownedByDefault);

@@ -1,7 +1,7 @@
 // Ghép bàn (Durable Object Matchmaker, một cái chung). TypeScript thuần — test được bằng đồng hồ giả.
 // Logic chép từ bản ghép trên máy trước đây (LocalMatchmakingService.cs, đã xoá 29/11/2026), thay "người lạ giả" bằng người thật + bot giấu kín:
 //   • vé vào bàn cùng cỡ còn đủ ghế cho cả nhóm (nhóm từ Phòng chờ luôn ngồi cùng bàn), không có thì mở bàn mới;
-//   • bàn tìm người thật BOT_AFTER_MS (30 s, user chốt 28/11); chưa đủ thì bot giấu kín vào lần lượt từng ghế;
+//   • bàn tìm người thật botAfterMs (gốc 30 s — user chốt 28/11; trang quản trị chỉnh được); chưa đủ thì bot giấu kín vào lần lượt từng ghế;
 //   • đủ người thì đếm CONFIRM_MS (15 s). Ai cũng sẵn sàng → mở ván. Hết giờ: người thật chưa bấm bị khoá ghép trận
 //     (SelfNotReady), người cùng nhóm với họ về (MateNotReady, không bị khoá), các nhóm còn lại ghép tiếp (requeued).
 //   • vé xong (mở ván / bị loại) thì nhớ đúng tin kết quả đã gửi cho từng người trong RESULT_KEEP_MS: máy rớt mạng ở màn
@@ -15,6 +15,7 @@ import { CancelReason, MmS2C, SeatsView } from './protocol';
 import { stranger } from './people';
 import { ExpelReason, Identity, MAX_SEATS, MIN_SEATS, OnlinePlayer, Rand, SeatInfo, newId, randInt } from './types';
 
+/** Gốc: chờ người thật bấy lâu rồi mới thêm máy. Số chạy thật là `Matchmaker.botAfterMs` (cấu hình — trang quản trị chỉnh được). */
 export const BOT_AFTER_MS = 30_000;
 export const BOT_GAP_MS = 1_500;
 export const CONFIRM_MS = 15_000;
@@ -108,6 +109,11 @@ export interface MatchRestore {
 }
 
 export class Matchmaker {
+  /**
+   * Bàn tìm người thật bấy nhiêu ms rồi mới thêm máy — áp cho bàn MỚI và vòng tìm MỚI (bàn đang tìm giữ mốc đã tính). Durable Object đặt lại
+   * từ cấu hình đang chạy mỗi lần nạp.
+   */
+  botAfterMs = BOT_AFTER_MS;
   effects: MmEffect[] = [];
   /** ticketId → kết quả vé đã xong (giữ RESULT_KEEP_MS). Không nằm trong state: Durable Object lưu mỗi vé một khoá riêng. */
   results: Record<string, MmResult> = {};
@@ -312,7 +318,7 @@ export class Matchmaker {
     if (table == null) {
       table = {
         id: newId(this.rand, 'b_'), size: t.size, tickets: [], strangers: [], phase: 'search', phaseStart: now,
-        round: 1, nextBotAt: now + BOT_AFTER_MS, confirmDeadline: null, botReadyAt: {},
+        round: 1, nextBotAt: now + this.botAfterMs, confirmDeadline: null, botReadyAt: {},
       };
       this.state.tables.push(table);
     }
@@ -350,7 +356,7 @@ export class Matchmaker {
     table.round++;
     table.confirmDeadline = null;
     table.botReadyAt = {};
-    table.nextBotAt = now + BOT_AFTER_MS;
+    table.nextBotAt = now + this.botAfterMs;
     for (const m of this.members(table)) m.player.ready = false;
     for (const m of this.humans(table)) this.send(m.uid!, { t: 'requeued' });
     if (this.free(table) === 0) this.startConfirm(table, now);

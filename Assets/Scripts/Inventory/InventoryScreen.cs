@@ -138,7 +138,7 @@ namespace Coinpybara.Inventory
             // Mở màn: tab Xúc xắc, mỗi tab chọn sẵn món đang dùng.
             for (int i = 0; i < Tabs.Length; i++)
             {
-                var list = catalog.InCategory(Tabs[i]);
+                var list = catalog.InCategory(Tabs[i]).FindAll(ShopConfig.Shown);
                 selectedByTab[i] = catalog.Find(ShopService.EquippedId(catalog, Tabs[i])) ?? (list.Count > 0 ? list[0] : null);
             }
             SetTab(0);
@@ -151,7 +151,7 @@ namespace Coinpybara.Inventory
         /// <summary>Mọi món của loại: đã có lên trước, chưa có xuống sau; trong mỗi nhóm giữ thứ tự danh mục.</summary>
         private List<ShopItem> Ordered(ShopCategory c)
         {
-            var all = catalog.InCategory(c);
+            var all = catalog.InCategory(c).FindAll(ShopConfig.Shown);   // món ẩn chưa có: giấu hẳn
             var list = all.FindAll(ShopService.Owns);
             list.AddRange(all.FindAll(i => !ShopService.Owns(i)));
             return list;
@@ -347,7 +347,7 @@ namespace Coinpybara.Inventory
             }
             else if (state == ShopItemState.Buy)
             {
-                style = ButtonStyle.Orange; label = "MUA " + ShopText.Money(item.price); quytIcon = true;
+                style = ButtonStyle.Orange; label = "MUA " + ShopText.Money(item.Price); quytIcon = true;
                 actionClick = () =>
                 {
                     if (confirmPopup == null) return;
@@ -369,10 +369,15 @@ namespace Coinpybara.Inventory
                     });
                 };
             }
+            else if (state == ShopItemState.Locked)
+            {
+                // Món vừa bị ẩn trên máy chủ trong lúc màn đang mở (mở lại màn thì món ẩn chưa có bị giấu hẳn — ShopConfig.Shown).
+                style = ButtonStyle.Gray; label = "CHƯA BÁN"; interactable = false;
+            }
             else
             {
-                style = ButtonStyle.Gray; label = "MUA " + ShopText.Money(item.price); quytIcon = true; interactable = false;
-                sub = $"Thiếu {ShopText.Money(item.price - PlayerProfile.Quyt)} Quýt";
+                style = ButtonStyle.Gray; label = "MUA " + ShopText.Money(item.Price); quytIcon = true; interactable = false;
+                sub = $"Thiếu {ShopText.Money(item.Price - PlayerProfile.Quyt)} Quýt";
             }
 
             if (actionBackground != null && (int)style < actionSprites.Length) actionBackground.sprite = actionSprites[(int)style];

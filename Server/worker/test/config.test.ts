@@ -5,14 +5,15 @@ import assert from 'node:assert/strict';
 import achievementsData from '../src/game/config/achievements.json';
 import questsData from '../src/game/config/quests.json';
 import shopData from '../src/game/config/shop.json';
+import gateData from '../src/game/config/gate.json';
 import tutorialData from '../src/game/tutorialLevels.json';
 import {
   ACHIEVEMENT_COUNTERS, EconomyConfig, QUEST_STATS, SLOTS, buildConfig, economyConfig,
 } from '../src/game/economy/config';
 
 const cfg = economyConfig();
-const raw = () => structuredClone({ shop: shopData, quests: questsData, achievements: achievementsData, tutorial: tutorialData }) as
-  { shop: any; quests: any; achievements: any; tutorial: any };   // eslint-disable-line @typescript-eslint/no-explicit-any
+const raw = () => structuredClone({ shop: shopData, quests: questsData, achievements: achievementsData, tutorial: tutorialData, gate: gateData }) as
+  { shop: any; quests: any; achievements: any; tutorial: any; gate: any };   // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s);
 
@@ -35,7 +36,7 @@ test('cấu hình thật đọc được, số lượng đúng với Unity', () 
   assert.equal(cfg.achievementById.size, 27);
   assert.equal(cfg.tutorial.length, 10);
   assert.equal(cfg.levels, 10);
-  assert.deepEqual(cfg.features, ['XepHang', 'CuaHang']);
+  assert.deepEqual(cfg.features, ['CuaHang', 'XepHang']);   // Cửa hàng mở ở màn 3, Xếp hạng ở màn 10
   assert.equal(economyConfig(), cfg, 'dựng một lần');
 });
 

@@ -14,6 +14,8 @@ Mục tiêu: chỉnh số liệu game trên máy chủ **không build lại app,
 5. **Lịch sử:** máy chủ tự cất bản cũ mỗi lần đổi (30 bản gần nhất), trang web có nút KHÔI PHỤC.
 6. **Thống kê: làm cả hai** — Firebase Analytics trong app (người chơi mỗi ngày, giữ chân 1/7/30 ngày, quốc gia, máy, bỏ ở màn nào) + máy chủ Cloudflare ghi số kinh tế / ván đấu chính xác, xem ở **mục thống kê của trang quản trị** (chỉ xem). Phải khai báo thu thập dữ liệu trên Google Play.
 7. **Thứ tự: cấu hình trước**, thống kê sau.
+8. **Thêm vào đợt này (user 04/12): Cửa hàng mở khi thắng màn 3 Hướng dẫn** (trước: thắng màn 10 / thua màn 10 đủ 3 lần — giữ nguyên ở màn 10). Level_03.asset + tutorialLevels.json; máy chủ mở bù cho tài khoản đã thắng màn 3 trước đó. Nhắc liên kết vẫn theo lúc mở Xếp hạng (như cũ).
+9. **Món ẩn chưa có: giấu hẳn** ở màn Nhân vật / Kho đồ (user chốt 04/12, không hiện "Sắp ra mắt").
 
 ## Khi xong, người chỉnh thấy gì
 Trang `https://coinpybara.coinpybara.workers.dev/admin` (mở được trên điện thoại) → nhập mật khẩu → các mục:

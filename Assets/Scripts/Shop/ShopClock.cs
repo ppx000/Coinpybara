@@ -16,7 +16,7 @@ namespace Coinpybara.Shop
     ///
     /// Chưa có giờ máy chủ (chỉ xảy ra khi mở thẳng một scene trong Editor, không qua Loading): <see cref="TryNow"/> trả false
     /// và log lỗi một lần — các luật tính ngày dừng lại (không nhận quà, không làm mới nhiệm vụ, Rung Cây coi như chưa mở).
-    /// Ngày trong danh mục (ShopCatalog.gachaStart) và ngày lưu trong PlayerPrefs (yyyy-MM-dd) cũng hiểu là ngày giờ Việt Nam.
+    /// Ngày trong cấu hình máy chủ (gacha.start, ưu đãi offers.start) và ngày lưu trong PlayerPrefs (yyyy-MM-dd) cũng hiểu là ngày giờ Việt Nam.
     /// </summary>
     public static class ShopClock
     {

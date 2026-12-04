@@ -35,24 +35,24 @@ namespace Coinpybara.Shop
         public void Refresh()
         {
             var catalog = controller.Catalog;
-            if (eventTag != null) eventTag.text = $"SỰ KIỆN GIỚI HẠN · CÒN {GachaService.DaysLeft(catalog)} NGÀY";
-            var prize = catalog.Find(catalog.gachaLimitedId);
+            if (eventTag != null) eventTag.text = $"SỰ KIỆN GIỚI HẠN · CÒN {GachaService.DaysLeft()} NGÀY";
+            var prize = catalog.Find(ShopConfig.LimitedId);
             if (prizePicture != null) { prizePicture.sprite = prize?.image; prizePicture.enabled = prize?.image != null; }
             if (prizeName != null) prizeName.text = prize != null ? prize.displayName.ToUpperInvariant() : string.Empty;
-            if (onePrice != null) onePrice.text = ShopText.Money(GachaService.Cost(catalog, 1));
-            if (tenPrice != null) tenPrice.text = ShopText.Money(GachaService.Cost(catalog, 10));
+            if (onePrice != null) onePrice.text = ShopText.Money(GachaService.Cost(1));
+            if (tenPrice != null) tenPrice.text = ShopText.Money(GachaService.Cost(10));
         }
 
         private void Spin(int count)
         {
             var catalog = controller.Catalog;
-            if (!GachaService.IsActive(catalog))
+            if (!GachaService.IsActive())
             {
                 controller.ShowTab(ShopTab.Limited);   // hết hạn → báo "sắp ra mắt"
                 return;
             }
 
-            int cost = GachaService.Cost(catalog, count);
+            int cost = GachaService.Cost(count);
             if (PlayerProfile.Ngoc < cost)
             {
                 controller.ShowNoGems(cost);
@@ -60,7 +60,7 @@ namespace Coinpybara.Shop
             }
 
             int quytBefore = PlayerProfile.Quyt;
-            GachaService.Spin(catalog, count, (results, code) =>
+            GachaService.Spin(count, (results, code) =>
             {
                 if (results == null)
                 {

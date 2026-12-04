@@ -14,11 +14,11 @@ namespace Coinpybara.Shop
     {
         /// <summary>Nhân vật giới hạn, chưa có → vào kho.</summary>
         LimitedNew,
-        /// <summary>Nhân vật giới hạn, đã có → đổi thành gachaLimitedOwnedQuyt.</summary>
+        /// <summary>Nhân vật giới hạn, đã có → đổi thành limitedOwnedQuyt (cấu hình máy chủ).</summary>
         LimitedConverted,
         /// <summary>Nhân vật thường, chưa có → vào kho.</summary>
         CharacterNew,
-        /// <summary>Nhân vật thường, đã có → đổi thành gachaDuplicateQuyt.</summary>
+        /// <summary>Nhân vật thường, đã có → đổi thành duplicateQuyt (cấu hình máy chủ).</summary>
         CharacterConverted,
         /// <summary>Một mức Quýt (+50 / +100 / +300).</summary>
         Quyt,
@@ -33,7 +33,7 @@ namespace Coinpybara.Shop
         public string itemId;
         /// <summary>Số Quýt đã cộng (mức Quýt hoặc tiền quy đổi). 0 khi ra nhân vật mới.</summary>
         public int quyt;
-        /// <summary>Chỉ số mức Quýt trong catalog.gachaQuyt (−1 nếu không phải mức Quýt).</summary>
+        /// <summary>Chỉ số mức Quýt (thứ tự trong gacha.quyt của máy chủ = catalog.gachaQuyt của app; −1 nếu không phải mức Quýt).</summary>
         public int tier;
         public DateTime time;
 
@@ -42,7 +42,7 @@ namespace Coinpybara.Shop
 
     /// <summary>
     /// Luật gacha "Rung Cây Quýt" (HANDOFF mục 3.2, 4): tỉ lệ, bảo hiểm lượt thứ N, quy đổi nhân vật trùng,
-    /// hạn sự kiện, lịch sử quay. Việc QUAY chạy trên máy chủ (RNG thật — lệnh spin); app đọc số liệu từ ShopCatalog, tiến trình từ bản chụp
+    /// hạn sự kiện, lịch sử quay. Việc QUAY chạy trên máy chủ (RNG thật — lệnh spin); app đọc số liệu từ cấu hình máy chủ (ShopConfig), tiến trình từ bản chụp
     /// state (PlayerProfile), giờ từ ShopClock, và chạy hiệu ứng theo kết quả máy chủ trả.
     /// </summary>
     public static class GachaService
@@ -52,15 +52,15 @@ namespace Coinpybara.Shop
         // ============================================================
 
         /// <summary>Khung giờ sự kiện [bắt đầu, kết thúc). false khi ngày bắt đầu trong danh mục sai dạng.</summary>
-        public static bool TryGetWindow(ShopCatalog catalog, out DateTime start, out DateTime end)
+        public static bool TryGetWindow(out DateTime start, out DateTime end)
         {
             end = DateTime.MinValue;
-            if (!ShopClock.TryParseDay(catalog.gachaStart, out start))
+            if (!ShopClock.TryParseDay(ShopConfig.GachaStart, out start))
             {
-                Debug.LogError($"[Shop] gachaStart \"{catalog.gachaStart}\" sai dạng yyyy-MM-dd — sửa trong ShopCatalog.");
+                Debug.LogError($"[Shop] Ngày bắt đầu Rung Cây \"{ShopConfig.GachaStart}\" của cấu hình máy chủ sai dạng yyyy-MM-dd.");
                 return false;
             }
-            end = start.AddDays(Math.Max(0, catalog.gachaDays));
+            end = start.AddDays(Math.Max(0, ShopConfig.GachaDays));
             return true;
         }
 
@@ -68,16 +68,16 @@ namespace Coinpybara.Shop
         /// Sự kiện đang mở. Ngày bắt đầu / kết thúc hiểu là 0 giờ giờ Việt Nam, so với giờ máy chủ (ShopClock — Đợt 5). Chưa có
         /// giờ máy chủ → coi như chưa mở (ShopClock đã log).
         /// </summary>
-        public static bool IsActive(ShopCatalog catalog)
+        public static bool IsActive()
         {
-            if (!TryGetWindow(catalog, out var start, out var end) || !ShopClock.TryNow(out var now)) return false;
+            if (!TryGetWindow(out var start, out var end) || !ShopClock.TryNow(out var now)) return false;
             return now >= start && now < end;
         }
 
         /// <summary>Số ngày còn lại, làm tròn lên (còn 3 tiếng vẫn là "CÒN 1 NGÀY"). Hết hạn / chưa có giờ máy chủ → 0.</summary>
-        public static int DaysLeft(ShopCatalog catalog)
+        public static int DaysLeft()
         {
-            if (!TryGetWindow(catalog, out _, out var end) || !ShopClock.TryNow(out var now)) return 0;
+            if (!TryGetWindow(out _, out var end) || !ShopClock.TryNow(out var now)) return 0;
             double left = (end - now).TotalDays;
             return left <= 0 ? 0 : (int)Math.Ceiling(left);
         }
@@ -86,26 +86,26 @@ namespace Coinpybara.Shop
         //  GIÁ + BẢO HIỂM
         // ============================================================
 
-        public static int Cost(ShopCatalog catalog, int count) => count >= 10 ? catalog.gachaCostTen : catalog.gachaCostOne * count;
+        public static int Cost(int count) => count >= 10 ? ShopConfig.GachaCostTen : ShopConfig.GachaCostOne * count;
 
         /// <summary>Còn bao nhiêu lượt nữa thì chắc chắn ra nhân vật giới hạn (lượt đó tính luôn).</summary>
-        public static int PityLeft(ShopCatalog catalog) => Math.Max(1, catalog.gachaPity - PlayerProfile.GachaPity);
+        public static int PityLeft() => Math.Max(1, ShopConfig.Pity - PlayerProfile.GachaPity);
 
         /// <summary>Phần đã đầy của thanh bảo hiểm, 0..1.</summary>
-        public static float PityProgress(ShopCatalog catalog)
-            => catalog.gachaPity > 0 ? Mathf.Clamp01((float)PlayerProfile.GachaPity / catalog.gachaPity) : 0f;
+        public static float PityProgress()
+            => ShopConfig.Pity > 0 ? Mathf.Clamp01((float)PlayerProfile.GachaPity / ShopConfig.Pity) : 0f;
 
-        public static float TotalWeight(ShopCatalog catalog)
+        public static float TotalWeight()
         {
-            float w = catalog.gachaLimitedWeight + catalog.gachaCommonWeight;
-            if (catalog.gachaQuyt != null) foreach (var t in catalog.gachaQuyt) w += t.weight;
+            float w = ShopConfig.LimitedWeight + ShopConfig.CommonWeight;
+            foreach (var t in ShopConfig.Tiers) w += t.weight;
             return w;
         }
 
         /// <summary>Tỉ lệ dạng chữ "2%", "6,5%".</summary>
-        public static string Percent(ShopCatalog catalog, float weight)
+        public static string Percent(float weight)
         {
-            float total = TotalWeight(catalog);
+            float total = TotalWeight();
             float p = total > 0f ? weight / total * 100f : 0f;
             return p.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',') + "%";
         }
@@ -119,13 +119,13 @@ namespace Coinpybara.Shop
         /// <c>insufficient</c> (thiếu Ngọc) / <c>notActive</c> (hết hạn sự kiện) để màn tự báo (hộp THIẾU NGỌC / "sắp ra mắt") — các lỗi
         /// khác CommandRunner đã báo. Ngọc đã trừ và thưởng đã cộng ở máy chủ khi kết quả có (bản chụp là state mới).
         /// </summary>
-        public static void Spin(ShopCatalog catalog, int count, Action<List<GachaResult>, string> done)
+        public static void Spin(int count, Action<List<GachaResult>, string> done)
         {
-            if (count <= 0 || !IsActive(catalog)) { done?.Invoke(null, "notActive"); return; }
+            if (count <= 0 || !IsActive()) { done?.Invoke(null, "notActive"); return; }
             var args = new JObject
             {
                 ["count"] = count,
-                ["expect"] = new JObject { ["price"] = Cost(catalog, count) },
+                ["expect"] = new JObject { ["price"] = Cost(count) },
             };
             CommandRunner.Run("spin", args, r =>
             {
@@ -183,10 +183,10 @@ namespace Coinpybara.Shop
     public static class TopUpService
     {
         public static bool FirstBonusAvailable(TopUpPack pack)
-            => pack != null && pack.firstTimeDouble && !PlayerProfile.HasToppedUp(pack.Id);
+            => pack != null && pack.FirstTimeDouble && !PlayerProfile.HasToppedUp(pack.Id);
 
         /// <summary>Số Ngọc nhận được nếu mua bây giờ (gấp đôi ở lần đầu nếu gói có ưu đãi đó).</summary>
-        public static int Amount(TopUpPack pack) => pack == null ? 0 : FirstBonusAvailable(pack) ? pack.ngoc * 2 : pack.ngoc;
+        public static int Amount(TopUpPack pack) => pack == null ? 0 : FirstBonusAvailable(pack) ? pack.Ngoc * 2 : pack.Ngoc;
 
         /// <summary>done(số Ngọc đã cộng) — 0 nếu không nạp được (lỗi đã báo); bản chụp luôn là state mới nhất khi gọi.</summary>
         public static void Purchase(TopUpPack pack, Action<int> done)

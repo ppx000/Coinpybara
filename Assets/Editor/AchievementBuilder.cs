@@ -218,7 +218,7 @@ namespace Coinpybara.EditorTools
                 Area("journey", "Dấu Chân", "Những chặng đường bạn đã đi qua", "#FFE36A", "#FF9F2E", "#C25E00", "#A34E00", "Emblem_DauChan", null,
                     new List<AchievementDef>
                     {
-                        A("j_grad", "book", "Capy Tốt Nghiệp", "Hoàn thành 10 màn Hướng dẫn", AchievementCounter.TutorialLevelsDone,
+                        A("j_grad", "book", "Capy Tốt Nghiệp", "Hoàn thành {t} màn Hướng dẫn", AchievementCounter.TutorialLevelsDone,
                           new[] { 10 }, new[] { 30 }),
                         A("j_games", "play", "Capy Chăm Chỉ", "Chơi {t} ván", AchievementCounter.NormalGamePlayed,
                           new[] { 10, 50, 200 }, new[] { 10, 20, 40 }),

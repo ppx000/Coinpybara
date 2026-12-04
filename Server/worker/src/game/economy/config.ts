@@ -1,10 +1,16 @@
 // Cấu hình kinh tế của game trên máy chủ (Docs/KeHoach_MayChuGiuDuLieu.md Đợt 0, user chốt 03/12/2026): Cửa hàng, Rung Cây, gói
 // Nạp, Nhiệm vụ, Thành tựu, phần thưởng Hướng dẫn. Unity là bản gốc — các file trong src/game/config/*.json và
 // tutorialLevels.json do Coinpybara ▸ Công cụ lẻ ▸ Xuất cấu hình cho máy chủ sinh ra (Assets/Editor/ServerConfigExport.cs,
-// TutorialServerExport.cs), đừng sửa tay. Thêm / đổi giá / đổi mốc thì phải deploy máy chủ.
+// TutorialServerExport.cs), đừng sửa tay. Đây là bản GỐC: số chỉnh được (giá, tỉ lệ, mốc, thưởng…) sửa trên trang quản trị (lưu ở
+// Workers KV, ghép đè lên gốc — economy/liveConfig.ts, overrides.ts; Docs/KeHoach_CauHinhMayChu.md), không cần deploy. Thêm món / nhiệm
+// vụ / thành tựu mới thì vẫn xuất lại + deploy.
 //
 // File này chỉ ĐỌC + kiểm dạng (ném lỗi tiếng Việt nếu JSON sai dạng); kiểm chéo giữa các file ở test/config.test.ts.
+//
+// Cấu hình CHẠY THẬT = gốc này + phần chỉnh trên Cloudflare KV (Docs/KeHoach_CauHinhMayChu.md): economy/liveConfig.ts đọc KV, economy/overrides.ts
+// kiểm + ghép lên gốc rồi dựng lại EconomyConfig bằng `assembleConfig` dưới đây. `economyConfig()` chỉ là GỐC (test và hàm thuần dùng nó).
 import achievementsData from '../config/achievements.json';
+import gateData from '../config/gate.json';
 import questsData from '../config/quests.json';
 import shopData from '../config/shop.json';
 import tutorialData from '../tutorialLevels.json';
@@ -37,6 +43,8 @@ export type TutorialWinCondition = (typeof TUTORIAL_WIN_CONDITIONS)[number];
 
 export interface ItemDef {
   id: string;
+  /** Tên cho trang quản trị (Unity xuất sau; chưa có thì trang hiện mã). Không dùng trong luật. */
+  name?: string;
   /** null = không trang bị được (danh hiệu thưởng Hướng dẫn, không có trong Cửa hàng). */
   slot: Slot | null;
   rarity: (typeof RARITIES)[number];
@@ -46,6 +54,8 @@ export interface ItemDef {
   /** Có chữ khoá (lockLabel) bên Unity = không mua bằng Quýt được. */
   locked: boolean;
   source: (typeof UNLOCK_SOURCES)[number];
+  /** Ẩn khỏi Cửa hàng: lệnh mua trả `notActive`. Rung Cây vẫn quay ra món ẩn. Món thưởng Hướng dẫn không có trong Cửa hàng: false. */
+  hidden: boolean;
 }
 
 export interface GachaTierDef { amount: number; weight: number }
@@ -72,7 +82,7 @@ export interface ShopConfig {
   topUps: { id: string; ngoc: number; firstTimeDouble: boolean }[];
 }
 
-export interface QuestDef { id: string; stat: QuestStat; target: number; reward: number }
+export interface QuestDef { id: string; /** Tên cho trang quản trị (tuỳ chọn). */ name?: string; stat: QuestStat; target: number; reward: number }
 
 export interface QuestConfig {
   dailyPointsMax: number;
@@ -83,6 +93,8 @@ export interface QuestConfig {
 
 export interface AchievementDef {
   id: string;
+  /** Tên cho trang quản trị (tuỳ chọn). */
+  name?: string;
   counter: AchievementCounter;
   targets: number[];
   rewards: number[];
@@ -106,7 +118,46 @@ export interface TutorialLevelRules {
   mustBuy: string[];
 }
 
+/** Chữ một thư quà: trong chữ, `{cach}` = cách đăng nhập (Google / Facebook / Apple / Email), `{ngoc}` = số Ngọc. */
+export interface MailText { subject: string; paragraphs: string[] }
+
+/** Quà thư chào mừng / liên kết (economy/mail.ts). */
+export interface GiftConfig { ngoc: number; welcome: MailText; link: MailText }
+
+/** Bảo trì + phiên bản app thấp nhất (gate.ts, GET /v1/health). Rỗng = tắt. */
+export interface GateConfig { maintenanceUntil: string; minAppVersion: string }
+
+/** Gốc quà thư = chữ thư trước đây nằm cứng trong mail.ts (chép từ LocalMailService.AddGift bên Unity), đổi sang mẫu {cach} / {ngoc}. */
+export const BASE_GIFT: GiftConfig = {
+  ngoc: 300,
+  welcome: {
+    subject: 'Quà chào mừng',
+    paragraphs: [
+      'Chào mừng bạn tới Coinpybara! Tài khoản của bạn đã gắn với {cach}, nên đổi máy hay cài lại game, chỉ cần đăng nhập bằng {cach} là vào lại đúng tài khoản này.',
+      'Nhóm gửi bạn {ngoc} Ngọc làm quà khởi đầu. Chúc bạn đấu giá thật vui!',
+    ],
+  },
+  link: {
+    subject: 'Quà liên kết tài khoản',
+    paragraphs: [
+      'Cảm ơn bạn đã liên kết tài khoản với {cach}. Từ giờ Quýt, Ngọc và vật phẩm của bạn được giữ an toàn: đổi máy hay cài lại game, chỉ cần đăng nhập bằng {cach} là vào lại đúng tài khoản này.',
+      'Nhóm gửi bạn {ngoc} Ngọc làm quà. Chúc bạn đấu giá thật vui!',
+    ],
+  },
+};
+
+/** Gốc: bàn ghép chờ người thật bấy nhiêu giây rồi mới thêm máy (user chốt 28/11/2026). */
+export const BASE_BOT_AFTER_SECONDS = 30;
+
 export interface EconomyConfig {
+  /** Phiên bản phần chỉnh đang áp (ms lúc lưu trên trang quản trị); 0 = gốc trong code. */
+  configVersion: number;
+  /** Quà thư chào mừng / liên kết. */
+  gift: GiftConfig;
+  /** Bàn ghép tìm người thật bấy nhiêu ms rồi mới thêm máy (matchmaker.ts). */
+  botAfterMs: number;
+  /** Bảo trì + phiên bản app thấp nhất. */
+  gate: GateConfig;
   shop: ShopConfig;
   quests: QuestConfig;
   achievements: AchievementArea[];
@@ -155,6 +206,10 @@ function oneOf<T extends string>(v: unknown, list: readonly T[], where: string):
   if (typeof v !== 'string' || !(list as readonly string[]).includes(v)) throw new ConfigError(`${where}: "${String(v)}" không có trong danh sách ${list.join(' / ')}`);
   return v as T;
 }
+/** Tên tuỳ chọn: thiếu thì bỏ qua; có thì phải là chuỗi không rỗng. */
+function optName(v: unknown, where: string): { name?: string } {
+  return v === undefined ? {} : { name: str(v, where) };
+}
 const strs = (v: unknown, where: string) => arr(v, where).map((x, i) => str(x, `${where}[${i}]`));
 const ints = (v: unknown, where: string) => arr(v, where).map((x, i) => int(x, `${where}[${i}]`));
 
@@ -169,12 +224,14 @@ function parseShop(raw: unknown): ShopConfig {
       const it = obj(x, `shop.items[${i}]`);
       return {
         id: str(it.id, `shop.items[${i}].id`),
+        ...optName(it.name, `shop.items[${i}].name`),
         slot: oneOf(it.slot, SLOTS, `shop.items[${i}].slot`),
         rarity: oneOf(it.rarity, RARITIES, `shop.items[${i}].rarity`),
         price: int(it.price, `shop.items[${i}].price`),
         ownedByDefault: bool(it.ownedByDefault, `shop.items[${i}].ownedByDefault`),
         locked: bool(it.locked, `shop.items[${i}].locked`),
         source: oneOf(it.source, UNLOCK_SOURCES, `shop.items[${i}].source`),
+        hidden: bool(it.hidden, `shop.items[${i}].hidden`),
       };
     }),
     dailyQuyt: ints(s.dailyQuyt, 'shop.dailyQuyt'),
@@ -208,6 +265,7 @@ function parseQuests(raw: unknown): QuestConfig {
     const d = obj(x, `${name}[${i}]`);
     return {
       id: str(d.id, `${name}[${i}].id`),
+      ...optName(d.name, `${name}[${i}].name`),
       stat: oneOf(d.stat, QUEST_STATS, `${name}[${i}].stat`),
       target: int(d.target, `${name}[${i}].target`),
       reward: int(d.reward, `${name}[${i}].reward`),
@@ -236,6 +294,7 @@ function parseAchievements(raw: unknown): AchievementArea[] {
         const d = obj(y, w);
         return {
           id: str(d.id, `${w}.id`),
+          ...optName(d.name, `${w}.name`),
           counter: oneOf(d.counter, ACHIEVEMENT_COUNTERS, `${w}.counter`),
           targets: ints(d.targets, `${w}.targets`),
           rewards: ints(d.rewards, `${w}.rewards`),
@@ -270,19 +329,51 @@ function parseTutorial(raw: unknown): TutorialLevelRules[] {
   });
 }
 
-/** Dựng cấu hình từ năm file JSON thô. Sai dạng → ném lỗi tiếng Việt nói rõ chỗ sai. Chỉ kiểm dạng; kiểm chéo ở test/config.test.ts. */
-export function buildConfig(raw: { shop: unknown; quests: unknown; achievements: unknown; tutorial: unknown }): EconomyConfig {
-  const shop = parseShop(raw.shop);
-  const quests = parseQuests(raw.quests);
-  const achievements = parseAchievements(raw.achievements);
-  const tutorial = parseTutorial(raw.tutorial);
+function parseGate(raw: unknown): GateConfig {
+  const g = obj(raw, 'gate.json');
+  const text = (v: unknown, where: string) => {
+    if (typeof v !== 'string') throw new ConfigError(`${where}: phải là chuỗi`);
+    return v;
+  };
+  return { maintenanceUntil: text(g.maintenanceUntil, 'gate.maintenanceUntil'), minAppVersion: text(g.minAppVersion, 'gate.minAppVersion') };
+}
+
+/** Các phần đã đọc + kiểm dạng (từ JSON gốc, hoặc gốc đã ghép phần chỉnh ở overrides.ts) — `assembleConfig` dựng các bảng tra từ đây. */
+export interface ConfigParts {
+  shop: ShopConfig;
+  quests: QuestConfig;
+  achievements: AchievementArea[];
+  tutorial: TutorialLevelRules[];
+  gift: GiftConfig;
+  botAfterMs: number;
+  gate: GateConfig;
+  configVersion: number;
+}
+
+/** Dựng cấu hình GỐC từ các file JSON thô. Sai dạng → ném lỗi tiếng Việt nói rõ chỗ sai. Chỉ kiểm dạng; kiểm chéo ở test/config.test.ts. */
+export function buildConfig(raw: { shop: unknown; quests: unknown; achievements: unknown; tutorial: unknown; gate: unknown }): EconomyConfig {
+  return assembleConfig({
+    shop: parseShop(raw.shop),
+    quests: parseQuests(raw.quests),
+    achievements: parseAchievements(raw.achievements),
+    tutorial: parseTutorial(raw.tutorial),
+    gift: BASE_GIFT,
+    botAfterMs: BASE_BOT_AFTER_SECONDS * 1000,
+    gate: parseGate(raw.gate),
+    configVersion: 0,
+  });
+}
+
+/** Dựng EconomyConfig (kèm các bảng tra) từ các phần đã có — dùng cho cả gốc lẫn gốc đã ghép phần chỉnh. */
+export function assembleConfig(parts: ConfigParts): EconomyConfig {
+  const { shop, quests, achievements, tutorial } = parts;
 
   const itemById = new Map<string, ItemDef>(shop.items.map(i => [i.id, i]));
   // Món thưởng Hướng dẫn không có trong Cửa hàng (danh hiệu): có thể sở hữu, không trang bị, không mua.
   for (const l of tutorial) {
     const id = l.reward.unlockItemId;
     if (id != null && !itemById.has(id)) {
-      itemById.set(id, { id, slot: null, rarity: 'Common', price: 0, ownedByDefault: false, locked: true, source: 'Tutorial' });
+      itemById.set(id, { id, slot: null, rarity: 'Common', price: 0, ownedByDefault: false, locked: true, source: 'Tutorial', hidden: false });
     }
   }
   const features: string[] = [];
@@ -295,6 +386,7 @@ export function buildConfig(raw: { shop: unknown; quests: unknown; achievements:
   for (const area of achievements) for (const d of area.achievements) achievementById.set(d.id, d);
 
   return {
+    configVersion: parts.configVersion, gift: parts.gift, botAfterMs: parts.botAfterMs, gate: parts.gate,
     shop, quests, achievements, tutorial, itemById, features,
     levels: tutorial.reduce((m, l) => Math.max(m, l.level), 0),
     questById, achievementById,
@@ -303,8 +395,11 @@ export function buildConfig(raw: { shop: unknown; quests: unknown; achievements:
 
 let cached: EconomyConfig | null = null;
 
-/** Cấu hình thật (đọc JSON đóng gói cùng máy chủ), dựng một lần. */
+/**
+ * Cấu hình GỐC (đọc JSON đóng gói cùng máy chủ), dựng một lần. Chỗ chạy thật dùng `liveConfig(env)` (economy/liveConfig.ts) — gốc này
+ * cộng phần chỉnh trên Cloudflare KV; hàm thuần và test nhận cấu hình qua tham số, test dùng gốc.
+ */
 export function economyConfig(): EconomyConfig {
-  cached ??= buildConfig({ shop: shopData, quests: questsData, achievements: achievementsData, tutorial: tutorialData });
+  cached ??= buildConfig({ shop: shopData, quests: questsData, achievements: achievementsData, tutorial: tutorialData, gate: gateData });
   return cached;
 }

@@ -8,7 +8,7 @@ namespace Coinpybara.Shop
     /// <summary>
     /// Popup sự kiện Rung Cây (Figma Shop_GioiHan_ThongTin / _LichSu): hai tab "Thông tin chi tiết" (tỉ lệ, bảo
     /// hiểm, luật) và "Lịch sử quay" (bảng Lượt / Nhận được / Kết quả / Thời gian, mới nhất ở trên, dòng
-    /// nhân vật giới hạn tô vàng). Mọi con số lấy từ ShopCatalog nên sửa asset là chữ đổi theo.
+    /// nhân vật giới hạn tô vàng). Mọi con số lấy từ cấu hình máy chủ (ShopConfig) nên đổi trên trang quản trị là chữ đổi theo.
     /// </summary>
     public class GachaInfoPopup : MonoBehaviour
     {
@@ -31,7 +31,7 @@ namespace Coinpybara.Shop
         [Tooltip("Anh cac nhan vat thuong, chong nhau")]
         public Image[] commonPictures = new Image[3];
         public TextMeshProUGUI commonPercent;
-        [Tooltip("Moi muc Quyt mot dong, cung thu tu catalog.gachaQuyt")]
+        [Tooltip("Moi muc Quyt mot dong, cung thu tu gacha.quyt cua may chu (= catalog.gachaQuyt)")]
         public TextMeshProUGUI[] tierNames = new TextMeshProUGUI[3];
         public TextMeshProUGUI[] tierPercents = new TextMeshProUGUI[3];
 
@@ -85,40 +85,42 @@ namespace Coinpybara.Shop
 
         private void FillInfo()
         {
-            var limited = catalog.Find(catalog.gachaLimitedId);
-            string limitedTitle = limited != null ? limited.displayName : catalog.gachaLimitedId;
+            var limited = catalog.Find(ShopConfig.LimitedId);
+            string limitedTitle = limited != null ? limited.displayName : ShopConfig.LimitedId;
             if (limitedPicture != null) { limitedPicture.sprite = limited?.image; limitedPicture.enabled = limited?.image != null; }
             if (limitedName != null) limitedName.text = limitedTitle;
-            if (limitedPercent != null) limitedPercent.text = GachaService.Percent(catalog, catalog.gachaLimitedWeight);
+            if (limitedPercent != null) limitedPercent.text = GachaService.Percent(ShopConfig.LimitedWeight);
 
             for (int i = 0; i < commonPictures.Length; i++)
             {
                 if (commonPictures[i] == null) continue;
-                var it = catalog.gachaCommonIds != null && i < catalog.gachaCommonIds.Length ? catalog.Find(catalog.gachaCommonIds[i]) : null;
+                var commonIds = ShopConfig.CommonIds;
+                var it = i < commonIds.Length ? catalog.Find(commonIds[i]) : null;
                 commonPictures[i].sprite = it?.image;
                 commonPictures[i].enabled = it?.image != null;
             }
-            if (commonPercent != null) commonPercent.text = GachaService.Percent(catalog, catalog.gachaCommonWeight);
+            if (commonPercent != null) commonPercent.text = GachaService.Percent(ShopConfig.CommonWeight);
 
-            int tiers = catalog.gachaQuyt != null ? catalog.gachaQuyt.Length : 0;
+            var tierCfg = ShopConfig.Tiers;
+            int tiers = tierCfg.Length;
             if (tiers != tierNames.Length)
                 Debug.LogError($"[Shop] Danh mục có {tiers} mức Quýt nhưng popup có {tierNames.Length} dòng — chạy lại Coinpybara ▸ Dựng màn Cửa hàng.");
             for (int i = 0; i < tierNames.Length; i++)
             {
                 bool on = i < tiers;
-                if (tierNames[i] != null) tierNames[i].text = on ? $"+{ShopText.Money(catalog.gachaQuyt[i].amount)} Quýt" : string.Empty;
-                if (tierPercents[i] != null) tierPercents[i].text = on ? GachaService.Percent(catalog, catalog.gachaQuyt[i].weight) : string.Empty;
+                if (tierNames[i] != null) tierNames[i].text = on ? $"+{ShopText.Money(tierCfg[i].amount)} Quýt" : string.Empty;
+                if (tierPercents[i] != null) tierPercents[i].text = on ? GachaService.Percent(tierCfg[i].weight) : string.Empty;
             }
 
-            if (pityFill != null) pityFill.fillAmount = GachaService.PityProgress(catalog);
-            if (pityText != null) pityText.text = $"Còn {GachaService.PityLeft(catalog)} lượt nữa chắc chắn ra {limitedTitle}.";
+            if (pityFill != null) pityFill.fillAmount = GachaService.PityProgress();
+            if (pityText != null) pityText.text = $"Còn {GachaService.PityLeft()} lượt nữa chắc chắn ra {limitedTitle}.";
 
             string[] lines =
             {
-                $"Lượt thứ {catalog.gachaPity} chắc chắn ra {limitedTitle}. Ra rồi thì bộ đếm về 0.",
-                $"Nhân vật thường đã có thì đổi thành {ShopText.Money(catalog.gachaDuplicateQuyt)} Quýt.",
-                $"Đã có {limitedTitle} thì lượt giới hạn đổi thành {ShopText.Money(catalog.gachaLimitedOwnedQuyt)} Quýt.",
-                $"Sự kiện kết thúc sau {GachaService.DaysLeft(catalog)} ngày.",
+                $"Lượt thứ {ShopConfig.Pity} chắc chắn ra {limitedTitle}. Ra rồi thì bộ đếm về 0.",
+                $"Nhân vật thường đã có thì đổi thành {ShopText.Money(ShopConfig.DuplicateQuyt)} Quýt.",
+                $"Đã có {limitedTitle} thì lượt giới hạn đổi thành {ShopText.Money(ShopConfig.LimitedOwnedQuyt)} Quýt.",
+                $"Sự kiện kết thúc sau {GachaService.DaysLeft()} ngày.",
             };
             for (int i = 0; i < rules.Length && i < lines.Length; i++)
                 if (rules[i] != null) rules[i].text = "•  " + lines[i];

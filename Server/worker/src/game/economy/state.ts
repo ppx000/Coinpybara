@@ -245,7 +245,10 @@ export function validateState(s: unknown, cfg: EconomyConfig): string | null {
 
   const q = s.quest;
   if (!isObj(q) || !isDayOrEmpty(q.day) || !counts(q.daily) || !counts(q.total)) return 'quest';
-  if (!Array.isArray(q.chests) || !q.chests.every(p => cfg.quests.chests.some(c => c.points === p)) || new Set(q.chests).size !== q.chests.length) return 'quest:chests';
+  // Hộp quà đã mở cất theo SỐ ĐIỂM của hộp. Trang quản trị đổi được số điểm hộp giữa ngày, nên không đòi khớp cấu hình hiện tại —
+  // chỉ đòi là số nguyên dương, không trùng, không nhiều hơn số hộp.
+  if (!Array.isArray(q.chests) || q.chests.length > cfg.quests.chests.length || !q.chests.every(p => isInt(p, 1, 1_000_000))
+    || new Set(q.chests).size !== q.chests.length) return 'quest:chests';
   if (!uniqueStrings(q.dailyCounted, cfg.quests.daily.length, id => cfg.questById.get(id)?.kind === 'daily')) return 'quest:dailyCounted';
   if (!uniqueStrings(q.claimed, cfg.quests.journey.length, id => cfg.questById.get(id)?.kind === 'journey')) return 'quest:claimed';
 

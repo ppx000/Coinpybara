@@ -10,12 +10,9 @@
     // Mã dự án Firebase — vé đăng nhập phải là của dự án này.
     "FIREBASE_PROJECT_ID": "coinpybara-a7d66",
     "FIREBASE_WEB_API_KEY": "AIzaSyCkUYGNPno-5r2kNCskCRsQecV7C6PEI6k",
-    // GET /v1/health (src/game/status.ts). Để trống = tắt. Sửa xong npm run deploy.
-    // MAINTENANCE_UNTIL: có chữ = đang bảo trì, chữ là giờ dự kiến xong (vd "15:00 hôm nay").
-    // MIN_APP_VERSION: app có Application.version thấp hơn thì phải cập nhật (vd "0.2.0").
+    // GET /v1/health (src/game/status.ts). Sửa xong npm run deploy.
     // SUPPORT_EMAIL: email trong hộp TÀI KHOẢN BỊ KHOÁ.
-    "MAINTENANCE_UNTIL": "",
-    "MIN_APP_VERSION": "0.2.0",
+    // (Bảo trì + bản app thấp nhất KHÔNG còn là biến ở đây từ 04/12/2026: là cấu hình, gốc ở src/game/config/gate.json, chỉnh trên trang quản trị /admin — mục Bảo trì.)
     "SUPPORT_EMAIL": "phunb11052006@gmail.com",
     // Nạp Ngọc thử (src/game/economy/topup.ts): "1" = bấm gói là máy chủ tặng Ngọc miễn phí (bản thử, chưa có thanh toán thật); khác "1" =
     // lệnh nạp trả 403 'disabled'. BẢN PHÁT HÀNH PHẢI ĐẶT "0" (rồi npm run deploy) — để "1" thì ai cũng nhận Ngọc không mất tiền.
@@ -40,9 +37,19 @@
       { "name": "MATCH", "class_name": "MatchDO" },
       { "name": "CHAT", "class_name": "ChatDO" },
       { "name": "NAME_REGISTRY", "class_name": "NameRegistryDO" },
-      { "name": "FEEDBACK_BOX", "class_name": "FeedbackBoxDO" }
+      { "name": "FEEDBACK_BOX", "class_name": "FeedbackBoxDO" },
+      // 04/12/2026: đếm lần đăng nhập trang quản trị sai (src/game/adminGuard.ts).
+      { "name": "ADMIN_GUARD", "class_name": "AdminGuardDO" }
     ]
   },
+  // Cloudflare KV chứa cấu hình chỉnh được (Docs/KeHoach_CauHinhMayChu.md): khoá `config`, `good`, `history:*` — src/game/economy/liveConfig.ts.
+  // ID DƯỚI ĐÂY LÀ CHỖ GIỮ TẠM "REPLACE_WITH_KV_ID": trước lần deploy đầu chạy `npx wrangler kv namespace create coinpybara-config` rồi dán id nó in ra vào đây.
+  // (`wrangler dev` chạy máy dùng KV giả cục bộ, không cần id thật.) Chưa gắn KV thì máy chủ chạy cấu hình gốc trong code và ghi log lỗi.
+  "kv_namespaces": [
+    { "binding": "CONFIG", "id": "REPLACE_WITH_KV_ID" }
+  ],
+  // SECRET thứ ba: ADMIN_PASSWORD = mật khẩu trang quản trị /admin (src/game/adminApi.ts). Đặt bằng: npx wrangler secret put ADMIN_PASSWORD
+  // (dán mật khẩu vào ô hỏi, không gõ trong chat / không ghi vào file). Chưa đặt thì mọi đường /admin trả 404.
   // Gói Free chỉ tạo được Durable Object loại SQLite.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["PlayerDO", "RoomDO", "MatchmakerDO", "MatchDO"] },
@@ -53,7 +60,9 @@
     { "tag": "v3", "new_sqlite_classes": ["NameDO", "FeedbackDO"] },
     { "tag": "v4" },
     // 03/12/2026: danh bạ tên duy nhất (K19) + hộp góp ý (K20). Hộp góp ý tên FeedbackBoxDO để không đụng kho thử FeedbackDO.
-    { "tag": "v5", "deleted_classes": ["NameDO", "FeedbackDO"], "new_sqlite_classes": ["NameRegistryDO", "FeedbackBoxDO"] }
+    { "tag": "v5", "deleted_classes": ["NameDO", "FeedbackDO"], "new_sqlite_classes": ["NameRegistryDO", "FeedbackBoxDO"] },
+    // 04/12/2026: chặn đoán mật khẩu trang quản trị (AdminGuardDO).
+    { "tag": "v6", "new_sqlite_classes": ["AdminGuardDO"] }
   ],
   "observability": { "enabled": true }
 }

@@ -15,7 +15,7 @@ import { SeatStats } from './matchStats';
 import { PlayerCardStats, buildCardStats } from './card';
 import { prepareQuest } from './questStat';
 import { PublicState, State, deletedStill, newState, publicState, validateState } from './state';
-import { onboardingDone, recordTutorialResult } from './tutorialProgress';
+import { catchUpFeatures, onboardingDone, recordTutorialResult } from './tutorialProgress';
 
 export const STATE_KEY = 'state';
 /** Hộp thư — khoá riêng, KHÔNG nằm trong `state` (economy/mail.ts). */
@@ -56,16 +56,26 @@ export interface PlayInfo {
   characterId: string | null;
 }
 
+/** Nguồn cấu hình: một cấu hình cố định (test) hoặc hàm lấy cấu hình ĐANG CHẠY (PlayerDO: liveConfig — gốc + phần chỉnh trên KV). */
+export type ConfigSource = EconomyConfig | (() => Promise<EconomyConfig>);
+
 export class StateService {
   /** Lúc nhận các lệnh gần đây (CMD_WINDOW_MS) — chỉ trong bộ nhớ như bộ đếm mở ván, không tốn dòng ghi. */
   private cmdTimes: number[] = [];
+  private readonly configOf: () => Promise<EconomyConfig>;
 
+  /**
+   * Mỗi thao tác lấy cấu hình MỘT lần Ở ĐẦU (trước khi đọc kho) rồi dùng suốt — không `await` thứ gì khác giữa đọc và ghi, nên hai lệnh song
+   * song vẫn không cùng đọc một số dư.
+   */
   constructor(
     private readonly kv: KvStore,
     private readonly rng: Rand,
-    private readonly config: EconomyConfig = economyConfig(),
+    config: ConfigSource = economyConfig(),
     private readonly handlers?: Partial<Record<CommandOp, Handler>>,
-  ) {}
+  ) {
+    this.configOf = typeof config === 'function' ? config : async () => config;
+  }
 
   /**
    * Đọc state + dấu xoá trong MỘT lần đọc — thêm hộp thư (cùng lần đọc) khi `withMail`. Dấu quá hạn thì dọn (hiếm).
@@ -85,15 +95,16 @@ export class StateService {
    * nhiệm vụ Hằng ngày sang ngày mới (QuestService.Prepare) — trong cùng lần đọc-ghi, rev + 1. Các lần sau trong ngày không ghi gì.
    */
   async getState(now: number): Promise<StateReply> {
+    const cfg = await this.configOf();
     const { state, deleted } = await this.load(now);
     if (deleted) return { ok: false, code: 'deleted' };
     if (state == null) return { ok: false, code: 'noState' };
 
     const quest = prepareQuest(state.quest, now);
-    const visited = recordVisit(quest === state.quest ? state : { ...state, quest }, now);
+    const visited = catchUpFeatures(recordVisit(quest === state.quest ? state : { ...state, quest }, now), cfg);
     if (visited === state) return { ok: true, rev: state.rev, state: publicState(state) };
     const next: State = { ...visited, rev: state.rev + 1 };
-    const bad = validateState(next, this.config);
+    const bad = validateState(next, cfg);
     if (bad != null) {
       console.error(`[state] ghi ngày ghé làm state hỏng, chưa ghi: ${bad}`);
       return { ok: false, code: 'internal', reason: bad };
@@ -136,9 +147,10 @@ export class StateService {
    * xoá → null (cùng dạng với bot, không để lộ khác biệt).
    */
   async cardStats(now: number): Promise<PlayerCardStats | null> {
+    const cfg = await this.configOf();
     const { state, deleted } = await this.load(now);
     if (deleted || state == null) return null;
-    return buildCardStats(state, this.config);
+    return buildCardStats(state, cfg);
   }
 
   /**
@@ -146,12 +158,13 @@ export class StateService {
    * ghi. Tài khoản chưa có state (chưa chuyển sang bản mới) hoặc vừa xoá: bỏ qua, không lỗi. Cùng matchId báo lại: không tính hai lần.
    */
   async creditMatch(matchId: string, stats: SeatStats, now: number): Promise<'credited' | 'duplicate' | 'noState' | 'deleted' | 'internal'> {
+    const cfg = await this.configOf();
     const { state, deleted } = await this.load(now);
     if (deleted) return 'deleted';
     if (state == null) return 'noState';
     if (alreadyCredited(state, matchId)) return 'duplicate';
-    const next: State = { ...creditMatch(state, this.config, matchId, stats, now), rev: state.rev + 1 };
-    const bad = validateState(next, this.config);
+    const next: State = { ...creditMatch(state, cfg, matchId, stats, now), rev: state.rev + 1 };
+    const bad = validateState(next, cfg);
     if (bad != null) {
       console.error(`[state] tính ván ${matchId} làm state hỏng, chưa ghi: ${bad}`);
       return 'internal';
@@ -163,13 +176,14 @@ export class StateService {
   /** Ván Hướng dẫn xong (MatchDO → PlayerDO.tutorialResult): cất kết quả, màn tốt nghiệp thua thì ghi lần thua. Quy tắc như creditMatch. */
   async tutorialResult(r: { matchId: string; level: number; won: boolean; lost: boolean; at: number }, now: number):
     Promise<'recorded' | 'duplicate' | 'noState' | 'deleted' | 'internal'> {
+    const cfg = await this.configOf();
     const { state, deleted } = await this.load(now);
     if (deleted) return 'deleted';
     if (state == null) return 'noState';
-    const after = recordTutorialResult(state, this.config, r);
+    const after = recordTutorialResult(state, cfg, r);
     if (after === state) return 'duplicate';
     const next: State = { ...after, rev: state.rev + 1 };
-    const bad = validateState(next, this.config);
+    const bad = validateState(next, cfg);
     if (bad != null) {
       console.error(`[state] kết quả Hướng dẫn ${r.matchId} làm state hỏng, chưa ghi: ${bad}`);
       return 'internal';
@@ -186,13 +200,14 @@ export class StateService {
    * Quà chào mừng (giftGiven = true), ghi state + mail trong MỘT put. Khách không có thư.
    */
   async initState(now: number, provider: GiftProvider | null = null): Promise<StateReply> {
+    const cfg = await this.configOf();
     const { state, deleted } = await this.load(now);
     if (deleted) return { ok: false, code: 'deleted' };
     if (state != null) return { ok: true, rev: state.rev, state: publicState(state), created: false };
-    const fresh = newState(this.config, now);
-    const gift = provider == null ? null : grantGift(fresh, emptyMail(), 'welcome_gift', provider, now, this.rng);
+    const fresh = newState(cfg, now);
+    const gift = provider == null ? null : grantGift(fresh, emptyMail(), 'welcome_gift', provider, now, this.rng, cfg);
     const made = gift?.state ?? fresh;
-    const bad = validateState(made, this.config) ?? (gift?.given ? validateMail(gift.mail) : null);
+    const bad = validateState(made, cfg) ?? (gift?.given ? validateMail(gift.mail) : null);
     if (bad != null) {
       console.error(`[state] tài khoản mới không qua kiểm bất biến: ${bad}`);
       return { ok: false, code: 'internal', reason: bad };
@@ -210,16 +225,17 @@ export class StateService {
    * không đổi gì (không phải lỗi). Chưa có state → noState; vừa xoá → deleted.
    */
   async linked(now: number, provider: GiftProvider | null): Promise<LinkedReply> {
+    const cfg = await this.configOf();
     const { state, deleted, mail } = await this.load(now, true);
     if (deleted) return { ok: false, code: 'deleted' };
     if (state == null) return { ok: false, code: 'noState' };
     const box = mail ?? emptyMail();
     const same: LinkedReply = { ok: true, given: false, rev: state.rev, state: publicState(state), mail: box.items };
     if (provider == null || state.giftGiven) return same;
-    const gift = grantGift(state, box, 'link_gift', provider, now, this.rng);
+    const gift = grantGift(state, box, 'link_gift', provider, now, this.rng, cfg);
     if (!gift.given) return same;
     const next: State = { ...gift.state, rev: state.rev + 1 };
-    const bad = validateState(next, this.config) ?? validateMail(gift.mail);
+    const bad = validateState(next, cfg) ?? validateMail(gift.mail);
     if (bad != null) {
       console.error(`[state] quà liên kết làm state / thư hỏng, chưa ghi: ${bad}`);
       return { ok: false, code: 'internal', reason: bad };
@@ -252,7 +268,7 @@ export class StateService {
     this.cmdTimes = rate.times;
     if (!rate.check.ok) return { ok: false, code: 'tooMany', retryAfterMs: rate.check.retryAfterMs };
 
-    const ctx = { now, rng: this.rng, config: this.config, uid, topUpFree };
+    const ctx = { now, rng: this.rng, config: await this.configOf(), uid, topUpFree };
     if (isMailOp(op)) {
       const { state, deleted, mail } = await this.load(now, true);
       if (deleted) return { ok: false, code: 'deleted' };

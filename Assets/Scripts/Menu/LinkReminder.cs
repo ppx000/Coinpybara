@@ -9,7 +9,7 @@ namespace Coinpybara.Menu
     /// <summary>
     /// Nhắc khách liên kết (HANDOFF Đăng nhập mục 7). Chỉ ở màn hình chính, không bao giờ giữa ván, mỗi lần vào màn
     /// hình chính tối đa một hộp. Hiện khi:
-    /// 1) lần đầu về màn hình chính sau khi xong Hướng dẫn (cùng điều kiện mở Cửa hàng) → đặt cờ remindedAfterTutorial;
+    /// 1) lần đầu về màn hình chính sau khi xong Hướng dẫn (cùng điều kiện mở Xếp hạng) → đặt cờ remindedAfterTutorial;
     /// 2) mỗi lần MỞ GAME vào màn hình chính, nếu đã qua (1) và lần nhắc trước cách từ 3 ngày (giờ máy);
     /// 3) trước lần nạp Ngọc đầu tiên (trang Nạp Ngọc gọi <see cref="BeforeFirstTopUp"/>).
     /// </summary>
@@ -34,7 +34,8 @@ namespace Coinpybara.Menu
             bool firstCheck = !checkedThisLaunch;
             checkedThisLaunch = true;
             if (!GameServices.Account.IsGuest) return false;
-            if (!PlayerProfile.IsFeatureUnlocked(PlayerProfile.FeatureShop)) return false;   // chưa xong Hướng dẫn
+            // Xếp hạng chỉ mở khi xong màn 10: giữ lúc nhắc như cũ (Cửa hàng giờ mở sớm từ màn 3 — user chốt 04/12/2026).
+            if (!PlayerProfile.IsFeatureUnlocked(PlayerProfile.FeatureRanking)) return false;   // chưa xong Hướng dẫn
             if (PlayerPrefs.GetInt(KAfterTutorial, 0) == 0) return true;
             if (!firstCheck) return false;
             string last = PlayerPrefs.GetString(KLast, string.Empty);

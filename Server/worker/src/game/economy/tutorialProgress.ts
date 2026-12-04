@@ -59,6 +59,21 @@ function unlockFeatures(state: State, features: readonly string[]): State {
 }
 
 /**
+ * Mở bù tính năng cho màn đã thắng (hoặc đã thua đủ `unlockFeaturesAfterLosses` lần) mà state chưa có — khi cấu hình đổi màn mở tính
+ * năng sau lúc người chơi đã qua màn đó (04/12/2026: Cửa hàng chuyển từ màn 10 sang màn 3). GET /v1/state gọi. Cùng tham chiếu nếu không thiếu gì.
+ */
+export function catchUpFeatures(state: State, cfg: EconomyConfig): State {
+  let s = state;
+  for (const rules of cfg.tutorial) {
+    if (rules.unlocksOnWin.length === 0) continue;
+    const won = s.tutorial.completed.includes(rules.level);
+    const lostEnough = rules.unlockFeaturesAfterLosses > 0 && (s.tutorial.losses[rules.level] ?? 0) >= rules.unlockFeaturesAfterLosses;
+    if (won || lostEnough) s = unlockFeatures(s, rules.unlocksOnWin);
+  }
+  return s;
+}
+
+/**
  * MatchDO báo ván Hướng dẫn vừa xong. Cất kết quả (cùng matchId đã có → bỏ qua, nên báo lại không tính hai lần). Màn FinishFirst mà
  * thua: cộng một lần thua (TutorialManager.RecordLoss), đủ `unlockFeaturesAfterLosses` lần thì mở tính năng như khi thắng — thua cả khi
  * màn đã xong từ trước (app cũng đếm). Trả state mới (chưa đổi rev — PlayerDO làm) hoặc nguyên state nếu đã có.

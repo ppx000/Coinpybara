@@ -1,7 +1,7 @@
 // Chốt chặn ở worker, trước khi tới Durable Object (rà lỗi 02/12/2026, user chốt):
 //
-//   • Bảo trì (#34): MAINTENANCE_UNTIL có chữ → từ chối MỌI yêu cầu trừ GET /v1/health: 503 { error: 'maintenance', until }.
-//   • Bắt cập nhật (#34): MIN_APP_VERSION có số → app gửi phiên bản thấp hơn (header X-Coinpybara-Version = Application.version)
+//   • Bảo trì (#34): cấu hình maintenanceUntil có chữ (trang quản trị /admin, gốc config/gate.json) → từ chối MỌI yêu cầu trừ GET /v1/health: 503 { error: 'maintenance', until }.
+//   • Bắt cập nhật (#34): minAppVersion có số → app gửi phiên bản thấp hơn (header X-Coinpybara-Version = Application.version)
 //     hoặc không gửi (app trước 02/12) → 426 { error: 'update', minAppVersion }.
 //     App nhận hai lời từ chối này ở đâu cũng về màn Loading, GIỮ đăng nhập, hiện hộp BẢO TRÌ / CÓ BẢN MỚI (không đăng xuất —
 //     khách bị đăng xuất là mất hẳn tài khoản).
@@ -10,7 +10,8 @@
 //
 // WebSocket không đọc được thân trả lời khi bắt tay hỏng (máy chỉ thấy 1006), nên với WebSocket worker nhận kết nối rồi gửi
 // một tin { t: <lỗi>, … } và đóng ngay bằng mã riêng (CLOSE_*) — máy biết đúng lý do.
-import { healthBody, StatusVars } from './status';
+import type { GateConfig } from './economy/config';
+import { healthBody } from './status';
 
 export const VERSION_HEADER = 'X-Coinpybara-Version';
 
@@ -41,8 +42,8 @@ export function compareVersions(a: string, b: string): number {
 }
 
 /** Bảo trì / bắt cập nhật cho yêu cầu mang phiên bản app `appVersion` (null = không gửi). Không chặn → null. */
-export function serverGate(v: StatusVars, appVersion: string | null, log?: (msg: string) => void): Refusal | null {
-  const h = healthBody(v, 0, log);
+export function serverGate(gate: GateConfig, appVersion: string | null, log?: (msg: string) => void): Refusal | null {
+  const h = healthBody({}, gate, 0, log);
   if (h.maintenanceUntil) return { status: 503, body: { error: 'maintenance', until: h.maintenanceUntil }, close: CLOSE_MAINTENANCE };
   if (h.minAppVersion) {
     const mine = (appVersion ?? '').trim();

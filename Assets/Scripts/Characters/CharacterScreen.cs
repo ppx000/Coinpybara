@@ -105,7 +105,7 @@ namespace Coinpybara.Characters
                 return;
             }
 
-            all = catalog.InCategory(ShopCategory.Character);
+            all = catalog.InCategory(ShopCategory.Character).FindAll(ShopConfig.Shown);   // món ẩn chưa có: giấu hẳn
             if (backButton != null) backButton.onClick.AddListener(() => CharacterScene.Close(menuScene));
             for (int i = 0; i < filterButtons.Length; i++)
             {
@@ -250,11 +250,12 @@ namespace Coinpybara.Characters
                 case UnlockSource.Ranked:
                     return $"Phần thưởng khi đạt {item.lockLabel} ở Xếp hạng";
                 case UnlockSource.Gacha:
-                    return GachaService.IsActive(catalog)
-                        ? $"Rung Cây (sự kiện giới hạn) · chắc chắn ra ở lượt thứ {catalog.gachaPity}"
+                    return GachaService.IsActive()
+                        ? $"Rung Cây (sự kiện giới hạn) · chắc chắn ra ở lượt thứ {ShopConfig.Pity}"
                         : "Rung Cây (sự kiện giới hạn) · đã kết thúc";
                 default:
-                    return $"Cửa hàng · {ShopText.Money(item.price)} Quýt";
+                    // Món ẩn / chưa có trong cấu hình máy chủ: chưa bán.
+                    return ShopConfig.Listed(item) ? $"Cửa hàng · {ShopText.Money(item.Price)} Quýt" : "Cửa hàng · chưa bán";
             }
         }
 
@@ -297,7 +298,7 @@ namespace Coinpybara.Characters
             }
             else if (item.unlockSource == UnlockSource.Gacha)
             {
-                if (GachaService.IsActive(catalog))
+                if (GachaService.IsActive())
                 {
                     style = ButtonStyle.Purple; label = "ĐẾN RUNG CÂY";
                     sub = "Mở Cửa hàng ở tab Giới hạn";
@@ -310,7 +311,7 @@ namespace Coinpybara.Characters
             }
             else if (state == ShopItemState.Buy)
             {
-                style = ButtonStyle.Orange; label = "MUA " + ShopText.Money(item.price); quytIcon = true;
+                style = ButtonStyle.Orange; label = "MUA " + ShopText.Money(item.Price); quytIcon = true;
                 actionClick = () =>
                 {
                     if (confirmPopup == null) return;
@@ -332,10 +333,15 @@ namespace Coinpybara.Characters
                     });
                 };
             }
+            else if (state == ShopItemState.Locked)
+            {
+                // Món vừa bị ẩn trên máy chủ trong lúc màn đang mở (mở lại màn thì món ẩn chưa có bị giấu hẳn — ShopConfig.Shown).
+                style = ButtonStyle.Gray; label = "CHƯA BÁN"; interactable = false;
+            }
             else
             {
-                style = ButtonStyle.Gray; label = "MUA " + ShopText.Money(item.price); quytIcon = true; interactable = false;
-                sub = $"Thiếu {ShopText.Money(item.price - PlayerProfile.Quyt)} Quýt";
+                style = ButtonStyle.Gray; label = "MUA " + ShopText.Money(item.Price); quytIcon = true; interactable = false;
+                sub = $"Thiếu {ShopText.Money(item.Price - PlayerProfile.Quyt)} Quýt";
             }
 
             if (actionBackground != null && (int)style < actionSprites.Length) actionBackground.sprite = actionSprites[(int)style];

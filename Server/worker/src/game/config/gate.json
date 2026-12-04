@@ -1,0 +1,5 @@
+{
+  "note": "Gốc của bảo trì + phiên bản app thấp nhất (chỉnh được trên trang quản trị — mục Bảo trì; khoá config trên Cloudflare KV thắng file này). Bảo trì để trống = không bảo trì.",
+  "maintenanceUntil": "",
+  "minAppVersion": "0.2.0"
+}

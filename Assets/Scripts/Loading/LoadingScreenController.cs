@@ -5,6 +5,7 @@ using UnityEngine;
 using Coinpybara.Account;
 using Coinpybara.Core;
 using Coinpybara.Login;
+using Coinpybara.Net;
 using Coinpybara.Online;
 using Coinpybara.Tutorial;
 using Coinpybara.UI;
@@ -23,6 +24,8 @@ namespace Coinpybara.Loading
     /// Mất mạng / bảo trì / cập nhật / bị khoá / không khởi động được Firebase → hộp <see cref="NoticeDialog"/>.
     /// Giờ máy chủ (<see cref="ServerClockStep"/>, Đợt 5): bắt buộc, chưa có thì thanh đứng ở mốc đăng nhập; lỗi thì hộp
     /// MẤT KẾT NỐI (chung một hộp với đăng nhập mất mạng), không vào game.
+    /// Cấu hình game từ máy chủ (<see cref="ConfigStep"/>, Docs/KeHoach_CauHinhMayChu.md Đợt 3): cũng bắt buộc, chạy sau khi có giờ máy chủ
+    /// và máy chủ không đang bảo trì / đòi cập nhật (không thì 503 / 426 của /v1/config sẽ nạp lại màn này mãi); lỗi cũng hộp MẤT KẾT NỐI.
     /// Vào ván online mới: load xong scene ván thì thanh dừng ở <see cref="waitOthersAt"/> chờ cả bàn load xong
     /// (IMatchService.ReportLoaded; máy chủ chờ tối đa 60 s rồi vào luôn). Chơi với máy cũng qua đây, thanh chạy thẳng 100%.
     /// Scene dựng bằng Coinpybara ▸ Dựng màn Loading + Đăng nhập (LoadingBuilder).
@@ -145,11 +148,19 @@ namespace Coinpybara.Loading
             bool reportAfterResume = false;
             // State + hộp thư do máy chủ giữ (Đợt 5–6): có phiên (và đã xong màn Đặt tên) thì tải trước khi chọn scene đích.
             ServerStateStep cloud = null;
+            // Cấu hình game (giá, mốc, thưởng) do máy chủ giữ: tải sau khi có giờ máy chủ + biết máy chủ không bảo trì / đòi cập nhật.
+            ConfigStep config = null;
 
             float elapsed = 0f;
             nextStatusTime = Time.unscaledTime + statusIntervalSeconds;
             while (!(handled && AllDone() && bar.Shown >= 1f && (needLogin || (sceneStep != null && othersReady && TutorialReady()))))
             {
+                if (config == null && clock.Done && ServerStatus.MaintenanceUntil == null && !ServerStatus.UpdateRequired)
+                {
+                    config = new ConfigStep();
+                    steps.Add(config);
+                    StartCoroutine(config.Run());
+                }
                 // Có phiên thì nạp cảnh đích ngay khi biết (song song với thanh).
                 // Chưa thắng hết các màn Hướng dẫn bắt buộc (tài khoản nào cũng vậy)
                 // → vào thẳng màn đầu tiên chưa thắng.
@@ -210,7 +221,8 @@ namespace Coinpybara.Loading
                 // bước đang hỏng (Đợt 5: không có giờ máy chủ thì không vào game, kể cả khi chưa có phiên).
                 bool authOffline = !handled && auth.Done && auth.Result.status == AuthStatus.Offline;
                 bool cloudFailed = cloud != null && cloud.Failed;
-                if (!waitingBox && bar.Shown >= authAt - 0.001f && (clock.Failed || authOffline || cloudFailed))
+                bool configFailed = config != null && config.Failed;
+                if (!waitingBox && bar.Shown >= authAt - 0.001f && (clock.Failed || authOffline || cloudFailed || configFailed))
                 {
                     LockStatus(offlineLabel);
                     waitingBox = true;
@@ -222,6 +234,7 @@ namespace Coinpybara.Loading
                             waitingBox = false;
                             retried = true;
                             if (clock.Failed) clock.Retry();
+                            if (config != null && config.Failed) config.Retry();
                             if (cloud != null && cloud.Failed) cloud.Retry();
                             if (!handled && auth.Done && auth.Result.status == AuthStatus.Offline) auth.Retry();
                         });
@@ -300,7 +313,7 @@ namespace Coinpybara.Loading
                 }
 
                 float timed = fillSeconds > 0f ? elapsed / fillSeconds : 1f;
-                float cap = !handled || !clock.Done ? authAt : AllDone() ? 1f : holdAt;
+                float cap = !handled || !clock.Done || config == null || !config.Done ? authAt : AllDone() ? 1f : holdAt;
                 if ((!othersReady || !TutorialReady()) && !needLogin) cap = Mathf.Min(cap, waitOthersAt);
                 bar.SetTarget(Mathf.Min(timed, cap));
                 yield return null;

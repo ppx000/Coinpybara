@@ -3,17 +3,18 @@
 //
 //   { ok: true, time, maintenanceUntil?, minAppVersion?, supportEmail? }
 //
-// Đặt bằng biến trong wrangler.jsonc ("vars"), sửa xong `npm run deploy`. Để trống = tắt / không có:
-//   MAINTENANCE_UNTIL  giờ dự kiến xong, hiện nguyên văn trong hộp "Dự kiến xong lúc …" (vd "15:00 hôm nay"). Có chữ =
-//                      đang bảo trì: app dừng ở màn Loading / Đăng nhập, THỬ LẠI hỏi lại máy chủ. Máy chủ KHÔNG tự chặn
-//                      yêu cầu nào — chỉ app tự dừng (người đang chơi vẫn chơi tiếp tới khi mở lại game).
-//   MIN_APP_VERSION    phiên bản app thấp nhất còn chơi được, dạng số chấm (vd "0.2.0"), so với Application.version của
+// Bảo trì + phiên bản app thấp nhất nay là CẤU HÌNH (Docs/KeHoach_CauHinhMayChu.md): gốc ở src/game/config/gate.json, chỉnh trên trang quản trị
+// /admin (mục Bảo trì), máy chủ áp sau 1–2 phút — không còn là biến wrangler.jsonc, không cần deploy. Truyền vào đây qua `gate` (cfg.gate
+// của liveConfig). Để trống = tắt / không có:
+//   maintenanceUntil   giờ dự kiến xong, hiện nguyên văn trong hộp "Dự kiến xong lúc …" (vd "15:00 hôm nay"). Có chữ = đang bảo trì:
+//                      máy chủ từ chối mọi yêu cầu trừ /v1/health (gate.ts), app dừng ở màn Loading / Đăng nhập, THỬ LẠI hỏi lại máy chủ.
+//   minAppVersion      phiên bản app thấp nhất còn chơi được, dạng số chấm (vd "0.2.0"), so với Application.version của
 //                      app: thấp hơn → hộp CÓ BẢN MỚI, không vào game. Sai dạng → bỏ qua + ghi lỗi.
+// Còn là biến trong wrangler.jsonc ("vars", sửa xong `npm run deploy`):
 //   SUPPORT_EMAIL      email hiện trong hộp TÀI KHOẢN BỊ KHOÁ ("Cần hỗ trợ, gửi email tới …"). Trống → hộp bỏ câu đó.
+import type { GateConfig } from './economy/config';
 
 export interface StatusVars {
-  MAINTENANCE_UNTIL?: string;
-  MIN_APP_VERSION?: string;
   SUPPORT_EMAIL?: string;
 }
 
@@ -27,15 +28,15 @@ export interface HealthBody {
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
-/** Thân trả lời của GET /v1/health. `log`: báo biến đặt sai dạng. */
-export function healthBody(v: StatusVars, now: number, log: (msg: string) => void = () => {}): HealthBody {
+/** Thân trả lời của GET /v1/health. `gate` = bảo trì + phiên bản thấp nhất đang chạy. `log`: báo phiên bản thấp nhất sai dạng. */
+export function healthBody(v: StatusVars, gate: GateConfig, now: number, log: (msg: string) => void = () => {}): HealthBody {
   const body: HealthBody = { ok: true, time: now };
-  const maintenance = text(v.MAINTENANCE_UNTIL);
+  const maintenance = text(gate.maintenanceUntil);
   if (maintenance) body.maintenanceUntil = maintenance;
-  const min = text(v.MIN_APP_VERSION);
+  const min = text(gate.minAppVersion);
   if (min) {
     if (/^\d+(\.\d+){0,3}$/.test(min)) body.minAppVersion = min;
-    else log(`[Trạng thái] MIN_APP_VERSION "${min}" sai dạng (cần số chấm, vd 0.2.0) — bỏ qua, không bắt cập nhật.`);
+    else log(`[Trạng thái] Bản app thấp nhất "${min}" sai dạng (cần số chấm, vd 0.2.0) — bỏ qua, không bắt cập nhật.`);
   }
   const email = text(v.SUPPORT_EMAIL);
   if (email) body.supportEmail = email;

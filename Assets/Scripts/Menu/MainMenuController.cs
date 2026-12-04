@@ -10,7 +10,7 @@ namespace Coinpybara.Menu
 {
     /// <summary>
     /// Màn hình chính: Chế độ Thường · Hướng dẫn, khung người chơi (tiến độ Hướng dẫn hoặc danh hiệu),
-    /// thẻ "Màn tiếp theo", và sau khi xong Hướng dẫn thì thêm Xếp hạng · Cửa hàng. Nút Nhân vật và Kho đồ
+    /// thẻ "Màn tiếp theo", và xong màn 3 Hướng dẫn thì thêm Cửa hàng, xong màn 10 thì thêm Xếp hạng. Nút Nhân vật và Kho đồ
     /// mở màn riêng (tải chồng như Cửa hàng), có số đỏ đếm món MỚI. Nút Thành tựu mở màn Thành tựu (số đỏ = bậc chờ
     /// nhận), nút Nhiệm vụ mở pop-up, nút Cài đặt mở pop-up Cài đặt (tên người chơi trái trên đọc từ IAccountService).
     /// Nút Hộp thư mở pop-up Hộp thư (số đỏ = thư chưa đọc + quà chưa nhận); vào màn hình chính thì hiện pop-up quà hoặc
@@ -363,16 +363,25 @@ namespace Coinpybara.Menu
 
             if (nextLevelLabel != null) nextLevelLabel.text = $"Màn tiếp theo · {nextLevel.levelIndex}";
             if (nextLevelTitle != null) nextLevelTitle.text = nextLevel.title;
-            if (nextLevelReward != null) nextLevelReward.text = RewardText(nextLevel.reward);
+            if (nextLevelReward != null) nextLevelReward.text = RewardText(nextLevel.levelIndex, nextLevel.reward);
         }
 
-        private static string RewardText(TutorialReward reward)
+        private static string RewardText(int levelIndex, TutorialReward reward)
         {
             if (reward == null) return string.Empty;
             var parts = new List<string>();
-            if (reward.quyt > 0) parts.Add($"+{reward.quyt} Quýt");
+            int quyt = TutorialQuyt(levelIndex);
+            if (quyt > 0) parts.Add($"+{quyt} Quýt");
             if (!string.IsNullOrEmpty(reward.unlockItemId)) parts.Add(PlayerProfile.DisplayName(reward.unlockItemId));
             return string.Join(" · ", parts);
+        }
+
+        /// <summary>Quýt thưởng khi thắng màn Hướng dẫn <paramref name="levelIndex"/> — đọc từ cấu hình máy chủ (tutorialQuyt), không từ asset màn. Cấu hình không có màn này: LogWarning, coi như không thưởng Quýt.</summary>
+        private static int TutorialQuyt(int levelIndex)
+        {
+            if (Coinpybara.Net.GameConfig.Data.tutorialQuyt.TryGetValue(levelIndex, out int quyt)) return quyt;
+            Coinpybara.Shop.ShopConfig.WarnOnce("tutorialQuyt:" + levelIndex, $"[Cấu hình] Cấu hình máy chủ không có thưởng Quýt cho màn Hướng dẫn {levelIndex} — không hiện Quýt ở thẻ màn tiếp theo.");
+            return 0;
         }
 
         private void BuildCards()

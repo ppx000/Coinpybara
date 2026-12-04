@@ -1,7 +1,7 @@
 // Mỗi ván (online hoặc một người) một Durable Object — bọc MatchHost (src/game/matchHost.ts) vào WebSocket, lưu trữ và hẹn giờ.
 import { DurableObject } from 'cloudflare:workers';
 import { deployId } from '../game/deploy';
-import { economyConfig } from '../game/economy/config';
+import { liveConfig } from '../game/economy/liveConfig';
 import { matchSettlements } from '../game/economy/credit';
 import { buildHistoryEntry } from '../game/history';
 import { MatchHost, MatchRecord, MatchSaved } from '../game/matchHost';
@@ -120,10 +120,12 @@ export class MatchDO extends DurableObject<Env> {
    * Tin 'over' gửi xuống app: Unity chỉ đặt `result` + `Ended` (không ai nghe) và vòng phát ván thoát êm (GameManager.cs:585), không hiện bảng nào.
    */
   async finishTutorial(uid: string, level: number, now: number): Promise<string> {
+    // Cấu hình lấy TRƯỚC khi nạp ván (không để lỡ nhịp giữa lúc đã nạp và lúc dùng).
+    const cfg = await liveConfig(this.env);
     const h = await this.load();
     if (this.outdated) { await this.dropOutdated(); return 'outdated'; }
     if (h == null) return 'noMatch';
-    const rules = economyConfig().tutorial.find(l => l.level === level);
+    const rules = cfg.tutorial.find(l => l.level === level);
     const code = rules == null ? 'notApplicable' : h.finishTutorial(uid, level, rules.winCondition, now);
     if (code === 'finished') await this.flush();
     return code;
@@ -254,6 +256,7 @@ export class MatchDO extends DurableObject<Env> {
   private async recordHistory(h: MatchHost): Promise<void> {
     const result = h.getResult();
     if (result == null) return;
+    const cfg = await liveConfig(this.env);   // luật + thưởng Hướng dẫn đang chạy (gốc + phần chỉnh trên KV)
     const endedAt = Date.now();
     for (const s of h.rec.seats) {
       if (!s.uid) continue;
@@ -265,7 +268,7 @@ export class MatchDO extends DurableObject<Env> {
       }
     }
     try {
-      for (const t of matchSettlements(h, result, economyConfig())) {
+      for (const t of matchSettlements(h, result, cfg)) {
         try {
           const player = this.env.PLAYER.get(this.env.PLAYER.idFromName(t.uid));
           if (t.kind === 'credit') await player.creditMatch(t.matchId, t.stats, endedAt);

@@ -12,8 +12,10 @@ namespace Coinpybara.Shop
         public string displayName;
         public ShopCategory category;
         public ShopRarity rarity;
-        [Tooltip("Gia bang Quyt")]
+        [Tooltip("Gia bang Quyt — GIA GOC xuat cho may chu (Xuat cau hinh); app doc gia tu cau hinh may chu, khong tu o nay")]
         public int price;
+        [Tooltip("Ẩn — cài sẵn trong app, chưa bán; bật trên trang quản trị")]
+        public bool hidden;
 
         [Tooltip("Anh chinh. Lung the: mat Thuong")]
         public Sprite image;
@@ -39,6 +41,10 @@ namespace Coinpybara.Shop
         public UnlockSource unlockSource;
 
         public bool IsLocked => !string.IsNullOrEmpty(lockLabel);
+
+        /// <summary>Giá Quýt đang bán, theo cấu hình máy chủ (<see cref="ShopConfig.Price"/>) — KHÔNG đọc <see cref="price"/> (giá gốc để xuất cho máy chủ).</summary>
+        public int Price => ShopConfig.Price(this);
+
         public string Subtitle => string.IsNullOrEmpty(subtitle) ? ShopText.Category(category) : subtitle;
     }
 
@@ -71,8 +77,14 @@ namespace Coinpybara.Shop
         public bool firstTimeDouble;
         public Sprite image;
 
-        /// <summary>Khoá lưu "đã mua lần đầu" (PlayerProfile).</summary>
+        /// <summary>Khoá của gói (lưu "đã mua lần đầu" trong PlayerProfile, gửi máy chủ ở lệnh topup, khớp gói trong cấu hình): theo số Ngọc GỐC trong asset, không đổi dù cấu hình đổi số Ngọc.</summary>
         public string Id => "ngoc_" + ngoc;
+
+        /// <summary>Số Ngọc theo cấu hình máy chủ (<see cref="ngoc"/> chỉ là số gốc làm khoá + xuất cấu hình).</summary>
+        public int Ngoc => ShopConfig.TopUpNgoc(this);
+
+        /// <summary>Lần đầu được gấp đôi, theo cấu hình máy chủ.</summary>
+        public bool FirstTimeDouble => ShopConfig.TopUpFirstDouble(this);
     }
 
     /// <summary>
@@ -80,6 +92,9 @@ namespace Coinpybara.Shop
     /// các gói Nạp Ngọc.
     /// Asset ở Assets/Data/ShopCatalog.asset — menu Coinpybara ▸ Dựng màn Cửa hàng tạo lần đầu bằng
     /// số mẫu của bản thiết kế, chạy lại KHÔNG ghi đè. Sửa giá, tỉ lệ, chữ… thẳng trong Inspector.
+    /// Từ Docs/KeHoach_CauHinhMayChu.md Đợt 3: mọi SỐ ở đây (giá, quà ngày, ưu đãi, Rung Cây, gói Nạp, ẩn/hiện) chỉ là bản GỐC xuất cho máy chủ
+    /// (Xuất cấu hình cho máy chủ) — app lúc chạy đọc số từ cấu hình máy chủ (<see cref="Coinpybara.Net.GameConfig"/>, lớp <see cref="ShopConfig"/>);
+    /// asset này giữ hình, tên, mô tả, thứ tự hiển thị, nhãn, nhân vật banner.
     /// </summary>
     [CreateAssetMenu(menuName = "Coinpybara/Shop Catalog", fileName = "ShopCatalog")]
     public class ShopCatalog : ScriptableObject

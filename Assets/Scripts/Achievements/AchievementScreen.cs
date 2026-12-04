@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Coinpybara.Net;
 using Coinpybara.Shop;
 using Coinpybara.Tutorial;
 using Coinpybara.UI;
@@ -101,7 +102,19 @@ namespace Coinpybara.Achievements
             if (toast != null) toast.SetActive(false);
 
             shownNgoc = PlayerProfile.Ngoc;
+            // Cấu hình máy chủ (mốc, thưởng): màn hiện ngay bản đang giữ, hỏi ngầm bản mới — có thì vẽ lại (không chặn).
+            AchievementConfig.Audit(catalog);
+            GameConfig.Changed += OnConfigChanged;
+            GameConfig.Refresh();
             ShowArea(-1);
+        }
+
+        private void OnDestroy() => GameConfig.Changed -= OnConfigChanged;
+
+        private void OnConfigChanged()
+        {
+            AchievementConfig.Audit(catalog);
+            Refresh();
         }
 
         private void Back()
@@ -224,7 +237,7 @@ namespace Coinpybara.Achievements
         private void RebuildCards()
         {
             if (cardTemplate == null || grid == null) return;
-            var list = Area.achievements;
+            var list = Area.Listed();
             while (cards.Count < list.Count)
             {
                 var card = Instantiate(cardTemplate, grid);

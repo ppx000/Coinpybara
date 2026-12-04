@@ -97,7 +97,7 @@ namespace Coinpybara.Shop
             Show(shortPill, state == ShopItemState.Short);
             Show(lockPill, state == ShopItemState.Locked);
             Show(lockOverlay, state == ShopItemState.Locked);
-            string price = ShopText.Money(item.price);
+            string price = ShopText.Money(item.Price);
             if (buyPriceText != null) buyPriceText.text = price;
             if (shortPriceText != null) shortPriceText.text = price;
             if (lockText != null) lockText.text = item.lockLabel;

@@ -23,6 +23,8 @@ export const buyHandler: Handler = (state, args, ctx): HandlerResult => {
   if (expect == null || expect.currency === '') return fail('invalid', 'expect');
   const item = ctx.config.itemById.get(id);
   if (item == null) return fail('invalid', 'unknownItem');
+  // Món ẩn (cấu hình — trang quản trị): chưa tới lúc bán. App tải lại cấu hình rồi vẽ lại Cửa hàng. Rung Cây vẫn quay ra món ẩn.
+  if (item.hidden) return fail('notActive', 'hidden');
 
   // Thứ tự như ShopService.State: đã có → khoá → đủ Quýt.
   if (state.items.includes(id)) return fail('owned');

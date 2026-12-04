@@ -16,12 +16,13 @@
 import { Rand } from '../types';
 import { CommandContext, CommandReply, ErrorCode, MailOp, isMailOp, validReqId } from './commands';
 import { vnDay } from './clock';
+import { BASE_GIFT, EconomyConfig, MailText } from './config';
 import { IDEM_MAX, MONEY_MAX, State, publicState, validateState } from './state';
 
 /** Số thư tối đa trong hộp. */
 export const MAIL_MAX = 100;
-/** Quà mỗi thư quà (Ngọc). */
-export const GIFT_NGOC = 300;
+/** Quà GỐC mỗi thư quà (Ngọc) — số chạy thật nằm ở cfg.gift.ngoc (chỉnh được trên trang quản trị). */
+export const GIFT_NGOC = BASE_GIFT.ngoc;
 export const MAIL_SENDER = 'Nhóm Coinpybara';
 
 export const MAIL_KINDS = ['welcome_gift', 'link_gift'] as const;
@@ -56,25 +57,13 @@ export interface MailBox { items: MailEntry[] }
 export const emptyMail = (): MailBox => ({ items: [] });
 
 // ============================================================
-//  Chữ thư — chép từ LocalMailService.AddGift (Unity). Đổi chữ thì sửa Ở ĐÂY (câu 6), không sửa bên Unity.
+//  Chữ thư — nằm ở cấu hình (economy/config.ts BASE_GIFT, chỉnh được ở trang quản trị); đây chỉ điền {cach} / {ngoc}.
 // ============================================================
 
-const GIFT_TEXT: Record<MailKind, { subject: string; paragraphs: (x: string) => string[] }> = {
-  welcome_gift: {
-    subject: 'Quà chào mừng',
-    paragraphs: x => [
-      `Chào mừng bạn tới Coinpybara! Tài khoản của bạn đã gắn với ${x}, nên đổi máy hay cài lại game, chỉ cần đăng nhập bằng ${x} là vào lại đúng tài khoản này.`,
-      'Nhóm gửi bạn 300 Ngọc làm quà khởi đầu. Chúc bạn đấu giá thật vui!',
-    ],
-  },
-  link_gift: {
-    subject: 'Quà liên kết tài khoản',
-    paragraphs: x => [
-      `Cảm ơn bạn đã liên kết tài khoản với ${x}. Từ giờ Quýt, Ngọc và vật phẩm của bạn được giữ an toàn: đổi máy hay cài lại game, chỉ cần đăng nhập bằng ${x} là vào lại đúng tài khoản này.`,
-      'Nhóm gửi bạn 300 Ngọc làm quà. Chúc bạn đấu giá thật vui!',
-    ],
-  },
-};
+/** Điền mẫu: {cach} = cách đăng nhập, {ngoc} = số Ngọc. */
+export function fillGiftText(text: string, provider: GiftProvider, ngoc: number): string {
+  return text.split('{cach}').join(provider).split('{ngoc}').join(String(ngoc));
+}
 
 // ============================================================
 //  Cách đăng nhập → loại quà
@@ -108,12 +97,14 @@ export function newMailId(rng: Rand, box: MailBox): string {
   }
 }
 
-/** Dựng thư quà (chưa bỏ vào hộp). */
-export function giftEntry(kind: MailKind, provider: GiftProvider, now: number, id: string): MailEntry {
-  const t = GIFT_TEXT[kind];
+/** Dựng thư quà (chưa bỏ vào hộp) từ chữ + số Ngọc trong cấu hình `cfg`. */
+export function giftEntry(kind: MailKind, provider: GiftProvider, now: number, id: string, cfg: Pick<EconomyConfig, 'gift'>): MailEntry {
+  const t: MailText = kind === 'welcome_gift' ? cfg.gift.welcome : cfg.gift.link;
+  const ngoc = cfg.gift.ngoc;
   return {
-    id, kind, subject: t.subject, sender: MAIL_SENDER, date: vnDay(now), paragraphs: t.paragraphs(provider),
-    ngoc: GIFT_NGOC, provider, read: false, claimed: false, popupShown: false, at: now,
+    id, kind, subject: fillGiftText(t.subject, provider, ngoc), sender: MAIL_SENDER, date: vnDay(now),
+    paragraphs: t.paragraphs.map(p => fillGiftText(p, provider, ngoc)),
+    ngoc, provider, read: false, claimed: false, popupShown: false, at: now,
   };
 }
 
@@ -144,9 +135,10 @@ export interface GiftResult {
  * đổi gì. Hộp thư đầy toàn quà chưa nhận (không thể xảy ra khi chỉ có thư quà, vì mỗi tài khoản một thư) → không thêm, ghi log, KHÔNG
  * bật giftGiven (lần sau còn cơ hội).
  */
-export function grantGift(state: State, box: MailBox, kind: MailKind, provider: GiftProvider, now: number, rng: Rand): GiftResult {
+export function grantGift(state: State, box: MailBox, kind: MailKind, provider: GiftProvider, now: number, rng: Rand,
+  cfg: Pick<EconomyConfig, 'gift'>): GiftResult {
   if (state.giftGiven) return { state, mail: box, given: false };
-  const added = addMail(box, giftEntry(kind, provider, now, newMailId(rng, box)));
+  const added = addMail(box, giftEntry(kind, provider, now, newMailId(rng, box), cfg));
   if (added == null) {
     console.warn(`[mail] hộp thư đầy ${MAIL_MAX} thư toàn quà chưa nhận — không thêm được thư ${kind}`);
     return { state, mail: box, given: false };

@@ -20,6 +20,9 @@ namespace Coinpybara.EditorTools
     ///
     /// Lưu một trong ba asset là tự xuất lại; menu Công cụ lẻ ▸ Xuất cấu hình cho máy chủ chạy cả bốn bộ (tay).
     /// Enum xuất bằng TÊN (QuestStat, AchievementCounter...) — asset lưu số thứ tự nhưng máy chủ không được lệ thuộc thứ tự.
+    /// Cấu hình trên máy chủ (Docs/KeHoach_CauHinhMayChu.md Đợt 3): mỗi món thêm "hidden" (ô Ẩn của ShopCatalog — cài sẵn món chưa bán, bật trên
+    /// trang quản trị) và "name" (tên hiển thị, cho trang quản trị); nhiệm vụ + thành tựu thêm "name" (số mục tiêu {0} trong tiêu đề → "N").
+    /// Đây là số GỐC: mục nào đã chỉnh trên trang quản trị thì số trên web thắng.
     /// Đổi cấu hình xong phải deploy máy chủ thì mới có hiệu lực; Server/worker/test/config.test.ts kiểm chéo (npm test).
     /// Bố cục JSON do code này quyết định — các file đã có trong repo được sinh tay theo đúng bố cục này, chạy menu thấy
     /// "đã đúng, không đổi" là khớp.
@@ -111,7 +114,7 @@ namespace Coinpybara.EditorTools
             sb.Append(string.Join(",\n", items.Select(it =>
                 $"    {{ \"id\": {Str(it.id.Trim())}, \"slot\": {Str(it.category.ToString())}, \"rarity\": {Str(it.rarity.ToString())}, " +
                 $"\"price\": {I(it.price)}, \"ownedByDefault\": {B(it.ownedByDefault)}, \"locked\": {B(it.IsLocked)}, " +
-                $"\"source\": {Str(it.unlockSource.ToString())} }}")));
+                $"\"source\": {Str(it.unlockSource.ToString())}, \"hidden\": {B(it.hidden)}, \"name\": {Str((it.displayName ?? string.Empty).Trim())} }}")));
             sb.Append("\n  ],\n");
             sb.Append("  \"dailyQuyt\": ").Append(Ints(shop.dailyQuyt)).Append(",\n");
             sb.Append($"  \"offers\": {{ \"ids\": [{string.Join(", ", offerIds.Select(Str))}], \"start\": {Str(shop.offerStart.Trim())}, \"periodDays\": {I(shop.offerPeriodDays)} }},\n");
@@ -163,7 +166,8 @@ namespace Coinpybara.EditorTools
             if (chests.Select(c => c.points).Distinct().Count() != chests.Count) Err("hai hộp quà cùng mốc điểm (máy chủ nhận diện hộp theo điểm).");
             if (!ok) return false;
 
-            string Row(QuestDef d) => $"    {{ \"id\": {Str(d.id.Trim())}, \"stat\": {Str(d.stat.ToString())}, \"target\": {I(d.target)}, \"reward\": {I(d.reward)} }}";
+            // "name": tên hiển thị cho trang quản trị; số mục tiêu trong tên ({0}) viết thành N để khỏi sai khi chỉnh mục tiêu trên web.
+            string Row(QuestDef d) => $"    {{ \"id\": {Str(d.id.Trim())}, \"stat\": {Str(d.stat.ToString())}, \"target\": {I(d.target)}, \"reward\": {I(d.reward)}, \"name\": {Str(QuestName(d))} }}";
             var sb = new StringBuilder("{\n");
             Note(sb, QuestCatalogPath);
             sb.Append($"  \"dailyPointsMax\": {I(q.dailyPointsMax)},\n");
@@ -220,7 +224,7 @@ namespace Coinpybara.EditorTools
                 $"    {{ \"id\": {Str(area.id.Trim())}, \"locked\": {B(area.IsLocked)}, \"achievements\": [\n" +
                 string.Join(",\n", area.achievements.Where(d => d != null).Select(d =>
                     $"      {{ \"id\": {Str(d.id.Trim())}, \"counter\": {Str(d.counter.ToString())}, \"targets\": {Ints(d.targets)}, " +
-                    $"\"rewards\": {Ints(d.rewards)}, \"secret\": {B(d.secret)}, \"locked\": {B(d.IsLocked)} }}")) +
+                    $"\"rewards\": {Ints(d.rewards)}, \"secret\": {B(d.secret)}, \"locked\": {B(d.IsLocked)}, \"name\": {Str((d.name ?? string.Empty).Trim())} }}")) +
                 "\n    ] }")));
             sb.Append("\n  ]\n}\n");
             return Write("achievements.json", sb.ToString(), $"{areas.Count} khu, {count} thành tựu", verbose);
@@ -246,6 +250,9 @@ namespace Coinpybara.EditorTools
             Debug.Log($"<color=#FFB347>[{Who}]</color> Đã xuất {file}: {summary} → {path}. Nhớ chạy npm test rồi deploy máy chủ.");
             return true;
         }
+
+        /// <summary>Tên nhiệm vụ cho trang quản trị: số mục tiêu viết {0} trong tiêu đề → "N".</summary>
+        private static string QuestName(QuestDef d) => (d.title ?? string.Empty).Replace("{0}", "N").Trim();
 
         private static string I(int v) => v.ToString(CultureInfo.InvariantCulture);
         private static string F(float v) => v.ToString("R", CultureInfo.InvariantCulture);

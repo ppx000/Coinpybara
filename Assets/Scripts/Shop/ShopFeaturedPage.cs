@@ -50,8 +50,8 @@ namespace Coinpybara.Shop
             // ---- Banner ----
             var hero = catalog.Find(catalog.bannerItemId);
             if (bannerTag != null)
-                bannerTag.text = GachaService.IsActive(catalog)
-                    ? $"{catalog.bannerTag} · CÒN {GachaService.DaysLeft(catalog)} NGÀY"
+                bannerTag.text = GachaService.IsActive()
+                    ? $"{catalog.bannerTag} · CÒN {GachaService.DaysLeft()} NGÀY"
                     : catalog.bannerTag;
             if (bannerTitle != null) bannerTitle.text = hero != null ? hero.displayName : string.Empty;
             if (bannerPicture != null) { bannerPicture.sprite = hero?.image; bannerPicture.enabled = hero?.image != null; }
@@ -67,7 +67,7 @@ namespace Coinpybara.Shop
             // ---- Quà mỗi ngày ----
             var daily = ShopService.Daily();
             if (dayText != null) dayText.text = $"Ngày {daily.dayIndex + 1}/7";
-            if (rewardText != null) rewardText.text = $"+{ShopText.Money(ShopService.DailyAmount(catalog, daily.dayIndex))}";
+            if (rewardText != null) rewardText.text = $"+{ShopText.Money(ShopService.DailyAmount(daily.dayIndex))}";
             if (claimButton != null) claimButton.interactable = daily.canClaim;
             if (claimBackground != null) claimBackground.sprite = daily.canClaim ? claimSprite : claimedSprite;
             if (claimLabel != null) claimLabel.text = daily.canClaim ? "NHẬN" : "ĐÃ NHẬN";
@@ -81,13 +81,14 @@ namespace Coinpybara.Shop
             for (int i = 0; i < offers.Length; i++)
             {
                 if (offers[i] == null) continue;
-                string id = catalog.offerIds != null && i < catalog.offerIds.Length ? catalog.offerIds[i] : null;
+                // Ưu đãi theo cấu hình máy chủ. Món app chưa có (Audit đã cảnh báo) hoặc món ẩn → ô trống.
+                var ids = ShopConfig.OfferIds;
+                string id = i < ids.Length ? ids[i] : null;
                 var item = catalog.Find(id);
-                if (!string.IsNullOrEmpty(id) && item == null)
-                    Debug.LogError($"[Shop] Ưu đãi ô {i + 1}: không có món \"{id}\" trong danh mục.");
+                if (item != null && !ShopConfig.Listed(item)) item = null;
                 offers[i].Bind(item, item != null ? ShopService.State(catalog, item) : ShopItemState.Locked, false);
             }
-            if (offerTimer != null) offerTimer.text = $"Đổi mới sau {ShopService.OfferDaysLeft(catalog)} ngày";
+            if (offerTimer != null) offerTimer.text = $"Đổi mới sau {ShopService.OfferDaysLeft()} ngày";
         }
 
         private void Claim()

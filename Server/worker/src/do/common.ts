@@ -1,4 +1,5 @@
 // Dùng chung cho các Durable Object: môi trường, kết nối WebSocket (kiểu "ngủ đông" — không tốn tiền khi không ai gửi gì).
+import type { AdminGuardDO } from './adminGuardDO';
 import type { ChatDO } from './chatDO';
 import type { FeedbackBoxDO } from './feedbackDO';
 import type { MatchDO } from './matchDO';
@@ -21,6 +22,18 @@ export interface Env {
   NAME_REGISTRY: DurableObjectNamespace<NameRegistryDO>;
   /** Hộp góp ý (src/game/feedback.ts) — một Durable Object tên "global". */
   FEEDBACK_BOX: DurableObjectNamespace<FeedbackBoxDO>;
+  /** Đếm lần đăng nhập trang quản trị sai (src/game/adminGuard.ts) — một Durable Object tên "global". */
+  ADMIN_GUARD: DurableObjectNamespace<AdminGuardDO>;
+  /**
+   * Cloudflare KV `coinpybara-config` (wrangler.jsonc kv_namespaces): cấu hình chỉnh được — khoá `config`, `good`, `history:*`
+   * (src/game/economy/liveConfig.ts). Chưa gắn thì máy chủ chạy cấu hình gốc trong code (ghi log).
+   */
+  CONFIG?: KVNamespace;
+  /**
+   * SECRET — mật khẩu trang quản trị /admin (src/game/adminApi.ts). Đặt bằng `npx wrangler secret put ADMIN_PASSWORD`, KHÔNG ghi vào
+   * wrangler.jsonc / git. Chưa đặt thì mọi đường /admin trả 404.
+   */
+  ADMIN_PASSWORD?: string;
   FIREBASE_PROJECT_ID: string;
   /** "1" chỉ khi chạy thử trên máy (.dev.vars). */
   DEV_AUTH?: string;
@@ -46,9 +59,7 @@ export interface Env {
    * Đặt bằng `npx wrangler secret put ADMIN_TOKEN`, KHÔNG ghi vào wrangler.jsonc / git. Chưa đặt thì đường đó trả 404.
    */
   ADMIN_TOKEN?: string;
-  /** Bảo trì / phiên bản app thấp nhất / email hỗ trợ — GET /v1/health (src/game/status.ts). Trống = tắt / không có. */
-  MAINTENANCE_UNTIL?: string;
-  MIN_APP_VERSION?: string;
+  /** Email hỗ trợ — GET /v1/health (src/game/status.ts). Trống = không có. (Bảo trì + phiên bản app thấp nhất nay là cấu hình trên trang quản trị.) */
   SUPPORT_EMAIL?: string;
   /** "1" = lệnh nạp Ngọc tặng miễn phí chạy (bản thử, economy/topup.ts); khác = 403 disabled. Bản phát hành phải đặt "0". */
   TOPUP_FREE?: string;

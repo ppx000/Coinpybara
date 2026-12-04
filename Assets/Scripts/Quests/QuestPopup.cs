@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Coinpybara.Net;
 using Coinpybara.Shop;
 using Coinpybara.Tutorial;
 using Coinpybara.UI;
@@ -116,6 +117,11 @@ namespace Coinpybara.Quests
                 return;
             }
             if (root != null) root.SetActive(true);
+            // Cấu hình máy chủ (mục tiêu, thưởng, hộp quà): màn hiện ngay bản đang giữ, hỏi ngầm bản mới — có thì vẽ lại (không chặn).
+            QuestConfig.Audit(catalog);
+            GameConfig.Changed -= OnConfigChanged;
+            GameConfig.Changed += OnConfigChanged;
+            GameConfig.Refresh();
             day = QuestService.Today;
             shownNgoc = PlayerProfile.Ngoc;
             shownPoints = Mathf.Min(lastSeenPoints, QuestService.Points(catalog));
@@ -125,9 +131,19 @@ namespace Coinpybara.Quests
         public void Close()
         {
             if (gems != null) gems.StopAll();   // số Ngọc đã cộng từ lúc bấm — chỉ dừng hiệu ứng
+            GameConfig.Changed -= OnConfigChanged;
             lastSeenPoints = QuestService.Points(catalog);
             if (root != null) root.SetActive(false);
             Closed?.Invoke();
+        }
+
+        private void OnDestroy() => GameConfig.Changed -= OnConfigChanged;
+
+        private void OnConfigChanged()
+        {
+            if (!IsOpen) return;
+            QuestConfig.Audit(catalog);
+            Refresh();
         }
 
         private void SetTab(int t)
@@ -187,23 +203,24 @@ namespace Coinpybara.Quests
                 if (left < TimeSpan.Zero) left = TimeSpan.Zero;
                 pillText.text = $"Làm mới sau {(int)left.TotalHours:00}:{left.Minutes:00}:{left.Seconds:00}";
             }
-            else pillText.text = $"Đã xong {QuestService.ClaimedJourney(catalog)}/{catalog.journey.Count}";
+            else pillText.text = $"Đã xong {QuestService.ClaimedJourney(catalog)}/{QuestConfig.Journey(catalog).Count}";
         }
 
         private void RefreshDaily()
         {
-            int max = Mathf.Max(1, catalog.dailyPointsMax);
+            int max = Mathf.Max(1, QuestConfig.DailyPointsMax);
             if (pointsText != null) pointsText.text = QuestService.Points(catalog).ToString();
             if (pointsMaxText != null) pointsMaxText.text = "/" + max;
             for (int i = 0; i < chests.Length; i++)
             {
                 var view = chests[i];
                 if (view == null) continue;
-                bool has = i < catalog.chests.Count && catalog.chests[i] != null;
+                var chestDefs = QuestConfig.Chests();
+                bool has = i < chestDefs.Count && chestDefs[i] != null;
                 view.gameObject.SetActive(has);
                 if (view.label != null) view.label.gameObject.SetActive(has);
                 if (!has) continue;
-                var c = catalog.chests[i];
+                var c = chestDefs[i];
                 // Tâm hộp đúng mốc trên thanh; nhãn hộp cuối canh phải để không tràn khung.
                 float x = barX + barWidth * Mathf.Clamp01((float)c.points / max);
                 var rt = (RectTransform)view.transform;
@@ -232,7 +249,7 @@ namespace Coinpybara.Quests
 
         private List<QuestDef> Ordered()
         {
-            var src = Daily ? catalog.daily : catalog.journey;
+            var src = Daily ? QuestConfig.Daily(catalog) : QuestConfig.Journey(catalog);
             var list = new List<QuestDef>();
             for (int rank = 0; rank <= 2; rank++)
                 foreach (var q in src) if (q != null && Rank(q) == rank) list.Add(q);
@@ -311,10 +328,11 @@ namespace Coinpybara.Quests
 
         private void OpenChest(int index)
         {
-            if (index >= catalog.chests.Count) return;
+            var chestDefs = QuestConfig.Chests();
+            if (index >= chestDefs.Count) return;
             var view = chests[index];
             Vector3 src = view.body != null ? view.body.position : view.transform.position;
-            QuestService.OpenChest(catalog, catalog.chests[index], amount =>
+            QuestService.OpenChest(catalog, chestDefs[index], amount =>
             {
                 if (this == null) return;
                 if (amount <= 0) { Refresh(); return; }
@@ -352,7 +370,7 @@ namespace Coinpybara.Quests
             {
                 float target = QuestServicePointsCached();
                 shownPoints = Mathf.MoveTowards(shownPoints, target, barSpeed * Time.unscaledDeltaTime);
-                float k = Mathf.Clamp01(shownPoints / Mathf.Max(1, catalog.dailyPointsMax));
+                float k = Mathf.Clamp01(shownPoints / Mathf.Max(1, QuestConfig.DailyPointsMax));
                 pointsFill.gameObject.SetActive(k > 0f);
                 pointsFill.anchorMax = new Vector2(k, pointsFill.anchorMax.y);
                 if (pointsFillImage != null) pointsFillImage.sprite = k >= 1f ? barGreen : barYellow;

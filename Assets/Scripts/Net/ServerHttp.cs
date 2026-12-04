@@ -41,6 +41,12 @@ namespace Coinpybara.Net
         public static void GetPublic(string path, Action<long, string> done) => Raw("GET", path, null, null, done);
 
         /// <summary>
+        /// GET không kèm vé, có <c>If-None-Match</c> (GET /v1/config — <see cref="GameConfig"/>): máy chủ trả 304 không thân khi bản đang
+        /// giữ còn mới. <paramref name="etag"/> đã gồm dấu ngoặc kép (đúng như header ETag của máy chủ).
+        /// </summary>
+        public static void GetPublicIfNoneMatch(string path, string etag, Action<long, string> done) => Raw("GET", path, null, null, done, ifNoneMatch: etag);
+
+        /// <summary>
         /// POST kèm vé ở header <c>Authorization: Bearer</c> (POST /v1/account/delete — Đợt 4; gắn email /v1/account/email/* —
         /// lỗi 4.10). Vé do người gọi đưa: Firebase ID token thật (máy chủ làm đúng uid trong vé), kể cả khi đang dùng máy chủ
         /// trên máy. Kèm mã phiên máy (máy đã bị máy khác đẩy ra thì máy chủ từ chối 403 'kicked' ở lệnh cần phiên).
@@ -48,11 +54,12 @@ namespace Coinpybara.Net
         public static void PostBearer(string path, string idToken, string jsonBody, Action<long, string> done)
             => Raw("POST", path, idToken, jsonBody ?? "{}", done, withSession: true);
 
-        private static void Raw(string method, string path, string bearer, string jsonBody, Action<long, string> done, bool withSession = false)
+        private static void Raw(string method, string path, string bearer, string jsonBody, Action<long, string> done, bool withSession = false, string ifNoneMatch = null)
         {
             var req = new UnityWebRequest($"{ServerConfig.BaseUrl}{path}", method) { downloadHandler = new DownloadHandlerBuffer(), timeout = 15 };
             if (!string.IsNullOrEmpty(bearer)) req.SetRequestHeader("Authorization", "Bearer " + bearer);
             req.SetRequestHeader(ServerConfig.VersionHeader, UnityEngine.Application.version);
+            if (!string.IsNullOrEmpty(ifNoneMatch)) req.SetRequestHeader("If-None-Match", ifNoneMatch);
             string sid = withSession ? ServerConfig.SessionId : null;
             if (!string.IsNullOrEmpty(sid)) req.SetRequestHeader(ServerConfig.SessionHeader, sid);
             if (jsonBody != null)

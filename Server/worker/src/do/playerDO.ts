@@ -15,6 +15,7 @@ import { HistoryEntry, appendHistory } from '../game/history';
 import { EMAIL_SEND_LIMIT, EMAIL_SEND_WINDOW_MS, OpenCheck, OpenKind, OpenLimiter, slidingAllow } from '../game/rateLimit';
 import { PlayerCardStats } from '../game/economy/card';
 import { CommandReply } from '../game/economy/commands';
+import { liveConfig } from '../game/economy/liveConfig';
 import { GiftProvider } from '../game/economy/mail';
 import { SeatStats } from '../game/economy/matchStats';
 import { LinkedReply, MailReply, PlayInfo, StateReply, StateService } from '../game/economy/stateService';
@@ -44,7 +45,8 @@ export class PlayerDO extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.game = new StateService(ctx.storage, secureRand);
+    // Cấu hình kinh tế ĐANG CHẠY (gốc + phần chỉnh trên KV, nhớ đệm 60 s mỗi isolate — economy/liveConfig.ts), lấy mới ở đầu mỗi thao tác.
+    this.game = new StateService(ctx.storage, secureRand, () => liveConfig(env));
     // Máy gửi "ping" mỗi 4 s: Cloudflare tự trả "pong", không đánh thức Durable Object (kết nối phiên rảnh thì không tốn).
     autoPong(ctx);
   }

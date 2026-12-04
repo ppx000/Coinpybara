@@ -105,7 +105,9 @@ test('bất biến: nhiệm vụ (tên stat, hộp, id) và thành tựu (bậc 
   assert.match(problem(s => { s.quest.total = { KhongCoStat: 1 }; })!, /quest/);
   assert.match(problem(s => { s.quest.daily = { NormalGamePlayed: -1 }; })!, /quest/);
   assert.equal(problem(s => { s.quest.daily = { NormalGamePlayed: 2 }; s.quest.total = { NormalGamePlayed: 12, ShopPurchase: 1 }; }), null);
-  assert.match(problem(s => { s.quest.chests = [31]; })!, /quest:chests/);
+  assert.match(problem(s => { s.quest.chests = [0]; })!, /quest:chests/);
+  assert.match(problem(s => { s.quest.chests = [30, 30]; })!, /quest:chests/);
+  assert.equal(problem(s => { s.quest.chests = [31]; }), null, 'điểm hộp đổi giữa ngày (trang quản trị) không làm state hỏng');
   assert.equal(problem(s => { s.quest.chests = [30, 60]; }), null);
   assert.match(problem(s => { s.quest.claimed = ['d_play']; })!, /quest:claimed/);       // d_play là nhiệm vụ ngày
   assert.match(problem(s => { s.quest.dailyCounted = ['j_win']; })!, /quest:dailyCounted/);

@@ -1,7 +1,10 @@
 // Máy chủ Coinpybara trên Cloudflare Workers. Worker kiểm vé đăng nhập Firebase rồi chuyển yêu cầu tới Durable Object.
 //
 //   GET  /v1/health                    → { ok, time, maintenanceUntil?, minAppVersion?, supportEmail? }   không cần vé
-//                                                                     (src/game/status.ts)
+//                                                                     (src/game/status.ts; bảo trì + bản app thấp nhất là CẤU HÌNH — gốc config/gate.json, chỉnh ở /admin)
+//   GET  /v1/config                    → { ok, version, shop, gacha, quests, achievements, tutorialQuyt }   cấu hình chỉnh được cho app (giá, ưu đãi, Rung Cây,
+//                                                                     nhiệm vụ, thành tựu, thưởng Hướng dẫn); không cần vé nhưng qua chốt bảo trì / phiên bản.
+//                                                                     ETag = version; If-None-Match trùng → 304 không thân; Cache-Control: no-cache (src/game/appConfig.ts)
 //   GET  /v1/me                        → { uid, ban, matchId }        khoá ghép + ván đang chơi (để vào lại)
 //   GET  /v1/rooms/new         (WS)    mở phòng chờ + vào luôn trong MỘT lần nối (đỡ một lượt đi-về); mã phòng có trong tin 'room'
 //   POST /v1/solo                      → { matchId }                  ván một người: body { mode: "bots", players: 2–4 }
@@ -61,11 +64,17 @@
 //                                                                     429 { ok:false, code:'too_many', retryAfterMs } (1 / 60 s, 5 / ngày) — src/game/feedback.ts
 //   GET  /v1/admin/feedback?since=<ms> → { entries }                  đọc góp ý, cũ → mới; header Authorization: Bearer <ADMIN_TOKEN>;
 //                                                                     chưa đặt secret ADMIN_TOKEN → 404. Không cần vé người chơi (npm run feedback)
+//   GET  /admin                        → trang quản trị (HTML). Đứng TRƯỚC chốt bảo trì / phiên bản. Chưa đặt secret ADMIN_PASSWORD → mọi đường /admin trả 404
+//   POST /admin/api/login | logout     → { ok } + cookie cpb_admin 12 giờ; sai mật khẩu 401, quá 5 lần / 15 phút (30 / giờ toàn bộ) 429 'locked' (AdminGuardDO)
+//   GET  /admin/api/config             → { version, sections: { <mục>: { base, live, overridden } }, names, kvError? }   cấu hình gốc / đang chạy từng mục
+//   PUT  /admin/api/config/<mục>       → như GET   body { baseVersion, value }, value null = về gốc; 400 { errors } sai | 409 baseVersion lệch
+//   GET  /admin/api/history/<mục>      → [{ savedAt, value }]         30 bản cũ gần nhất, mới → cũ. Mọi POST / PUT cần header X-Admin: 1 (src/game/adminApi.ts)
 //
 // Vé: header "Authorization: Bearer <Firebase ID token>" (mọi đường, kể cả WebSocket). ?token=… CHỈ nhận khi chạy máy chủ trên
 // máy (DEV_AUTH=1 — test e2e: WebSocket của Node không đặt được header); bản thật bỏ hẳn, cùng POST /v1/rooms (rà lỗi 02/12 K24).
-// Chốt chặn trước Durable Object (src/game/gate.ts): bảo trì → 503 'maintenance', app cũ hơn MIN_APP_VERSION → 426 'update'
-// (mọi đường trừ /v1/health), tài khoản bị khoá → 403 'banned', sai / thiếu mã phiên → 403 'kicked'. WebSocket thì nhận rồi
+// Chốt chặn trước Durable Object (src/game/gate.ts): bảo trì → 503 'maintenance', app cũ hơn bản thấp nhất → 426 'update' (hai thứ này là
+// cấu hình đang chạy — src/game/economy/liveConfig.ts: gốc trong code + phần chỉnh trên Cloudflare KV, nhớ đệm 60 s)
+// (mọi đường trừ /v1/health và /admin), tài khoản bị khoá → 403 'banned', sai / thiếu mã phiên → 403 'kicked'. WebSocket thì nhận rồi
 // đóng ngay bằng mã riêng (4503 / 4426 / 4423 / 4409) kèm một tin { t: <lỗi> }.
 // Chơi online (/v1/mm, /v1/rooms/new, /v1/rooms/{mã}): tài khoản CÓ state mà chưa xong Hướng dẫn màn 1–3 → 403 { error:'tutorialRequired' }
 // (WebSocket: tin { t:'tutorialRequired' } rồi đóng 4424); chưa có state (app cũ) thì được qua.
@@ -74,9 +83,12 @@
 // Chốt chặn (lỗi 6.1): mở quá OPEN_LIMIT ván một người — hoặc phòng — trong OPEN_WINDOW_MS → 429 { error: 'tooMany',
 // retryAfterMs } (header Retry-After, giây); gửi tin WebSocket quá nhanh → đóng kết nối mã 4429 (do/common.tooFast).
 import { bearerToken, verifyIdToken, verifyIdTokenClaims } from './game/auth';
+import { handleAdmin } from './game/adminApi';
+import { appConfigResponse } from './game/appConfig';
 import { BANNED, Refusal, TUTORIAL_REQUIRED, VERSION_HEADER, serverGate } from './game/gate';
 import { ERROR_STATUS, isCommandOp, validReqId } from './game/economy/commands';
 import { PlayerCard } from './game/economy/card';
+import { liveConfig } from './game/economy/liveConfig';
 import { giftProvider } from './game/economy/mail';
 import { EmailDeps, finishEmailLink, startEmailLink } from './game/emailLink';
 import { adminAllowed, cleanAppVersion, parseFeedback, parseSince } from './game/feedback';
@@ -89,6 +101,7 @@ import { parseSolo, soloRecord } from './game/solo';
 import { Identity, cleanCharacter, cleanName, newId } from './game/types';
 import { Env, H_CHAR, H_NAME, H_UID, newSeed } from './do/common';
 
+export { AdminGuardDO } from './do/adminGuardDO';
 export { PlayerDO } from './do/playerDO';
 export { RoomDO } from './do/roomDO';
 export { MatchmakerDO } from './do/matchmakerDO';
@@ -206,8 +219,25 @@ export default {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, '');
 
-    // Giờ máy chủ + bảo trì / phiên bản app thấp nhất / email hỗ trợ (src/game/status.ts — biến trong wrangler.jsonc).
-    if (path === '/v1/health') return json(healthBody(env, Date.now(), msg => console.error(msg)));
+    // Trang quản trị (src/game/adminApi.ts): đứng trước mọi chốt để chỉnh được cả lúc đang bảo trì. Chưa đặt ADMIN_PASSWORD → 404.
+    if (path === '/admin' || path.startsWith('/admin/')) {
+      return handleAdmin(req, path, {
+        password: env.ADMIN_PASSWORD,
+        kv: env.CONFIG,
+        guard: {
+          check: (ip, now) => env.ADMIN_GUARD.get(env.ADMIN_GUARD.idFromName('global')).check(ip, now),
+          fail: (ip, now) => env.ADMIN_GUARD.get(env.ADMIN_GUARD.idFromName('global')).fail(ip, now),
+        },
+        ip: req.headers.get('CF-Connecting-IP') ?? 'local',
+        now: Date.now(),
+      });
+    }
+
+    // Cấu hình ĐANG CHẠY (gốc + phần chỉnh trên KV; nhớ đệm 60 s mỗi isolate): bảo trì / phiên bản thấp nhất ở đây.
+    const live = await liveConfig(env);
+
+    // Giờ máy chủ + bảo trì / phiên bản app thấp nhất (cấu hình) / email hỗ trợ (biến SUPPORT_EMAIL) — src/game/status.ts.
+    if (path === '/v1/health') return json(healthBody(env, live.gate, Date.now(), msg => console.error(msg)));
 
     // Đọc hộp góp ý (K20): không phải đường của app nên đứng trước chốt bảo trì / phiên bản (npm run feedback không gửi phiên bản).
     if (path === '/v1/admin/feedback') {
@@ -220,8 +250,14 @@ export default {
     }
 
     // Bảo trì / bắt cập nhật (rà lỗi 02/12 #34): chặn mọi đường còn lại.
-    const gate = serverGate(env, req.headers.get(VERSION_HEADER));
+    const gate = serverGate(live.gate, req.headers.get(VERSION_HEADER), msg => console.error(msg));
     if (gate) return refuse(req, gate);
+
+    // Cấu hình chỉnh được cho app (không cần vé): ETag + 304 — src/game/appConfig.ts.
+    if (path === '/v1/config') {
+      if (req.method !== 'GET') return json({ ok: false, code: 'methodNotAllowed' }, 405);
+      return appConfigResponse(live, req.headers.get('If-None-Match'));
+    }
 
     // Xoá tài khoản (lỗi 4.3): trả lời theo dạng { ok, code } riêng, vé CHỈ ở header, không nhận vé chạy thử "dev:".
     if (path === '/v1/account/delete') {

@@ -3,6 +3,7 @@
 // vé một khoá để khoá 'mm' không phình theo số vé đã xong).
 import { DurableObject } from 'cloudflare:workers';
 import { deployId, staleDeploy } from '../game/deploy';
+import { liveConfig } from '../game/economy/liveConfig';
 import { MmEffect, MmMember, MmResult, MmState, Matchmaker, expelledMsg } from '../game/matchmaker';
 import { RateLimiter } from '../game/rateLimit';
 import { SaveGate, putIfChanged } from '../game/saveGate';
@@ -25,6 +26,8 @@ export class MatchmakerDO extends DurableObject<Env> {
   }
 
   private mm: Matchmaker | null = null;
+  /** Lần nạp bản lưu đang chạy / đã xong — để hai sự kiện đến cùng lúc không dựng hai Matchmaker. */
+  private loading: Promise<Matchmaker> | null = null;
   /** Khoá 'mm' chỉ ghi khi đổi (lỗi 6.1): nối lại, bấm Sẵn sàng lần hai… không tốn dòng ghi. */
   private readonly gate = new SaveGate();
   /** Chốt tốc độ tin của từng người (lỗi 6.1) — trong bộ nhớ; tự dọn người đã im lâu nên Map không phình. */
@@ -44,7 +47,19 @@ export class MatchmakerDO extends DurableObject<Env> {
     }
   }
 
+  /** Nạp Matchmaker (một lần) + đặt thời gian chờ thêm máy theo cấu hình ĐANG CHẠY (mỗi lần gọi — cấu hình có thể vừa đổi). */
   private async load(): Promise<Matchmaker> {
+    const cfg = await liveConfig(this.env);   // trước khi đụng bản lưu: await ngoài kho có thể xen sự kiện khác
+    if (this.loading == null) {
+      this.loading = this.loadStored();
+      this.loading.catch(() => { this.loading = null; });
+    }
+    const mm = await this.loading;
+    mm.botAfterMs = cfg.botAfterMs;
+    return mm;
+  }
+
+  private async loadStored(): Promise<Matchmaker> {
     if (this.mm == null) {
       const s = await this.ctx.storage.get<Stored>('mm');
       const mm = new Matchmaker(s ?? { tickets: {}, tables: [] }, Math.random);

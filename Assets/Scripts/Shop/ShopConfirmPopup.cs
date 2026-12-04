@@ -49,10 +49,10 @@ namespace Coinpybara.Shop
             if (categoryText != null) categoryText.text = ShopText.Category(item.category);
 
             int have = PlayerProfile.Quyt;
-            if (priceText != null) priceText.text = ShopText.Money(item.price);
+            if (priceText != null) priceText.text = ShopText.Money(item.Price);
             if (haveText != null) haveText.text = ShopText.Money(have);
-            if (remainText != null) remainText.text = ShopText.Money(have - item.price);
-            if (buyPriceText != null) buyPriceText.text = ShopText.Money(item.price);
+            if (remainText != null) remainText.text = ShopText.Money(have - item.Price);
+            if (buyPriceText != null) buyPriceText.text = ShopText.Money(item.Price);
             if (root != null) root.SetActive(true);
         }
 

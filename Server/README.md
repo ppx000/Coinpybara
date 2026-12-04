@@ -99,12 +99,12 @@ Kết nối WebSocket dùng kiểu "ngủ đông" (hibernation): lúc không ai 
 
 ## Dữ liệu người chơi (Đợt 7, 04/12/2026)
 
-Quýt, Ngọc, đồ, nhiệm vụ, thành tựu, Hướng dẫn, hộp thư do **máy chủ giữ** (`PlayerDO`, khoá `state` + `mail`); app chỉ gửi lệnh rồi vẽ state máy chủ trả. Chi tiết: `Docs/KeHoach_MayChuGiuDuLieu.md`, `Docs/walkthrough.md` Phụ lục 74–75. Cơ chế "Lưu hộ" cũ (`/v1/profile`, khoá `profile`) đã **bỏ hẳn**; tạo state cho tài khoản mới thì xoá luôn khoá `profile` còn sót. `MIN_APP_VERSION` = `0.2.0`: app cũ nhận 426 "có bản mới".
+Quýt, Ngọc, đồ, nhiệm vụ, thành tựu, Hướng dẫn, hộp thư do **máy chủ giữ** (`PlayerDO`, khoá `state` + `mail`); app chỉ gửi lệnh rồi vẽ state máy chủ trả. Chi tiết: `Docs/KeHoach_MayChuGiuDuLieu.md`, `Docs/walkthrough.md` Phụ lục 74–75. Cơ chế "Lưu hộ" cũ (`/v1/profile`, khoá `profile`) đã **bỏ hẳn**; tạo state cho tài khoản mới thì xoá luôn khoá `profile` còn sót. Bản app thấp nhất = `0.2.0` (mục Bảo trì của trang quản trị): app cũ nhận 426 "có bản mới".
 
 ## Kết nối: vé, phiên bản, tên, tin nhắn
 
 - **Vé:** header `Authorization: Bearer <Firebase ID token>` cho mọi đường, kể cả WebSocket (lỗi 6.6). `?token=…` chỉ nhận khi chạy máy chủ trên máy (`DEV_AUTH=1` — test e2e, vì WebSocket của Node không đặt được header); bản thật bỏ hẳn (rà lỗi 02/12 K24). Worker không chuyển vé xuống Durable Object, không ghi vé vào log.
-- **Phiên bản app:** header `X-Coinpybara-Version` = `Application.version`, mọi yêu cầu (so với `MIN_APP_VERSION` — mục "Bảo trì, bắt buộc cập nhật").
+- **Phiên bản app:** header `X-Coinpybara-Version` = `Application.version`, mọi yêu cầu (so với bản app thấp nhất — mục "Bảo trì, bắt buộc cập nhật").
 - **Tên và nhân vật:** `?name=…&char=…`. Tên bị bỏ ký tự điều khiển, ký tự vô hình, dấu `<` `>`, tối đa 24 ký tự, rồi lọc từ cấm như chat (từ cấm thành `***`). Đây là tên mọi người khác thấy: chat Thế giới, Phòng chờ, bàn ghép, ván.
 - **Tin nhắn:** xem [worker/src/game/protocol.ts](worker/src/game/protocol.ts).
 
@@ -274,7 +274,7 @@ npm run deploy
 
 ### Bảo trì, bắt buộc cập nhật, email hỗ trợ (user chốt 02/12/2026)
 
-Trước đây ba thứ này chỉ có trong cấu hình giả của app (`FakeAuthConfig`, đã bỏ). Nay máy chủ báo trong `GET /v1/health` (`worker/src/game/status.ts`). Màn Loading vốn hỏi `/v1/health` để lấy giờ. Đặt bằng biến trong `worker/wrangler.jsonc` ("vars"), sửa xong `npm run deploy`. Để trống là tắt.
+Trước đây ba thứ này chỉ có trong cấu hình giả của app (`FakeAuthConfig`, đã bỏ). Nay máy chủ báo trong `GET /v1/health` (`worker/src/game/status.ts`). Màn Loading vốn hỏi `/v1/health` để lấy giờ. **Từ 04/12/2026 bảo trì + bản app thấp nhất nằm trong cấu hình chỉnh được** (trang quản trị `/admin` ▸ Bảo trì; gốc `worker/src/game/config/gate.json`; Docs/KeHoach_CauHinhMayChu.md) — không còn là biến, không cần deploy, có hiệu lực sau 1–2 phút. Riêng `SUPPORT_EMAIL` vẫn là biến trong `worker/wrangler.jsonc` ("vars", sửa xong `npm run deploy`). Ý nghĩa hai mục cấu hình như bảng dưới (tên cũ là tên biến trước 04/12).
 
 | Biến | Có chữ thì |
 |---|---|

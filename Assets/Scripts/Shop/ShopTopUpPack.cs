@@ -34,12 +34,12 @@ namespace Coinpybara.Shop
             if (pack == null) return;
 
             if (picture != null) { picture.sprite = pack.image; picture.enabled = pack.image != null; }
-            if (ngocText != null) ngocText.text = ShopText.Money(pack.ngoc);
+            if (ngocText != null) ngocText.text = ShopText.Money(pack.Ngoc);
             if (priceText != null) priceText.text = pack.priceLabel;
 
             // Nhãn ưu đãi lần đầu ẩn sau khi đã mua gói đó.
             bool show = pack.tagStyle != TopUpTag.None && !string.IsNullOrEmpty(pack.tag)
-                        && (!pack.firstTimeDouble || TopUpService.FirstBonusAvailable(pack));
+                        && (!pack.FirstTimeDouble || TopUpService.FirstBonusAvailable(pack));
             if (tagRoot != null) tagRoot.SetActive(show);
             if (!show) return;
             int s = (int)pack.tagStyle;

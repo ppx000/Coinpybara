@@ -96,26 +96,27 @@ namespace Coinpybara.EditorTools
             Directory.CreateDirectory(Path.GetDirectoryName(CatalogPath));
             cat = ScriptableObject.CreateInstance<QuestCatalog>();
             // Hằng ngày (mục 5.1): tổng 120 điểm — bỏ qua một nhiệm vụ vẫn đủ 100.
+            // Số trong tên nhiệm vụ viết {0}: app thay bằng mục tiêu của cấu hình máy chủ (QuestDef.TitleText).
             cat.daily = new List<QuestDef>
             {
-                Q(QuestIds.DailyPlay,  "play",  "#5BBAF7", "Chơi 2 ván chế độ Thường",        QuestStat.NormalGamePlayed, 2, 25, QuestGo.NormalGame),
-                Q(QuestIds.DailyBid,   "gavel", "#FFB12E", "Thắng 3 lượt đấu giá",            QuestStat.AuctionWon,       3, 20, QuestGo.NormalGame),
-                Q(QuestIds.DailyDice,  "dice",  "#FF8FA3", "Tung xúc xắc tìm bảo vật 6 lần",  QuestStat.RelicDiceRolled,  6, 20, QuestGo.NormalGame),
-                Q(QuestIds.DailyRelic, "gem",   "#4FC896", "Nhận 3 bảo vật",                  QuestStat.RelicGained,      3, 20, QuestGo.NormalGame),
-                Q(QuestIds.DailyMys,   "card",  "#B58CFF", "Mua 1 Thẻ Huyền Bí",              QuestStat.MysteryBought,    1, 20, QuestGo.NormalGame),
-                Q(QuestIds.DailyMini,  "star",  "#F2B92E", "Chơi 1 lượt Minigame",            QuestStat.MinigamePlayed,   1, 15, QuestGo.NormalGame),
+                Q(QuestIds.DailyPlay,  "play",  "#5BBAF7", "Chơi {0} ván chế độ Thường",        QuestStat.NormalGamePlayed, 2, 25, QuestGo.NormalGame),
+                Q(QuestIds.DailyBid,   "gavel", "#FFB12E", "Thắng {0} lượt đấu giá",            QuestStat.AuctionWon,       3, 20, QuestGo.NormalGame),
+                Q(QuestIds.DailyDice,  "dice",  "#FF8FA3", "Tung xúc xắc tìm bảo vật {0} lần",  QuestStat.RelicDiceRolled,  6, 20, QuestGo.NormalGame),
+                Q(QuestIds.DailyRelic, "gem",   "#4FC896", "Nhận {0} bảo vật",                  QuestStat.RelicGained,      3, 20, QuestGo.NormalGame),
+                Q(QuestIds.DailyMys,   "card",  "#B58CFF", "Mua {0} Thẻ Huyền Bí",              QuestStat.MysteryBought,    1, 20, QuestGo.NormalGame),
+                Q(QuestIds.DailyMini,  "star",  "#F2B92E", "Chơi {0} lượt Minigame",            QuestStat.MinigamePlayed,   1, 15, QuestGo.NormalGame),
             };
             // Hành trình (mục 5.2): tổng 560 Ngọc.
             cat.journey = new List<QuestDef>
             {
-                Q(QuestIds.JourneyTutorial, "book",   "#5BBAF7", "Hoàn thành 10 màn Hướng dẫn",        QuestStat.TutorialLevelsDone,     10, 100, QuestGo.TutorialLevels),
+                Q(QuestIds.JourneyTutorial, "book",   "#5BBAF7", "Hoàn thành {0} màn Hướng dẫn",        QuestStat.TutorialLevelsDone,     10, 100, QuestGo.TutorialLevels),
                 Q(QuestIds.JourneyShop,     "cart",   "#FFB12E", "Mua món đầu tiên ở Cửa hàng",         QuestStat.ShopPurchase,            1,  30, QuestGo.Shop),
-                Q(QuestIds.JourneyPlay10,   "play",   "#5BBAF7", "Chơi 10 ván chế độ Thường",           QuestStat.NormalGamePlayed,       10,  50, QuestGo.NormalGame),
-                Q(QuestIds.JourneyWin,      "trophy", "#F2B92E", "Về nhất 1 ván chế độ Thường",         QuestStat.NormalGameWon,           1,  50, QuestGo.NormalGame),
+                Q(QuestIds.JourneyPlay10,   "play",   "#5BBAF7", "Chơi {0} ván chế độ Thường",           QuestStat.NormalGamePlayed,       10,  50, QuestGo.NormalGame),
+                Q(QuestIds.JourneyWin,      "trophy", "#F2B92E", "Về nhất {0} ván chế độ Thường",         QuestStat.NormalGameWon,           1,  50, QuestGo.NormalGame),
                 Q(QuestIds.JourneyEquip,    "capy",   "#B58CFF", "Trang bị một nhân vật khác Capy Cá",  QuestStat.EquippedOtherCharacter,  1,  30, QuestGo.Characters),
-                Q(QuestIds.JourneyBid30,    "gavel",  "#FFB12E", "Thắng tổng cộng 30 lượt đấu giá",     QuestStat.AuctionWon,             30,  50, QuestGo.NormalGame),
-                Q(QuestIds.JourneyRelic50,  "gem",    "#4FC896", "Nhận tổng cộng 50 bảo vật",           QuestStat.RelicGained,            50, 100, QuestGo.NormalGame),
-                Q(QuestIds.JourneyDaily20,  "list",   "#FF8FA3", "Hoàn thành 20 nhiệm vụ hằng ngày",    QuestStat.DailyQuestsDone,        20, 150, QuestGo.None),
+                Q(QuestIds.JourneyBid30,    "gavel",  "#FFB12E", "Thắng tổng cộng {0} lượt đấu giá",     QuestStat.AuctionWon,             30,  50, QuestGo.NormalGame),
+                Q(QuestIds.JourneyRelic50,  "gem",    "#4FC896", "Nhận tổng cộng {0} bảo vật",           QuestStat.RelicGained,            50, 100, QuestGo.NormalGame),
+                Q(QuestIds.JourneyDaily20,  "list",   "#FF8FA3", "Hoàn thành {0} nhiệm vụ hằng ngày",    QuestStat.DailyQuestsDone,        20, 150, QuestGo.None),
             };
             cat.dailyPointsMax = 100;
             cat.chests = new List<QuestChestDef>

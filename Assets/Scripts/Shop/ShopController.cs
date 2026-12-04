@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Coinpybara.Net;
 using Coinpybara.Tutorial;
 
 namespace Coinpybara.Shop
@@ -103,11 +104,27 @@ namespace Coinpybara.Shop
             Hide(toast);
             SetTopUpMode(false);
 
+            // Cấu hình máy chủ (giá, ưu đãi, Rung Cây…): màn hiện ngay bản đang giữ, hỏi ngầm bản mới — có thì vẽ lại (không chặn).
+            ShopConfig.Audit(catalog);
+            GameConfig.Changed += OnConfigChanged;
+            GameConfig.Refresh();
+
             var want = ShopScene.TakeRequestedTab() ?? startTab;
-            var first = want == ShopTab.Limited && !GachaService.IsActive(catalog) ? ShopTab.Featured : want;
+            var first = want == ShopTab.Limited && !GachaService.IsActive() ? ShopTab.Featured : want;
             current = first;
             ShowTab(first);
             if (ShopScene.TakeRequestedTopUp()) OpenTopUp();
+        }
+
+        private void OnDestroy() => GameConfig.Changed -= OnConfigChanged;
+
+        /// <summary>Có cấu hình mới từ máy chủ (đổi giá, ưu đãi, Rung Cây…): vẽ lại. Sự kiện Rung Cây vừa hết mà đang ở tab Giới hạn thì về Nổi bật.</summary>
+        private void OnConfigChanged()
+        {
+            ShopConfig.Audit(catalog);
+            if (busyBlocker != null && busyBlocker.activeSelf) return;   // cây đang rung: ShowGachaResults sẽ vẽ lại ngay sau đó
+            if (!topUpMode && current == ShopTab.Limited && PageOf(current) == null) ShowTab(ShopTab.Featured);
+            else RefreshAll();
         }
 
         private static void Hide(GameObject go)
@@ -153,7 +170,7 @@ namespace Coinpybara.Shop
             switch (tab)
             {
                 case ShopTab.Limited:
-                    return limitedPage != null && GachaService.IsActive(catalog) ? limitedPage.gameObject : null;
+                    return limitedPage != null && GachaService.IsActive() ? limitedPage.gameObject : null;
                 case ShopTab.Featured:   return featuredPage != null ? featuredPage.gameObject : null;
                 case ShopTab.Characters: return charactersPage != null ? charactersPage.gameObject : null;
                 case ShopTab.Dice:       return dicePage != null ? dicePage.gameObject : null;

@@ -242,5 +242,6 @@ MonoBehaviour:
   reward:
     quyt: 0
     unlockItemId: dice_wood
-  unlocksOnWin: []
+  unlocksOnWin:
+  - CuaHang
   unlockFeaturesAfterLosses: 0

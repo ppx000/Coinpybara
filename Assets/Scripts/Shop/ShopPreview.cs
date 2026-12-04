@@ -86,7 +86,7 @@ namespace Coinpybara.Shop
 
             bool showPrice = state == ShopItemState.Buy || state == ShopItemState.Short;
             if (priceGroup != null) priceGroup.SetActive(showPrice);
-            if (priceText != null) priceText.text = ShopText.Money(item.price);
+            if (priceText != null) priceText.text = ShopText.Money(item.Price);
             if (lockIcon != null) lockIcon.SetActive(state == ShopItemState.Locked);
 
             string label;

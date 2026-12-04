@@ -54,14 +54,14 @@ test('giftProvider: Google > Facebook > Apple > Email; không gì (khách) → n
 });
 
 test('chữ thư: chép nguyên văn LocalMailService.AddGift (chào mừng / liên kết, chèn tên cách đăng nhập), 300 Ngọc, ngày giờ Việt Nam', () => {
-  const w = giftEntry('welcome_gift', 'Google', T0, ID(1));
+  const w = giftEntry('welcome_gift', 'Google', T0, ID(1), config);
   assert.equal(w.subject, 'Quà chào mừng');
   assert.equal(w.sender, 'Nhóm Coinpybara');
   assert.deepEqual(w.paragraphs, [
     'Chào mừng bạn tới Coinpybara! Tài khoản của bạn đã gắn với Google, nên đổi máy hay cài lại game, chỉ cần đăng nhập bằng Google là vào lại đúng tài khoản này.',
     'Nhóm gửi bạn 300 Ngọc làm quà khởi đầu. Chúc bạn đấu giá thật vui!',
   ]);
-  const l = giftEntry('link_gift', 'Facebook', T0, ID(2));
+  const l = giftEntry('link_gift', 'Facebook', T0, ID(2), config);
   assert.equal(l.subject, 'Quà liên kết tài khoản');
   assert.deepEqual(l.paragraphs, [
     'Cảm ơn bạn đã liên kết tài khoản với Facebook. Từ giờ Quýt, Ngọc và vật phẩm của bạn được giữ an toàn: đổi máy hay cài lại game, chỉ cần đăng nhập bằng Facebook là vào lại đúng tài khoản này.',
@@ -71,7 +71,7 @@ test('chữ thư: chép nguyên văn LocalMailService.AddGift (chào mừng / li
   assert.equal(w.provider, 'Google');
   assert.equal(l.provider, 'Facebook');
   // T0 = 2027-01-15 08:00 UTC → 15:00 giờ Việt Nam cùng ngày; kiểm bằng mốc sát nửa đêm.
-  assert.equal(giftEntry('link_gift', 'Email', Date.UTC(2026, 11, 3, 17, 30), ID(3)).date, '2026-12-04');
+  assert.equal(giftEntry('link_gift', 'Email', Date.UTC(2026, 11, 3, 17, 30), ID(3), config).date, '2026-12-04');
   assert.equal(validateMail(box(w, l)), null);
 });
 
@@ -120,12 +120,12 @@ test('addMail: thêm vào đầu; đầy 100 thì bỏ thư CŨ NHẤT xoá đư
 
 test('grantGift: một lần theo giftGiven; hộp đầy toàn quà → không thêm, KHÔNG bật giftGiven (ghi log)', () => {
   const s = stateWith();
-  const g = grantGift(s, emptyMail(), 'welcome_gift', 'Google', T0, seededRand(1));
+  const g = grantGift(s, emptyMail(), 'welcome_gift', 'Google', T0, seededRand(1), config);
   assert.equal(g.given, true);
   assert.equal(g.state.giftGiven, true);
   assert.equal(g.mail.items.length, 1);
   assert.equal(g.mail.items[0].kind, 'welcome_gift');
-  const again = grantGift(g.state, g.mail, 'link_gift', 'Google', T0, seededRand(2));
+  const again = grantGift(g.state, g.mail, 'link_gift', 'Google', T0, seededRand(2), config);
   assert.equal(again.given, false);
   assert.equal(again.state, g.state);
   assert.equal(again.mail, g.mail);
@@ -135,7 +135,7 @@ test('grantGift: một lần theo giftGiven; hộp đầy toàn quà → không 
   const logs: string[] = [];
   console.warn = (m: string) => { logs.push(m); };
   try {
-    const f = grantGift(s, full, 'link_gift', 'Email', T0, seededRand(3));
+    const f = grantGift(s, full, 'link_gift', 'Email', T0, seededRand(3), config);
     assert.equal(f.given, false);
     assert.equal(f.state.giftGiven, false);
     assert.equal(f.mail, full);

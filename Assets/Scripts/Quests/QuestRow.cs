@@ -53,23 +53,23 @@ namespace Coinpybara.Quests
 
             if (iconCircle != null) iconCircle.color = q.iconColor;
             if (iconGlyph != null) iconGlyph.sprite = q.icon;
-            if (titleText != null) titleText.text = q.title;
+            if (titleText != null) titleText.text = q.TitleText;
 
-            float k = q.target > 0 ? Mathf.Clamp01((float)progress / q.target) : 0f;
+            float k = q.Target > 0 ? Mathf.Clamp01((float)progress / q.Target) : 0f;
             if (barFill != null)
             {
                 barFill.gameObject.SetActive(k > 0f);
                 barFill.anchorMax = new Vector2(k, barFill.anchorMax.y);
             }
             if (barFillImage != null) barFillImage.sprite = k >= 1f ? barGreen : barYellow;
-            if (progressText != null) progressText.text = $"{progress}/{q.target}";
+            if (progressText != null) progressText.text = $"{progress}/{q.Target}";
 
             if (pointsPill != null) pointsPill.SetActive(daily);
-            if (pointsText != null) pointsText.text = $"+{q.reward} điểm";
+            if (pointsText != null) pointsText.text = $"+{q.Reward} điểm";
             if (ngocGroup != null) ngocGroup.SetActive(!daily);
-            if (ngocText != null) ngocText.text = "+" + q.reward;
+            if (ngocText != null) ngocText.text = "+" + q.Reward;
 
-            bool done = progress >= q.target;
+            bool done = progress >= q.Target;
             if (goButton != null) goButton.gameObject.SetActive(!done && q.go != QuestGo.None);
             if (claimButton != null) claimButton.gameObject.SetActive(claimable);
             if (doneGroup != null) doneGroup.SetActive(finished);

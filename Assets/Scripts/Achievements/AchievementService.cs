@@ -117,7 +117,7 @@ namespace Coinpybara.Achievements
         {
             if (a == null || a.IsLocked) return false;
             int g = Claimed(a);
-            return g < a.Tiers && Progress(a) >= a.targets[g];
+            return g < a.Tiers && Progress(a) >= a.Target(g);
         }
 
         /// <summary>Số bậc đã đạt mà chưa nhận (vượt nhiều mốc một lúc thì &gt; 1).</summary>
@@ -125,7 +125,7 @@ namespace Coinpybara.Achievements
         {
             if (a == null || a.IsLocked) return 0;
             int g = Claimed(a), p = Progress(a), n = 0;
-            for (int i = g; i < a.Tiers; i++) if (p >= a.targets[i]) n++;
+            for (int i = g; i < a.Tiers; i++) if (p >= a.Target(i)) n++;
             return n;
         }
 
@@ -154,28 +154,28 @@ namespace Coinpybara.Achievements
         public static int Done(AchievementAreaDef area)
         {
             int n = 0;
-            foreach (var a in area.achievements) if (a != null && Claimed(a) > 0) n++;
+            foreach (var a in area.Listed()) if (a != null && Claimed(a) > 0) n++;
             return n;
         }
 
         public static int Count(AchievementAreaDef area)
         {
             int n = 0;
-            foreach (var a in area.achievements) if (a != null) n++;
+            foreach (var a in area.Listed()) if (a != null) n++;
             return n;
         }
 
         public static int ClaimedTiers(AchievementAreaDef area)
         {
             int n = 0;
-            foreach (var a in area.achievements) if (a != null) n += Claimed(a);
+            foreach (var a in area.Listed()) if (a != null) n += Claimed(a);
             return n;
         }
 
         public static int TotalTiers(AchievementAreaDef area)
         {
             int n = 0;
-            foreach (var a in area.achievements) if (a != null) n += a.Tiers;
+            foreach (var a in area.Listed()) if (a != null) n += a.Tiers;
             return n;
         }
 
@@ -183,7 +183,7 @@ namespace Coinpybara.Achievements
         public static int ReadyTiers(AchievementAreaDef area)
         {
             int n = 0;
-            foreach (var a in area.achievements) n += ReadyTiers(a);
+            foreach (var a in area.Listed()) n += ReadyTiers(a);
             return n;
         }
 
@@ -191,7 +191,7 @@ namespace Coinpybara.Achievements
         public static int ReadyAchievements(AchievementAreaDef area)
         {
             int n = 0;
-            foreach (var a in area.achievements) if (CanClaim(a)) n++;
+            foreach (var a in area.Listed()) if (CanClaim(a)) n++;
             return n;
         }
 

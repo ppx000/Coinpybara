@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { ERROR_STATUS, CommandReply } from '../src/game/economy/commands';
 import { matchSettlements } from '../src/game/economy/credit';
 import { TUTORIAL_RESULTS_MAX, publicState, validateState } from '../src/game/economy/state';
-import { ONBOARDING_LEVELS, onboardingDone, recordTutorialResult, tutorialVerdict } from '../src/game/economy/tutorialProgress';
+import { ONBOARDING_LEVELS, catchUpFeatures, onboardingDone, recordTutorialResult, tutorialVerdict } from '../src/game/economy/tutorialProgress';
+import { STATE_KEY } from '../src/game/economy/stateService';
 import { StateService } from '../src/game/economy/stateService';
 import { CLOSE_TUTORIAL, TUTORIAL_REQUIRED } from '../src/game/gate';
 import { TUTORIAL_LEVELS } from '../src/game/tutorial';
@@ -116,16 +117,16 @@ test('ván thắng → tutorialComplete: đánh dấu xong + Quýt + món thư�
   // Màn 3: món thưởng dice_wood vào kho + nhãn MỚI, không có Quýt.
   await svc.tutorialResult(result(3), T0);
   const e3 = await cmd(svc, 'tutorialComplete', { level: 3, matchId: 'm_3' });
-  assert.deepEqual(okReply(e3).result, { granted: true, quyt: 0, itemId: 'dice_wood', features: [] });
+  assert.deepEqual(okReply(e3).result, { granted: true, quyt: 0, itemId: 'dice_wood', features: ['CuaHang'] });   // Cửa hàng mở ở màn 3 (04/12)
   assert.ok(kv.state.items.includes('dice_wood') && kv.state.unseen.includes('dice_wood'));
   assert.equal(kv.state.quyt, 100);
 
-  // Màn 10: 500 Quýt + danh hiệu + mở Xếp hạng và Cửa hàng.
+  // Màn 10: 500 Quýt + danh hiệu + mở Xếp hạng (Cửa hàng đã mở từ màn 3 — chỉ báo tính năng MỚI).
   await svc.tutorialResult(result(10), T0);
   const e10 = await cmd(svc, 'tutorialComplete', { level: 10, matchId: 'm_10' });
-  assert.deepEqual(okReply(e10).result, { granted: true, quyt: 500, itemId: 'title_graduate', features: ['XepHang', 'CuaHang'] });
+  assert.deepEqual(okReply(e10).result, { granted: true, quyt: 500, itemId: 'title_graduate', features: ['XepHang'] });
   assert.equal(kv.state.quyt, 600);
-  assert.deepEqual(kv.state.features, ['XepHang', 'CuaHang']);
+  assert.deepEqual(kv.state.features, ['CuaHang', 'XepHang']);
   assert.ok(kv.state.items.includes('title_graduate'));
   assert.equal(validateState(kv.state, config), null);
 });
@@ -271,4 +272,27 @@ test('lời từ chối online: HTTP 403 { error: tutorialRequired }, WebSocket 
 
 test('recordTutorialResult: màn không có trong cấu hình → ném lỗi (không nuốt âm thầm)', () => {
   assert.throws(() => recordTutorialResult(stateWith(), config, { matchId: 'm_z', level: 99, won: true, lost: false, at: T0 }), /99/);
+});
+
+test('Cửa hàng mở khi thắng màn 3 (user 04/12/2026); mở bù cho tài khoản đã qua màn đó trước khi đổi cấu hình', async () => {
+  assert.deepEqual(rulesOf(3).unlocksOnWin, ['CuaHang']);
+  const base = stateWith();
+  const won3 = stateWith({ tutorial: { completed: [1, 2, 3], losses: {} }, features: [] });
+  assert.deepEqual(catchUpFeatures(won3, config).features, ['CuaHang']);
+  assert.equal(catchUpFeatures(base, config), base, 'chưa qua màn nào: không đổi (cùng tham chiếu)');
+  const had = stateWith({ tutorial: { completed: [1, 2, 3], losses: {} }, features: ['CuaHang'] });
+  assert.equal(catchUpFeatures(had, config), had, 'đã có: không đổi');
+  const lost10 = stateWith({ tutorial: { completed: [1, 2, 3], losses: { 10: 3 } }, features: ['CuaHang'] });
+  assert.deepEqual(catchUpFeatures(lost10, config).features.sort(), ['CuaHang', 'XepHang']);
+
+  // GET /v1/state: tài khoản cũ đã thắng 1–3 mà chưa có CuaHang → có ngay, ghi một lần; gọi lại không ghi thêm.
+  const { kv, svc } = await newService();
+  kv.data.set(STATE_KEY, { ...kv.state, tutorial: { completed: [1, 2, 3], losses: {} }, features: [] });
+  kv.puts = 0;
+  const r = await svc.getState(T0 + 1_000);
+  assert.ok(r.ok);
+  assert.deepEqual(r.state.features, ['CuaHang']);
+  assert.equal(kv.puts, 1);
+  await svc.getState(T0 + 2_000);
+  assert.equal(kv.puts, 1, 'lần sau cùng ngày: không ghi');
 });

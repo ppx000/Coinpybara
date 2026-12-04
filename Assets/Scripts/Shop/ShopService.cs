@@ -8,8 +8,9 @@ namespace Coinpybara.Shop
     /// <summary>
     /// Mua / trang bị / quà mỗi ngày / ưu đãi của Cửa hàng. Máy chủ giữ dữ liệu (Đợt 5): đọc trạng thái từ bản chụp
     /// (<see cref="PlayerProfile"/>), còn mua / trang bị / nhận quà là LỆNH gửi máy chủ (<see cref="CommandRunner"/>: vòng chờ, không
-    /// cập nhật trước) — xong mới gọi <c>done</c>, lúc đó bản chụp đã là state mới. Giá và món mặc định đọc từ ShopCatalog;
-    /// lệnh mua gửi kèm giá app đang hiện (<c>expect</c>), máy chủ từ chối nếu lệch (quên deploy).
+    /// cập nhật trước) — xong mới gọi <c>done</c>, lúc đó bản chụp đã là state mới. Giá, quà ngày, ưu đãi đọc từ cấu hình
+    /// máy chủ (<see cref="ShopConfig"/>); món mặc định + hình + tên đọc từ ShopCatalog. Lệnh mua gửi kèm giá app đang hiện (<c>expect</c>),
+    /// máy chủ từ chối (priceChanged) nếu giá vừa đổi — CommandRunner tải lại cấu hình rồi màn vẽ lại.
     /// </summary>
     public static class ShopService
     {
@@ -30,7 +31,9 @@ namespace Coinpybara.Shop
         {
             if (Owns(item)) return EquippedId(catalog, item.category) == item.id ? ShopItemState.Equipped : ShopItemState.Owned;
             if (item.IsLocked) return ShopItemState.Locked;
-            return PlayerProfile.Quyt >= item.price ? ShopItemState.Buy : ShopItemState.Short;
+            // Cấu hình không có món này (app mới hơn máy chủ) hoặc món đang ẩn (chưa bán): không mua được.
+            if (!ShopConfig.Listed(item)) return ShopItemState.Locked;
+            return PlayerProfile.Quyt >= item.Price ? ShopItemState.Buy : ShopItemState.Short;
         }
 
         /// <summary>
@@ -43,7 +46,7 @@ namespace Coinpybara.Shop
             var args = new JObject
             {
                 ["itemId"] = item.id,
-                ["expect"] = new JObject { ["currency"] = "quyt", ["price"] = item.price },
+                ["expect"] = new JObject { ["currency"] = "quyt", ["price"] = item.Price },
             };
             CommandRunner.Run("buy", args, r => done?.Invoke(r.Ok));
         }
@@ -92,21 +95,20 @@ namespace Coinpybara.Shop
             });
         }
 
-        public static int DailyAmount(ShopCatalog catalog, int dayIndex)
-            => catalog.dailyQuyt != null && dayIndex < catalog.dailyQuyt.Length ? catalog.dailyQuyt[dayIndex] : 0;
+        public static int DailyAmount(int dayIndex) => ShopConfig.DailyQuyt(dayIndex);
 
         // ============================================================
-        //  ƯU ĐÃI — đếm ngược theo chu kỳ offerPeriodDays từ MỘT mốc chung của cả game (ShopCatalog.offerStart — câu 5, 03/12/2026).
+        //  ƯU ĐÃI — đếm ngược theo chu kỳ periodDays từ MỘT mốc chung của cả game (offers.start trong cấu hình máy chủ — câu 5, 03/12/2026).
         // ============================================================
 
-        /// <summary>Số ngày còn lại tới lần đổi ưu đãi kế tiếp (1..offerPeriodDays).</summary>
-        public static int OfferDaysLeft(ShopCatalog catalog)
+        /// <summary>Số ngày còn lại tới lần đổi ưu đãi kế tiếp (1..periodDays).</summary>
+        public static int OfferDaysLeft()
         {
-            int period = Math.Max(1, catalog.offerPeriodDays);
+            int period = Math.Max(1, ShopConfig.OfferPeriodDays);
             if (!ShopClock.TryToday(out var today)) return period;   // chưa có giờ máy chủ (ShopClock đã log)
-            if (!ShopClock.TryParseDay(catalog.offerStart, out var start))
+            if (!ShopClock.TryParseDay(ShopConfig.OfferStart, out var start))
             {
-                UnityEngine.Debug.LogError($"[Shop] offerStart \"{catalog.offerStart}\" sai dạng yyyy-MM-dd — sửa trong ShopCatalog.");
+                UnityEngine.Debug.LogError($"[Shop] Ngày bắt đầu ưu đãi \"{ShopConfig.OfferStart}\" của cấu hình máy chủ sai dạng yyyy-MM-dd.");
                 return period;
             }
             int passed = Math.Max(0, (int)(today - start).TotalDays);

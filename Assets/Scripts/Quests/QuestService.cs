@@ -43,14 +43,14 @@ namespace Coinpybara.Quests
             if (q.stat == QuestStat.TutorialLevelsDone)
             {
                 n = 0;   // màn 1..mục tiêu đã xong
-                for (int i = 1; i <= q.target; i++) if (PlayerProfile.IsLevelCompleted(i)) n++;
+                for (int i = 1; i <= q.Target; i++) if (PlayerProfile.IsLevelCompleted(i)) n++;
             }
             else if (daily) n = DailyFresh ? Get(S.questDaily, q.stat) : 0;
             else n = Get(S.questTotal, q.stat);
-            return Math.Min(n, q.target);
+            return Math.Min(n, q.Target);
         }
 
-        public static bool IsDone(QuestDef q, bool daily) => Progress(q, daily) >= q.target;
+        public static bool IsDone(QuestDef q, bool daily) => Progress(q, daily) >= q.Target;
 
         /// <summary>Bộ đếm tích luỹ (không làm mới mỗi ngày) — hồ sơ người chơi và thành tựu Dấu Chân đọc chung, không đếm lần hai.</summary>
         public static int Total(QuestStat stat) => Get(S.questTotal, stat);
@@ -63,8 +63,8 @@ namespace Coinpybara.Quests
         public static int Points(QuestCatalog catalog)
         {
             int p = 0;
-            foreach (var q in catalog.daily) if (q != null && IsDone(q, true)) p += q.reward;
-            return Math.Min(p, catalog.dailyPointsMax);
+            foreach (var q in QuestConfig.Daily(catalog)) if (IsDone(q, true)) p += q.Reward;
+            return Math.Min(p, QuestConfig.DailyPointsMax);
         }
 
         public static bool ChestOpened(QuestChestDef c) => DailyFresh && S.questChests.Contains(c.points);
@@ -74,21 +74,21 @@ namespace Coinpybara.Quests
         public static int ReadyChests(QuestCatalog catalog)
         {
             int n = 0;
-            foreach (var c in catalog.chests) if (c != null && ChestReady(catalog, c)) n++;
+            foreach (var c in QuestConfig.Chests()) if (ChestReady(catalog, c)) n++;
             return n;
         }
 
         public static int ClaimableJourney(QuestCatalog catalog)
         {
             int n = 0;
-            foreach (var q in catalog.journey) if (q != null && CanClaim(q)) n++;
+            foreach (var q in QuestConfig.Journey(catalog)) if (CanClaim(q)) n++;
             return n;
         }
 
         public static int ClaimedJourney(QuestCatalog catalog)
         {
             int n = 0;
-            foreach (var q in catalog.journey) if (q != null && IsClaimed(q)) n++;
+            foreach (var q in QuestConfig.Journey(catalog)) if (IsClaimed(q)) n++;
             return n;
         }
 
@@ -112,7 +112,7 @@ namespace Coinpybara.Quests
         /// <summary>Mở hộp quà (lệnh questChest). done(số Ngọc nhận được) — 0 = chưa đủ điểm / đã mở / lỗi (đã báo, state đã tải lại).</summary>
         public static void OpenChest(QuestCatalog catalog, QuestChestDef c, Action<int> done)
         {
-            int index = catalog.chests.IndexOf(c);
+            int index = QuestConfig.Chests().IndexOf(c);
             if (index < 0) { done?.Invoke(0); return; }
             CommandRunner.Run("questChest", new JObject { ["index"] = index }, r =>
                 done?.Invoke(r.Ok && r.Result != null ? (int)r.Result["ngoc"] : 0));

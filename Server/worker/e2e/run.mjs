@@ -5,6 +5,19 @@
 
 const BASE = process.argv[2] ?? 'http://127.0.0.1:8787';
 const WS = BASE.replace(/^http/, 'ws');
+
+// Máy chủ đòi header phiên bản app (X-Coinpybara-Version — gate.ts; bản thấp nhất là CẤU HÌNH, gốc ở src/game/config/gate.json = 0.2.0): thiếu thì 426.
+// Mọi yêu cầu của kịch bản mang bản dưới đây (đổi bằng biến môi trường E2E_APP_VERSION), trừ khi tự đặt header đó.
+const APP_VERSION = process.env.E2E_APP_VERSION ?? '0.2.0';
+const realFetch = globalThis.fetch;
+globalThis.fetch = (url, init = {}) => realFetch(url, { ...init, headers: { 'X-Coinpybara-Version': APP_VERSION, ...(init.headers ?? {}) } });
+const RealWebSocket = globalThis.WebSocket;
+globalThis.WebSocket = class extends RealWebSocket {
+  constructor(url, opts) {
+    const plain = opts == null || (typeof opts === 'object' && !Array.isArray(opts));
+    super(url, plain ? { ...(opts ?? {}), headers: { 'X-Coinpybara-Version': APP_VERSION, ...(opts?.headers ?? {}) } } : opts);
+  }
+};
 const run = Date.now().toString(36);
 let failures = 0;
 
@@ -767,7 +780,73 @@ async function scenarioMail() {
   check((await soloSeatChar(`mo_${run}`, 'char_vit')) === 'char_vit', 'solo: chưa có state (app cũ) → theo ?char=');
 }
 
+/**
+ * Cấu hình chỉnh được (Docs/KeHoach_CauHinhMayChu.md Đợt 1): GET /v1/config + ETag / 304, đăng nhập trang quản trị, lưu một mục (nhớ đệm máy chủ thấy ngay),
+ * về gốc. Cần mật khẩu quản trị: chạy máy chủ bằng `wrangler dev --var ADMIN_PASSWORD:<mật khẩu>` rồi đặt biến môi trường E2E_ADMIN_PASSWORD cùng mật khẩu;
+ * không đặt thì bỏ qua kịch bản này.
+ */
+async function scenarioConfig() {
+  log('11. Cấu hình chỉnh được: GET /v1/config, trang quản trị, lưu / về gốc');
+  const cfg1 = await fetch(`${BASE}/v1/config`);
+  const b1 = await cfg1.json();
+  check(cfg1.status === 200 && b1.ok && /^[0-9a-f]+$/.test(b1.version) && cfg1.headers.get('etag') === `"${b1.version}"`
+    && cfg1.headers.get('cache-control') === 'no-cache', `GET /v1/config: 200, ETag = "${b1.version}"`);
+  check(b1.shop.items.length === 17 && b1.shop.items.every(i => i.hidden === false) && b1.tutorialQuyt.length === 10, 'thân có 17 món (không món nào ẩn), 10 màn Hướng dẫn');
+  const same = await fetch(`${BASE}/v1/config`, { headers: { 'If-None-Match': `"${b1.version}"` } });
+  check(same.status === 304 && (await same.text()) === '', 'If-None-Match trùng → 304 không thân');
+
+  const password = process.env.E2E_ADMIN_PASSWORD;
+  if (!password) { log('  (bỏ qua phần trang quản trị: chưa đặt E2E_ADMIN_PASSWORD)'); return; }
+  const adm = (method, path, body, cookie) => fetch(`${BASE}${path}`, {
+    method, headers: { 'X-Admin': '1', 'content-type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  check((await fetch(`${BASE}/admin`)).status === 200, 'GET /admin → trang');
+  check((await adm('POST', '/admin/api/login', { password: 'sai-' + run })).status === 401, 'đăng nhập sai → 401');
+  const login = await adm('POST', '/admin/api/login', { password });
+  check(login.status === 200, 'đăng nhập đúng → 200');
+  const cookie = login.headers.get('set-cookie')?.split(';')[0];
+  check(/^cpb_admin=\d+\./.test(cookie ?? ''), 'có cookie phiên');
+  check((await adm('GET', '/admin/api/config')).status === 401, 'không cookie → 401');
+
+  const state = await (await adm('GET', '/admin/api/config', undefined, cookie)).json();
+  const shop = structuredClone(state.sections.shop.live);
+  const oldPrice = shop.items.dice_bac_ha.price;
+  shop.items.dice_bac_ha.price = oldPrice + 1;
+  const saved = await adm('PUT', '/admin/api/config/shop', { baseVersion: state.version, value: shop }, cookie);
+  const savedBody = await saved.json();
+  check(saved.status === 200 && savedBody.sections.shop.overridden && savedBody.version > state.version, 'lưu giá mới → 200, overridden');
+  const stale = await adm('PUT', '/admin/api/config/shop', { baseVersion: state.version, value: shop }, cookie);
+  check(stale.status === 409, 'baseVersion cũ → 409');
+  shop.items.dice_bac_ha.price = -1;
+  const invalid = await adm('PUT', '/admin/api/config/shop', { baseVersion: savedBody.version, value: shop }, cookie);
+  const invalidBody = await invalid.json();
+  check(invalid.status === 400 && invalidBody.errors?.[0]?.path === 'shop.items.dice_bac_ha.price', 'giá âm → 400 + đường dẫn lỗi');
+
+  const cfg2 = await (await fetch(`${BASE}/v1/config`)).json();
+  check(cfg2.shop.items.find(i => i.id === 'dice_bac_ha').price === oldPrice + 1 && cfg2.version !== b1.version, 'GET /v1/config thấy giá mới + version đổi');
+  const hist = await (await adm('GET', '/admin/api/history/shop', undefined, cookie)).json();
+  check(hist.length >= 1 && hist[0].savedAt === savedBody.version, 'lịch sử có bản vừa lưu');
+
+  const back = await adm('PUT', '/admin/api/config/shop', { baseVersion: savedBody.version, value: null }, cookie);
+  const backBody = await back.json();
+  check(back.status === 200 && !backBody.sections.shop.overridden, 'về gốc → overridden false');
+  const cfg3 = await (await fetch(`${BASE}/v1/config`)).json();
+  check(cfg3.version === b1.version, 'sau khi về gốc GET /v1/config trả lại đúng version ban đầu');
+
+  // Bảo trì bằng cấu hình: /v1/health báo, đường khác 503, tắt đi thì lại chạy.
+  const mt = await adm('PUT', '/admin/api/config/maintenance', { baseVersion: backBody.version, value: { until: '15:00 hôm nay', minAppVersion: '0.2.0' } }, cookie);
+  const mtBody = await mt.json();
+  check(mt.status === 200, 'bật bảo trì → 200');
+  check((await (await fetch(`${BASE}/v1/health`)).json()).maintenanceUntil === '15:00 hôm nay', '/v1/health báo bảo trì');
+  check((await fetch(`${BASE}/v1/config`)).status === 503, 'bảo trì → /v1/config 503');
+  check((await adm('GET', '/admin/api/config', undefined, cookie)).status === 200, 'trang quản trị vẫn vào được lúc bảo trì');
+  const off = await adm('PUT', '/admin/api/config/maintenance', { baseVersion: mtBody.version, value: null }, cookie);
+  check(off.status === 200 && (await fetch(`${BASE}/v1/config`)).status === 200, 'tắt bảo trì → chạy lại');
+}
+
 try {
+  await scenarioConfig();
   await scenarioMail();
   await scenarioMatchCredit();
   await scenarioEconomy();
