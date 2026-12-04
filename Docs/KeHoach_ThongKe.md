@@ -68,7 +68,7 @@ Thứ tự: 6 → 7, còn 5 làm song song. Máy chủ đếm từ lúc deploy, 
   - Kiểm lại trang giá lúc làm.
   - Dữ liệu giữ khoảng 3 tháng.
 
-### Đợt 7 — Mục Thống kê trên trang quản trị — ✅ code xong 04/12 (0b5c046), deploy 702b015e, chưa đặt CF_API_TOKEN
+### Đợt 7 — Mục Thống kê trên trang quản trị — ✅ code xong 04/12 (0b5c046), deploy 702b015e, CF_API_TOKEN đã đặt 04/12 (token coinpybara-thong-ke, Account Analytics: Read, không hết hạn)
 - Thẻ **Thống kê**: 8 mục như bảng trên.
   - Biểu đồ theo ngày, chọn 7 / 30 ngày.
   - Công tắc "Gồm số thử".
