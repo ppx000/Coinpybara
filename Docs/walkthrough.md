@@ -4601,3 +4601,5 @@ Dò từ lần chạy menu gần nhất của user (commit `8e5a79e`, 02/12 07:3
 
 ### Sau đó
 Thử trong Editor theo Phụ lục 74 ("Thử trong Editor") và Phụ lục 76 bước 4. Nghe thử FMOD theo Phụ lục 71 bước 3. Xem capy Gà trong ván (Phụ lục 72).
+
+**Kết quả 04/12 sáng:** user chạy đủ bước 0–7, Console không lỗi đỏ. Bước Bake có 12 cảnh báo "FBX … đã đổi so với lúc bake": báo nhầm vì đây là lần đầu có `.uvhash` (công cụ nạp lại FBX 2 lần trước khi ghi mã băm), cả 6 mô hình bake xong. Bản xuất cấu hình chỉ thêm tên; máy chủ test 422/422, **deploy `be0707be`**; commit `ee40479`. Còn lại: đặt `ADMIN_PASSWORD` (Phụ lục 76 bước 1 — `/admin` vẫn 404), thử trong Editor (Phụ lục 74, 76 bước 4; nghe FMOD theo Phụ lục 71; xem capy Gà).
