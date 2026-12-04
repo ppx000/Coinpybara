@@ -74,7 +74,7 @@ Bên dưới (KV `coinpybara-config`): khoá `config` chứa mọi mục (chỉ 
 - Tài liệu từng bước: đổi giá, mở sự kiện, bật bảo trì, khôi phục bản cũ, sửa khẩn trên trang Cloudflare.
 - ~~Bản app mới bắt buộc~~ — user chốt 04/12: **giữ số bản 0.2.0**, không ép cập nhật.
 
-### Sau đó — Thống kê (dự án riêng, hỏi chi tiết khi bắt đầu)
+### Sau đó — Thống kê (dự án riêng) → kế hoạch chi tiết: `Docs/KeHoach_ThongKe.md` (04/12)
 - Đợt 5: Firebase Analytics trong app.
 - Đợt 6: máy chủ ghi sự kiện (Workers Analytics Engine) kèm bản cấu hình đang áp → so được trước/sau khi đổi giá. Gói miễn phí: 100.000 điểm ghi + 10.000 lần đọc mỗi ngày (developers.cloudflare.com/analytics/analytics-engine/pricing — trang giá đang ghi hai cách khác nhau, kiểm lại lúc làm).
 - Đợt 7: mục Thống kê trong trang quản trị (biểu đồ theo ngày, chọn 7 / 30 ngày).
