@@ -67,3 +67,22 @@ test('cỡ trang hợp lý (một file, dưới 100 KB)', () => {
   const kb = Buffer.byteLength(ADMIN_HTML, 'utf8') / 1024;
   assert.ok(kb > 5 && kb < 100, `${kb.toFixed(1)} KB`);
 });
+
+test('thẻ Thống kê + Người thử: có trên trang, gọi đúng đường API, không đụng thẻ cấu hình', () => {
+  const js = script();
+  for (const s of ["['stats','Thống kê']", "['testers','Người thử']", '/admin/api/stats?days=', '/admin/api/testers', 'notConfigured', 'statsQuery', 'Gồm số thử', 'Làm mới', 'Dữ liệu lúc', 'đổi cấu hình', 'Xem bảng', 'CF_API_TOKEN']) {
+    assert.ok(js.includes(s), s);
+  }
+  assert.match(js, /\{ids:ids\}/);   // PUT /admin/api/testers { ids }
+  // Thẻ lịch sử chỉ chọn trong các mục cấu hình (không có Thống kê / Người thử).
+  assert.ok(js.includes('SECS.indexOf(x[0])>=0'));
+  // Biểu đồ SVG tự vẽ, không thư viện; có tooltip và bảng số.
+  for (const s of ['createElementNS', 'pointermove', 'ctip', 'viewBox']) assert.ok(js.includes(s), s);
+});
+
+test('trang không có dấu huyền hay "${" trong JS (nằm trong String.raw)', () => {
+  const js = script();
+  assert.ok(!js.includes('`'), 'dấu huyền');
+  assert.ok(!js.includes('${'), '${');
+  assert.ok(!ADMIN_HTML.includes('`'), 'dấu huyền trong HTML');
+});

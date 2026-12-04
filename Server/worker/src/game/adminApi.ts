@@ -10,14 +10,18 @@
 //   GET  /admin/api/testers            → { ids: string[] }  danh sách Người thử (Docs/KeHoach_ThongKe.md Đợt 6): ID người chơi (1234-5678) hoặc UID, số liệu của họ
 //                                        mang nhãn THỬ. Lưu ở KV khoá `testers` = { ids, savedAt }
 //   PUT  /admin/api/testers            { ids: string[] } → { ids }  chuẩn hoá (normalizeTesterId), bỏ dòng trống + trùng, tối đa TESTERS_MAX; không phải mảng chuỗi → 400
+//   GET  /admin/api/stats?days=7|30&test=0|1   → báo cáo thống kê (src/game/statsReport.ts StatsReport). days / test sai → 400; chưa đặt CF_API_TOKEN / CF_ACCOUNT_ID →
+//                                        503 { error:'notConfigured' }; Cloudflare hỏi lỗi → 502 { error:'statsQuery', message }. Nhớ 10 phút mỗi (days, test).
 // Mọi POST / PUT phải có header X-Admin: 1 (chặn gửi chéo trang). Cookie: cpb_admin=<hết hạn ms>.<HMAC-SHA256>, HttpOnly, Secure, SameSite=Strict,
 // Path=/admin; khoá HMAC suy từ mật khẩu nên đổi mật khẩu là mọi phiên mất. Không băm mật khẩu kiểu chậm (CPU 10 ms của gói Free): so SHA-256 thời gian hằng.
 import { ADMIN_HTML } from '../admin/page';
 import { GuardCheck } from './adminGuard';
+import { vnDay } from './economy/clock';
 import { economyConfig } from './economy/config';
 import { CONFIG_KEY, GOOD_KEY, KvLike, Resolved, primeLiveConfig, resolveStored } from './economy/liveConfig';
 import { SECTION_NAMES, SectionName, Sections, applySections, extractSection, isSectionName } from './economy/overrides';
 import { sameSecret } from './feedback';
+import { StatsDeps, loadStats, parseStatsParams, statsConfigured, StatsQueryError } from './statsQuery';
 import { TESTERS_KEY, TESTERS_MAX, normalizeTesterId, parseTesters, primeTesters } from './stats';
 
 export const COOKIE_NAME = 'cpb_admin';
@@ -36,6 +40,8 @@ export interface AdminDeps {
   /** CF-Connecting-IP của yêu cầu. */
   ip: string;
   now: number;
+  /** Thống kê (Đợt 7): khoá API Cloudflare (secret CF_API_TOKEN) + mã tài khoản (biến CF_ACCOUNT_ID); test đưa thêm fetch giả. */
+  stats?: { token?: string; accountId?: string; fetch?: StatsDeps['fetch'] };
 }
 
 const NO_STORE = { 'cache-control': 'no-store' };
@@ -169,6 +175,25 @@ async function readHistory(kv: KvLike, name: SectionName): Promise<{ savedAt: nu
   return out;
 }
 
+/** Các ngày VN (trong `days`) có lưu cấu hình — lấy từ TÊN khoá lịch sử `history:<mục>:<13 chữ số ms>` (không cần đọc giá trị). */
+export async function configChangeDays(kv: KvLike, days: readonly string[]): Promise<string[]> {
+  const inWindow = new Set(days);
+  const found = new Set<string>();
+  let cursor: string | undefined;
+  for (let page = 0; page < 20; page++) {
+    const r = await kv.list({ prefix: HISTORY_PREFIX, cursor });
+    for (const k of r.keys) {
+      const m = /:(\d{13})$/.exec(k.name);
+      if (!m) continue;
+      const day = vnDay(Number(m[1]));
+      if (inWindow.has(day)) found.add(day);
+    }
+    if (r.list_complete || !r.cursor) break;
+    cursor = r.cursor;
+  }
+  return [...found].sort();
+}
+
 async function bodyText(req: Request, max: number): Promise<string | null> {
   const text = await req.text();
   return text.length > max ? null : text;
@@ -224,7 +249,7 @@ export async function handleAdmin(req: Request, path: string, deps: AdminDeps): 
   if (!(await sessionValid(password, req.headers.get('Cookie'), now))) return json({ error: 'unauthorized' }, 401);
   if (kv == null) return json({ error: 'noKv' }, 503);
   try {
-    return await signedInRoutes(req, route, kv, now);
+    return await signedInRoutes(req, route, kv, now, deps.stats, new URL(req.url).searchParams);
   } catch (e) {
     // KV lỗi mạng giữa chừng: báo trang quản trị thử lại (lưu dở: history đã ghi thì chỉ thừa một bản cũ, config / good ghi sau cùng).
     console.error(`[Quản trị] ${req.method} /admin/api/${route} lỗi KV — ${(e as Error)?.message ?? e}`);
@@ -233,7 +258,7 @@ export async function handleAdmin(req: Request, path: string, deps: AdminDeps): 
 }
 
 /** Các đường cần đăng nhập + đã có KV. */
-async function signedInRoutes(req: Request, route: string, kv: KvLike, now: number): Promise<Response> {
+async function signedInRoutes(req: Request, route: string, kv: KvLike, now: number, stats: AdminDeps['stats'], query: URLSearchParams): Promise<Response> {
   if (route === 'config') {
     if (req.method !== 'GET') return json({ error: 'methodNotAllowed' }, 405);
     return json(adminState(await resolveStored(kv)));
@@ -248,6 +273,21 @@ async function signedInRoutes(req: Request, route: string, kv: KvLike, now: numb
       return json({ error: 'badRequest' }, 400);
     }
     return saveSection(kv, put[1], body.baseVersion as number, body.value, now);
+  }
+
+  if (route === 'stats') {
+    if (req.method !== 'GET') return json({ error: 'methodNotAllowed' }, 405);
+    const p = parseStatsParams(query);
+    if (p == null) return json({ error: 'badRequest' }, 400);
+    const d = { token: stats?.token, accountId: stats?.accountId };
+    if (!statsConfigured(d)) return json({ error: 'notConfigured' }, 503);
+    try {
+      return json(await loadStats(p.days, p.test, { ...d, changes: days => configChangeDays(kv, days), now, fetch: stats?.fetch }));
+    } catch (e) {
+      const message = e instanceof StatsQueryError ? e.message : String((e as Error)?.message ?? e);
+      console.error(`[Quản trị] Thống kê lỗi — ${message}`);
+      return json({ error: 'statsQuery', message }, 502);
+    }
   }
 
   if (route === 'testers') {

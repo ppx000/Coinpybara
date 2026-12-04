@@ -1,6 +1,6 @@
 # Kế hoạch: thống kê người chơi
 
-Tiếp nối `Docs/KeHoach_CauHinhMayChu.md` (Đợt 1–4 xong, deploy be0707be). Bắt đầu 04/12/2026. **Trạng thái: user duyệt 04/12 ("cứ làm theo kế hoạch, lỗi sửa sau") — đang làm Đợt 6 + Đợt 5.**
+Tiếp nối `Docs/KeHoach_CauHinhMayChu.md` (Đợt 1–4 xong, deploy be0707be). Bắt đầu 04/12/2026. **Trạng thái: user duyệt 04/12 ("cứ làm theo kế hoạch, lỗi sửa sau") — Đợt 5 + 6 code xong (b8d7acf, npm test 486/486, e2e qua), CHƯA deploy; đang làm Đợt 7.**
 
 ## Quyết định đã chốt
 Từ 04/12, hỏi từng câu:
@@ -44,7 +44,7 @@ Mỗi dòng = một biểu đồ theo ngày.
 ## Các đợt
 Thứ tự: 6 → 7, còn 5 làm song song. Máy chủ đếm từ lúc deploy, nên làm Đợt 6 trước cho có dữ liệu sớm.
 
-### Đợt 6 — Máy chủ ghi sự kiện (Workers Analytics Engine)
+### Đợt 6 — Máy chủ ghi sự kiện (Workers Analytics Engine) — ✅ code xong 04/12 (b8d7acf), chưa deploy
 - Binding `STATS` (dataset `coinpybara_stats`) trong `wrangler.jsonc`.
 - `src/game/stats.ts` là chỗ ghi duy nhất, theo một khuôn cố định.
   - Mỗi điểm có: loại sự kiện, nhãn THỬ, bản cấu hình (`config.version`), bản app.
@@ -79,7 +79,7 @@ Thứ tự: 6 → 7, còn 5 làm song song. Máy chủ đếm từ lúc deploy, 
   - Gói miễn phí: 10.000 lần hỏi/ngày. Kết quả nhớ 10 phút để mở trang nhiều lần không tốn.
 - Chạy được trên điện thoại (360 px) như các thẻ cấu hình.
 
-### Đợt 5 — Firebase Analytics + Crashlytics (app)
+### Đợt 5 — Firebase Analytics + Crashlytics (app) — ✅ code xong 04/12 (b8d7acf), chưa chạy Unity / build APK
 - ✅ (04/12, a1d403e) **User:** nhập 2 gói vào Unity từ `Downloads\firebase_unity_sdk_14.2.0`: `FirebaseAnalytics.unitypackage`, `FirebaseCrashlytics.unitypackage`.
   - Cùng bản 14.2.0 với Auth đang dùng.
   - Bật Crashlytics trên trang Firebase.

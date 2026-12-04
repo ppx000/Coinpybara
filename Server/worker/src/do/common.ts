@@ -38,6 +38,13 @@ export interface Env {
   ADMIN_PASSWORD?: string;
   /** Thống kê (wrangler.jsonc analytics_engine_datasets, dataset coinpybara_stats) — ghi qua src/game/stats.ts. Chạy thử / test không có thì bỏ qua. */
   STATS?: AnalyticsEngineDataset;
+  /**
+   * SECRET — khoá API Cloudflare CHỈ ĐỌC thống kê (quyền Account ▸ Account Analytics ▸ Read) cho mục Thống kê của trang quản trị
+   * (src/game/statsQuery.ts). Đặt bằng `npx.cmd wrangler secret put CF_API_TOKEN`, KHÔNG ghi vào wrangler.jsonc / git. Chưa đặt thì mục Thống kê báo "chưa cài".
+   */
+  CF_API_TOKEN?: string;
+  /** Mã tài khoản Cloudflare (wrangler.jsonc "vars", không phải bí mật) — SQL API của Analytics Engine nằm dưới mã này. */
+  CF_ACCOUNT_ID?: string;
   FIREBASE_PROJECT_ID: string;
   /** "1" chỉ khi chạy thử trên máy (.dev.vars). */
   DEV_AUTH?: string;

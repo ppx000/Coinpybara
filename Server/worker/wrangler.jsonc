@@ -16,7 +16,9 @@
     "SUPPORT_EMAIL": "phunb11052006@gmail.com",
     // Nạp Ngọc thử (src/game/economy/topup.ts): "1" = bấm gói là máy chủ tặng Ngọc miễn phí (bản thử, chưa có thanh toán thật); khác "1" =
     // lệnh nạp trả 403 'disabled'. BẢN PHÁT HÀNH PHẢI ĐẶT "0" (rồi npm run deploy) — để "1" thì ai cũng nhận Ngọc không mất tiền.
-    "TOPUP_FREE": "1"
+    "TOPUP_FREE": "1",
+    // Mã tài khoản Cloudflare (không phải bí mật): mục Thống kê của trang quản trị hỏi Analytics Engine qua SQL API dưới mã này (src/game/statsQuery.ts).
+    "CF_ACCOUNT_ID": "c99a95fad02234a43abc570910268e5f"
     // DEV_AUTH = "1" CHỈ đặt trong file .dev.vars (chạy thử trên máy), KHÔNG BAO GIỜ đặt ở đây.
   },
   // SECRET (không ghi ở đây, không commit): FIREBASE_SERVICE_ACCOUNT = nguyên file JSON khoá service account Firebase,
@@ -55,6 +57,9 @@
   ],
   // SECRET thứ ba: ADMIN_PASSWORD = mật khẩu trang quản trị /admin (src/game/adminApi.ts). Đặt bằng: npx wrangler secret put ADMIN_PASSWORD
   // (dán mật khẩu vào ô hỏi, không gõ trong chat / không ghi vào file). Chưa đặt thì mọi đường /admin trả 404.
+  // SECRET thứ tư: CF_API_TOKEN = khoá API Cloudflare CHỈ ĐỌC thống kê (My Profile ▸ API Tokens ▸ Custom token, quyền Account ▸ Account Analytics ▸ Read)
+  // cho mục Thống kê của trang quản trị (src/game/statsQuery.ts). Đặt bằng: npx.cmd wrangler secret put CF_API_TOKEN (dán khoá vào ô hỏi).
+  // Chưa đặt thì mục Thống kê hiện "chưa cài", mọi thứ khác chạy bình thường. Đặt secret = một phiên bản Worker mới.
   // Gói Free chỉ tạo được Durable Object loại SQLite.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["PlayerDO", "RoomDO", "MatchmakerDO", "MatchDO"] },

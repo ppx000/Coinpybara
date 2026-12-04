@@ -275,6 +275,7 @@ async function handle(req: Request, env: Env, probe: Probe): Promise<Response> {
         },
         ip: req.headers.get('CF-Connecting-IP') ?? 'local',
         now: Date.now(),
+        stats: { token: env.CF_API_TOKEN, accountId: env.CF_ACCOUNT_ID },
       });
     }
 
