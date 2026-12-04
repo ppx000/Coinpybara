@@ -80,7 +80,7 @@ Thứ tự: 6 → 7, còn 5 làm song song. Máy chủ đếm từ lúc deploy, 
 - Chạy được trên điện thoại (360 px) như các thẻ cấu hình.
 
 ### Đợt 5 — Firebase Analytics + Crashlytics (app)
-- **User:** nhập 2 gói vào Unity từ `Downloads\firebase_unity_sdk_14.2.0`: `FirebaseAnalytics.unitypackage`, `FirebaseCrashlytics.unitypackage`.
+- ✅ (04/12, a1d403e) **User:** nhập 2 gói vào Unity từ `Downloads\firebase_unity_sdk_14.2.0`: `FirebaseAnalytics.unitypackage`, `FirebaseCrashlytics.unitypackage`.
   - Cùng bản 14.2.0 với Auth đang dùng.
   - Bật Crashlytics trên trang Firebase.
 - **App:** khởi động Analytics + Crashlytics chỉ trên Android / iOS; tắt ở Editor / Windows.
