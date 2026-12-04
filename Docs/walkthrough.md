@@ -4574,3 +4574,30 @@ Dự án `Docs/KeHoach_CauHinhMayChu.md` (Đợt 1–4). Chỉnh giá, tỉ lệ
 ### File
 - **Máy chủ — mới:** `src/game/economy/liveConfig.ts`, `overrides.ts`, `src/game/appConfig.ts`, `adminApi.ts`, `adminGuard.ts`, `src/do/adminGuardDO.ts`, `src/admin/page.ts`, `src/game/config/gate.json`, test `configKv.ts`, `overrides`, `liveConfig`, `appConfig`, `configEffects`, `adminApi`, `adminPage`. **Sửa:** `config.ts`, `shop.json` (`hidden`), `mail.ts`, `shop.ts`, `stateService.ts`, `tutorialProgress.ts` (`catchUpFeatures`), `tutorialLevels.json` (màn 3 mở `CuaHang`), `playerDO.ts`, `matchDO.ts`, `matchmaker.ts`, `matchmakerDO.ts`, `status.ts`, `gate.ts`, `common.ts`, `index.ts`, `wrangler.jsonc` (KV, migration v6, bỏ 2 biến), `e2e/run.mjs`, `Server/README.md`.
 - **Unity — mới:** `Net/GameConfig.cs`, `Net/GameConfigData.cs`, `Loading/ConfigStep.cs`, `Shop/ShopConfig.cs`, `Quests/QuestConfig.cs`, `Achievements/AchievementConfig.cs`. **Sửa:** Cửa hàng / Rung Cây / Nạp (`Shop/*`), `Quests/*`, `Achievements/*`, `CharacterScreen`, `InventoryScreen`, `LoadingScreenController`, `MainMenuController`, `LinkReminder`, `CommandRunner`, `ServerHttp`, `Editor/ServerConfigExport.cs` (`hidden`, `name`), `QuestPopupBuilder.cs`, `AchievementBuilder.cs`; asset `QuestCatalog.asset`, `AchievementCatalog.asset` (số trong tên → `{0}` / `{t}`), `Tutorial/Levels/Level_03.asset` (mở `CuaHang`).
+
+## Phụ lục 77 — Gom các menu Unity chưa chạy, làm một lần (04/12/2026)
+
+Dò từ lần chạy menu gần nhất của user (commit `8e5a79e`, 02/12 07:37) tới nay: đối chiếu Phụ lục 66–76 với code, prefab, scene trong git. Thay cho mục "Cần làm (user)" phần Unity của Phụ lục 70–76.
+
+**Bằng chứng chưa chạy:** chưa có `Resources/UI/WaitCover.prefab` (Phụ lục 74); `SoundCatalog.asset` chưa có `clipPaths`, Unity Audio chưa tắt (Phụ lục 71); chưa có file `*.uvhash` nào (Phụ lục 72); `ProfilePopup` chưa có nút Lịch sử đấu (Phụ lục 73).
+
+### Chạy theo thứ tự (một lần mở Unity)
+0. **Đóng FMOD Studio** nếu đang mở dự án. Mở Unity, chờ nhập xong; Console không có lỗi đỏ biên dịch.
+1. **Coinpybara ▸ Âm thanh ▸ FMOD: đồng bộ + build** → Console: "Xong. Đồng bộ + build bank FMOD…" và "đủ 42 sự kiện".
+2. Mở scene `Assets/Scenes/Gameplay.unity` (menu sau tìm `[3D_Tabletop]` trong scene đang mở).
+   - **Công cụ lẻ ▸ Bake lại texture mô hình nhân vật** → "Bake lại 6 mô hình".
+   - **Công cụ lẻ ▸ Gắn mô hình capy** → "[CapyModel] … 6/6 nhân vật Cửa hàng". Scene có đổi thì Ctrl+S.
+3. **Coinpybara ▸ Dựng hộp báo** → hai dòng "Xong", dòng thứ hai là `WaitCover.prefab`.
+4. **Dựng màn Loading + Đăng nhập** (bỏ ô mixer cũ khỏi scene; phải chạy SAU bước 3).
+5. **Dựng giao diện online** (Hồ sơ có nút LỊCH SỬ ĐẤU, Lịch sử đấu, câu thẻ Chơi với máy).
+6. **Dựng màn hình chính** (chạy SAU bước 5; dựng lại luôn pop-up Nhiệm vụ + Hộp thư có nút XOÁ).
+7. **Công cụ lẻ ▸ Xuất cấu hình cho máy chủ** → "Xong cả bốn bộ (Cửa hàng, Nhiệm vụ, Thành tựu, Hướng dẫn)". Báo agent: xem git diff, test, deploy lại máy chủ.
+8. Commit tất cả, kể cả: `.meta` của script mới (đang nằm ngoài git), `*_texture_baked.png`, `*.uvhash`, `Material.001.mat`, bank FMOD trong `StreamingAssets`, `ProjectSettings/AudioManager.asset`.
+
+### Không cần chạy
+- Dựng màn Cửa hàng / Nhân vật / Kho đồ / Thành tựu, Dựng pop-up Bốc thẻ: công cụ dựng chỉ đổi cách đặt tên ảnh tạm, ra ảnh y hệt. Chữ mới của Nhiệm vụ ({0}) và Thành tựu ({t}) đã nằm sẵn trong asset danh mục, và các công cụ dựng **giữ nguyên** danh mục đã có (không ghi đè giá, chữ, ô Ẩn).
+- Dựng pop-up Cài đặt, Dựng Phòng chờ, Dựng dữ liệu Hướng dẫn, Dựng sân đấu: không đổi gì từ lần chạy trước.
+- **Đừng chạy** Công cụ lẻ ▸ Đặt lại dữ liệu Hướng dẫn về mặc định trừ khi muốn bỏ mọi chỉnh tay. (04/12 đã sửa mặc định màn 3 trong `Editor/TutorialBuilder.cs` có "Mở khoá Cửa hàng", nên chạy nhầm cũng không mất điều này.)
+
+### Sau đó
+Thử trong Editor theo Phụ lục 74 ("Thử trong Editor") và Phụ lục 76 bước 4. Nghe thử FMOD theo Phụ lục 71 bước 3. Xem capy Gà trong ván (Phụ lục 72).

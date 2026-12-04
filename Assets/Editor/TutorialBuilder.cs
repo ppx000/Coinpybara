@@ -367,6 +367,8 @@ namespace Coinpybara.EditorTools
                 new CardRoleEntry { cardId = "ART_01", role = CardRole.PlayerMustBuy },
             };
             l.reward = new TutorialReward { quyt = 0, unlockItemId = "dice_wood" };
+            // Thắng màn 3 thì mở Cửa hàng (user chốt 04/12/2026; máy chủ: tutorialLevels.json cùng giá trị).
+            l.unlocksOnWin = new List<string> { PlayerProfile.FeatureShop };
             l.steps = new List<TutorialStep>
             {
                 Step("<b>Thẻ Bảo Vật</b> có 5 cấp — cấp càng cao càng được tung nhiều lần:\n" +
