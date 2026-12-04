@@ -1,6 +1,6 @@
 # Kế hoạch: thống kê người chơi
 
-Tiếp nối `Docs/KeHoach_CauHinhMayChu.md` (Đợt 1–4 xong, deploy be0707be). Bắt đầu 04/12/2026. **Trạng thái: user duyệt 04/12 ("cứ làm theo kế hoạch, lỗi sửa sau") — Đợt 5 + 6 code xong (b8d7acf, npm test 486/486, e2e qua), CHƯA deploy; đang làm Đợt 7.**
+Tiếp nối `Docs/KeHoach_CauHinhMayChu.md` (Đợt 1–4 xong, deploy be0707be). Bắt đầu 04/12/2026. **Trạng thái: user duyệt 04/12 ("cứ làm theo kế hoạch, lỗi sửa sau") — Đợt 5–7 code xong (b8d7acf, 0b5c046; npm test 516/516), CHƯA deploy. Việc của user: walkthrough Phụ lục 78.**
 
 ## Quyết định đã chốt
 Từ 04/12, hỏi từng câu:
@@ -68,7 +68,7 @@ Thứ tự: 6 → 7, còn 5 làm song song. Máy chủ đếm từ lúc deploy, 
   - Kiểm lại trang giá lúc làm.
   - Dữ liệu giữ khoảng 3 tháng.
 
-### Đợt 7 — Mục Thống kê trên trang quản trị
+### Đợt 7 — Mục Thống kê trên trang quản trị — ✅ code xong 04/12 (0b5c046), chưa deploy, chưa đặt CF_API_TOKEN
 - Thẻ **Thống kê**: 8 mục như bảng trên.
   - Biểu đồ theo ngày, chọn 7 / 30 ngày.
   - Công tắc "Gồm số thử".

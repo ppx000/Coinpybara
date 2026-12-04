@@ -4603,3 +4603,31 @@ Dò từ lần chạy menu gần nhất của user (commit `8e5a79e`, 02/12 07:3
 Thử trong Editor theo Phụ lục 74 ("Thử trong Editor") và Phụ lục 76 bước 4. Nghe thử FMOD theo Phụ lục 71 bước 3. Xem capy Gà trong ván (Phụ lục 72).
 
 **Kết quả 04/12 sáng:** user chạy đủ bước 0–7, Console không lỗi đỏ. Bước Bake có 12 cảnh báo "FBX … đã đổi so với lúc bake": báo nhầm vì đây là lần đầu có `.uvhash` (công cụ nạp lại FBX 2 lần trước khi ghi mã băm), cả 6 mô hình bake xong. Bản xuất cấu hình chỉ thêm tên; máy chủ test 422/422, **deploy `be0707be`**; commit `ee40479`. Còn lại: đặt `ADMIN_PASSWORD` (Phụ lục 76 bước 1 — `/admin` vẫn 404), thử trong Editor (Phụ lục 74, 76 bước 4; nghe FMOD theo Phụ lục 71; xem capy Gà).
+
+## Phụ lục 78 — Thống kê người chơi (04/12/2026)
+
+Dự án `Docs/KeHoach_ThongKe.md` (Đợt 5–7). Máy chủ ghi số liệu vào Cloudflare Analytics Engine, xem ở **trang quản trị ▸ thẻ Thống kê**; app gửi Firebase Analytics + Crashlytics (chỉ Android / iOS). Máy chủ: `npm test` 516/516, e2e qua; commit `b8d7acf` (Đợt 5 + 6), `0b5c046` (Đợt 7). **CHƯA deploy** — máy chủ thật chưa đếm gì cho tới khi deploy. Unity: biên dịch 0 lỗi (nhánh Editor + Android), **chưa chạy thử, chưa build APK**.
+
+### Đổi gì (nói thường)
+1. **Thẻ Thống kê** trên trang quản trị: 8 mục — Người chơi mới · Tiền · Ván đấu · Hướng dẫn · Cân bằng thẻ · Nhiệm vụ / Thành tựu / Quà · Phễu người mới · Sức khoẻ kỹ thuật. Chọn 7 hoặc 30 ngày. Biểu đồ có **vạch đứng ở ngày đổi cấu hình** (đổi giá, tỉ lệ…) để so trước / sau. Bảng thẻ bài bấm tiêu đề cột để xếp. Số mới nhất chậm tối đa ~10 phút.
+2. **Số THỬ tách riêng:** số từ Unity Editor, bản Windows, hoặc ID nằm trong **thẻ Người thử** được gắn nhãn THỬ và **ẩn mặc định**; tick "Gồm số thử" để xem cả. Thẻ Người thử: dán ID người chơi (xem ở Cài đặt trong game, dạng `1234-5678`), mỗi dòng một ID → LƯU. Dùng cho BlueStacks / điện thoại thật của mình.
+3. **App (Android / iOS):** Firebase Analytics ghi màn nào được mở và từng bước Hướng dẫn (thấy người chơi bỏ ở bước nào); Crashlytics báo app văng kèm ID người chơi. Xem ở trang Firebase. Editor / Windows không gửi gì lên Firebase.
+4. Một vài số trống có chủ ý: "tiền vào từ ván thường" luôn 0 (ván không cộng tiền); Hướng dẫn không có số "bỏ cuộc" riêng — bỏ cuộc = lượt vào màn − (thắng + thua). Tài khoản tạo trước lúc deploy chỉ được tính mốc phễu (qua màn 3 / 10…) muộn một lần.
+
+### Cần làm (user), theo thứ tự
+1. **Deploy máy chủ** (agent bị chặn quyền chạy lệnh này): Terminal VS Code → `cd C:\Unity\Coinpybara\Server\worker` → `npx.cmd wrangler deploy`. Lần đầu Cloudflare tự tạo kho thống kê `coinpybara_stats`. Nếu báo lỗi kiểu "Analytics Engine chưa bật": trên trang Cloudflare gõ "Analytics Engine" vào ô tìm kiếm ▸ bấm bật (Set up / Enable), rồi chạy lại lệnh; vẫn lỗi thì chép dòng lỗi gửi agent. Deploy xong ván / phòng / vé ghép đang chạy bị dọn như mọi lần deploy.
+2. **Tạo khoá chỉ đọc thống kê** (để thẻ Thống kê hỏi được số):
+   1. dash.cloudflare.com ▸ biểu tượng người (góc phải trên) ▸ **My Profile** ▸ **API Tokens** ▸ **Create Token**.
+   2. Kéo xuống **Custom token** ▸ **Get started**.
+   3. Token name: `coinpybara-thong-ke`. Permissions: chọn **Account** ▸ **Account Analytics** ▸ **Read**. Account Resources: **Include** ▸ tài khoản của mình. Không thêm quyền nào khác.
+   4. **Continue to summary** ▸ **Create Token** ▸ bấm **Copy** (khoá chỉ hiện một lần; không dán vào chat).
+   5. Terminal: `cd C:\Unity\Coinpybara\Server\worker` → `npx.cmd wrangler secret put CF_API_TOKEN` → dán khoá → Enter. Có hiệu lực ngay, không cần deploy lại.
+3. Mở `/admin` ▸ thẻ **Người thử** ▸ dán ID của các máy mình hay thử (BlueStacks, điện thoại) ▸ LƯU.
+4. **Firebase:** console.firebase.google.com ▸ dự án Coinpybara ▸ **Crashlytics** ▸ **Enable Crashlytics**.
+5. **Mở Unity** một lần cho nó tạo `.meta` của thư mục mới `Assets/Scripts/Analytics/` → commit `.meta`. Trước khi build APK: Assets ▸ External Dependency Manager ▸ Android Resolver ▸ **Force Resolve**.
+6. Build APK, chơi thử trên BlueStacks / điện thoại. Firebase ▸ DebugView thấy sự kiện ngay nếu bật chế độ gỡ lỗi (`HD-Adb.exe shell setprop debug.firebase.analytics.app com.ppxstudio.coinpybara`); báo cáo thường của Firebase chậm vài giờ. Crashlytics chỉ hiện sau khi app văng một lần rồi mở lại.
+7. Sau ~1 ngày có người chơi, mở thẻ Thống kê xem. Thẻ báo lỗi đỏ (502) thì chép dòng lỗi gửi agent — câu hỏi SQL mới chỉ thử với dữ liệu giả.
+
+### File
+- **Máy chủ — mới:** `src/game/stats.ts` (chỗ ghi duy nhất, khuôn cột), `economy/statDiff.ts`, `cardBalance.ts`, `statsQuery.ts`, `statsReport.ts`; test `stats`, `statDiff`, `statService`, `cardBalance`, `statsReport`, `statsApi`, `statsFixture`. **Sửa:** `index.ts`, `common.ts`, `playerDO.ts`, `matchDO.ts`, `matchmakerDO.ts`, `roomDO.ts`, `stateService.ts`, `state.ts` (`statMarks`), `matchHost.ts`, `matchmaker.ts`, `types.ts`, `adminApi.ts` (`/admin/api/testers`, `/admin/api/stats`), `admin/page.ts`, `wrangler.jsonc` (binding `STATS`, biến `CF_ACCOUNT_ID`).
+- **Unity — mới:** `Analytics/GameAnalytics.cs`. **Sửa:** `Net/ServerConfig.cs` (`X-Coinpybara-Platform`), `ServerHttp.cs`, `ServerSocket.cs`, `Account/FirebaseAccountService.cs`, và một dòng `GameAnalytics.Screen(...)` ở các màn: Loading, Đăng nhập, màn hình chính, Cửa hàng, Nhân vật, Kho đồ, Thành tựu, Nhiệm vụ, Cài đặt, Hộp thư, chọn chế độ, Ghép bàn, Phòng chờ, ván đấu, kết quả ván, kết quả Hướng dẫn; `TutorialManager.cs` (`tutorial_step`).
