@@ -71,6 +71,7 @@ namespace Coinpybara.Net
                 // Vé ở header của lần bắt tay, không ở địa chỉ (lỗi 6.6).
                 socket.Options.SetRequestHeader("Authorization", ServerConfig.AuthHeader(token));
                 socket.Options.SetRequestHeader(ServerConfig.VersionHeader, UnityEngine.Application.version);
+                socket.Options.SetRequestHeader(ServerConfig.PlatformHeader, ServerConfig.PlatformName);
                 string sid = ServerConfig.SessionId;
                 if (!string.IsNullOrEmpty(sid)) socket.Options.SetRequestHeader(ServerConfig.SessionHeader, sid);
                 ws = socket;

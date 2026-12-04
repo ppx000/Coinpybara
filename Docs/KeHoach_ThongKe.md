@@ -1,6 +1,6 @@
 # Kế hoạch: thống kê người chơi
 
-Tiếp nối `Docs/KeHoach_CauHinhMayChu.md` (Đợt 1–4 xong, deploy be0707be). Bắt đầu 04/12/2026. **Trạng thái: chờ user duyệt kế hoạch.**
+Tiếp nối `Docs/KeHoach_CauHinhMayChu.md` (Đợt 1–4 xong, deploy be0707be). Bắt đầu 04/12/2026. **Trạng thái: user duyệt 04/12 ("cứ làm theo kế hoạch, lỗi sửa sau") — đang làm Đợt 6 + Đợt 5.**
 
 ## Quyết định đã chốt
 Từ 04/12, hỏi từng câu:

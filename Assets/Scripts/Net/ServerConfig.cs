@@ -86,6 +86,33 @@ namespace Coinpybara.Net
         /// </summary>
         public const string VersionHeader = "X-Coinpybara-Version";
 
+        /// <summary>
+        /// Header mang tên nền tảng (<see cref="PlatformName"/>) — máy chủ gắn nhãn THỬ cho số liệu thống kê khi là "Editor" / "Windows"
+        /// (Docs/KeHoach_ThongKe.md, Đợt 6). Gửi kèm mọi yêu cầu HTTP / WebSocket cùng <see cref="VersionHeader"/>.
+        /// </summary>
+        public const string PlatformHeader = "X-Coinpybara-Platform";
+
+        /// <summary>Tên nền tảng gửi máy chủ. "Editor" và "Windows" đúng từng chữ: máy chủ coi là máy thử.</summary>
+        public static string PlatformName
+        {
+            get
+            {
+#if UNITY_EDITOR
+                return "Editor";
+#else
+                switch (UnityEngine.Application.platform)
+                {
+                    case UnityEngine.RuntimePlatform.WindowsPlayer: return "Windows";
+                    case UnityEngine.RuntimePlatform.Android: return "Android";
+                    case UnityEngine.RuntimePlatform.IPhonePlayer: return "iOS";
+                    case UnityEngine.RuntimePlatform.OSXPlayer: return "Mac";
+                    case UnityEngine.RuntimePlatform.LinuxPlayer: return "Linux";
+                    default: return UnityEngine.Application.platform.ToString();
+                }
+#endif
+            }
+        }
+
         /// <summary>Header mang mã phiên máy (mỗi tài khoản một máy — Coinpybara.Account.SessionLink, 01/12/2026).</summary>
         public const string SessionHeader = "X-Coinpybara-Session";
 

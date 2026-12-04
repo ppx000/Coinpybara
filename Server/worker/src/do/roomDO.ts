@@ -247,7 +247,7 @@ export class RoomDO extends DurableObject<Env> {
         return false;
       }
       case 'createMatch':
-        await this.env.MATCH.get(this.env.MATCH.idFromName(e.matchId)).init({ matchId: e.matchId, seed: newSeed(), seats: e.seats, createdAt: Date.now() });
+        await this.env.MATCH.get(this.env.MATCH.idFromName(e.matchId)).init({ matchId: e.matchId, seed: newSeed(), seats: e.seats, createdAt: Date.now(), kind: 'room' });
         for (const s of e.seats) if (s.uid) await this.env.PLAYER.get(this.env.PLAYER.idFromName(s.uid)).setMatch(e.matchId);
         return false;
       case 'cancelGroup': {

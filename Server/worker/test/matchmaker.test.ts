@@ -542,3 +542,66 @@ test('rà 02/12 K35 (lỗi 3.7): tạo ván hỏng → cả bàn về tìm tiế
   assert.ok(!after.some(x => x.kind === 'expel'), 'không ai bị khoá');
   assert.equal(Object.keys(mm.results).length, 0, 'không nhớ tin match của ván hỏng');
 });
+
+// ---------------------------------------------------------------- thống kê: thời gian chờ + kiểu ván (Docs/KeHoach_ThongKe.md Đợt 6)
+
+test('mở ván: hiệu ứng createMatch mang kiểu ván + thời gian chờ từng người thật (từ lúc vé được tạo); vé Ghép nhanh = quick', () => {
+  const mm = Matchmaker.empty(seededRand(40));
+  mm.queue(me('u1'), 2, T0);
+  mm.queue(me('u2'), 2, T0 + 5_000);
+  take(mm);
+  mm.ready('u1', T0 + 6_000);
+  mm.ready('u2', T0 + 9_000);
+  const create = take(mm).find(x => x.kind === 'createMatch');
+  assert.ok(create?.kind === 'createMatch');
+  if (create?.kind === 'createMatch') {
+    assert.equal(create.matchKind, 'quick');
+    assert.deepEqual(create.waits, [{ uid: 'u1', kind: 'quick', waitMs: 9_000 }, { uid: 'u2', kind: 'quick', waitMs: 4_000 }]);
+  }
+});
+
+test('mở ván với bot giấu kín: người thật chờ tới lúc ván mở (gồm cả giai đoạn thêm máy + xác nhận); số máy lấy từ seats', () => {
+  const mm = Matchmaker.empty(seededRand(41));
+  mm.queue(me('u1'), 3, T0);
+  take(mm);
+  runUntil(mm, T0 + BOT_AFTER_MS + 3 * BOT_GAP_MS + 6_000);
+  const at = T0 + BOT_AFTER_MS + 3 * BOT_GAP_MS + 6_000;
+  mm.ready('u1', at);
+  const create = take(mm).find(x => x.kind === 'createMatch');
+  assert.ok(create?.kind === 'createMatch');
+  if (create?.kind === 'createMatch') {
+    assert.equal(create.seats.filter(s => s.uid == null).length, 2);
+    assert.deepEqual(create.waits, [{ uid: 'u1', kind: 'quick', waitMs: at - T0 }]);
+  }
+});
+
+test('nhóm từ Phòng chờ: vé có mã phòng → kind room, kiểu ván room; thời gian chờ tính từ lúc phòng XUẤT PHÁT', () => {
+  const mm = Matchmaker.empty(seededRand(42));
+  mm.enqueueGroup('123456', 2, group('a', 'b'), T0 + 2_000);
+  take(mm);
+  mm.join('a', Object.keys(mm.state.tickets)[0], T0 + 3_000);
+  mm.join('b', Object.keys(mm.state.tickets)[0], T0 + 3_000);
+  mm.ready('a', T0 + 4_000);
+  mm.ready('b', T0 + 6_500);
+  const create = take(mm).find(x => x.kind === 'createMatch');
+  assert.ok(create?.kind === 'createMatch');
+  if (create?.kind === 'createMatch') {
+    assert.equal(create.matchKind, 'room');
+    assert.deepEqual(create.waits.map(w => [w.uid, w.kind, w.waitMs]), [['a', 'room', 4_500], ['b', 'room', 4_500]]);
+  }
+});
+
+test('vé từ bản lưu cũ không có queuedAt → waitMs null (không ghi thời gian chờ); vé mới luôn có queuedAt', () => {
+  const mm = Matchmaker.empty(seededRand(43));
+  mm.queue(me('u1'), 2, T0);
+  mm.queue(me('u2'), 2, T0 + 1_000);
+  const tickets = Object.values(mm.state.tickets);
+  assert.ok(tickets.every(t => typeof t.queuedAt === 'number'));
+  delete tickets.find(t => t.members[0].uid === 'u1')!.queuedAt;
+  take(mm);
+  mm.ready('u1', T0 + 2_000);
+  mm.ready('u2', T0 + 3_000);
+  const create = take(mm).find(x => x.kind === 'createMatch');
+  assert.ok(create?.kind === 'createMatch');
+  if (create?.kind === 'createMatch') assert.deepEqual(create.waits, [{ uid: 'u1', kind: 'quick', waitMs: null }, { uid: 'u2', kind: 'quick', waitMs: 2_000 }]);
+});

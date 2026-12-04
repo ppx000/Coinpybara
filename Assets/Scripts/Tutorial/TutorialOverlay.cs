@@ -479,6 +479,7 @@ namespace Coinpybara.Tutorial
         {
             HideCoach();
             if (resultRoot == null) return;
+            Coinpybara.Analytics.GameAnalytics.Screen("match_result_tutorial");
             // Lá bài đang phóng to thì thu lại — không thì còn lộ sau lớp tối của bảng kết quả (chụp màn hình 17/11).
             if (CardZoomView.Instance != null && CardZoomView.Instance.IsOpen) CardZoomView.Instance.Hide();
 

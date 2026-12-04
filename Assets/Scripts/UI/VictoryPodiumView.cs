@@ -137,6 +137,7 @@ namespace Coinpybara.UI
                 return;
             }
 
+            Coinpybara.Analytics.GameAnalytics.Screen("match_result");
             var order = Rank(winner, GameManager.Instance != null ? GameManager.Instance.Players : new List<PlayerController>());
             shownRanks = Mathf.Min(order.Count, 4);
 

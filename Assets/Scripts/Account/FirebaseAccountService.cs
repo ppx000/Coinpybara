@@ -885,6 +885,13 @@ namespace Coinpybara.Account
             });
         }
 
+        /// <summary>Báo cho GameAnalytics ai đang đăng nhập (không có ai thì bỏ gắn).</summary>
+        private void SyncAnalyticsUser()
+        {
+            if (User == null) Coinpybara.Analytics.GameAnalytics.ClearUser();
+            else Coinpybara.Analytics.GameAnalytics.SetUser(User.UserId, PlayerId);
+        }
+
         private Task<bool> Init()
         {
             return FirebaseApp.CheckAndFixDependenciesAsync().ContinueWithOnMainThread(t =>
@@ -895,6 +902,11 @@ namespace Coinpybara.Account
                     return false;
                 }
                 auth = FB.FirebaseAuth.DefaultInstance;   // cấu hình hỏng thì ném lỗi → task lỗi, Run log + ServiceUnavailable
+                // Thống kê (Docs/KeHoach_ThongKe.md, Đợt 5): bật Analytics + Crashlytics sau lần kiểm tra phụ thuộc này; gắn / bỏ gắn
+                // người chơi mỗi khi trạng thái đăng nhập đổi (đăng nhập, đổi tài khoản, đăng xuất, xoá tài khoản).
+                Coinpybara.Analytics.GameAnalytics.Start();
+                auth.StateChanged += (s, e) => SyncAnalyticsUser();
+                SyncAnalyticsUser();
                 return true;
             }).ContinueWithOnMainThread(ok => ok.IsFaulted || ok.IsCanceled ? ok : ok.Result ? WaitForStoredUser() : Task.FromResult(false)).Unwrap();
         }

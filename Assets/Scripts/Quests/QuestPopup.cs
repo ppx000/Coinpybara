@@ -115,6 +115,7 @@ namespace Coinpybara.Quests
                 return;
             }
             if (root != null) root.SetActive(true);
+            Coinpybara.Analytics.GameAnalytics.Screen("quests");
             // Cấu hình máy chủ (mục tiêu, thưởng, hộp quà): màn hiện ngay bản đang giữ, hỏi ngầm bản mới — có thì vẽ lại (không chặn).
             QuestConfig.Audit(catalog);
             GameConfig.Changed -= OnConfigChanged;

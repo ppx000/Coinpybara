@@ -105,6 +105,7 @@ namespace Coinpybara.Characters
                 return;
             }
 
+            Coinpybara.Analytics.GameAnalytics.Screen("characters");
             all = catalog.InCategory(ShopCategory.Character).FindAll(ShopConfig.Shown);   // món ẩn chưa có: giấu hẳn
             if (backButton != null) backButton.onClick.AddListener(() => CharacterScene.Close(menuScene));
             for (int i = 0; i < filterButtons.Length; i++)

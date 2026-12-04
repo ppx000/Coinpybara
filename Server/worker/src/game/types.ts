@@ -1,5 +1,6 @@
 // Kiểu dữ liệu online dùng chung — khớp Assets/Scripts/Online/OnlineTypes.cs (phía Unity).
 import { filterChat, replaceControls, stripInvisible } from './chatFilter';
+import type { StatClient } from './stats';
 
 /** Một người trong phòng / bàn ghép / ván online. Bot giấu kín của Ghép nhanh: tên người, isBot = false. */
 export interface OnlinePlayer {
@@ -16,6 +17,11 @@ export interface Identity {
   uid: string;
   name: string;
   characterId: string;
+  /**
+   * Thống kê (src/game/stats.ts): nhãn THỬ + nền tảng + bản app của máy này. Worker gắn khi chuyển WebSocket xuống Durable Object (header
+   * H_TEST + header của app); identityFrom đọc lại, accept cất vào socket. Vắng (socket nhận trước 04/12, test dựng tay) = không biết.
+   */
+  stat?: StatClient;
 }
 
 /** Ghế trong một ván online. uid = null là bot (bot giấu kín hoặc bot của phòng). */

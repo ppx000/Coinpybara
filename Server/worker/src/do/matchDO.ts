@@ -1,14 +1,23 @@
 // Mỗi ván (online hoặc một người) một Durable Object — bọc MatchHost (src/game/matchHost.ts) vào WebSocket, lưu trữ và hẹn giờ.
+// Thống kê (Docs/KeHoach_ThongKe.md Đợt 6, src/game/stats.ts): nhớ máy (nhãn THỬ / nền tảng / bản app) của từng người thật ở khoá `statClients` (chỉ ghi khi ĐỔI hoặc
+// người mới nối lần đầu); lúc chốt ván ghi `match` + `card`; nối lại / mất kết nối giữa ván ghi `reconnect` / `disconnect`. Mọi việc thống kê nằm trong try riêng.
 import { DurableObject } from 'cloudflare:workers';
 import { deployId } from '../game/deploy';
-import { liveConfig } from '../game/economy/liveConfig';
+import { liveConfig, liveState } from '../game/economy/liveConfig';
+import { matchPoints } from '../game/cardBalance';
 import { matchSettlements } from '../game/economy/credit';
 import { buildHistoryEntry } from '../game/history';
 import { MatchHost, MatchRecord, MatchSaved } from '../game/matchHost';
+import type { MatchResult } from '../game/protocol';
 import { RateLimiter } from '../game/rateLimit';
 import { SaveGate, putIfChanged } from '../game/saveGate';
+import { StatClient, UNKNOWN_CLIENT, isTester, sameClient, statMode, testerSet, writeStats } from '../game/stats';
+import type { Identity } from '../game/types';
 import { RULES_VERSION } from '../game/version';
 import { Env, accept, autoPong, goneForUpdate, hasOtherSocket, identityFrom, markGoneForUpdate, parse, pong, send, sendAll, sendTo, setAlarm, socketAlive, tooFast, upgradeResponse, who } from './common';
+
+/** Máy của từng người thật trong ván: { uid → StatClient } — thống kê. Có mặt trong bản đồ = người này từng nối vào ván. */
+const STAT_CLIENTS_KEY = 'statClients';
 
 const OUTDATED = { t: 'error', code: 'outdated', message: 'Ván đã kết thúc do máy chủ vừa cập nhật.' };
 
@@ -25,6 +34,8 @@ export class MatchDO extends DurableObject<Env> {
   private readonly gate = new SaveGate();
   /** Chốt tốc độ tin của từng người (lỗi 6.1) — trong bộ nhớ. */
   private readonly flood = new RateLimiter();
+  /** Máy từng người (thống kê), đọc từ khoá `statClients` một lần khi cần. */
+  private clients: Record<string, StatClient> | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -73,6 +84,7 @@ export class MatchDO extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) { try { ws.close(4410, 'outdated'); } catch { /* đã đóng */ } }
     if (saved && saved.rec.mode !== 'solo') await this.clearMatchOf(saved.rec.seats.map(s => s.uid), saved.rec.matchId);
     await this.ctx.storage.deleteAll();
+    this.clients = null;
     this.gate.reset();
     // Dọn một lần là xong: người nối lại sau nhận 'outdated' nhờ dấu GONE_KEY (lỗi soát Unity #2 — trước đây chỉ khi
     // Durable Object chưa bị nạp lại), hẹn giờ dấu không kích lại lần dọn này.
@@ -151,7 +163,8 @@ export class MatchDO extends DurableObject<Env> {
       server.close(4404, 'not found');
       return upgradeResponse(client);
     }
-    if (h.connect(id.uid, Date.now()) < 0) {
+    const seat = h.connect(id.uid, Date.now());
+    if (seat < 0) {
       send(server, { t: 'error', code: 'notInMatch', message: 'Bạn không ngồi trong ván này.' });
       server.close(4403, 'not in match');
       return upgradeResponse(client);
@@ -160,6 +173,7 @@ export class MatchDO extends DurableObject<Env> {
     // Ván online đã xong mà người này giờ mới nối vào (vắng lúc ván xong): tin 'state' vừa gửi đã mang kết quả
     // (result) — coi như đã biết, gỡ "ván đang chơi" để lần mở game sau không hỏi lại.
     if (h.ended && !h.solo) await this.clearMatchOf([id.uid], h.rec.matchId);
+    await this.statConnect(h, id, seat >= 0 && h.left.includes(seat), Date.now());
     return upgradeResponse(client);
   }
 
@@ -190,10 +204,14 @@ export class MatchDO extends DurableObject<Env> {
     const id = who(ws);
     const h = await this.load();
     if (id == null || h == null || hasOtherSocket(this.ctx, id.uid, ws)) return;
+    // Mất kết nối THẬT giữa ván (thống kê): ván chưa xong, người này chưa Rời ván (ván một người: chưa bỏ ván), đang được tính là có mặt.
+    const seat = h.seatOf(id.uid);
+    const dropped = seat >= 0 && h.online.has(seat) && !h.left.includes(seat) && !h.ended && !h.isAbandoned;
     h.disconnect(id.uid, Date.now());
     // Ván một người: rớt mạng không đổi gì cần lưu (không có bot đánh thay) — khỏi tốn một lần ghi.
-    if (h.solo) { h.out = []; return; }
-    await this.flush();
+    if (h.solo) h.out = [];
+    else await this.flush();
+    if (dropped) await this.statEvent(h, id, 'disconnect', Date.now());
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
@@ -214,6 +232,7 @@ export class MatchDO extends DurableObject<Env> {
       // Ván online hết hạn giữ: ai còn giữ "ván đang chơi" (người vắng chưa mở lại game) thì gỡ luôn, như dropOutdated.
       if (!h.solo) await this.clearMatchOf(h.rec.seats.map(s => s.uid), h.rec.matchId);
       await this.ctx.storage.deleteAll();
+      this.clients = null;
       this.gate.reset();
       this.host = null;
       return;
@@ -256,7 +275,8 @@ export class MatchDO extends DurableObject<Env> {
   private async recordHistory(h: MatchHost): Promise<void> {
     const result = h.getResult();
     if (result == null) return;
-    const cfg = await liveConfig(this.env);   // luật + thưởng Hướng dẫn đang chạy (gốc + phần chỉnh trên KV)
+    const live = await liveState(this.env);   // luật + thưởng Hướng dẫn đang chạy (gốc + phần chỉnh trên KV) + số phiên bản cho thống kê
+    const cfg = live.cfg;
     const endedAt = Date.now();
     for (const s of h.rec.seats) {
       if (!s.uid) continue;
@@ -271,7 +291,7 @@ export class MatchDO extends DurableObject<Env> {
       for (const t of matchSettlements(h, result, cfg)) {
         try {
           const player = this.env.PLAYER.get(this.env.PLAYER.idFromName(t.uid));
-          if (t.kind === 'credit') await player.creditMatch(t.matchId, t.stats, endedAt);
+          if (t.kind === 'credit') await player.creditMatch(t.matchId, t.stats, endedAt, !h.solo);
           else await player.tutorialResult({ matchId: t.matchId, level: t.level, won: t.won, lost: t.lost, at: endedAt }, endedAt);
         } catch (e) {
           console.error(`[Nhiệm vụ] Không tính được ván ${t.matchId} cho ${t.uid} — ${(e as Error)?.message ?? e}`);
@@ -279,6 +299,72 @@ export class MatchDO extends DurableObject<Env> {
       }
     } catch (e) {
       console.error(`[Nhiệm vụ] Không dựng được việc cuối ván ${h.rec.matchId} — ${(e as Error)?.message ?? e}`);
+    }
+    await this.statMatch(h, result, live.version, endedAt);
+  }
+
+  // ------------------------------------------------------------ thống kê
+
+  private async loadClients(): Promise<Record<string, StatClient>> {
+    if (this.clients == null) this.clients = (await this.ctx.storage.get<Record<string, StatClient>>(STAT_CLIENTS_KEY)) ?? {};
+    return this.clients;
+  }
+
+  /**
+   * Một người vừa nối vào ván: nhớ máy của họ (ghi kho chỉ khi người mới hoặc máy đổi); đã từng nối trong ván này, ván chưa xong, chưa Rời ván → `reconnect`.
+   * Không có binding STATS thì bỏ qua. Không bao giờ ném.
+   */
+  private async statConnect(h: MatchHost, id: Identity, left: boolean, now: number): Promise<void> {
+    if (this.env.STATS == null) return;
+    try {
+      const clients = await this.loadClients();
+      const before = clients[id.uid];
+      const stat = id.stat ?? UNKNOWN_CLIENT;
+      if (!sameClient(before, stat)) {
+        clients[id.uid] = stat;
+        await this.ctx.storage.put(STAT_CLIENTS_KEY, clients);
+      }
+      if (before != null && !h.ended && !left) await this.statEvent(h, id, 'reconnect', now);
+    } catch (e) {
+      console.error(`[Thống kê] Không ghi nhận được kết nối ván ${h.rec.matchId} — ${(e as Error)?.message ?? e}`);
+    }
+  }
+
+  /** Điểm theo người chơi + kiểu ván (reconnect / disconnect). Nhãn THỬ lấy từ kết nối (worker đã tính cả danh sách Người thử). */
+  private async statEvent(h: MatchHost, id: Identity, event: 'reconnect' | 'disconnect', now: number): Promise<void> {
+    if (this.env.STATS == null) return;
+    try {
+      const version = (await liveState(this.env)).version;
+      writeStats(this.env.STATS, { client: id.stat ?? UNKNOWN_CLIENT, configVersion: version }, [{ event, d: [statMode(h.rec)] }], now);
+    } catch (e) {
+      console.error(`[Thống kê] Không ghi được ${event} — ${(e as Error)?.message ?? e}`);
+    }
+  }
+
+  /**
+   * Lúc chốt ván: điểm `match` (kiểu, số ghế, người thật / máy, độ dài giây từ lúc tạo ván, người Rời ván giữa chừng) + điểm `card` từng thẻ từng ra đấu giá
+   * (cardBalance — ván Hướng dẫn không ghi). Nhãn THỬ của cả ván: có người thật nào là máy THỬ hoặc nằm trong danh sách Người thử; bản app / nền tảng lấy
+   * của người thật đầu tiên. Trong try riêng — thống kê không bao giờ làm hỏng việc chốt ván.
+   */
+  private async statMatch(h: MatchHost, result: MatchResult, version: number, endedAt: number): Promise<void> {
+    if (this.env.STATS == null) return;
+    try {
+      const clients = await this.loadClients();
+      const testers = await testerSet(this.env.CONFIG, endedAt);
+      const humans = h.rec.seats.filter(s => s.uid != null).map(s => s.uid!);
+      const first = clients[humans[0]];
+      const client: StatClient = {
+        test: humans.some(u => clients[u]?.test === true || isTester(u, testers)),
+        platform: first?.platform ?? '',
+        app: first?.app ?? '',
+      };
+      const points = matchPoints({
+        mode: statMode(h.rec), seats: h.rec.seats.length, humans: humans.length, durationMs: endedAt - h.rec.createdAt, left: h.left.length,
+        events: h.events, winnerSeat: result.ranks.find(r => r.rank === 1)?.seat ?? result.winner,
+      });
+      writeStats(this.env.STATS, { client, configVersion: version }, points, endedAt);
+    } catch (e) {
+      console.error(`[Thống kê] Không ghi được số liệu ván ${h.rec.matchId} — ${(e as Error)?.message ?? e}`);
     }
   }
 

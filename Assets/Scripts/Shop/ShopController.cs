@@ -80,6 +80,7 @@ namespace Coinpybara.Shop
                 return;
             }
 
+            Coinpybara.Analytics.GameAnalytics.Screen("shop");
             shopTitle = titleText != null ? titleText.text : string.Empty;
             if (backButton != null) backButton.onClick.AddListener(Back);
             if (topUpButton != null) topUpButton.onClick.AddListener(OpenTopUp);

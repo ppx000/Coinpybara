@@ -79,6 +79,7 @@ namespace Coinpybara.Menu
             Select(quick, PlayerPrefs.GetInt(KeyQuick, 4), null);
             Select(bots, PlayerPrefs.GetInt(KeyBots, 4), null);
             root.SetActive(true);
+            Coinpybara.Analytics.GameAnalytics.Screen("mode_select");
         }
 
         public void Close()

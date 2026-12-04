@@ -3,10 +3,11 @@
 // vé một khoá để khoá 'mm' không phình theo số vé đã xong).
 import { DurableObject } from 'cloudflare:workers';
 import { deployId, staleDeploy } from '../game/deploy';
-import { liveConfig } from '../game/economy/liveConfig';
+import { liveConfig, liveState } from '../game/economy/liveConfig';
 import { MmEffect, MmMember, MmResult, MmState, Matchmaker, expelledMsg } from '../game/matchmaker';
 import { RateLimiter } from '../game/rateLimit';
 import { SaveGate, putIfChanged } from '../game/saveGate';
+import { isTester, statClient, testerSet, writeStats } from '../game/stats';
 import { Env, accept, hasOtherSocket, identityFrom, newSeed, parse, pong, send, sendTo, setAlarm, tooFast, upgradeResponse, who, autoPong } from './common';
 
 const RESULT_KEY = 'r:';
@@ -212,6 +213,28 @@ export class MatchmakerDO extends DurableObject<Env> {
     for (let i = 0; i < del.length; i += STORAGE_BATCH) await this.ctx.storage.delete(del.slice(i, i + STORAGE_BATCH));
   }
 
+  /**
+   * Thống kê (Docs/KeHoach_ThongKe.md Đợt 6): mỗi người thật trong bàn vừa mở ván một điểm `mm_wait` (thời gian chờ từ lúc vé được tạo, số máy trong bàn).
+   * Nhãn THỬ / nền tảng / bản app lấy từ kết nối ghép bàn của người đó (identity.stat), không còn kết nối thì chỉ xét danh sách Người thử. Không bao giờ ném.
+   */
+  private async statWaits(e: Extract<MmEffect, { kind: 'createMatch' }>, now: number): Promise<void> {
+    if (this.env.STATS == null) return;
+    try {
+      const version = (await liveState(this.env)).version;
+      const testers = await testerSet(this.env.CONFIG, now);
+      const bots = e.seats.filter(s => s.uid == null).length;
+      for (const w of e.waits) {
+        if (w.waitMs == null) continue;
+        const fromSocket = this.ctx.getWebSockets(w.uid).map(ws => who(ws)?.stat).find(x => x != null);
+        const client = fromSocket ?? statClient(w.uid, null, null, testers);
+        writeStats(this.env.STATS, { client: { ...client, test: client.test || isTester(w.uid, testers) }, configVersion: version },
+          [{ event: 'mm_wait', d: [w.kind, String(e.seats.length)], n: [w.waitMs, bots] }], now);
+      }
+    } catch (err) {
+      console.error(`[Thống kê] Không ghi được thời gian chờ ghép bàn — ${(err as Error)?.message ?? err}`);
+    }
+  }
+
   private async apply(mm: Matchmaker, e: MmEffect): Promise<void> {
     const now = Date.now();
     switch (e.kind) {
@@ -233,7 +256,7 @@ export class MatchmakerDO extends DurableObject<Env> {
         let created = false;
         for (let attempt = 0; attempt < 2 && !created; attempt++) {
           try {
-            await this.env.MATCH.get(this.env.MATCH.idFromName(e.matchId)).init({ matchId: e.matchId, seed: newSeed(), seats: e.seats, createdAt: now });
+            await this.env.MATCH.get(this.env.MATCH.idFromName(e.matchId)).init({ matchId: e.matchId, seed: newSeed(), seats: e.seats, createdAt: now, kind: e.matchKind });
             created = true;
           } catch (err) {
             console.error(`[Ghép bàn] Tạo ván ${e.matchId} hỏng (lần ${attempt + 1}): ${(err as Error)?.message ?? err}`);
@@ -248,6 +271,7 @@ export class MatchmakerDO extends DurableObject<Env> {
           try { await this.env.PLAYER.get(this.env.PLAYER.idFromName(s.uid)).setMatch(e.matchId); }
           catch (err) { console.error(`[Ghép bàn] Ghi ván đang chơi cho ${s.uid} hỏng: ${(err as Error)?.message ?? err}`); }
         }
+        await this.statWaits(e, now);
         return;
       }
       case 'roomBack':

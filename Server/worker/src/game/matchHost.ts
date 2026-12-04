@@ -43,6 +43,11 @@ export interface MatchRecord {
   tutorial?: number | null;
   /** Phiên bản luật lúc tạo ván (src/game/version.ts). Bản ghi cũ không có = 1. */
   rulesVersion?: number;
+  /**
+   * Thống kê (src/game/stats.ts statMode): ván online đi từ Ghép nhanh ('quick') hay từ Phòng chờ ('room' — vé có mã phòng, hoặc phòng đủ người
+   * mở ván thẳng). Chỉ để ghi sự kiện; bản ghi cũ không có = 'quick'.
+   */
+  kind?: 'quick' | 'room';
 }
 
 interface Due {
@@ -274,6 +279,11 @@ export class MatchHost {
 
   get ended(): boolean {
     return this.result != null;
+  }
+
+  /** Ván một người đã bị bỏ (Rời ván) — chờ xoá. Thống kê dùng để không tính "mất kết nối" sau khi người chơi chủ động rời. */
+  get isAbandoned(): boolean {
+    return this.abandoned;
   }
 
   /** Lúc cần thức dậy kế tiếp (hẹn giờ / dọn ván đã xong). */

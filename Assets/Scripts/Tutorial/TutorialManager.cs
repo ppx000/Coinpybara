@@ -302,6 +302,7 @@ namespace Coinpybara.Tutorial
                 {
                     overlay.ShowStep(s, $"MÀN {level.levelIndex} · {(level.title ?? string.Empty).ToUpper()}", Format(s.text));
                     stepDisplayed = true;
+                    Coinpybara.Analytics.GameAnalytics.TutorialStep(level.levelIndex, i + 1);   // thống kê: bỏ ở bước nào trong màn
                     Debug.Log($"[Tutorial] Buoc {i + 1}/{steps.Count}: cho {s.waitFor}");
 
                     if (s.waitFor == TutorialWaitFor.NextButton)

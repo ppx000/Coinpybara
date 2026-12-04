@@ -67,6 +67,7 @@ namespace Coinpybara.Mail
         public void Open(string mailId = null)
         {
             root.SetActive(true);
+            Coinpybara.Analytics.GameAnalytics.Screen("mail");
             BuildRows();
             MailRow pick = rows.Count > 0 ? rows[0] : null;
             foreach (var r in rows) if (r.Item.id == mailId) pick = r;

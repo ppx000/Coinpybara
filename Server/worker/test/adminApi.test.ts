@@ -371,3 +371,52 @@ test('chưa gắn KV: đăng nhập được nhưng API cấu hình trả 503 no
   const res = await handleAdmin(new Request('https://x.test/admin/api/config', { headers: { Cookie: r.cookie } }), '/admin/api/config', deps);
   assert.equal(res.status, 503);
 });
+
+// ---------------------------------------------------------------- Người thử (Docs/KeHoach_ThongKe.md Đợt 6)
+
+test('Người thử: cần đăng nhập + header X-Admin khi PUT; GET trống → { ids: [] }', async () => {
+  const r = rig();
+  assert.equal((await call(r, '/admin/api/testers')).status, 401);
+  assert.equal((await call(r, '/admin/api/testers', { method: 'PUT', body: { ids: [] }, cookie: null, admin: false })).status, 403, 'thiếu X-Admin chặn trước');
+  assert.equal((await call(r, '/admin/api/testers', { method: 'PUT', body: { ids: [] }, cookie: null, admin: true })).status, 401);
+  await login(r);
+  const res = await call(r, '/admin/api/testers');
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body, { ids: [] });
+  assert.equal((await call(r, '/admin/api/testers', { method: 'DELETE', admin: true })).status, 405);
+});
+
+test('Người thử: PUT chuẩn hoá (1234-5678 / 12345678 / UID dán thẳng), bỏ dòng trống + trùng, lưu KV { ids, savedAt }, GET đọc lại, isolate thấy ngay', async () => {
+  const { primeTesters, testerSet } = await import('../src/game/stats');
+  primeTesters(null, [], 0);
+  const r = rig();
+  await login(r);
+  const put = await call(r, '/admin/api/testers', { method: 'PUT', body: { ids: [' 1234 5678 ', '12345678', '', '   ', 'abcUID9', 'abcUID9', '9999-0000'] } });
+  assert.equal(put.status, 200);
+  assert.deepEqual(put.body, { ids: ['1234-5678', 'abcUID9', '9999-0000'] });
+  assert.deepEqual(JSON.parse(r.kv.data.get('testers')!), { ids: ['1234-5678', 'abcUID9', '9999-0000'], savedAt: T0 });
+  assert.deepEqual((await call(r, '/admin/api/testers')).body, { ids: ['1234-5678', 'abcUID9', '9999-0000'] });
+  const getsBefore = r.kv.gets.length;
+  assert.deepEqual([...(await testerSet(r.kv, T0 + 1))].sort(), ['1234-5678', '9999-0000', 'abcUID9']);
+  assert.equal(r.kv.gets.length, getsBefore, 'đã đưa vào nhớ đệm, không đọc KV');
+  // Ghi đè bằng danh sách rỗng.
+  assert.deepEqual((await call(r, '/admin/api/testers', { method: 'PUT', body: { ids: [] } })).body, { ids: [] });
+  primeTesters(null, [], 0);
+});
+
+test('Người thử: không phải mảng chuỗi → 400, không ghi KV; quá TESTERS_MAX thì cắt', async () => {
+  const { TESTERS_MAX, primeTesters } = await import('../src/game/stats');
+  primeTesters(null, [], 0);
+  const r = rig();
+  await login(r);
+  for (const body of [{}, { ids: 'abc' }, { ids: [1, 2] }, { ids: ['a', null] }, { ids: { a: 1 } }, '[1]', 'không phải json']) {
+    assert.equal((await call(r, '/admin/api/testers', { method: 'PUT', body })).status, 400, JSON.stringify(body));
+  }
+  assert.equal(r.kv.puts.includes('testers'), false);
+  const many = Array.from({ length: TESTERS_MAX + 50 }, (_, i) => `id-${i}`);
+  const res = await call(r, '/admin/api/testers', { method: 'PUT', body: { ids: many } });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ids.length, TESTERS_MAX);
+  assert.equal(res.body.ids[0], 'id-0');
+  primeTesters(null, [], 0);
+});

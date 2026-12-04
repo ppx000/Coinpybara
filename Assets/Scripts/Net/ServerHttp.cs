@@ -20,6 +20,7 @@ namespace Coinpybara.Net
                 // Vé ở header, không ở địa chỉ (lỗi 6.6).
                 req.SetRequestHeader("Authorization", ServerConfig.AuthHeader(token));
                 req.SetRequestHeader(ServerConfig.VersionHeader, UnityEngine.Application.version);
+                req.SetRequestHeader(ServerConfig.PlatformHeader, ServerConfig.PlatformName);
                 string sid = ServerConfig.SessionId;
                 if (!string.IsNullOrEmpty(sid)) req.SetRequestHeader(ServerConfig.SessionHeader, sid);
                 if (jsonBody != null)
@@ -59,6 +60,7 @@ namespace Coinpybara.Net
             var req = new UnityWebRequest($"{ServerConfig.BaseUrl}{path}", method) { downloadHandler = new DownloadHandlerBuffer(), timeout = 15 };
             if (!string.IsNullOrEmpty(bearer)) req.SetRequestHeader("Authorization", "Bearer " + bearer);
             req.SetRequestHeader(ServerConfig.VersionHeader, UnityEngine.Application.version);
+            req.SetRequestHeader(ServerConfig.PlatformHeader, ServerConfig.PlatformName);
             if (!string.IsNullOrEmpty(ifNoneMatch)) req.SetRequestHeader("If-None-Match", ifNoneMatch);
             string sid = withSession ? ServerConfig.SessionId : null;
             if (!string.IsNullOrEmpty(sid)) req.SetRequestHeader(ServerConfig.SessionHeader, sid);

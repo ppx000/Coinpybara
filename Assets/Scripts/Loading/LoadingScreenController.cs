@@ -106,6 +106,7 @@ namespace Coinpybara.Loading
         {
             // Một lần mỗi máy: xoá khoá PlayerPrefs của thời dữ liệu nằm trên máy (Đợt 7).
             LegacyPrefsCleanup.RunOnce();
+            Coinpybara.Analytics.GameAnalytics.Screen("loading");
             SessionLostWatcher.Arrived();
             SessionLostWatcher.InterruptLoading = Interrupt;
             // Vừa bị máy khác đẩy ra (rà lỗi 02/12 #4–#6): chỉ hiện hộp ĐĂNG NHẬP Ở MÁY KHÁC, không chạy luồng vào game. ĐĂNG NHẬP

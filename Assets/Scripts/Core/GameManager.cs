@@ -297,6 +297,7 @@ namespace Coinpybara.Core
             netMatch = solo ? null : match;
             cards = CardDatabase.CreateMatchCards();
             session.Gone += OnServerMatchGone;
+            Coinpybara.Analytics.GameAnalytics.Screen(TutorialManager.IsActive ? "match_tutorial" : "match");
             // Phiên mở sẵn (Loading: Hướng dẫn, vào lại ván dở) đã bị máy chủ báo không còn trước lúc GameManager kịp nghe.
             if (session.GoneCode != null) { OnServerMatchGone(session.GoneCode); return; }
             Debug.Log($"<color=cyan>[GameManager] Van may chu {match.matchId}, {seats.Count} nguoi, minh ghe may chu {match.serverYou}</color>");

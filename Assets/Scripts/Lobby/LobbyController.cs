@@ -118,6 +118,7 @@ namespace Coinpybara.Lobby
 
         private void Start()
         {
+            Coinpybara.Analytics.GameAnalytics.Screen("online_room");
             if (rooms.Current == null)
             {
                 // Mở thẳng scene trong Editor: tự mở một phòng để xem. Mở chồng lên màn hình chính thì luôn đã có phòng

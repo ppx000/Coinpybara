@@ -215,8 +215,21 @@ namespace Coinpybara.Login
             v.gameObject.SetActive(true);
             v.SetKeyboard(keyboardOpen);
             v.OnShow();
+            Coinpybara.Analytics.GameAnalytics.Screen(AnalyticsName(v));
             if (popRoutine != null) StopCoroutine(popRoutine);
             popRoutine = StartCoroutine(Pop(v));
+        }
+
+        /// <summary>Tên màn cho thống kê (screen_view): màn chọn cách đăng nhập là "login", màn Đặt tên là "name_entry".</summary>
+        private string AnalyticsName(LoginView v)
+        {
+            if (v == hub) return "login";
+            if (v == email) return "login_email";
+            if (v == register) return "login_register";
+            if (v == verify) return "login_verify";
+            if (v == forgot) return "login_forgot";
+            if (v == profile) return "name_entry";
+            return "login_other";
         }
 
         /// <summary>Nội dung nảy nhẹ: mờ → rõ, trượt lên 18 px, 0,28 s (mục 4.1).</summary>

@@ -4,6 +4,7 @@
 // chưa có `state` chỉ được tạo mới qua POST /v1/account/init.
 //
 // File này chỉ có kiểu, `newState`, `validateState` (luật bất biến — chạy trước mỗi lần ghi) và vài hằng. TypeScript thuần.
+import { MILESTONES, Milestone } from '../stats';
 import { EconomyConfig, QUEST_STATS, SLOTS, Slot } from './config';
 
 /** Phiên bản dạng state (đổi dạng thì tăng). */
@@ -120,14 +121,19 @@ export interface State {
   credited?: string[];
   /** Kết quả các ván Hướng dẫn gần nhất (mới cuối, tối đa TUTORIAL_RESULTS_MAX) — vắng cho tới ván đầu. Không gửi cho app. */
   tutorialResults?: TutorialResult[];
+  /**
+   * Mốc phễu người mới đã ghi vào thống kê (src/game/stats.ts MILESTONES; Docs/KeHoach_ThongKe.md Đợt 6) — mỗi mốc ĐÚNG MỘT lần mỗi tài khoản.
+   * Vắng cho tới mốc đầu tiên. Chỉ máy chủ dùng, không gửi cho app. Tài khoản cũ chưa có mốc sẽ ghi muộn một lần ở lần ghi state kế tiếp.
+   */
+  statMarks?: Milestone[];
 }
 
-/** State gửi cho app: bỏ phần chỉ máy chủ dùng (`idem`, `credited`, `tutorialResults`). */
-export type PublicState = Omit<State, 'idem' | 'credited' | 'tutorialResults'>;
+/** State gửi cho app: bỏ phần chỉ máy chủ dùng (`idem`, `credited`, `tutorialResults`, `statMarks`). */
+export type PublicState = Omit<State, 'idem' | 'credited' | 'tutorialResults' | 'statMarks'>;
 
 export function publicState(s: State): PublicState {
-  const { idem: _idem, credited: _credited, tutorialResults: _tr, ...rest } = s;
-  void _idem; void _credited; void _tr;
+  const { idem: _idem, credited: _credited, tutorialResults: _tr, statMarks: _sm, ...rest } = s;
+  void _idem; void _credited; void _tr; void _sm;
   return rest;
 }
 
@@ -276,6 +282,7 @@ export function validateState(s: unknown, cfg: EconomyConfig): string | null {
   }
 
   if (s.credited !== undefined && !uniqueStrings(s.credited, CREDITED_MAX, id => id !== '' && id.length <= 64)) return 'credited';
+  if (s.statMarks !== undefined && !uniqueStrings(s.statMarks, MILESTONES.length, m => (MILESTONES as readonly string[]).includes(m))) return 'statMarks';
   if (s.tutorialResults !== undefined) {
     if (!Array.isArray(s.tutorialResults) || s.tutorialResults.length > TUTORIAL_RESULTS_MAX) return 'tutorialResults';
     for (const r of s.tutorialResults) {

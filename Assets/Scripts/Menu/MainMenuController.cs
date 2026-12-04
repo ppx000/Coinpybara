@@ -150,6 +150,7 @@ namespace Coinpybara.Menu
 
         private void Start()
         {
+            Coinpybara.Analytics.GameAnalytics.Screen("main_menu");
             // Pop-up CHẾ ĐỘ, ghép bàn, thông báo online (HANDOFF Chơi online bản 2 mục 3.3).
             onlineMenu = Coinpybara.Online.OnlineMenu.Create(this);
             // Làm ấm kết nối máy chủ để lần bấm Lập đội đầu tiên khỏi chờ bắt tay (user chốt 29/11/2026).
@@ -652,6 +653,7 @@ namespace Coinpybara.Menu
             hiddenForShop.Clear();
             SetOwnCanvas(true);
             Refresh();
+            Coinpybara.Analytics.GameAnalytics.Screen("main_menu");   // về lại từ màn chồng (Cửa hàng, Nhân vật, Kho đồ, Thành tựu, Phòng chờ)
             // Vừa đổi nhân vật ở Cửa hàng / màn Nhân vật → capy trên mây đổi theo.
             if (capyStage != null) capyStage.ShowEquipped();
         }

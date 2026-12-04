@@ -82,13 +82,16 @@
 // /v1/rooms/new, /v1/rooms/{mã}, /v1/mm; chưa có state (app cũ) thì vẫn theo ?char=… Tin nhắn WebSocket: src/game/protocol.ts.
 // Chốt chặn (lỗi 6.1): mở quá OPEN_LIMIT ván một người — hoặc phòng — trong OPEN_WINDOW_MS → 429 { error: 'tooMany',
 // retryAfterMs } (header Retry-After, giây); gửi tin WebSocket quá nhanh → đóng kết nối mã 4429 (do/common.tooFast).
+// Thống kê (Docs/KeHoach_ThongKe.md Đợt 6, src/game/stats.ts): mỗi yêu cầu có vé được gắn nhãn máy (THỬ / nền tảng X-Coinpybara-Platform / bản app) — truyền
+// xuống Durable Object qua header X-Coinpybara-Test (WebSocket) hoặc tham số RPC (PlayerDO); điểm `error` (lỗi 500 / ném lỗi, đường gọi đã chuẩn hoá) và
+// `tut_start` ghi ở đây. Ghi không chờ, lỗi ghi không ảnh hưởng yêu cầu.
 import { bearerToken, verifyIdToken, verifyIdTokenClaims } from './game/auth';
 import { handleAdmin } from './game/adminApi';
 import { appConfigResponse } from './game/appConfig';
 import { BANNED, Refusal, TUTORIAL_REQUIRED, VERSION_HEADER, serverGate } from './game/gate';
 import { ERROR_STATUS, isCommandOp, validReqId } from './game/economy/commands';
 import { PlayerCard } from './game/economy/card';
-import { liveConfig } from './game/economy/liveConfig';
+import { liveState } from './game/economy/liveConfig';
 import { giftProvider } from './game/economy/mail';
 import { EmailDeps, finishEmailLink, startEmailLink } from './game/emailLink';
 import { adminAllowed, cleanAppVersion, parseFeedback, parseSince } from './game/feedback';
@@ -98,6 +101,7 @@ import { OpenKind } from './game/rateLimit';
 import { CLOSE_KICKED, SESSION_HEADER } from './game/session';
 import { healthBody } from './game/status';
 import { parseSolo, soloRecord } from './game/solo';
+import { H_TEST, PLATFORM_HEADER, StatClient, allowErrorPoint, statClient, statRoute, testerSet, writeStats } from './game/stats';
 import { Identity, cleanCharacter, cleanName, newId } from './game/types';
 import { Env, H_CHAR, H_NAME, H_UID, newSeed } from './do/common';
 
@@ -132,10 +136,11 @@ async function identify(req: Request, url: URL, env: Env): Promise<Authed | null
  * Chuyển kết nối WebSocket tới Durable Object, kèm danh tính đã kiểm. Vé (header Authorization, ?token=) KHÔNG đi tiếp
  * xuống Durable Object — ở đó không cần, và đỡ lọt vào đâu đó.
  */
-function forward(req: Request, stub: { fetch(r: Request): Promise<Response> }, who: Identity): Promise<Response> {
+function forward(req: Request, stub: { fetch(r: Request): Promise<Response> }, who: Identity, client: StatClient): Promise<Response> {
   if (req.headers.get('Upgrade') !== 'websocket') return Promise.resolve(new Response('expected websocket', { status: 426 }));
   const headers = new Headers(req.headers);
   headers.delete('Authorization');
+  headers.set(H_TEST, client.test ? '1' : '0');   // thống kê: Durable Object đọc lại qua identityFrom (nền tảng + bản app đã nằm sẵn trong header của app)
   headers.set(H_UID, who.uid);
   headers.set(H_NAME, encodeURIComponent(who.name));
   headers.set(H_CHAR, who.characterId);
@@ -214,10 +219,50 @@ function newRoomCode(): string {
   return String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
 }
 
+/** Thông tin thống kê của một yêu cầu, điền dần trong lúc xử lý — `fetch` ngoài cùng dùng để ghi điểm `error`. */
+interface Probe {
+  /** Máy gửi yêu cầu (đã tính nhãn THỬ) — có khi yêu cầu đã qua kiểm vé và cần tới. */
+  client?: StatClient;
+  /** Bản cấu hình đang áp (liveState.version); null = chưa đọc tới. */
+  configVersion: number | null;
+  /** true = trả lỗi 5xx có chủ ý, không phải sự cố (bảo trì 503 của chốt chặn) — không ghi `error`. */
+  quiet: boolean;
+}
+
+/** Ghi một điểm `error` (d1 = đường gọi chuẩn hoá, d2 = mã). Mỗi isolate tối đa ERROR_POINTS_PER_MIN điểm / phút. Không chờ, không ném. */
+function statError(req: Request, env: Env, probe: Probe, code: string): void {
+  try {
+    if (env.STATS == null) return;
+    const now = Date.now();
+    if (!allowErrorPoint(now)) return;
+    const client = probe.client ?? statClient('', req.headers.get(PLATFORM_HEADER), req.headers.get(VERSION_HEADER), new Set());
+    writeStats(env.STATS, { client, configVersion: probe.configVersion }, [{ event: 'error', d: [statRoute(new URL(req.url).pathname, isCommandOp), code] }], now);
+  } catch (e) {
+    console.error(`[Thống kê] Không ghi được điểm error — ${(e as Error)?.message ?? e}`);
+  }
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
+    const probe: Probe = { configVersion: null, quiet: false };
+    try {
+      const res = await handle(req, env, probe);
+      if (res.status >= 500 && !probe.quiet) statError(req, env, probe, String(res.status));
+      return res;
+    } catch (e) {
+      statError(req, env, probe, 'throw');
+      throw e;   // hành vi như cũ
+    }
+  },
+} satisfies ExportedHandler<Env>;
+
+async function handle(req: Request, env: Env, probe: Probe): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, '');
+
+    // Nhãn máy cho thống kê (THỬ / nền tảng / bản app): tính một lần cho mỗi yêu cầu, chỉ khi cần tới. Danh sách Người thử nhớ đệm 60 s (KV đọc tối đa 1 lần / phút / isolate).
+    const clientFor = async (uid: string): Promise<StatClient> =>
+      (probe.client ??= statClient(uid, req.headers.get(PLATFORM_HEADER), req.headers.get(VERSION_HEADER), await testerSet(env.CONFIG, Date.now())));
 
     // Trang quản trị (src/game/adminApi.ts): đứng trước mọi chốt để chỉnh được cả lúc đang bảo trì. Chưa đặt ADMIN_PASSWORD → 404.
     if (path === '/admin' || path.startsWith('/admin/')) {
@@ -234,7 +279,9 @@ export default {
     }
 
     // Cấu hình ĐANG CHẠY (gốc + phần chỉnh trên KV; nhớ đệm 60 s mỗi isolate): bảo trì / phiên bản thấp nhất ở đây.
-    const live = await liveConfig(env);
+    const liveS = await liveState(env);
+    const live = liveS.cfg;
+    probe.configVersion = liveS.version;
 
     // Giờ máy chủ + bảo trì / phiên bản app thấp nhất (cấu hình) / email hỗ trợ (biến SUPPORT_EMAIL) — src/game/status.ts.
     if (path === '/v1/health') return json(healthBody(env, live.gate, Date.now(), msg => console.error(msg)));
@@ -251,7 +298,7 @@ export default {
 
     // Bảo trì / bắt cập nhật (rà lỗi 02/12 #34): chặn mọi đường còn lại.
     const gate = serverGate(live.gate, req.headers.get(VERSION_HEADER), msg => console.error(msg));
-    if (gate) return refuse(req, gate);
+    if (gate) { probe.quiet = true; return refuse(req, gate); }
 
     // Cấu hình chỉnh được cho app (không cần vé): ETag + 304 — src/game/appConfig.ts.
     if (path === '/v1/config') {
@@ -322,7 +369,7 @@ export default {
       // vì mất mạng cũng không tặng hai lần). Tặng hỏng KHÔNG làm hỏng trả lời gắn email — app gọi /v1/account/linked dự phòng.
       if (path.endsWith('/finish') && r.body.ok && claims.identities.length === 0) {
         try {
-          const g = await player.linked('Email', Date.now());
+          const g = await player.linked('Email', Date.now(), await clientFor(uid));
           if (!g.ok) console.error(`[Quà] Gắn email xong nhưng chưa tặng được quà liên kết cho ${uid}: ${g.code}`);
         } catch (e) {
           console.error(`[Quà] Gắn email xong nhưng tặng quà liên kết cho ${uid} bị lỗi — ${(e as Error)?.message ?? e}`);
@@ -337,6 +384,7 @@ export default {
     const authed = await identify(req, url, env);
     if (authed == null) return json({ error: 'unauthorized' }, 401);
     let who = authed.who;
+    const getClient = (): Promise<StatClient> => clientFor(who.uid);
 
     // Phiên máy (mỗi tài khoản một máy — 01/12/2026, src/game/session.ts): kết nối giữ suốt từ màn Loading.
     if (path === '/v1/session') {
@@ -352,7 +400,7 @@ export default {
           catch (e) { console.error(`[Tên] Không ghi được tên của ${who.uid} vào danh bạ — ${(e as Error)?.message ?? e}`); }
         }
       }
-      return forward(req, env.PLAYER.get(env.PLAYER.idFromName(who.uid)), who);
+      return forward(req, env.PLAYER.get(env.PLAYER.idFromName(who.uid)), who, await getClient());
     }
 
     // Máy đã bị máy khác đẩy ra thì không được lưu hồ sơ, mở ván, phòng, ghép bàn (kể cả khi lỡ không nhận tin đẩy ra).
@@ -417,20 +465,20 @@ export default {
     // Máy chủ giữ dữ liệu (Docs/KeHoach_MayChuGiuDuLieu.md Đợt 1): state + lệnh..
     if (path === '/v1/state') {
       if (req.method !== 'GET') return json({ ok: false, code: 'methodNotAllowed' }, 405);
-      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).getState(Date.now());
+      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).getState(Date.now(), await getClient());
       return r.ok ? json({ ...r, serverTime: Date.now() }) : json(r, ERROR_STATUS[r.code]);
     }
 
     if (path === '/v1/account/init') {
       if (req.method !== 'POST') return json({ ok: false, code: 'methodNotAllowed' }, 405);
-      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).initState(Date.now(), giftProvider(authed.identities));
+      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).initState(Date.now(), giftProvider(authed.identities), await getClient());
       return r.ok ? json({ ...r, serverTime: Date.now() }) : json(r, ERROR_STATUS[r.code]);
     }
 
     // Khách vừa liên kết Google / Facebook (app đã làm mới vé): đọc cách đăng nhập trong vé, tặng thư Quà liên kết một lần. Gọi lại thì given:false.
     if (path === '/v1/account/linked') {
       if (req.method !== 'POST') return json({ ok: false, code: 'methodNotAllowed' }, 405);
-      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).linked(giftProvider(authed.identities), Date.now());
+      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).linked(giftProvider(authed.identities), Date.now(), await getClient());
       return r.ok ? json({ ...r, serverTime: Date.now() }) : json(r, ERROR_STATUS[r.code]);
     }
 
@@ -461,7 +509,7 @@ export default {
     // Xoá state + hộp thư rồi init lại (đã kiểm quyền ở trên). Trả như /v1/account/init.
     if (path === '/v1/dev/reset') {
       if (req.method !== 'POST') return json({ ok: false, code: 'methodNotAllowed' }, 405);
-      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).devReset(giftProvider(authed.identities), Date.now());
+      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).devReset(giftProvider(authed.identities), Date.now(), await getClient());
       return r.ok ? json({ ...r, serverTime: Date.now() }) : json(r, ERROR_STATUS[r.code]);
     }
 
@@ -486,7 +534,7 @@ export default {
           console.error(`[Hướng dẫn] Không chốt được ván ${args.matchId} — ${(e as Error)?.message ?? e}`);
         }
       }
-      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).command(cmd[1], args, reqId, who.uid, Date.now());
+      const r = await env.PLAYER.get(env.PLAYER.idFromName(who.uid)).command(cmd[1], args, reqId, who.uid, Date.now(), await getClient());
       if (r.ok) return json({ ...r, serverTime: Date.now() });
       if (r.code === 'tooMany') {
         const retry = r.retryAfterMs ?? 1000;
@@ -510,6 +558,12 @@ export default {
       if (info.characterId != null) who = { ...who, characterId: info.characterId };
       const matchId = newId(Math.random, 'm_');
       await env.MATCH.get(env.MATCH.idFromName(matchId)).init(soloRecord(matchId, newSeed(), who, spec, Date.now()));
+      if (spec.mode === 'tutorial') {
+        // Thống kê: lượt vào màn Hướng dẫn (sau khi ván mở xong). Không gắn ngày tạo tài khoản (worker không đọc state).
+        try {
+          writeStats(env.STATS, { client: await getClient(), configVersion: probe.configVersion }, [{ event: 'tut_start', d: [String(spec.level)] }], Date.now());
+        } catch (e) { console.error(`[Thống kê] Không ghi được tut_start — ${(e as Error)?.message ?? e}`); }
+      }
       return json({ matchId });
     }
 
@@ -521,7 +575,7 @@ export default {
       for (let i = 0; i < 8; i++) {
         const code = newRoomCode();
         const stub = env.ROOM.get(env.ROOM.idFromName(code));
-        if (await stub.create(code, who)) return forward(req, stub, who);
+        if (await stub.create(code, who)) return forward(req, stub, who, await getClient());
       }
       return json({ error: 'busy' }, 503);
     }
@@ -535,11 +589,11 @@ export default {
     }
 
     m = /^\/v1\/rooms\/(\d{6})$/.exec(path);
-    if (m) return forward(req, env.ROOM.get(env.ROOM.idFromName(m[1])), who);
+    if (m) return forward(req, env.ROOM.get(env.ROOM.idFromName(m[1])), who, await getClient());
 
-    if (path === '/v1/chat') return forward(req, env.CHAT.get(env.CHAT.idFromName('world')), who);
+    if (path === '/v1/chat') return forward(req, env.CHAT.get(env.CHAT.idFromName('world')), who, await getClient());
 
-    if (path === '/v1/mm') return forward(req, env.MATCHMAKER.get(env.MATCHMAKER.idFromName('global')), who);
+    if (path === '/v1/mm') return forward(req, env.MATCHMAKER.get(env.MATCHMAKER.idFromName('global')), who, await getClient());
 
     // HUỶ GHÉP bằng HTTP (lỗi soát Unity #4, 30/11/2026): không cần kết nối ghép bàn còn sống. Body { ticketId? }.
     if (path === '/v1/mm/cancel') {
@@ -562,7 +616,7 @@ export default {
     m = /^\/v1\/matches\/(m_[a-z0-9]{12})(\/resume)?$/.exec(path);
     if (m) {
       const stub = env.MATCH.get(env.MATCH.idFromName(m[1]));
-      if (!m[2]) return forward(req, stub, who);
+      if (!m[2]) return forward(req, stub, who, await getClient());
       const info = await stub.resumeInfo(who.uid);
       if (info == null) return json({ error: 'notFound' }, 404);
       // Ván đã xong khi người này vắng (con trỏ "ván đang chơi" được giữ lại cho họ, xem matchDO.flush): đã báo cho họ
@@ -572,5 +626,4 @@ export default {
     }
 
     return json({ error: 'notFound' }, 404);
-  },
-} satisfies ExportedHandler<Env>;
+}

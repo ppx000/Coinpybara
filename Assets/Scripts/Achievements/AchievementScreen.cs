@@ -86,6 +86,7 @@ namespace Coinpybara.Achievements
                 return;
             }
 
+            Coinpybara.Analytics.GameAnalytics.Screen("achievements");
             if (backButton != null) backButton.onClick.AddListener(Back);
             if (claimAllButton != null) claimAllButton.onClick.AddListener(ClaimAll);
             for (int i = 0; i < areaCards.Length; i++)

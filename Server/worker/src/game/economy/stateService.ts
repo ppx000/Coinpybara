@@ -4,6 +4,8 @@
 // không thể cùng đọc một số dư.
 // Hộp thư (Đợt 4) ở khoá riêng `mail`: chỉ lệnh thư, GET /v1/mail và quà (init / linked / dev reset) đọc nó — lệnh khác giữ nguyên số khoá
 // đọc. Thao tác đổi cả state lẫn mail (lệnh thư, tặng quà) ghi hai khoá trong MỘT lần put nên không bao giờ lệch nhau.
+// Thống kê (Docs/KeHoach_ThongKe.md Đợt 6): mọi đường GHI state tính điểm bằng statDiff.ts (hàm thuần) ngay trước lúc ghi — mốc phễu mới nằm trong
+// CHÍNH lần put đó (State.statMarks), điểm gửi ra `stats` (đồng bộ, không chờ) SAU khi put xong. Bị từ chối / không đổi gì thì không có điểm nào.
 import { Rand } from '../types';
 import { CMD_LIMIT, CMD_WINDOW_MS, slidingAllow } from '../rateLimit';
 import { recordVisit } from './achievements';
@@ -14,6 +16,8 @@ import { GiftProvider, MailBox, MailEntry, emptyMail, executeMailCommand, grantG
 import { SeatStats } from './matchStats';
 import { PlayerCardStats, buildCardStats } from './card';
 import { prepareQuest } from './questStat';
+import { StatDiff, StatWhat, statDiff, withMarks } from './statDiff';
+import { StatClient, StatContext, StatPoint, UNKNOWN_CLIENT } from '../stats';
 import { PublicState, State, deletedStill, newState, publicState, validateState } from './state';
 import { catchUpFeatures, onboardingDone, recordTutorialResult } from './tutorialProgress';
 
@@ -56,13 +60,24 @@ export interface PlayInfo {
   characterId: string | null;
 }
 
-/** Nguồn cấu hình: một cấu hình cố định (test) hoặc hàm lấy cấu hình ĐANG CHẠY (PlayerDO: liveConfig — gốc + phần chỉnh trên KV). */
-export type ConfigSource = EconomyConfig | (() => Promise<EconomyConfig>);
+/** Cấu hình kèm số phiên bản (Resolved.version của liveState — ms lúc lưu, 0 = gốc) để gắn vào điểm thống kê. */
+export interface ConfigWithVersion { cfg: EconomyConfig; version: number }
+
+/**
+ * Nguồn cấu hình: một cấu hình cố định (test), hoặc hàm lấy cấu hình ĐANG CHẠY (PlayerDO: liveConfig — gốc + phần chỉnh trên KV). Hàm có thể
+ * trả thẳng cấu hình, hoặc { cfg, version } (liveState) để điểm thống kê mang đúng bản cấu hình của CHÍNH lần đọc dùng cho thao tác.
+ */
+export type ConfigSource = EconomyConfig | (() => Promise<EconomyConfig | ConfigWithVersion>);
+
+/** Nơi nhận điểm thống kê (PlayerDO: writeStats vào Analytics Engine; test: gom vào mảng). Gọi đồng bộ, không chờ; lỗi ném ra thì StateService nuốt + log. */
+export type StatsOut = (points: readonly StatPoint[], ctx: StatContext, now: number) => void;
+
+const hasVersion = (c: EconomyConfig | ConfigWithVersion): c is ConfigWithVersion => 'cfg' in c && 'version' in c;
 
 export class StateService {
   /** Lúc nhận các lệnh gần đây (CMD_WINDOW_MS) — chỉ trong bộ nhớ như bộ đếm mở ván, không tốn dòng ghi. */
   private cmdTimes: number[] = [];
-  private readonly configOf: () => Promise<EconomyConfig>;
+  private readonly configOf: () => Promise<{ cfg: EconomyConfig; version: number | null }>;
 
   /**
    * Mỗi thao tác lấy cấu hình MỘT lần Ở ĐẦU (trước khi đọc kho) rồi dùng suốt — không `await` thứ gì khác giữa đọc và ghi, nên hai lệnh song
@@ -73,8 +88,31 @@ export class StateService {
     private readonly rng: Rand,
     config: ConfigSource = economyConfig(),
     private readonly handlers?: Partial<Record<CommandOp, Handler>>,
+    private readonly stats?: StatsOut,
   ) {
-    this.configOf = typeof config === 'function' ? config : async () => config;
+    this.configOf = typeof config === 'function'
+      ? async () => { const c = await config(); return hasVersion(c) ? c : { cfg: c, version: null }; }
+      : async () => ({ cfg: config, version: null });
+  }
+
+  /** Tính điểm + mốc của một lần ghi. Lỗi (không nên có) thì log, ghi state như không có thống kê — thống kê không bao giờ làm hỏng thao tác của người chơi. */
+  private diff(prev: State | null, next: State, what: StatWhat, now: number, cfg: EconomyConfig): StatDiff {
+    try {
+      return statDiff(prev, next, what, now, cfg);
+    } catch (e) {
+      console.error(`[Thống kê] Không tính được điểm ${what.kind} — ${(e as Error)?.message ?? e}`);
+      return { marks: [], points: [] };
+    }
+  }
+
+  /** Gửi điểm đi (SAU khi đã ghi state). Không chờ, không ném. */
+  private emit(points: readonly StatPoint[], version: number | null, client: StatClient | undefined, now: number): void {
+    if (this.stats == null || points.length === 0) return;
+    try {
+      this.stats(points, { client: client ?? UNKNOWN_CLIENT, configVersion: version }, now);
+    } catch (e) {
+      console.error(`[Thống kê] Không gửi được điểm — ${(e as Error)?.message ?? e}`);
+    }
   }
 
   /**
@@ -94,8 +132,8 @@ export class StateService {
    * LẦN ĐẦU MỖI NGÀY giờ Việt Nam là một lần GHI (quyết định 12): ghi ngày ghé + chuỗi ngày (AchievementService.RecordVisit) và làm mới
    * nhiệm vụ Hằng ngày sang ngày mới (QuestService.Prepare) — trong cùng lần đọc-ghi, rev + 1. Các lần sau trong ngày không ghi gì.
    */
-  async getState(now: number): Promise<StateReply> {
-    const cfg = await this.configOf();
+  async getState(now: number, client?: StatClient): Promise<StateReply> {
+    const { cfg, version } = await this.configOf();
     const { state, deleted } = await this.load(now);
     if (deleted) return { ok: false, code: 'deleted' };
     if (state == null) return { ok: false, code: 'noState' };
@@ -103,13 +141,16 @@ export class StateService {
     const quest = prepareQuest(state.quest, now);
     const visited = catchUpFeatures(recordVisit(quest === state.quest ? state : { ...state, quest }, now), cfg);
     if (visited === state) return { ok: true, rev: state.rev, state: publicState(state) };
-    const next: State = { ...visited, rev: state.rev + 1 };
+    const stepped: State = { ...visited, rev: state.rev + 1 };
+    const d = this.diff(state, stepped, { kind: 'visit' }, now, cfg);
+    const next = withMarks(stepped, d.marks);
     const bad = validateState(next, cfg);
     if (bad != null) {
       console.error(`[state] ghi ngày ghé làm state hỏng, chưa ghi: ${bad}`);
       return { ok: false, code: 'internal', reason: bad };
     }
     await this.kv.put(STATE_KEY, next);
+    this.emit(d.points, version, client, now);
     return { ok: true, rev: next.rev, state: publicState(next) };
   }
 
@@ -147,7 +188,7 @@ export class StateService {
    * xoá → null (cùng dạng với bot, không để lộ khác biệt).
    */
   async cardStats(now: number): Promise<PlayerCardStats | null> {
-    const cfg = await this.configOf();
+    const { cfg } = await this.configOf();
     const { state, deleted } = await this.load(now);
     if (deleted || state == null) return null;
     return buildCardStats(state, cfg);
@@ -157,38 +198,45 @@ export class StateService {
    * Ván xong: tính vào nhiệm vụ / thành tựu / hạng của tài khoản này (MatchDO.recordHistory → PlayerDO.creditMatch). Một lần đọc, một lần
    * ghi. Tài khoản chưa có state (chưa chuyển sang bản mới) hoặc vừa xoá: bỏ qua, không lỗi. Cùng matchId báo lại: không tính hai lần.
    */
-  async creditMatch(matchId: string, stats: SeatStats, now: number): Promise<'credited' | 'duplicate' | 'noState' | 'deleted' | 'internal'> {
-    const cfg = await this.configOf();
+  async creditMatch(matchId: string, stats: SeatStats, now: number, online = false, client?: StatClient):
+    Promise<'credited' | 'duplicate' | 'noState' | 'deleted' | 'internal'> {
+    const { cfg, version } = await this.configOf();
     const { state, deleted } = await this.load(now);
     if (deleted) return 'deleted';
     if (state == null) return 'noState';
     if (alreadyCredited(state, matchId)) return 'duplicate';
-    const next: State = { ...creditMatch(state, cfg, matchId, stats, now), rev: state.rev + 1 };
+    const stepped: State = { ...creditMatch(state, cfg, matchId, stats, now), rev: state.rev + 1 };
+    const d = this.diff(state, stepped, { kind: 'credit', online }, now, cfg);
+    const next = withMarks(stepped, d.marks);
     const bad = validateState(next, cfg);
     if (bad != null) {
       console.error(`[state] tính ván ${matchId} làm state hỏng, chưa ghi: ${bad}`);
       return 'internal';
     }
     await this.kv.put(STATE_KEY, next);
+    this.emit(d.points, version, client, now);
     return 'credited';
   }
 
   /** Ván Hướng dẫn xong (MatchDO → PlayerDO.tutorialResult): cất kết quả, màn tốt nghiệp thua thì ghi lần thua. Quy tắc như creditMatch. */
-  async tutorialResult(r: { matchId: string; level: number; won: boolean; lost: boolean; at: number }, now: number):
+  async tutorialResult(r: { matchId: string; level: number; won: boolean; lost: boolean; at: number }, now: number, client?: StatClient):
     Promise<'recorded' | 'duplicate' | 'noState' | 'deleted' | 'internal'> {
-    const cfg = await this.configOf();
+    const { cfg, version } = await this.configOf();
     const { state, deleted } = await this.load(now);
     if (deleted) return 'deleted';
     if (state == null) return 'noState';
     const after = recordTutorialResult(state, cfg, r);
     if (after === state) return 'duplicate';
-    const next: State = { ...after, rev: state.rev + 1 };
+    const stepped: State = { ...after, rev: state.rev + 1 };
+    const d = this.diff(state, stepped, { kind: 'tutorial', level: r.level, won: r.won, lost: r.lost }, now, cfg);
+    const next = withMarks(stepped, d.marks);
     const bad = validateState(next, cfg);
     if (bad != null) {
       console.error(`[state] kết quả Hướng dẫn ${r.matchId} làm state hỏng, chưa ghi: ${bad}`);
       return 'internal';
     }
     await this.kv.put(STATE_KEY, next);
+    this.emit(d.points, version, client, now);
     return 'recorded';
   }
 
@@ -199,14 +247,15 @@ export class StateService {
    * `provider` = cách đăng nhập của vé (giftProvider — null = khách): CHỈ khi state vừa được tạo và provider ≠ null thì tặng luôn thư
    * Quà chào mừng (giftGiven = true), ghi state + mail trong MỘT put. Khách không có thư.
    */
-  async initState(now: number, provider: GiftProvider | null = null): Promise<StateReply> {
-    const cfg = await this.configOf();
+  async initState(now: number, provider: GiftProvider | null = null, client?: StatClient): Promise<StateReply> {
+    const { cfg, version } = await this.configOf();
     const { state, deleted } = await this.load(now);
     if (deleted) return { ok: false, code: 'deleted' };
     if (state != null) return { ok: true, rev: state.rev, state: publicState(state), created: false };
     const fresh = newState(cfg, now);
     const gift = provider == null ? null : grantGift(fresh, emptyMail(), 'welcome_gift', provider, now, this.rng, cfg);
-    const made = gift?.state ?? fresh;
+    const stat = this.diff(null, gift?.state ?? fresh, { kind: 'init', provider }, now, cfg);
+    const made = withMarks(gift?.state ?? fresh, stat.marks);
     const bad = validateState(made, cfg) ?? (gift?.given ? validateMail(gift.mail) : null);
     if (bad != null) {
       console.error(`[state] tài khoản mới không qua kiểm bất biến: ${bad}`);
@@ -216,6 +265,7 @@ export class StateService {
     else await this.kv.put(STATE_KEY, made);
     // Quyết định 2: dữ liệu "Lưu hộ" cũ (khoá `profile`, bỏ ở Đợt 7) KHÔNG chuyển sang state — tạo state mới thì xoá luôn cho sạch.
     await this.kv.delete(LEGACY_PROFILE_KEY);
+    this.emit(stat.points, version, client, now);
     return { ok: true, rev: made.rev, state: publicState(made), created: true };
   }
 
@@ -224,8 +274,8 @@ export class StateService {
    * tài khoản có state và chưa nhận quà nào (`giftGiven` false). Một lần put hai khoá, rev + 1. Gọi lại / còn là khách → given: false,
    * không đổi gì (không phải lỗi). Chưa có state → noState; vừa xoá → deleted.
    */
-  async linked(now: number, provider: GiftProvider | null): Promise<LinkedReply> {
-    const cfg = await this.configOf();
+  async linked(now: number, provider: GiftProvider | null, client?: StatClient): Promise<LinkedReply> {
+    const { cfg, version } = await this.configOf();
     const { state, deleted, mail } = await this.load(now, true);
     if (deleted) return { ok: false, code: 'deleted' };
     if (state == null) return { ok: false, code: 'noState' };
@@ -234,13 +284,16 @@ export class StateService {
     if (provider == null || state.giftGiven) return same;
     const gift = grantGift(state, box, 'link_gift', provider, now, this.rng, cfg);
     if (!gift.given) return same;
-    const next: State = { ...gift.state, rev: state.rev + 1 };
+    const stepped: State = { ...gift.state, rev: state.rev + 1 };
+    const d = this.diff(state, stepped, { kind: 'linked', provider }, now, cfg);
+    const next = withMarks(stepped, d.marks);
     const bad = validateState(next, cfg) ?? validateMail(gift.mail);
     if (bad != null) {
       console.error(`[state] quà liên kết làm state / thư hỏng, chưa ghi: ${bad}`);
       return { ok: false, code: 'internal', reason: bad };
     }
     await this.kv.put({ [STATE_KEY]: next, [MAIL_KEY]: gift.mail });
+    this.emit(d.points, version, client, now);
     return { ok: true, given: true, rev: next.rev, state: publicState(next), mail: gift.mail.items };
   }
 
@@ -248,12 +301,12 @@ export class StateService {
    * POST /v1/dev/reset (#20 — chỉ chạy thử / quản trị): xoá `state` + `mail` của tài khoản (giữ lịch sử, phiên, tên, khoá, lượt gắn
    * email) rồi chạy lại ĐÚNG luồng initState (kể cả quà chào mừng theo `provider`). Tài khoản vừa xoá → deleted.
    */
-  async devReset(now: number, provider: GiftProvider | null): Promise<StateReply> {
+  async devReset(now: number, provider: GiftProvider | null, client?: StatClient): Promise<StateReply> {
     const { deleted } = await this.load(now);
     if (deleted) return { ok: false, code: 'deleted' };
     await this.kv.delete(STATE_KEY);
     await this.kv.delete(MAIL_KEY);
-    return this.initState(now, provider);
+    return this.initState(now, provider, client);
   }
 
   /**
@@ -263,18 +316,23 @@ export class StateService {
    * Lệnh thư (mailRead / mailClaim / mailDelete / mailPopupShown) đọc thêm khoá `mail` trong CÙNG lần đọc, chạy `executeMailCommand`
    * và ghi state + mail trong MỘT put; trả lời kèm danh sách thư hiện tại.
    */
-  async command(op: string, args: Record<string, unknown>, reqId: string, now: number, uid: string, topUpFree = false): Promise<CommandReply> {
+  async command(op: string, args: Record<string, unknown>, reqId: string, now: number, uid: string, topUpFree = false, client?: StatClient): Promise<CommandReply> {
     const rate = slidingAllow(this.cmdTimes, now, CMD_LIMIT, CMD_WINDOW_MS);
     this.cmdTimes = rate.times;
     if (!rate.check.ok) return { ok: false, code: 'tooMany', retryAfterMs: rate.check.retryAfterMs };
 
-    const ctx = { now, rng: this.rng, config: await this.configOf(), uid, topUpFree };
+    const { cfg, version } = await this.configOf();
+    const ctx = { now, rng: this.rng, config: cfg, uid, topUpFree };
     if (isMailOp(op)) {
       const { state, deleted, mail } = await this.load(now, true);
       if (deleted) return { ok: false, code: 'deleted' };
       const { reply, next } = executeMailCommand(state, mail ?? emptyMail(), op, args, reqId, ctx);
       if (!reply.ok && reply.code === 'internal') console.error(`[state] lệnh ${op} làm state / thư hỏng, chưa ghi: ${reply.reason}`);
-      if (next != null) await this.kv.put({ [STATE_KEY]: next.state, [MAIL_KEY]: next.mail });
+      if (next != null && state != null) {
+        const d = this.diff(state, next.state, { kind: 'command', op, result: reply.ok ? reply.result : undefined }, now, cfg);
+        await this.kv.put({ [STATE_KEY]: withMarks(next.state, d.marks), [MAIL_KEY]: next.mail });
+        this.emit(d.points, version, client, now);
+      }
       return reply;
     }
 
@@ -282,7 +340,11 @@ export class StateService {
     if (deleted) return { ok: false, code: 'deleted' };
     const { reply, next } = executeCommand(state, op, args, reqId, ctx, this.handlers);
     if (!reply.ok && reply.code === 'internal') console.error(`[state] lệnh ${op} làm state hỏng, chưa ghi: ${reply.reason}`);
-    if (next != null) await this.kv.put(STATE_KEY, next);
+    if (next != null && state != null) {
+      const d = this.diff(state, next, { kind: 'command', op, result: reply.ok ? reply.result : undefined }, now, cfg);
+      await this.kv.put(STATE_KEY, withMarks(next, d.marks));
+      this.emit(d.points, version, client, now);
+    }
     return reply;
   }
 

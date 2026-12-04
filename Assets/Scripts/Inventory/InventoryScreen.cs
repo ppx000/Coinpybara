@@ -120,6 +120,7 @@ namespace Coinpybara.Inventory
                 return;
             }
 
+            Coinpybara.Analytics.GameAnalytics.Screen("inventory");
             cardKinds = CardDatabase.Kinds();
             if (backButton != null) backButton.onClick.AddListener(() => InventoryScene.Close(menuScene));
             for (int i = 0; i < tabButtons.Length; i++)

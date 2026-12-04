@@ -121,6 +121,7 @@ namespace Coinpybara.Online
             mm.ConfirmStarted += OnConfirm;
             mm.Cancelled += OnCancelled;
             root.SetActive(true);
+            Coinpybara.Analytics.GameAnalytics.Screen("matchmaking");
         }
 
         private void Close()

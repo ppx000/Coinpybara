@@ -7,6 +7,9 @@
 //   GET  /admin/api/config             → { version, sections: { <mục>: { base, live, overridden } }, names, kvError? }
 //   PUT  /admin/api/config/<mục>       { baseVersion, value } (value null = về gốc) → như GET. 400 { errors } | 409 { error:'conflict', version }
 //   GET  /admin/api/history/<mục>      → [{ savedAt, value }] mới → cũ (tối đa 30). Khôi phục = PUT với value của bản cũ
+//   GET  /admin/api/testers            → { ids: string[] }  danh sách Người thử (Docs/KeHoach_ThongKe.md Đợt 6): ID người chơi (1234-5678) hoặc UID, số liệu của họ
+//                                        mang nhãn THỬ. Lưu ở KV khoá `testers` = { ids, savedAt }
+//   PUT  /admin/api/testers            { ids: string[] } → { ids }  chuẩn hoá (normalizeTesterId), bỏ dòng trống + trùng, tối đa TESTERS_MAX; không phải mảng chuỗi → 400
 // Mọi POST / PUT phải có header X-Admin: 1 (chặn gửi chéo trang). Cookie: cpb_admin=<hết hạn ms>.<HMAC-SHA256>, HttpOnly, Secure, SameSite=Strict,
 // Path=/admin; khoá HMAC suy từ mật khẩu nên đổi mật khẩu là mọi phiên mất. Không băm mật khẩu kiểu chậm (CPU 10 ms của gói Free): so SHA-256 thời gian hằng.
 import { ADMIN_HTML } from '../admin/page';
@@ -15,6 +18,7 @@ import { economyConfig } from './economy/config';
 import { CONFIG_KEY, GOOD_KEY, KvLike, Resolved, primeLiveConfig, resolveStored } from './economy/liveConfig';
 import { SECTION_NAMES, SectionName, Sections, applySections, extractSection, isSectionName } from './economy/overrides';
 import { sameSecret } from './feedback';
+import { TESTERS_KEY, TESTERS_MAX, normalizeTesterId, parseTesters, primeTesters } from './stats';
 
 export const COOKIE_NAME = 'cpb_admin';
 export const SESSION_MS = 12 * 3_600_000;
@@ -244,6 +248,17 @@ async function signedInRoutes(req: Request, route: string, kv: KvLike, now: numb
       return json({ error: 'badRequest' }, 400);
     }
     return saveSection(kv, put[1], body.baseVersion as number, body.value, now);
+  }
+
+  if (route === 'testers') {
+    if (req.method === 'GET') return json({ ids: parseTesters(await kv.get(TESTERS_KEY)) });
+    if (req.method !== 'PUT') return json({ error: 'methodNotAllowed' }, 405);
+    const body = parseJson(await bodyText(req, PUT_BODY_MAX));
+    if (body == null || !Array.isArray(body.ids) || !body.ids.every(x => typeof x === 'string')) return json({ error: 'badRequest' }, 400);
+    const ids = [...new Set((body.ids as string[]).map(normalizeTesterId).filter(x => x !== ''))].slice(0, TESTERS_MAX);
+    await kv.put(TESTERS_KEY, JSON.stringify({ ids, savedAt: now }));
+    primeTesters(kv, ids, now);   // isolate này thấy ngay; isolate khác sau tối đa TESTERS_TTL_MS
+    return json({ ids });
   }
 
   const hist = /^history\/([a-z]+)$/.exec(route);

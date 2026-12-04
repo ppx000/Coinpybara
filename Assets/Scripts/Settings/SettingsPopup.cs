@@ -126,6 +126,7 @@ namespace Coinpybara.Settings
         {
             if (IsOpen) return;
             gameObject.SetActive(true);   // lần đầu: Awake nối nút
+            Coinpybara.Analytics.GameAnalytics.Screen("settings");
             CloseDialogs();
             ApplyContext();
             ShowTab(inGame && tab == Tab.Account ? Tab.Sound : tab);

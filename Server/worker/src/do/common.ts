@@ -11,6 +11,8 @@ import { GONE_KEEP_MS, GONE_KEY, goneStill } from '../game/deploy';
 import { CLOSE_TOO_FAST, CLOSE_TOO_FAST_REASON, c2sTooBig } from '../game/protocol';
 import { RateLimiter } from '../game/rateLimit';
 import { Identity, cleanCharacter, cleanName } from '../game/types';
+import { H_TEST, PLATFORM_HEADER, cleanHeader } from '../game/stats';
+import { VERSION_HEADER } from '../game/gate';
 
 export interface Env {
   PLAYER: DurableObjectNamespace<PlayerDO>;
@@ -34,6 +36,8 @@ export interface Env {
    * wrangler.jsonc / git. Chưa đặt thì mọi đường /admin trả 404.
    */
   ADMIN_PASSWORD?: string;
+  /** Thống kê (wrangler.jsonc analytics_engine_datasets, dataset coinpybara_stats) — ghi qua src/game/stats.ts. Chạy thử / test không có thì bỏ qua. */
+  STATS?: AnalyticsEngineDataset;
   FIREBASE_PROJECT_ID: string;
   /** "1" chỉ khi chạy thử trên máy (.dev.vars). */
   DEV_AUTH?: string;
@@ -73,7 +77,11 @@ export const H_CHAR = 'X-Coinpybara-Char';
 export function identityFrom(req: Request): Identity | null {
   const uid = req.headers.get(H_UID);
   if (!uid) return null;
-  return { uid, name: cleanName(decodeURIComponent(req.headers.get(H_NAME) ?? '')), characterId: cleanCharacter(req.headers.get(H_CHAR)) };
+  return {
+    uid, name: cleanName(decodeURIComponent(req.headers.get(H_NAME) ?? '')), characterId: cleanCharacter(req.headers.get(H_CHAR)),
+    // Thống kê (src/game/stats.ts): worker đã tính nhãn THỬ (H_TEST); nền tảng + bản app là header của app, forward chuyển nguyên.
+    stat: { test: req.headers.get(H_TEST) === '1', platform: cleanHeader(req.headers.get(PLATFORM_HEADER)), app: cleanHeader(req.headers.get(VERSION_HEADER)) },
+  };
 }
 
 /** Gắn vào mỗi socket: danh tính + lúc nhận kết nối. */

@@ -69,7 +69,12 @@ export interface MmTicket {
   /** Mã phòng nếu nhóm đi từ Phòng chờ. */
   room: string | null;
   members: MmMember[];
+  /** Lúc vé được tạo (ms) — thống kê thời gian chờ ghép bàn (sự kiện mm_wait). Bản lưu cũ không có → không ghi thời gian chờ. */
+  queuedAt?: number;
 }
+
+/** Một người thật trong bàn vừa mở ván — để ghi thời gian chờ (src/game/stats.ts mm_wait). waitMs null = vé không có queuedAt (bản lưu cũ). */
+export interface MmWait { uid: string; kind: 'quick' | 'room'; waitMs: number | null }
 
 interface MmTable {
   id: string;
@@ -96,7 +101,9 @@ export type MmEffect =
   /** Đuổi khỏi màn ghép: violation = true thì ghi một lần vi phạm (khoá ghép) trước rồi gửi tin expelled kèm mức khoá. */
   | { kind: 'expel'; uid: string; reason: ExpelReason; violation: boolean }
   /** Mở ván: Durable Object tạo Match, ghi "ván đang chơi" cho từng người — làm TRƯỚC các tin 'match' đi sau. */
-  | { kind: 'createMatch'; matchId: string; seats: SeatInfo[]; restore?: MatchRestore }
+  | { kind: 'createMatch'; matchId: string; seats: SeatInfo[]; restore?: MatchRestore;
+      /** Kiểu ván cho thống kê: 'room' nếu có vé từ Phòng chờ trong bàn, không thì 'quick'. */
+      matchKind: 'quick' | 'room'; waits: MmWait[] }
   /** Nhóm từ phòng ghép không thành / huỷ: phòng mở lại. */
   | { kind: 'roomBack'; code: string }
   /** Nhóm từ phòng đã vào ván: phòng giải tán. */
@@ -146,7 +153,7 @@ export class Matchmaker {
     }
     this.leaveOld(me.uid, null, now);
     const t: MmTicket = {
-      id: newId(this.rand, 't_'), size: clampSize(size), room: null,
+      id: newId(this.rand, 't_'), size: clampSize(size), room: null, queuedAt: now,
       members: [{ uid: me.uid, player: { id: me.uid, name: me.name, characterId: me.characterId, isBot: false, ready: false } }],
     };
     this.state.tickets[t.id] = t;
@@ -159,7 +166,7 @@ export class Matchmaker {
   enqueueGroup(code: string, size: number, members: MmMember[], now: number): string {
     for (const m of members) if (m.uid) this.leaveOld(m.uid, code, now);
     const t: MmTicket = {
-      id: newId(this.rand, 't_'), size: clampSize(size), room: code,
+      id: newId(this.rand, 't_'), size: clampSize(size), room: code, queuedAt: now,
       members: members.map(m => ({ uid: m.uid, player: { ...m.player, ready: false } })),
     };
     this.state.tickets[t.id] = t;
@@ -429,7 +436,13 @@ export class Matchmaker {
     const seats: SeatInfo[] = all.map((m, i) => ({ seat: i, uid: m.uid, player: { ...m.player, ready: false } }));
     // Bản sao bàn + vé TRƯỚC khi xoá: tạo ván hỏng thì đưa cả bàn về tìm tiếp (K35).
     const restore: MatchRestore = structuredClone({ table, tickets: table.tickets.map(id => this.state.tickets[id]) });
-    this.effects.push({ kind: 'createMatch', matchId, seats, restore });
+    const waits: MmWait[] = [];
+    for (const id of table.tickets) {
+      const t = this.state.tickets[id];
+      for (const m of t.members) if (m.uid) waits.push({ uid: m.uid, kind: t.room ? 'room' : 'quick', waitMs: t.queuedAt == null ? null : Math.max(0, now - t.queuedAt) });
+    }
+    const matchKind = table.tickets.some(id => this.state.tickets[id].room != null) ? 'room' : 'quick';
+    this.effects.push({ kind: 'createMatch', matchId, seats, restore, matchKind, waits });
     const players = seats.map(s => s.player);
     const msgs: Record<string, MmS2C> = {};
     for (const s of seats) if (s.uid) this.send(s.uid, (msgs[s.uid] = { t: 'match', matchId, players, you: s.seat }));

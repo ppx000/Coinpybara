@@ -48,6 +48,11 @@
   "kv_namespaces": [
     { "binding": "CONFIG", "id": "2bb87f577731472daf47edb410ac815d" }
   ],
+  // 04/12/2026: thống kê (Docs/KeHoach_ThongKe.md Đợt 6) — Workers Analytics Engine, dataset tự tạo lúc ghi điểm đầu tiên.
+  // Chỗ ghi duy nhất: src/game/stats.ts (khuôn cột ở đầu file). Gói Free: 100.000 điểm ghi / ngày, giữ ~3 tháng.
+  "analytics_engine_datasets": [
+    { "binding": "STATS", "dataset": "coinpybara_stats" }
+  ],
   // SECRET thứ ba: ADMIN_PASSWORD = mật khẩu trang quản trị /admin (src/game/adminApi.ts). Đặt bằng: npx wrangler secret put ADMIN_PASSWORD
   // (dán mật khẩu vào ô hỏi, không gõ trong chat / không ghi vào file). Chưa đặt thì mọi đường /admin trả 404.
   // Gói Free chỉ tạo được Durable Object loại SQLite.
