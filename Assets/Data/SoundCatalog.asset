@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   sounds:
   - id: mus_menu
-    clips:
-    - {fileID: 8300000, guid: 6830e0fc59d6fac49989a34ec8c89c68, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/Music/mus_menu.wav
     group: 0
     voice: 0
     volumeDb: -8
@@ -25,8 +26,9 @@ MonoBehaviour:
     endCrossfade: 2
     startOffset: 0
   - id: mus_game_base
-    clips:
-    - {fileID: 8300000, guid: 90e3ab0f3df9ddf44ae6fee344b56781, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/Music/mus_game_base.wav
     group: 0
     voice: 0
     volumeDb: -8
@@ -36,8 +38,9 @@ MonoBehaviour:
     endCrossfade: 2
     startOffset: 6.6
   - id: mus_minigame
-    clips:
-    - {fileID: 8300000, guid: 5b1b68d5fcef9e94a9ba959d8e6210c9, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/Music/mus_minigame.wav
     group: 0
     voice: 0
     volumeDb: -0.4
@@ -47,8 +50,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: ui_tap
-    clips:
-    - {fileID: 8300000, guid: 06c3cb3d7870ac84d8ba452f07352e31, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/ui_tap.wav
     group: 1
     voice: 0
     volumeDb: -6
@@ -58,8 +62,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: ui_back
-    clips:
-    - {fileID: 8300000, guid: 727564ac8ca47c14db9a96be5a53a121, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/ui_back.wav
     group: 1
     voice: 0
     volumeDb: -6
@@ -69,8 +74,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: card_draw
-    clips:
-    - {fileID: 8300000, guid: c800260db34da9f418228d033d30d8d9, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/card_draw.wav
     group: 1
     voice: 0
     volumeDb: -3
@@ -80,8 +86,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: turn_you
-    clips:
-    - {fileID: 8300000, guid: adce1a07021e2974cb36a9b92f1a901e, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/Voice/turn_you.wav
     group: 1
     voice: 1
     volumeDb: 0
@@ -91,8 +98,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: vo_dice_1
-    clips:
-    - {fileID: 8300000, guid: d7959bc625188b140b1e3a28a436a6f3, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/Voice/vo_dice_1.wav
     group: 1
     voice: 1
     volumeDb: 0
@@ -102,8 +110,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: vo_dice_2
-    clips:
-    - {fileID: 8300000, guid: 6a0c4c6c385570542a06196b905d0647, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/Voice/vo_dice_2.wav
     group: 1
     voice: 1
     volumeDb: 0
@@ -113,8 +122,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: vo_dice_3
-    clips:
-    - {fileID: 8300000, guid: 8e079977a5c27d34eb551879c198bd6d, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/Voice/vo_dice_3.wav
     group: 1
     voice: 1
     volumeDb: 0
@@ -124,8 +134,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: vo_dice_4
-    clips:
-    - {fileID: 8300000, guid: 17ebb93e6f28ea4409d90f5caf0a360a, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/Voice/vo_dice_4.wav
     group: 1
     voice: 1
     volumeDb: 0
@@ -135,8 +146,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: vo_dice_5
-    clips:
-    - {fileID: 8300000, guid: 4f821e25c9893324db938257d2a38041, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/Voice/vo_dice_5.wav
     group: 1
     voice: 1
     volumeDb: 0
@@ -146,8 +158,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: vo_dice_6
-    clips:
-    - {fileID: 8300000, guid: f62da9d1820fd884bb1064dcf7a5ebba, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/Voice/vo_dice_6.wav
     group: 1
     voice: 1
     volumeDb: 0
@@ -157,8 +170,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: vo_coin_sap
-    clips:
-    - {fileID: 8300000, guid: bd2494b8da3e5cf41830b88621805c4c, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/Voice/vo_coin_sap.wav
     group: 1
     voice: 1
     volumeDb: 0
@@ -168,8 +182,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: vo_coin_ngua
-    clips:
-    - {fileID: 8300000, guid: 2e7a984de42ffc64aa151b3184d70308, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/Voice/vo_coin_ngua.wav
     group: 1
     voice: 1
     volumeDb: 0
@@ -179,8 +194,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: quyt_gain
-    clips:
-    - {fileID: 8300000, guid: 834a45959b9917e43ae8c2cec26fd706, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/quyt_gain.wav
     group: 1
     voice: 0
     volumeDb: -4
@@ -190,8 +206,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: gem_fly
-    clips:
-    - {fileID: 8300000, guid: f0cb51b53a5e4ec41acef7e6b2e6587c, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/gem_fly.wav
     group: 1
     voice: 0
     volumeDb: -7
@@ -201,8 +218,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: shop_buy
-    clips:
-    - {fileID: 8300000, guid: 59002ae94fedb14419a251a21767fa10, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/shop_buy.wav
     group: 1
     voice: 0
     volumeDb: 0
@@ -212,8 +230,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: gacha_shake
-    clips:
-    - {fileID: 8300000, guid: 7da01d2fe883c784fb28c1e28305d862, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/gacha_shake.wav
     group: 1
     voice: 0
     volumeDb: 0
@@ -223,8 +242,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: gacha_drop
-    clips:
-    - {fileID: 8300000, guid: 3de0fdaa267339f4daf71f540c34c74a, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/gacha_drop.wav
     group: 1
     voice: 0
     volumeDb: 0
@@ -234,8 +254,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: gacha_rare
-    clips:
-    - {fileID: 8300000, guid: 1c6980d82c51d294a96177d038e122f5, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/gacha_rare.wav
     group: 1
     voice: 0
     volumeDb: 0
@@ -245,8 +266,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: gacha_legend
-    clips:
-    - {fileID: 8300000, guid: 42283db741e09594aa16e74d31c7ee3d, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/gacha_legend.wav
     group: 1
     voice: 0
     volumeDb: 0
@@ -256,8 +278,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: chest_open
-    clips:
-    - {fileID: 8300000, guid: e1aa0d323359ab841a31ff8d317a5d26, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/chest_open.wav
     group: 1
     voice: 0
     volumeDb: -3.5
@@ -267,8 +290,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: medal
-    clips:
-    - {fileID: 8300000, guid: e8e790cc2c6875048a8f44d7d85d9aeb, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/medal.wav
     group: 1
     voice: 0
     volumeDb: -3.5
@@ -278,8 +302,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: dice_throw
-    clips:
-    - {fileID: 8300000, guid: 2861189363640014bb094a4cfbae9118, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/dice_throw.wav
     group: 1
     voice: 0
     volumeDb: -1
@@ -289,8 +314,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: coin_flip
-    clips:
-    - {fileID: 8300000, guid: f0878aa24ad0a40448c3ad0db639ef61, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/coin_flip.wav
     group: 1
     voice: 0
     volumeDb: 0
@@ -300,8 +326,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: auction_open
-    clips:
-    - {fileID: 8300000, guid: b74d1e86ac733f2409c871e17bee24cb, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/auction_open.wav
     group: 1
     voice: 0
     volumeDb: 0
@@ -311,8 +338,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: bid_place
-    clips:
-    - {fileID: 8300000, guid: bda990590b0380642a186ef0de1d4685, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/bid_place.wav
     group: 1
     voice: 0
     volumeDb: 0
@@ -322,8 +350,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: bid_tick
-    clips:
-    - {fileID: 8300000, guid: 9bd8c0cd82413424d9e7eb6cb0f854bf, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/bid_tick.wav
     group: 1
     voice: 0
     volumeDb: 0
@@ -333,8 +362,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: coin_gain
-    clips:
-    - {fileID: 8300000, guid: 0f5d2a874df5d944a9c4c4fb3c0931aa, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/coin_gain.wav
     group: 1
     voice: 0
     volumeDb: -1
@@ -344,8 +374,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: coin_lose
-    clips:
-    - {fileID: 8300000, guid: 7e9f78c718bea2a48a97a7970282bf88, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/coin_lose.wav
     group: 1
     voice: 0
     volumeDb: -7.5
@@ -355,8 +386,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: relic_gain
-    clips:
-    - {fileID: 8300000, guid: acdbc0a2499af7740a8a3508aa29f12e, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/relic_gain.wav
     group: 1
     voice: 0
     volumeDb: 0
@@ -366,8 +398,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: relic_lose
-    clips:
-    - {fileID: 8300000, guid: 5aa2560ad8c34ca4f862af09337c6abe, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/relic_lose.wav
     group: 1
     voice: 0
     volumeDb: 0
@@ -377,8 +410,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: claw
-    clips:
-    - {fileID: 8300000, guid: eec934ceb86bb6e40a60ef9b5920b833, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/claw.wav
     group: 1
     voice: 0
     volumeDb: -7
@@ -388,8 +422,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: freeze
-    clips:
-    - {fileID: 8300000, guid: d34f4091231bc8a4895c8563a08fe3fe, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/freeze.wav
     group: 1
     voice: 0
     volumeDb: 0
@@ -399,8 +434,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: jail_in
-    clips:
-    - {fileID: 8300000, guid: 5057f8430e9de8541a9b7cfbf00d46fc, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/jail_in.wav
     group: 1
     voice: 0
     volumeDb: -7
@@ -410,8 +446,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: mini_lose
-    clips:
-    - {fileID: 8300000, guid: 7b802181197967649b5f543871e9900b, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/mini_lose.wav
     group: 1
     voice: 0
     volumeDb: 0
@@ -421,8 +458,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: game_win
-    clips:
-    - {fileID: 8300000, guid: a19e7748b4d76ae479c29db51ac6ac53, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/game_win.wav
     group: 1
     voice: 0
     volumeDb: 0
@@ -432,8 +470,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: podium_step
-    clips:
-    - {fileID: 8300000, guid: 55ad7970c4800ba4b84d730e56a9a52a, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/podium_step.wav
     group: 1
     voice: 0
     volumeDb: 0
@@ -443,8 +482,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: ui_tab
-    clips:
-    - {fileID: 8300000, guid: 06c3cb3d7870ac84d8ba452f07352e31, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/ui_tap.wav
     group: 1
     voice: 0
     volumeDb: -6
@@ -454,8 +494,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: ui_toggle
-    clips:
-    - {fileID: 8300000, guid: 06c3cb3d7870ac84d8ba452f07352e31, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/ui_tap.wav
     group: 1
     voice: 0
     volumeDb: -6
@@ -465,8 +506,9 @@ MonoBehaviour:
     endCrossfade: 0
     startOffset: 0
   - id: auction_none
-    clips:
-    - {fileID: 8300000, guid: c800260db34da9f418228d033d30d8d9, type: 3}
+    clips: []
+    clipPaths:
+    - Assets/Audio/SFX/card_draw.wav
     group: 1
     voice: 0
     volumeDb: -3

@@ -3,21 +3,21 @@
   "dailyPointsMax": 100,
   "chests": [{ "points": 30, "ngoc": 20 }, { "points": 60, "ngoc": 30 }, { "points": 100, "ngoc": 50 }],
   "daily": [
-    { "id": "d_play", "stat": "NormalGamePlayed", "target": 2, "reward": 25 },
-    { "id": "d_bid", "stat": "AuctionWon", "target": 3, "reward": 20 },
-    { "id": "d_dice", "stat": "RelicDiceRolled", "target": 6, "reward": 20 },
-    { "id": "d_relic", "stat": "RelicGained", "target": 3, "reward": 20 },
-    { "id": "d_mys", "stat": "MysteryBought", "target": 1, "reward": 20 },
-    { "id": "d_mini", "stat": "MinigamePlayed", "target": 1, "reward": 15 }
+    { "id": "d_play", "stat": "NormalGamePlayed", "target": 2, "reward": 25, "name": "Chơi N ván chế độ Thường" },
+    { "id": "d_bid", "stat": "AuctionWon", "target": 3, "reward": 20, "name": "Thắng N lượt đấu giá" },
+    { "id": "d_dice", "stat": "RelicDiceRolled", "target": 6, "reward": 20, "name": "Tung xúc xắc tìm bảo vật N lần" },
+    { "id": "d_relic", "stat": "RelicGained", "target": 3, "reward": 20, "name": "Nhận N bảo vật" },
+    { "id": "d_mys", "stat": "MysteryBought", "target": 1, "reward": 20, "name": "Mua N Thẻ Huyền Bí" },
+    { "id": "d_mini", "stat": "MinigamePlayed", "target": 1, "reward": 15, "name": "Chơi N lượt Minigame" }
   ],
   "journey": [
-    { "id": "j_tut", "stat": "TutorialLevelsDone", "target": 10, "reward": 100 },
-    { "id": "j_shop", "stat": "ShopPurchase", "target": 1, "reward": 30 },
-    { "id": "j_play10", "stat": "NormalGamePlayed", "target": 10, "reward": 50 },
-    { "id": "j_win", "stat": "NormalGameWon", "target": 1, "reward": 50 },
-    { "id": "j_equip", "stat": "EquippedOtherCharacter", "target": 1, "reward": 30 },
-    { "id": "j_bid30", "stat": "AuctionWon", "target": 30, "reward": 50 },
-    { "id": "j_relic50", "stat": "RelicGained", "target": 50, "reward": 100 },
-    { "id": "j_daily20", "stat": "DailyQuestsDone", "target": 20, "reward": 150 }
+    { "id": "j_tut", "stat": "TutorialLevelsDone", "target": 10, "reward": 100, "name": "Hoàn thành N màn Hướng dẫn" },
+    { "id": "j_shop", "stat": "ShopPurchase", "target": 1, "reward": 30, "name": "Mua món đầu tiên ở Cửa hàng" },
+    { "id": "j_play10", "stat": "NormalGamePlayed", "target": 10, "reward": 50, "name": "Chơi N ván chế độ Thường" },
+    { "id": "j_win", "stat": "NormalGameWon", "target": 1, "reward": 50, "name": "Về nhất N ván chế độ Thường" },
+    { "id": "j_equip", "stat": "EquippedOtherCharacter", "target": 1, "reward": 30, "name": "Trang bị một nhân vật khác Capy Cá" },
+    { "id": "j_bid30", "stat": "AuctionWon", "target": 30, "reward": 50, "name": "Thắng tổng cộng N lượt đấu giá" },
+    { "id": "j_relic50", "stat": "RelicGained", "target": 50, "reward": 100, "name": "Nhận tổng cộng N bảo vật" },
+    { "id": "j_daily20", "stat": "DailyQuestsDone", "target": 20, "reward": 150, "name": "Hoàn thành N nhiệm vụ hằng ngày" }
   ]
 }

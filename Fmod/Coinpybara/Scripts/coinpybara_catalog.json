@@ -1,5 +1,5 @@
 {
-  "exportedAt": "2026-11-30 20:24",
+  "exportedAt": "2026-12-04 09:04",
   "sounds": [
     {
       "id": "mus_menu",
@@ -17,7 +17,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/Music/mus_menu.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/Music/mus_menu.wav",
           "length": 175.847824,
           "channels": 2
         }
@@ -39,7 +39,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/Music/mus_game_base.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/Music/mus_game_base.wav",
           "length": 176.7898,
           "channels": 2
         }
@@ -61,7 +61,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/Music/mus_minigame.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/Music/mus_minigame.wav",
           "length": 14.7692289,
           "channels": 1
         }
@@ -83,7 +83,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/ui_tap.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/ui_tap.wav",
           "length": 0.0580498874,
           "channels": 1
         }
@@ -105,7 +105,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/ui_back.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/ui_back.wav",
           "length": 0.171247169,
           "channels": 1
         }
@@ -127,7 +127,7 @@
       "maxInstances": 2,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/card_draw.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/card_draw.wav",
           "length": 0.193015873,
           "channels": 1
         }
@@ -149,7 +149,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/Voice/turn_you.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/Voice/turn_you.wav",
           "length": 0.7270748,
           "channels": 1
         }
@@ -171,7 +171,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/Voice/vo_dice_1.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/Voice/vo_dice_1.wav",
           "length": 0.3439456,
           "channels": 1
         }
@@ -193,7 +193,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/Voice/vo_dice_2.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/Voice/vo_dice_2.wav",
           "length": 0.577596366,
           "channels": 1
         }
@@ -215,7 +215,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/Voice/vo_dice_3.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/Voice/vo_dice_3.wav",
           "length": 0.323628128,
           "channels": 1
         }
@@ -237,7 +237,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/Voice/vo_dice_4.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/Voice/vo_dice_4.wav",
           "length": 0.380226761,
           "channels": 1
         }
@@ -259,7 +259,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/Voice/vo_dice_5.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/Voice/vo_dice_5.wav",
           "length": 0.45714286,
           "channels": 1
         }
@@ -281,7 +281,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/Voice/vo_dice_6.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/Voice/vo_dice_6.wav",
           "length": 0.536961436,
           "channels": 1
         }
@@ -303,7 +303,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/Voice/vo_coin_sap.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/Voice/vo_coin_sap.wav",
           "length": 0.404897958,
           "channels": 1
         }
@@ -325,7 +325,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/Voice/vo_coin_ngua.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/Voice/vo_coin_ngua.wav",
           "length": 0.515192747,
           "channels": 1
         }
@@ -347,7 +347,7 @@
       "maxInstances": 2,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/quyt_gain.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/quyt_gain.wav",
           "length": 1.0866667,
           "channels": 1
         }
@@ -369,7 +369,7 @@
       "maxInstances": 6,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/gem_fly.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/gem_fly.wav",
           "length": 0.645805,
           "channels": 1
         }
@@ -391,7 +391,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/shop_buy.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/shop_buy.wav",
           "length": 2.05061221,
           "channels": 1
         }
@@ -413,7 +413,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/gacha_shake.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/gacha_shake.wav",
           "length": 2.03866673,
           "channels": 1
         }
@@ -435,7 +435,7 @@
       "maxInstances": 4,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/gacha_drop.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/gacha_drop.wav",
           "length": 0.508,
           "channels": 1
         }
@@ -457,7 +457,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/gacha_rare.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/gacha_rare.wav",
           "length": 1.80680275,
           "channels": 1
         }
@@ -479,7 +479,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/gacha_legend.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/gacha_legend.wav",
           "length": 3.48444438,
           "channels": 1
         }
@@ -501,7 +501,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/chest_open.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/chest_open.wav",
           "length": 0.974666655,
           "channels": 1
         }
@@ -523,7 +523,7 @@
       "maxInstances": 2,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/medal.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/medal.wav",
           "length": 1.4730159,
           "channels": 1
         }
@@ -545,7 +545,7 @@
       "maxInstances": 2,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/dice_throw.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/dice_throw.wav",
           "length": 0.986848056,
           "channels": 1
         }
@@ -567,7 +567,7 @@
       "maxInstances": 2,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/coin_flip.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/coin_flip.wav",
           "length": 0.610975,
           "channels": 1
         }
@@ -589,7 +589,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/auction_open.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/auction_open.wav",
           "length": 0.8170521,
           "channels": 1
         }
@@ -611,7 +611,7 @@
       "maxInstances": 2,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/bid_place.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/bid_place.wav",
           "length": 0.248163268,
           "channels": 1
         }
@@ -633,7 +633,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/bid_tick.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/bid_tick.wav",
           "length": 0.515333354,
           "channels": 1
         }
@@ -655,7 +655,7 @@
       "maxInstances": 4,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/coin_gain.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/coin_gain.wav",
           "length": 0.179954648,
           "channels": 1
         }
@@ -677,7 +677,7 @@
       "maxInstances": 2,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/coin_lose.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/coin_lose.wav",
           "length": 1.188,
           "channels": 1
         }
@@ -699,7 +699,7 @@
       "maxInstances": 2,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/relic_gain.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/relic_gain.wav",
           "length": 1.71537411,
           "channels": 1
         }
@@ -721,7 +721,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/relic_lose.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/relic_lose.wav",
           "length": 1.23210883,
           "channels": 1
         }
@@ -743,7 +743,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/claw.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/claw.wav",
           "length": 1.59346938,
           "channels": 1
         }
@@ -765,7 +765,7 @@
       "maxInstances": 2,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/freeze.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/freeze.wav",
           "length": 0.6893424,
           "channels": 1
         }
@@ -787,7 +787,7 @@
       "maxInstances": 2,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/jail_in.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/jail_in.wav",
           "length": 0.485333323,
           "channels": 1
         }
@@ -809,7 +809,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/mini_lose.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/mini_lose.wav",
           "length": 1.164,
           "channels": 1
         }
@@ -831,7 +831,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/game_win.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/game_win.wav",
           "length": 3.50933337,
           "channels": 1
         }
@@ -853,7 +853,7 @@
       "maxInstances": 4,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/podium_step.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/podium_step.wav",
           "length": 0.6051701,
           "channels": 1
         }
@@ -875,7 +875,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/ui_tap.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/ui_tap.wav",
           "length": 0.0580498874,
           "channels": 1
         }
@@ -897,7 +897,7 @@
       "maxInstances": 1,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/ui_tap.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/ui_tap.wav",
           "length": 0.0580498874,
           "channels": 1
         }
@@ -919,7 +919,7 @@
       "maxInstances": 2,
       "clips": [
         {
-          "path": "D:/Coinpybara/Assets/Audio/SFX/card_draw.wav",
+          "path": "C:/Unity/Coinpybara/Assets/Audio/SFX/card_draw.wav",
           "length": 0.193015873,
           "channels": 1
         }
