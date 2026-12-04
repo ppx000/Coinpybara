@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "248954188086-0lic854617fa48sa82uhgodk6hdi8ds5.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ppxstudio.coinpybara",
+            "certificate_hash": "07f39404424f1c4a2e325a04d9224c6a3d6c51a3"
+          }
+        },
+        {
           "client_id": "248954188086-deupg8h96292pdrudls510724s9mtmfa.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
