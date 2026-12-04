@@ -2,7 +2,7 @@
 
 Rà chỉ đọc sau khi code xong dự án máy chủ giữ dữ liệu (a9bce86, 70177c9). Dữ liệu app ↔ máy chủ khớp đủ 14 lệnh. User chốt **sửa cả 4 nhóm** + kéo dài Rung Cây; CHƯA sửa (hết token) — phiên sau làm theo đây, rồi biên dịch (script Roslyn, xem memory coinpybara-build-check) và ✅.
 
-## ⚠️ Gấp: Rung Cây kéo dài 30 ngày
+## ✅ Gấp: Rung Cây kéo dài 30 ngày — xong 04/12 (deploy 94d81686)
 Sự kiện đóng 0 giờ **06/12/2026** (gachaStart 2026-11-24, gachaDays 12). User chốt kéo thêm 30 ngày → **gachaDays 42** (đóng 05/01/2027). Sửa `ShopCatalog.asset` (Unity, gachaDays) + `Server/worker/src/game/config/shop.json` (`gacha.days`) cho khớp, `npm test`, deploy. Phải xong trước 06/12.
 
 ## Nhóm A — treo / mất tài khoản

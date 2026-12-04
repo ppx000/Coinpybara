@@ -269,7 +269,7 @@ MonoBehaviour:
   - "\xC1o len s\u1ECDc ong v\xE0ng n\xE2u, \u0111\xF4i c\xE1nh xanh nh\u1ECF x\xEDu"
   - "V\u1ED7 c\xE1nh bay vo ve khi \u0111i tr\xEAn b\xE0n"
   gachaStart: 2026-11-24
-  gachaDays: 12
+  gachaDays: 42
   gachaCostOne: 100
   gachaCostTen: 900
   gachaLimitedId: char_bumblebara

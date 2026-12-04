@@ -22,7 +22,7 @@
   "dailyQuyt": [10, 15, 20, 25, 30, 40, 100],
   "offers": { "ids": ["char_capy_ca_sau", "dice_keo_dau", "face_capy_quyt"], "start": "2026-12-03", "periodDays": 14 },
   "gacha": {
-    "start": "2026-11-24", "days": 12, "costOne": 100, "costTen": 900,
+    "start": "2026-11-24", "days": 42, "costOne": 100, "costTen": 900,
     "limited": { "id": "char_bumblebara", "weight": 2 },
     "common": { "ids": ["char_capy_ca_sau"], "weight": 13 },
     "quyt": [{ "amount": 300, "weight": 8 }, { "amount": 100, "weight": 22 }, { "amount": 50, "weight": 55 }],
