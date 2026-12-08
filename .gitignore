@@ -67,3 +67,6 @@ Fmod/**/Scripts/coinpybara_dir.js
 
 # Claude Code: cài đặt riêng từng máy
 .claude/settings.local.json
+
+# Tài liệu bàn giao / kế hoạch / mockup: chỉ giữ trên máy, không đẩy lên GitHub
+Docs/
