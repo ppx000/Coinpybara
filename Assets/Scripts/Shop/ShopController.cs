@@ -250,12 +250,6 @@ namespace Coinpybara.Shop
         {
             ShowBalances(PlayerProfile.Quyt, PlayerProfile.Ngoc);
 
-            if (topUpMode && topUpFromMenu)
-            {
-                topUpFromMenu = false;
-                ShopScene.Close(menuScene);
-                return;
-            }
             if (topUpMode)
             {
                 if (topUpPage != null) topUpPage.Refresh();
