@@ -16,11 +16,30 @@ MonoBehaviour:
   clusterName: "T\u1ED1t nghi\u1EC7p"
   title: "T\u1ED1t nghi\u1EC7p"
   levelType: 2
-  introText: "<b>V\xE1n \u0111\u1EA5u th\u1EADt:</b> 3 m\xE1y, b\u1ED9 b\xE0i 88
-    l\xE1 x\xE1o ng\u1EABu nhi\xEAn, \u0111\u1EE7 lu\u1EADt v\xE0 b\u1EADt \u0111\u1ED3ng
-    h\u1ED3 \u0111\u1EA5u gi\xE1.\n\n<b>M\u1EE5c ti\xEAu:</b> l\xE0 ng\u01B0\u1EDDi
-    <b>\u0111\u1EA7u ti\xEAn</b> gom \u0111\u1EE7 6 b\u1EA3o v\u1EADt. V\u1EC1 nh\u1EA5t
-    \u0111\u1EC3 t\u1ED1t nghi\u1EC7p!"
+  intro:
+    goal: "V\u1EC1 nh\u1EA5t trong v\xE1n \u0111\u1EA5u th\u1EADt"
+    points:
+    - icon: {fileID: 21300000, guid: ce131e4aee155b84d85569dbd8fc92c2, type: 3}
+      iconInGoldCircle: 0
+      text: "\u0110\u1EA5u v\u1EDBi <color=#FFF0A0>3 m\xE1y</color>, b\u1ED9 b\xE0i
+        <color=#FFF0A0>88 l\xE1</color>"
+    - icon: {fileID: 21300000, guid: 75a49dc089c3b9846af846f07a668c50, type: 3}
+      iconInGoldCircle: 1
+      text: "M\u1ED7i l\u01B0\u1EE3t tr\u1EA3 gi\xE1 ch\u1EC9 c\xF3 <color=#FFF0A0>18
+        gi\xE2y</color>"
+    cards:
+    - ART_05
+    - OPP_01
+    - BACK_Mystery
+    - MINI_03
+    cardLayout: 0
+    rewards:
+    - icon: {fileID: 21300000, guid: 1deba36cd37d14f4c9f65d77dcacc797, type: 3}
+      text: "+{quyt} Qu\xFDt"
+    - icon: {fileID: 21300000, guid: e1ee07754b0ebca48af8b4c31ab65f0a, type: 3}
+      text: "Danh hi\u1EC7u"
+    - icon: {fileID: 21300000, guid: a5e47c725014a4740933ea939e07be4d, type: 3}
+      text: "M\u1EDF X\u1EBFp h\u1EA1ng"
   botCount: 3
   startCoins: 0
   startRelics: 
@@ -40,4 +59,4 @@ MonoBehaviour:
   unlocksOnWin:
   - XepHang
   - CuaHang
-  unlockFeaturesAfterLosses: 3
+  unlockFeaturesAfterLosses: 1

@@ -92,6 +92,10 @@ namespace Coinpybara.UI
         [Header("Sap di tu (Warning)")]
         [SerializeField] private GameObject warningRoot;
 
+        [Header("Dai cap bao vat")]
+        [Tooltip("Dai 3 cap canh khung (PairStripView) — Bind goi theo nguoi choi. De trong cung duoc.")]
+        [SerializeField] private PairStripView pairStrip;
+
         [Header("Hoat anh so xu")]
         [Tooltip("So xu chay tu so cu toi so moi trong bao lau")]
         [SerializeField] private float coinCountSeconds = 0.45f;
@@ -200,6 +204,7 @@ namespace Coinpybara.UI
             if (playerNameText != null) NameFit.Set(playerNameText, player.playerName);
             if (playerAvatarBg != null) playerAvatarBg.color = player.playerColor;
             ShowPortrait(PlayerPalette.GetAvatar(player.playerId));
+            if (pairStrip != null) pairStrip.Bind(player);
 
             boundPlayer.OnCoinsChanged += UpdateCoins;
             boundPlayer.OnRelicChanged += UpdateRelic;

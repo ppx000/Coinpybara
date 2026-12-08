@@ -26,8 +26,12 @@ namespace Coinpybara.EditorTools
         private const float TopW = 2.0f, TopH = 0.14f;
         private const float CapyScale = 1.5f;     // model capy cao 1,1 → 1,65, vừa ngang bục như ảnh minh hoạ
 
-        private static readonly Vector3 CamOffset = new Vector3(0f, 3.2f, -11f);
-        private static readonly Vector3 CamLook = new Vector3(0f, 1.6f, 0f);
+        // L7 (user chốt 06/12/2026): capy hạng 1 bị cắt đầu. Đỉnh capy trên bục 1 = 2,42 + (0,739 − 0,12 + 1,1) × 1,5 ≈ 5,0.
+        // Tính theo hình học (FOV dọc 30°, không đổi theo tỉ lệ màn hình nên 20:9 và 16:9 như nhau): lùi máy −11 → −13,
+        // nâng điểm nhìn 1,6 → 2,05 thì đỉnh capy cách mép trên ≈ 42/720 px (5,8%), chân bục 1 ở ≈ 592 px — vẫn trên dòng
+        // "Bấm để trở về màn hình chính" (~628 px).
+        private static readonly Vector3 CamOffset = new Vector3(0f, 3.2f, -13f);
+        private static readonly Vector3 CamLook = new Vector3(0f, 2.05f, 0f);
         private const float CamFov = 30f;
 
         [MenuItem("Coinpybara/Dựng màn thắng", false, 14)]
@@ -72,7 +76,8 @@ namespace Coinpybara.EditorTools
                 Cube(box.transform, "MatTren", new Vector3(0f, BoxH[r] - TopH * 0.5f + 0.02f, 0f), new Vector3(TopW, TopH, TopW), daLat);
 
                 Point(box.transform, "ChoDung", new Vector3(0f, BoxH[r] + 0.02f, 0f));
-                Point(box.transform, "SoHang", new Vector3(0f, BoxH[r] * 0.55f, -BoxW * 0.5f - 0.01f));
+                // Bục thấp nhất (1,1): số nằm giữa khoảng trống phía trên viên tên (≈ 0,49) — không thì "4" bị viên tên che (L7).
+                Point(box.transform, "SoHang", new Vector3(0f, Mathf.Max(BoxH[r] * 0.55f, 0.8f), -BoxW * 0.5f - 0.01f));
                 Point(box.transform, "BienTen", new Vector3(0f, 0.32f, -BoxW * 0.5f - 0.02f));
             }
 

@@ -13,6 +13,9 @@ namespace Coinpybara.Shop
         public Image stage;
         public Sprite[] stageByRarity = new Sprite[4];
         public Image picture;
+        [Tooltip("Lung the: nhom hai la (thuong + Huyen Bi), thay cho picture")]
+        public GameObject backPair;
+        public Image backCommon, backMystery;
         public TextMeshProUGUI rarityText;
         public TextMeshProUGUI nameText;
         public TextMeshProUGUI categoryText;
@@ -43,7 +46,15 @@ namespace Coinpybara.Shop
             onBuy = buy;
             int r = (int)item.rarity;
             if (stage != null && r < stageByRarity.Length && stageByRarity[r] != null) stage.sprite = stageByRarity[r];
-            if (picture != null) picture.sprite = item.image;
+            // user chốt 06/12/2026: món Lưng thẻ hiện đủ hai lá (thường + Huyền Bí) như khung xem trước của Cửa hàng.
+            bool backs = item.category == ShopCategory.CardBack;
+            if (picture != null) { picture.sprite = item.image; picture.enabled = !backs && item.image != null; }
+            if (backPair != null) backPair.SetActive(backs);
+            if (backs)
+            {
+                if (backCommon != null) backCommon.sprite = item.image;
+                if (backMystery != null) { backMystery.sprite = item.imageAlt; backMystery.enabled = item.imageAlt != null; }
+            }
             if (rarityText != null) rarityText.text = ShopText.Rarity(item.rarity);
             if (nameText != null) nameText.text = item.displayName;
             if (categoryText != null) categoryText.text = ShopText.Category(item.category);

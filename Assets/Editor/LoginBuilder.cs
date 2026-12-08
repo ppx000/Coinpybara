@@ -134,17 +134,20 @@ namespace Coinpybara.EditorTools
                 // (góc dưới-trái bị logo FMOD đè).
                 var help = GS.Box(safe, "GapSuCo", 0, 0, 420, 40);
                 help.anchorMin = help.anchorMax = help.pivot = new Vector2(0.5f, 0f);
-                help.anchoredPosition = new Vector2(0f, 12f);
-                var helpText = GS.FText(help, "Chu", 0, 0, 420, 40, 21, true, Color.white, TextAlignmentOptions.Bottom, GS.NavyOutline,
+                // Chân chữ trên đường đáy chung với logo FMOD + số phiên bản (LoadingBuilder.FooterBaseline — user chốt 06/12/2026):
+                // ô cao 40, tâm ô = đường đáy, căn Baseline.
+                help.anchoredPosition = new Vector2(0f, LoadingBuilder.FooterBaseline - 20f);
+                var helpText = GS.FText(help, "Chu", 0, 0, 420, 40, 21, true, Color.white, TextAlignmentOptions.Baseline, GS.NavyOutline,
                                         "Gặp sự cố khi đăng nhập?");
                 helpText.fontStyle |= FontStyles.Underline;
                 helpText.raycastTarget = true;
                 s.helpButton = help.gameObject.AddComponent<Button>();
                 s.helpButton.targetGraphic = helpText;
+                UIKit.PadHitArea(s.helpButton, 48f, 8f);   // G7: vùng bấm cao 48
                 s.helpLink = help.gameObject;
 
                 // Dải mất mạng (24, 24) cao 52.
-                var strip = SB.Hug(safe, "DaiMatMang", 24, 24, 52, new Vector2(0f, 1f),
+                var strip = SB.Hug(safe, "DaiMatMang", 0, 24, 52, new Vector2(0.5f, 1f),
                     Bake("LgOffline52", 64, 52, Slice.Horizontal, RR(0, 0, 64, 52, 26, Solid("#14284A", 0.92f), Solid("#F25C5C"), 3)),
                     24, 24, 0, 0, 10);
                 SB.HIcon(strip, "Icon", LK.Icon("wifiOff", 2.6f), 26).color = Hex("#FF9C9C");
@@ -173,8 +176,15 @@ namespace Coinpybara.EditorTools
             return v;
         }
 
+        /// <summary>Độ hạ chữ nhãn xuống sát ô nhập (Baloo cao 1,6 em nên chữ canh đáy vẫn nổi cao): mọi nhãn trên ô nhập dùng chung.</summary>
+        private const float LabelDrop = 16f;
+
         private static TextMeshProUGUI Label(RectTransform col, string text)
-            => LK.Text(col, "Nhan", text, 22, true, LK.Ink, 26, TextAlignmentOptions.BottomLeft);
+        {
+            var t = LK.Text(col, "Nhan", text, 22, true, LK.Ink, 26, TextAlignmentOptions.BottomLeft);
+            t.margin = new Vector4(0f, 0f, 0f, -LabelDrop);
+            return t;
+        }
 
         /// <summary>5.1 Chọn cách đăng nhập — các phần cách 13.</summary>
         private static LoginHubView BuildHub(RectTransform panel)
@@ -216,7 +226,7 @@ namespace Coinpybara.EditorTools
             var email = LK.Action(col, "NutEmail", "Blue", "ĐĂNG NHẬP BẰNG EMAIL");
             email.label.fontSize = 30;
             v.emailButton = email.button;
-            v.registerLink = LK.TextLinkRow(col, "DangKy", "Chưa có tài khoản?", "Đăng ký bằng email", 22, 34);
+            v.registerLink = LK.TextLinkRow(col, "DangKy", "Chưa có tài khoản?", "Đăng ký", 22, 34);
 
             var guest = LK.Fixed(col, "NutChoiNgay", 68);
             var gbg = Place(guest, SettingsPopupBuilder.Btn("LgBtnGuest68", "#F4F7FA", "#DCE4EC", "#C9D3DE", "#8FA4BC", 68, 24, 6), "Bg", raycast: true);
@@ -263,13 +273,16 @@ namespace Coinpybara.EditorTools
 
             // Hàng "Mật khẩu" ··· "Quên mật khẩu?"
             var row = LK.Fixed(col, "HangMatKhau", 30);
-            GS.FText(row, "Nhan", 0, 0, 300, 30, 22, true, LK.Ink, TextAlignmentOptions.BottomLeft, null, "Mật khẩu");
+            var rowLabel = GS.FText(row, "Nhan", 0, 0, 300, 30, 22, true, LK.Ink, TextAlignmentOptions.BottomLeft, null, "Mật khẩu");
+            rowLabel.margin = new Vector4(0f, 0f, 0f, -LabelDrop);
             var forgot = GS.Box(row, "QuenMatKhau", ContentW - 220, 0, 220, 30);
-            var ft = GS.FText(forgot, "Chu", 0, 0, 220, 30, 21, true, LK.LinkBlue, TextAlignmentOptions.BottomRight, null, "Quên mật khẩu?");
+            var ft = GS.FText(forgot, "Chu", 0, 0, 220, 30, 22, true, LK.LinkBlue, TextAlignmentOptions.BottomRight, null, "Quên mật khẩu?");   // cùng cỡ + cùng đường đáy với nhãn "Mật khẩu"
+            ft.margin = new Vector4(0f, 0f, 0f, -LabelDrop);
             ft.fontStyle |= FontStyles.Underline;
             ft.raycastTarget = true;
             v.forgotLink = forgot.gameObject.AddComponent<Button>();
             v.forgotLink.targetGraphic = ft;
+            UIKit.PadHitArea(v.forgotLink, 48f, 8f);   // G7: vùng bấm cao 48
 
             v.password = LK.Password(col, "OMatKhau");
             v.message = LK.Message(col);
@@ -292,10 +305,10 @@ namespace Coinpybara.EditorTools
             v.password = LK.Password(col, "OMatKhau");
             v.checks = LK.Checks(col);
 
-            // Dòng báo + link "Đăng nhập bằng email này".
+            // Dòng báo + link "Đăng nhập bằng email".
             var msgRow = LK.CenterRow(col, "DongBao", 34, 6);
             v.message = SB.HText(msgRow, "Chu", "", 21, true, MessageColors.Error, null);
-            v.useEmailLink = LK.Link(msgRow, "Link", "Đăng nhập bằng email này", 21);
+            v.useEmailLink = LK.Link(msgRow, "Link", "Đăng nhập bằng email", 21);
             v.useEmailLink.gameObject.SetActive(false);
 
             v.createButton = LK.Action(col, "NutTao", "Green", "TẠO TÀI KHOẢN");
@@ -307,8 +320,8 @@ namespace Coinpybara.EditorTools
         }
 
         /// <summary>
-        /// Xác minh email bằng link (Firebase) — căn giữa, cách 16: tiêu đề, vòng thư, "Mở thư gửi tới … và bấm link",
-        /// dòng báo, TÔI ĐÃ XÁC MINH, Gửi lại thư, "Không thấy thư? … · Đổi email".
+        /// Xác minh email bằng link (Firebase) — căn giữa, cách 16: tiêu đề, vòng thư, vòng thư,
+        /// dòng báo, ĐÃ XÁC MINH, Gửi lại thư, "Không thấy thư? … · Đổi email".
         /// </summary>
         private static VerifyView BuildVerify(RectTransform panel)
         {
@@ -322,13 +335,10 @@ namespace Coinpybara.EditorTools
             ci.raycastTarget = false;
             GS.IconImage(circle, "Hinh", 22, 22, 48, 48, LK.Icon("mail", 2.4f));
 
-            v.description = LK.Text(col, "MoTa", "Mở thư gửi tới …\nvà bấm link xác minh, rồi quay lại đây.", 23, false, LK.Ink, 70,
-                                    TextAlignmentOptions.Center, true);
-            v.description.lineSpacing = -18f;
             v.message = LK.Message(col);
-            v.verifyButton = LK.Action(col, "NutXacMinh", "Green", "TÔI ĐÃ XÁC MINH");
+            v.verifyButton = LK.Action(col, "NutXacMinh", "Green", "ĐÃ XÁC MINH");
             v.resend = LK.Resend(col, 21, LK.Ink);
-            var spam = LK.TextLinkRow(col, "ThuRac", "Không thấy thư? Xem cả mục Thư rác (Spam). ·", "Đổi email", 20, 28, LK.Muted);
+            var spam = LK.TextLinkRow(col, "ThuRac", "Không thấy thư? Xem mục Spam. ·", "Đổi email", 20, 28, LK.Muted);
             v.changeEmailLink = spam;
             v.hideOnKeyboard = new[] { title.gameObject, circleRow.gameObject };
             return v;
@@ -339,7 +349,7 @@ namespace Coinpybara.EditorTools
         {
             var v = View<ForgotView>(panel, "Man_QuenMatKhau", 14, true, out var col);
             var title = LK.Title(col, "QUÊN MẬT KHẨU", 50, 68, 80);
-            var desc = LK.Text(col, "MoTa", "Nhập email bạn dùng để đăng ký. Coinpybara sẽ gửi link để bạn đặt mật khẩu mới.", 22, false, LK.Ink, 66,
+            var desc = LK.Text(col, "MoTa", "Nhập email đã đăng ký để đặt lại mật khẩu.", 22, false, LK.Ink, 66,
                                TextAlignmentOptions.Center, true);
             desc.lineSpacing = -18f;
             Label(col, "Email");
@@ -362,6 +372,7 @@ namespace Coinpybara.EditorTools
             var pill = SB.Hug(pillRow, "Pill", 0, 0, 44, new Vector2(0.5f, 1f),
                 Bake("LgPill44", 56, 44, Slice.Horizontal, RR(0, 0, 56, 44, 22, Solid("#FFFFFF"), Solid("#C9D8E8"), 2)), 20, 20, 0, 0, 8, fit: false);
             SB.HIcon(pill, "Tich", LK.Icon("check", 3f), 22).color = Hex("#2F9C6C");
+            v.providerRow = pillRow.gameObject;
             v.providerText = SB.HText(pill, "Chu", "Tài khoản khách · chỉ lưu trên máy này", 19, true, LK.Ink, null);
 
             // Ảnh đại diện Ø112 viền 5 trắng + cột chữ.
@@ -375,10 +386,8 @@ namespace Coinpybara.EditorTools
                        ?? AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Resources/Avatars/Avatar_0.png");
             GS.IconImage(avatar, "Anh", 0, 0, 112, 112, face);
             Place(GS.Box(who, "Vien", 0, 0, 112, 112), Bake("LgRing112", 112, 112, Slice.None, Circle(0, 0, 112, null, Solid("#FFFFFF"), 5)), "Bg");
-            GS.FText(who, "Nhan", 134, 8, ContentW - 134, 40, 28, true, LK.Navy, TextAlignmentOptions.MidlineLeft, null, "Đặt tên cho bạn");
-            var desc = GS.FText(who, "MoTa", 134, 48, ContentW - 134, 60, 20, false, LK.Muted, TextAlignmentOptions.TopLeft, null,
-                                "Tên hiện ở hồ sơ, màn hình chính và trong ván. Đổi lại được trong Cài đặt.");
-            desc.lineSpacing = -22f;
+            // user chốt 06/12/2026: bỏ dòng mô tả dưới tiêu đề → căn tiêu đề giữa hàng ảnh (cao 112, chữ cao 40 → y 36).
+            GS.FText(who, "Nhan", 134, 36, ContentW - 134, 40, 28, true, LK.Navy, TextAlignmentOptions.MidlineLeft, null, "Đặt tên cho bạn");
 
             // Ô tên (cao 76, bo 24, chữ 32, đếm n/12) + nút xúc xắc vuông 76.
             var nameRow = LK.Fixed(col, "HangTen", 76);
@@ -389,7 +398,7 @@ namespace Coinpybara.EditorTools
             var dice = GS.Box(nameRow, "NutXucXac", ContentW - 76, 0, 76, 76);
             var dbg = Place(dice, Bake("LgDice76", 76, 76, Slice.None,
                 SettingsPopupBuilder.Raised(RR(0, 0, 76, 76, 24, V("#9ED8FF", "#5BBAF7", "#3A9BE0"), Solid("#2A6FA8"), 4), "#2A6FA8", 1f, 6)), "Bg", raycast: true);
-            GS.IconImage(dice, "Icon", 19, 19, 38, 38, LK.Icon("dice", 2.4f));
+            GS.IconImage(dice, "Icon", 14, 14, 48, 48, UIKit.LoadSprite("Assets/Sprites/UI/Gameplay/Icon_Dice.png"));   // icon xúc xắc có sẵn của game (user chốt 06/12/2026)
             v.diceButton = dice.gameObject.AddComponent<Button>();
             v.diceButton.targetGraphic = dbg;
 
@@ -412,6 +421,7 @@ namespace Coinpybara.EditorTools
             v.agreeOff = off.sprite;
             v.agreeButton = boxRt.gameObject.AddComponent<Button>();
             v.agreeButton.targetGraphic = v.agreeBox;
+            UIKit.PadHitArea(v.agreeButton);   // G7: vùng bấm 48×48, hình giữ 44
             v.agreeCheck = GS.IconImage(boxRt, "Tich", 9, 9, 26, 26, LK.Icon("check", 3.6f)).gameObject;
             v.agreeCheck.SetActive(false);
             var words = SB.HGroup(agree, "Chu", 6);
@@ -420,7 +430,7 @@ namespace Coinpybara.EditorTools
             SB.HText(words, "B", "và", 21, false, LK.Ink, null);
             v.privacyLink = LK.Link(words, "BaoMat", "Chính sách bảo mật", 21);
 
-            v.startButton = LK.Action(col, "NutBatDau", "Green", "BẮT ĐẦU CHƠI");
+            v.startButton = LK.Action(col, "NutBatDau", "Green", "BẮT ĐẦU");
             v.startButton.SetDim(true);
             var sw = LK.TextLinkRow(col, "DungTaiKhoanKhac", null, "Dùng tài khoản khác", 21, 30);
             v.switchLink = sw;

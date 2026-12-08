@@ -142,8 +142,8 @@ table.st th .sb{background:none;border:0;font:inherit;color:inherit;cursor:point
 (function(){
 'use strict';
 
-var TABS=[['shop','Cửa hàng'],['gacha','Rung Cây'],['quests','Nhiệm vụ'],['achievements','Thành tựu'],['rewards','Phần thưởng'],['matchmaking','Ghép bàn'],['maintenance','Bảo trì'],['history','Lịch sử'],['stats','Thống kê'],['testers','Người thử']];
-var SECS=['shop','gacha','quests','achievements','rewards','matchmaking','maintenance'];
+var TABS=[['shop','Cửa hàng'],['gacha','Rung Cây'],['quests','Nhiệm vụ'],['achievements','Thành tựu'],['rewards','Phần thưởng'],['matchmaking','Ghép bàn'],['pairs','Cặp bảo vật'],['maintenance','Bảo trì'],['history','Lịch sử'],['stats','Thống kê'],['testers','Người thử']];
+var SECS=['shop','gacha','quests','achievements','rewards','matchmaking','pairs','maintenance'];
 var state=null;          // trả lời GET /admin/api/config
 var draft={};            // bản đang sửa của từng mục
 var tab='shop';
@@ -497,7 +497,7 @@ function framePanel(sec,title,intro,body){
 }
 function renderPanel(keepScroll){
   var y=window.scrollY;
-  var fn={shop:buildShop,gacha:buildGacha,quests:buildQuests,achievements:buildAchievements,rewards:buildRewards,matchmaking:buildMatch,maintenance:buildMaint,history:buildHistory,stats:buildStats,testers:buildTesters}[tab];
+  var fn={shop:buildShop,gacha:buildGacha,quests:buildQuests,achievements:buildAchievements,rewards:buildRewards,matchmaking:buildMatch,pairs:buildPairs,maintenance:buildMaint,history:buildHistory,stats:buildStats,testers:buildTesters}[tab];
   fn();
   if(keepScroll) window.scrollTo(0,y);
   if(tab==='gacha') upGacha();
@@ -835,6 +835,16 @@ function buildMatch(){
   add(body,block('Chờ trước khi thêm máy','Khi ghép bàn chờ đủ số giây này mà chưa đủ người, game sẽ thêm máy vào bàn. Từ 5 đến 300 giây.',
     grid([ctl('matchmaking.botAfterSeconds',{label:'Số giây chờ',unit:'giây'})])));
   framePanel('matchmaking','Ghép bàn',null,body);
+}
+
+// ============================================================
+//  Cặp bảo vật (Xung khắc & Cộng hưởng)
+// ============================================================
+function buildPairs(){
+  var body=h('div');
+  add(body,block('Số xu mỗi lần kích hoạt','Đầu ván mỗi người có 3 cặp bảo vật; gom đủ một cặp là kích hoạt. Cộng hưởng: nhận xu từ ngân hàng. Xung khắc – mất xu: mất xu (không đủ thì về 0). Xung khắc – đi tù không có số. Từ 0 đến 20 xu. Chỉ áp cho ván tạo SAU khi lưu; ván đang chơi giữ số cũ.',
+    grid([ctl('pairs.resonanceCoins',{label:'Cộng hưởng',unit:'xu'}),ctl('pairs.conflictCoins',{label:'Xung khắc – mất xu',unit:'xu'})])));
+  framePanel('pairs','Cặp bảo vật',null,body);
 }
 
 // ============================================================

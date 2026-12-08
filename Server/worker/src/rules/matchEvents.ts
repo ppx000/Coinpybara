@@ -21,6 +21,20 @@ export interface PlayerStatus {
 
 export type RollPurpose = 'Relic' | 'Effect';
 
+/**
+ * Cặp bảo vật (Docs/HANDOFF_Coinpybara_XungKhacCongHuong.md): Cộng hưởng = nhận xu; Xung khắc mất xu = mất xu (không đủ thì về 0);
+ * Xung khắc đi tù = đi tù vòng sau.
+ */
+export type PairKind = 'Resonance' | 'ConflictCoins' | 'ConflictJail';
+
+/** Một cặp của một ghế; a < b. */
+export interface PairInfo {
+  player: number;
+  kind: PairKind;
+  a: number;
+  b: number;
+}
+
 export type NoticeCode =
   // Thẻ
   | 'Police' | 'Penalty' | 'GainDice' | 'IncomeBuff'
@@ -41,6 +55,17 @@ export type NoticeCode =
   | 'RanhGioiLow' | 'RanhGioiHigh';
 
 export type MatchEvent =
+  // ---------- Cặp bảo vật ----------
+  /**
+   * Đầu ván (trước DeckShuffled): 3 cặp của mọi ghế, mỗi ghế theo thứ tự Cộng hưởng → Xung khắc mất xu → Xung khắc đi tù; kèm số xu của
+   * ván (chỉnh trên trang quản trị) để giao diện ghi "+3" / "−3" (bảng kích hoạt luôn ghi mức phạt, kể cả khi không đủ xu).
+   */
+  | { type: 'PairsDealt'; resonanceCoins: number; conflictCoins: number; pairs: PairInfo[] }
+  /**
+   * Một ghế vừa nhận món thứ hai của một cặp (kể cả gom lại sau khi mất). Phát sau sự kiện nhận bảo vật (RelicChanged / RelicRollResult /
+   * dòng bảng tin của thẻ), TRƯỚC CoinsChanged / StatusChanged do cặp gây ra. coins = số xu THỰC SỰ cộng (+) hoặc trừ (−); đi tù = 0.
+   */
+  | { type: 'PairTriggered'; player: number; kind: PairKind; a: number; b: number; coins: number }
   // ---------- Chồng bài ----------
   /** initial = lúc mở ván; false = hết chồng rút, xáo chồng bỏ lên. */
   | { type: 'DeckShuffled'; initial: boolean; top: DeckTop; drawCount: number }

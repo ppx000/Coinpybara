@@ -10,7 +10,7 @@ namespace Coinpybara.Menu
     ///   • Nút vuông bo 72×72 bánh răng trắng, cố định ngay trên dải NHẬT KÝ bên phải (23/11/2026, thay nút tròn
     ///     kéo thả). ChatLogDrawer đẩy vị trí nút theo cột điều khiển khi nhật ký mở / thu.
     ///   • Bấm: mở pop-up Cài đặt dùng chung (prefab SettingsPopup lồng trong prefab này, bản trong ván: không có tab
-    ///     Tài khoản, chân cột trái là RỜI TRẬN). RỜI TRẬN → hộp hỏi "Về màn hình chính?" (Ở LẠI / VỀ MENU) của pop-up.
+    ///     Tài khoản, chân cột trái là RỜI VÁN). RỜI VÁN → hộp hỏi "Rời ván?" (Ở LẠI / RỜI VÁN) của pop-up.
     /// Mở pop-up hay hộp hỏi KHÔNG dừng ván (user chốt 24/11/2026): chơi trực tuyến thì một người mở Cài đặt
     /// không được làm đứng ván của người khác. Đồng hồ lượt, đấu giá, AI vẫn chạy phía sau.
     ///
@@ -46,7 +46,7 @@ namespace Coinpybara.Menu
             {
                 settingsPopup.gameObject.SetActive(false);
                 settingsPopup.LeaveRequested += Leave;
-                // Ván online: hộp "Rời bàn giữa chừng?" (HANDOFF Chơi online bản 2 mục 5.7).
+                // Ván online: hộp "Rời ván?" (HANDOFF Chơi online bản 2 mục 5.7).
                 settingsPopup.LeaveIntercept = () => Coinpybara.Online.OnlineMatchHud.Instance != null
                                                      && Coinpybara.Online.OnlineMatchHud.Instance.AskLeave();
             }

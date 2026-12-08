@@ -41,7 +41,9 @@ namespace Coinpybara.Net
         /// <summary>Tăng mỗi lần mở / dừng — hẹn giờ và câu trả lời HTTP của lần cũ thì bỏ qua.</summary>
         private int epoch;
         private int round = 1;
-        private float searchStartedAt, confirmEndsAt;
+        /// <summary>Lúc mở màn ghép (OnlineRunner.Now) — mốc của đồng hồ "đã chờ"; chỉ đặt ở <see cref="Open"/>.</summary>
+        private float searchStartedAt;
+        private float confirmEndsAt;
         private Action<MatchTicket> started;
 
         public MatchBan Ban => ban != null && banUid == ServerConfig.MyUid && ban.Left > TimeSpan.Zero ? ban : null;
@@ -225,9 +227,9 @@ namespace Coinpybara.Net
             round = r;
             // Có danh sách ghế = máy chủ còn giữ vé: thôi trạng thái nối lại.
             reconnecting = false;
-            // Đã tìm được bao lâu: tính theo đồng hồ máy chủ trong cùng tin nhắn.
-            long now = NetJson.Long(v["serverTime"]), startMs = NetJson.Long(v["searchStartedAt"], now);
-            searchStartedAt = OnlineRunner.Now - Mathf.Max(0f, (now - startMs) / 1000f);
+            // Đồng hồ "đã chờ" KHÔNG lấy theo máy chủ (user chốt 05/12/2026): searchStartedAt của máy chủ là lúc BÀN bắt đầu tìm —
+            // bàn mới thì đồng hồ bị kéo về 0:00 (mất mấy giây đang kết nối), vào bàn có sẵn thì nhảy lên, ghép lại thì về 0:00.
+            // Giờ đếm liền từ lúc mở màn ghép (Open), kể cả lúc nối lại và ghép lại.
             bool nowConfirm = (string)v["phase"] == "confirm";
             if (nowConfirm)
             {

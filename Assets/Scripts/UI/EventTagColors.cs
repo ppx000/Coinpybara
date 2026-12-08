@@ -26,6 +26,9 @@ namespace Coinpybara.UI
             { "HẾT BUFF", "C2CAD6" },
             { "MINIGAME", "D9A6FF" },
             { "BỘ BÀI", "C2CAD6" },
+            // Cặp bảo vật (HANDOFF_Coinpybara_XungKhacCongHuong mục 3.6).
+            { "XUNG KHẮC", "FF9FB0" },
+            { "CỘNG HƯỞNG", "8BE8AE" },
         };
 
         /// <summary>Mã màu (RRGGBB) cho một nhãn, ví dụ "[VÒNG 3]" → màu của VÒNG.</summary>

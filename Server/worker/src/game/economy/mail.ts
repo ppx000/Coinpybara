@@ -23,7 +23,8 @@ import { IDEM_MAX, MONEY_MAX, State, publicState, validateState } from './state'
 export const MAIL_MAX = 100;
 /** Quà GỐC mỗi thư quà (Ngọc) — số chạy thật nằm ở cfg.gift.ngoc (chỉnh được trên trang quản trị). */
 export const GIFT_NGOC = BASE_GIFT.ngoc;
-export const MAIL_SENDER = 'Nhóm Coinpybara';
+/** Tên người gửi thư hệ thống (user chốt 06/12/2026: 'Capy Cá', trước là 'Nhóm Coinpybara'). */
+export const MAIL_SENDER = 'Capy Cá';
 
 export const MAIL_KINDS = ['welcome_gift', 'link_gift'] as const;
 export type MailKind = (typeof MAIL_KINDS)[number];

@@ -145,7 +145,7 @@ namespace Coinpybara.UI
         /// <summary>MẤT KẾT NỐI. THỬ LẠI chạy lại đúng lệnh vừa bấm (<paramref name="retry"/>).</summary>
         public void ShowOffline(Action retry)
             => Show(Icon.WifiOff, C(0x8FA4BC), "MẤT KẾT NỐI",
-                    "Coinpybara cần mạng để chơi. Kiểm tra Wi-Fi hoặc dữ liệu di động rồi thử lại.",
+                    "Vui lòng kiểm tra kết nối mạng rồi thử lại.",
                     B("THỬ LẠI", Style.Blue, retry));
 
         /// <summary>
@@ -153,32 +153,30 @@ namespace Coinpybara.UI
         /// THỬ LẠI khởi động lại Firebase rồi chạy lại lệnh. Cùng prefab, không cần dựng lại hộp báo.
         /// </summary>
         public void ShowServiceUnavailable(Action retry)
-            => Show(Icon.Download, C(0xFFB12E), "CHƯA ĐĂNG NHẬP ĐƯỢC", AuthText.ServiceUnavailableText,
+            => Show(Icon.Download, C(0xFFB12E), "ĐĂNG NHẬP THẤT BẠI", AuthText.ServiceUnavailableText,
                     B("THỬ LẠI", Style.Blue, retry));
 
         public void ShowMaintenance(string until, Action retry)
             => Show(Icon.Wrench, C(0xFFB12E), "MÁY CHỦ ĐANG BẢO TRÌ",
-                    "Dự kiến xong lúc " + until + ". Bạn quay lại sau nhé!",
+                    "Dự kiến hoàn tất lúc " + until + ".",
                     B("THỬ LẠI", Style.Blue, retry));
 
         /// <summary>CÓ BẢN MỚI — hộp không đóng, CẬP NHẬT mở trang game trên cửa hàng.</summary>
         public void ShowUpdate()
             => Show(Icon.Download, C(0x4FC896), "CÓ BẢN MỚI",
-                    "Cập nhật Coinpybara lên bản mới nhất để tiếp tục chơi trực tuyến.",
+                    "Vui lòng cập nhật trò chơi lên phiên bản mới nhất.",
                     B("CẬP NHẬT", Style.Green, () => LegalLinks.Open(LegalLinks.StoreUrl, "trang game trên cửa hàng"), keepOpen: true));
 
         /// <summary>
         /// TÀI KHOẢN BỊ KHOÁ. <paramref name="who"/>: "ID 1234-5678", hoặc cách đăng nhập + email khi chưa có ID ("Google
         /// an@gmail.com" — rà lỗi 02/12 #8); rỗng = "của bạn". <paramref name="until"/> rỗng = không ghi "tới …" (tài khoản bị khoá
-        /// trên Firebase không có ngày); <paramref name="supportEmail"/> rỗng = bỏ câu "Cần hỗ trợ…" (máy chủ chưa đặt SUPPORT_EMAIL).
+        /// trên Firebase không có ngày); <paramref name="supportEmail"/> không còn dùng (user chốt 06/12/2026: bỏ câu "Cần hỗ trợ, gửi email tới …").
         /// </summary>
         public void ShowBanned(string who, string until, string supportEmail, Action ok)
         {
             bool known = !string.IsNullOrEmpty(who);
-            string attach = !known ? "" : who.StartsWith("ID ") ? " kèm ID này" : " kèm thông tin tài khoản này";
             Show(Icon.Lock, C(0xF25C5C), "TÀI KHOẢN BỊ KHOÁ",
-                 "Tài khoản " + (known ? who : "của bạn") + " bị khoá" + (string.IsNullOrEmpty(until) ? "" : " tới " + until) + "."
-                 + (string.IsNullOrEmpty(supportEmail) ? "" : " Cần hỗ trợ, gửi email tới " + supportEmail + attach + "."),
+                 "Tài khoản " + (known ? who : "của bạn") + (string.IsNullOrEmpty(until) ? " đã bị khoá" : " bị khoá tới " + until) + ".",
                  B("ĐÃ HIỂU", Style.Gray, ok));
         }
 
@@ -198,33 +196,26 @@ namespace Coinpybara.UI
         /// <summary>Không mở được ván trên máy chủ (Chơi với máy / Hướng dẫn) — câu báo nói rõ lý do.</summary>
         public void ShowServerDown(string bodyText, Action retry, Action home)
             => Show(Icon.Cloud, C(0x8FA4BC), "CHƯA VÀO ĐƯỢC VÁN", bodyText,
-                    B("THỬ LẠI", Style.Blue, retry), B("VỀ MÀN HÌNH CHÍNH", Style.Gray, home));
+                    B("ĐÓNG", Style.Gray, home), B("THỬ LẠI", Style.Blue, retry));   // lựa chọn tiêu cực bên trái (user chốt 06/12/2026)
 
         public void ShowKicked(Action relogin)
             => Show(Icon.Devices, C(0x5BBAF7), "ĐĂNG NHẬP Ở MÁY KHÁC",
-                    "Tài khoản của bạn vừa vào game trên một máy khác. Mỗi lúc chỉ chơi được trên một máy.",
+                    "Tài khoản vừa đăng nhập trên thiết bị khác.",
                     B("ĐĂNG NHẬP LẠI", Style.Blue, relogin));
-
-        /// <summary>EMAIL ĐÃ CÓ TÀI KHOẢN — <paramref name="providerName"/> = cách vừa bấm.</summary>
-        public void ShowEmailCollision(string email, string providerName, Action useEmail)
-            => Show(Icon.User, C(0xB58CFF), "EMAIL ĐÃ CÓ TÀI KHOẢN",
-                    email + " đã có tài khoản Coinpybara tạo bằng Email. Đăng nhập bằng Email, rồi vào Cài đặt ▸ Tài khoản để liên kết "
-                    + providerName + ".",
-                    B("HUỶ", Style.Gray, null), B("DÙNG EMAIL", Style.Blue, useEmail));
 
         /// <summary>Hộp xác nhận xoá thư (K32, user chốt 04/12/2026): XOÁ / HUỶ.</summary>
         public void ShowConfirmDeleteMail(Action delete)
             => Show(Icon.Cloud, C(0xF25C5C), "XOÁ THƯ", "Xoá thư này?",
-                    B("HUỶ", Style.Gray, null), B("XOÁ", Style.Red, delete));
+                    B("XOÁ", Style.Red, delete), B("HUỶ", Style.Gray, null));   // XOÁ (tiêu cực) bên trái
 
         public void ShowGuestInfo(Action play)
             => Show(Icon.User, C(0xFFB12E), "TÀI KHOẢN KHÁCH",
-                    "Dữ liệu chỉ lưu trên máy này: xoá game hoặc đổi máy là mất hết. Bạn liên kết Google, Facebook hoặc Email lúc nào cũng được trong Cài đặt.",
+                    "Dữ liệu chỉ lưu trên máy này, xoá game hoặc đổi máy sẽ mất hết. Có thể liên kết tài khoản bất cứ lúc nào trong Cài đặt.",
                     B("QUAY LẠI", Style.Gray, null), B("CHƠI NGAY", Style.Green, play));
 
         public void ShowLinkReminder(Action later, Action linkNow)
             => Show(Icon.Cloud, C(0x5BBAF7), "GIỮ TIẾN ĐỘ CỦA BẠN",
-                    "Bạn đang chơi bằng tài khoản khách. Xoá game hoặc đổi máy là mất Quýt, Ngọc và vật phẩm. Liên kết ngay để giữ lại và nhận 300 Ngọc qua Hộp thư.",
+                    "Tài khoản khách sẽ mất dữ liệu khi xoá game hoặc đổi máy. Liên kết ngay và nhận 300 Ngọc!",
                     B("ĐỂ SAU", Style.Gray, later), B("LIÊN KẾT NGAY", Style.Green, linkNow));
     }
 }

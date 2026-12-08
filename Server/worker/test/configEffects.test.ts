@@ -125,8 +125,8 @@ test('quà thư gốc = chữ cũ trong mail.ts (300 Ngọc, điền đúng các
   await new StateService(k, seededRand(3), config).initState(T0, 'Email');
   const m = k.mail!.items[0];
   assert.equal(m.ngoc, 300);
-  assert.equal(m.paragraphs[0], 'Chào mừng bạn tới Coinpybara! Tài khoản của bạn đã gắn với Email, nên đổi máy hay cài lại game, chỉ cần đăng nhập bằng Email là vào lại đúng tài khoản này.');
-  assert.equal(m.paragraphs[1], 'Nhóm gửi bạn 300 Ngọc làm quà khởi đầu. Chúc bạn đấu giá thật vui!');
+  assert.equal(m.paragraphs[0], 'Chào mừng bạn tới Coinpybara! Tài khoản của bạn đã liên kết với Email.');
+  assert.equal(m.paragraphs[1], 'Capy Cá gửi bạn 300 Ngọc làm quà khởi đầu. Chúc bạn đấu giá thật vui!');
 });
 
 test('StateService nhận hàm cấu hình: mỗi thao tác lấy cấu hình MỚI (đổi giá giữa hai lệnh có hiệu lực ngay)', async () => {

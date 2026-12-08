@@ -93,9 +93,9 @@ namespace Coinpybara.EditorTools
             BuildMainButton(content, c);
             UIKit.WrapInSafeArea(root, content.GetSiblingIndex(), 1);
 
-            c.kickDialog = Dialog(root, "Hop_MoiRa", 800, 0.55f, false, "Mời bạn ấy ra?", 46,
-                                  "Bạn ấy sẽ rời phòng ngay và không vào lại phòng này được nữa.", 27,
-                                  new[] { ("THÔI", Kind.Gray), ("MỜI RA", Kind.Pink) }, 30, 34, 40);
+            c.kickDialog = Dialog(root, "Hop_MoiRa", 800, 0.55f, false, "Mời người này rời phòng?", 46,
+                                  "Người này sẽ không vào lại phòng được nữa.", 27,
+                                  new[] { ("MỜI RA", Kind.Pink), ("HUỶ", Kind.Gray) }, 30, 34, 40);   // lựa chọn tiêu cực bên trái (user chốt 06/12/2026)
             c.joinPopup = BuildJoinPopup(root);
             // Thông báo nhỏ tự mờ (Đợt 3, 30/11/2026): "<tên> đã huỷ ghép bàn." khi về lại Phòng chờ từ màn ghép bàn.
             c.toast = Toast(Frame(root, "KhungThongBao"));
@@ -189,7 +189,7 @@ namespace Coinpybara.EditorTools
             SB.HIcon(leave, "Icon", Existing("Assets/Sprites/UI/Settings/Generated/SetIcon_logout_3.0.png", "Dựng pop-up Cài đặt"), 30);
             SB.HText(leave, "Chu", "RỜI PHÒNG", 28, true, White, GS.NavyOutline);
 
-            // Giữa: viên MÃ PHÒNG + CHÉP MÃ, cách 14, canh giữa dọc.
+            // Giữa: viên MÃ PHÒNG + SAO CHÉP, cách 14, canh giữa dọc.
             var mid = SB.Hug(content, "MaPhong", W * 0.5f, 24, 84, new Vector2(0.5f, 1f), null, 0, 0, 0, 0, 14);
             Reanchor(mid, new Vector2(0.5f, 1f));
             var pill = SB.Hug(mid, "Vien", 0, 0, 84, new Vector2(0.5f, 1f), NavyPill("OnCodePill", 84, "#6EC6FF", 1f, 4, 6), 32, 32, 0, 0, 18, fit: false);
@@ -198,15 +198,15 @@ namespace Coinpybara.EditorTools
             c.codeText.characterSpacing = 11f;   // letter-spacing 6px ở cỡ 54
             c.copyButton = HugButton(mid, "NutChep", 0, 0, 76, new Vector2(0.5f, 1f), Btn(Kind.Blue, 76, 26, 6), 22, 8, out var copy, fit: false);
             SB.HIcon(copy, "Icon", Existing("Assets/Sprites/UI/Settings/Generated/SetIcon_copy_2.4.png", "Dựng pop-up Cài đặt"), 30);
-            c.copyLabel = SB.HText(copy, "Chu", "CHÉP MÃ", 26, true, White, GS.NavyOutline);
+            c.copyLabel = SB.HText(copy, "Chu", "SAO CHÉP", 26, true, White, GS.NavyOutline);
 
-            // Phải: NHẬP MÃ BẠN BÈ (trắng viền xanh, icon bàn phím).
+            // Phải: NHẬP MÃ PHÒNG (trắng viền xanh, icon bàn phím).
             c.joinCodeButton = HugButton(content, "NutNhapMa", W - 40, 30, 72, new Vector2(1f, 1f),
                                          WhiteBtn("OnOutlineBlue72", "#2A7FC0", 72, 26, 4, 6), 24, 10, out var join);
             Reanchor(join, new Vector2(1f, 1f));
             var kb = SB.HIcon(join, "Icon", Stroke("keyboard", PathKeyboard, 2.8f), 30);
             kb.color = Hex("#2A7FC0");
-            SB.HText(join, "Chu", "NHẬP MÃ BẠN BÈ", 26, true, Hex("#2A7FC0"), null);
+            SB.HText(join, "Chu", "NHẬP MÃ PHÒNG", 26, true, Hex("#2A7FC0"), null);
         }
 
         // ---------- 4 vị trí: x 72 / 592 / 1112 / 1632, rộng 440, top 118 ----------
@@ -319,7 +319,7 @@ namespace Coinpybara.EditorTools
             }
         }
 
-        // ---------- Khung chat (40, 756) 640×162 — đáy thẳng đáy nút XUẤT PHÁT ----------
+        // ---------- Khung chat (40, 756) 640×162 — đáy thẳng đáy nút BẮT ĐẦU ----------
 
         private static void BuildChat(RectTransform content, LobbyController c)
         {
@@ -369,7 +369,7 @@ namespace Coinpybara.EditorTools
             hug.gameObject.AddComponent<LayoutElement>().minWidth = 340f;
             hug.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
             c.mainBackground = hug.GetChild(0).GetComponent<Image>();
-            c.mainLabel = SB.HText(hug, "Chu", "XUẤT PHÁT", 40, true, White, GS.NavyOutline);
+            c.mainLabel = SB.HText(hug, "Chu", "BẮT ĐẦU", 40, true, White, GS.NavyOutline);
             c.mainButton.transition = Selectable.Transition.None;
             c.mainOrange = orange.sprite;
             c.mainGreen = Btn(Kind.Green, 100, 32, 8).sprite;
@@ -378,7 +378,7 @@ namespace Coinpybara.EditorTools
         }
 
         // ============================================================
-        //  VÀO PHÒNG BẠN BÈ (PhongBanBe.dc.html): 840×740 tại (652, 112)
+        //  VÀO PHÒNG (PhongBanBe.dc.html): 840×740 tại (652, 112)
         // ============================================================
 
         private static JoinCodePopup BuildJoinPopup(RectTransform root)
@@ -391,13 +391,12 @@ namespace Coinpybara.EditorTools
             var panel = GS.Box(frame, "Panel", 652, 112, 840, 740);
             Place(panel, SP.CreamPanel("OnPanel44", 44f), "Nen", raycast: true);
 
-            Centered(panel, "TieuDe", 0, 28 + 26, 840, 52, true, White, "VÀO PHÒNG BẠN BÈ", true);
+            Centered(panel, "TieuDe", 0, 28 + 26, 840, 52, true, White, "VÀO PHÒNG", true);
             var close = GS.Box(panel, "NutDong", 738, 18, 76, 76);
             var closeBg = Place(close, SP.CloseButton76(), "Bg", raycast: true);
             p.closeButton = close.gameObject.AddComponent<Button>();
             p.closeButton.targetGraphic = closeBg;
 
-            Text(panel, "Nhan", 81, 118, 400, 52, 30, true, Navy, TextAlignmentOptions.MidlineLeft, "Mã phòng 6 số").enableWordWrapping = false;
             p.pasteButton = HugButton(panel, "NutDan", 81 + 670, 118, 52, new Vector2(1f, 1f),
                                       WhiteBtn("OnOutlineBlue52", "#2A7FC0", 52, 18, 3, 0), 20, 0, out var paste);
             SB.HText(paste, "Chu", "DÁN MÃ", 24, true, Hex("#2A7FC0"), null);

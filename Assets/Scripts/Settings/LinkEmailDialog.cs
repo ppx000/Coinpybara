@@ -122,7 +122,7 @@ namespace Coinpybara.Settings
             {
                 panel.anchorMin = panel.anchorMax = panel.pivot = pivot;
                 panel.anchoredPosition = kb ? new Vector2(0f, -12f) : Vector2.zero;
-                step1Description.SetActive(!kb);
+                if (step1Description != null) step1Description.SetActive(!kb);
             }
         }
 
@@ -141,7 +141,7 @@ namespace Coinpybara.Settings
                     if (!r.Ok) { CommonError("LinkEmail", r.status); return; }
                     if (r.linked) { Done(); return; }   // đã bấm link từ lần trước → gắn luôn
                     address = e;
-                    description.text = "Mở thư gửi tới <color=#1E3A5F><b>" + AuthText.Mask(e) + "</b></color> và bấm link xác minh, rồi bấm XÁC MINH.";
+                    description.text = "Đã gửi thư xác minh tới <color=#1E3A5F><b>" + AuthText.Mask(e) + "</b></color>";
                     resend.Restart();
                     ShowStep(2);
                     toast.Show("Đã gửi thư xác minh tới " + AuthText.Mask(e));
@@ -152,8 +152,8 @@ namespace Coinpybara.Settings
             Run("ĐANG KIỂM TRA…", cb => GameServices.Account.ConfirmLinkEmail(address, password.box.Text, cb), r =>
             {
                 if (r.Ok) { Done(); return; }
-                if (r.status == AuthStatus.EmailUnverified) Error("Email chưa được xác minh. Mở thư và bấm link trước nhé");
-                else if (r.status == AuthStatus.CodeExpired) Error("Link xác minh đã hết hạn. Bấm Gửi lại thư nhé");
+                if (r.status == AuthStatus.EmailUnverified) Error("Email chưa được xác minh");
+                else if (r.status == AuthStatus.CodeExpired) Error("Link xác minh đã hết hạn.");
                 else if (!TakenOrBadEmail(r.status)) CommonError("ConfirmLinkEmail", r.status);
             });
         }
@@ -187,7 +187,7 @@ namespace Coinpybara.Settings
         {
             if (status != AuthStatus.EmailTaken && status != AuthStatus.WrongCredentials) return false;
             if (!step1.activeSelf) ShowStep(1);
-            Error(status == AuthStatus.EmailTaken ? "Email này đã thuộc một tài khoản Coinpybara khác" : AuthText.BadEmailText);
+            Error(status == AuthStatus.EmailTaken ? "Email này đã liên kết với tài khoản khác." : AuthText.BadEmailText);
             emailBox.SetError(true);
             return true;
         }

@@ -14,6 +14,7 @@ import gateData from '../config/gate.json';
 import questsData from '../config/quests.json';
 import shopData from '../config/shop.json';
 import tutorialData from '../tutorialLevels.json';
+import type { PairRules } from '../../rules/matchState';
 
 /** Loại đồ = ô trang bị (tên enum ShopCategory bên Unity). Danh hiệu (title_graduate) không có ô: slot null. */
 export const SLOTS = ['Character', 'Dice', 'CardBack', 'CardFace', 'Outfit'] as const;
@@ -127,27 +128,35 @@ export interface GiftConfig { ngoc: number; welcome: MailText; link: MailText }
 /** Bảo trì + phiên bản app thấp nhất (gate.ts, GET /v1/health). Rỗng = tắt. */
 export interface GateConfig { maintenanceUntil: string; minAppVersion: string }
 
-/** Gốc quà thư = chữ thư trước đây nằm cứng trong mail.ts (chép từ LocalMailService.AddGift bên Unity), đổi sang mẫu {cach} / {ngoc}. */
+/** Gốc quà thư (06/12/2026 user sửa thư chào mừng: người gửi Capy Cá, ký tên cuối thư; thư liên kết đổi theo cho cùng giọng) = chữ thư trước đây nằm cứng trong mail.ts (chép từ LocalMailService.AddGift bên Unity), đổi sang mẫu {cach} / {ngoc}. */
 export const BASE_GIFT: GiftConfig = {
   ngoc: 300,
   welcome: {
     subject: 'Quà chào mừng',
     paragraphs: [
-      'Chào mừng bạn tới Coinpybara! Tài khoản của bạn đã gắn với {cach}, nên đổi máy hay cài lại game, chỉ cần đăng nhập bằng {cach} là vào lại đúng tài khoản này.',
-      'Nhóm gửi bạn {ngoc} Ngọc làm quà khởi đầu. Chúc bạn đấu giá thật vui!',
+      'Chào mừng bạn tới Coinpybara! Tài khoản của bạn đã liên kết với {cach}.',
+      'Capy Cá gửi bạn {ngoc} Ngọc làm quà khởi đầu. Chúc bạn đấu giá thật vui!',
+      'Capy Cá.',
     ],
   },
   link: {
     subject: 'Quà liên kết tài khoản',
     paragraphs: [
       'Cảm ơn bạn đã liên kết tài khoản với {cach}. Từ giờ Quýt, Ngọc và vật phẩm của bạn được giữ an toàn: đổi máy hay cài lại game, chỉ cần đăng nhập bằng {cach} là vào lại đúng tài khoản này.',
-      'Nhóm gửi bạn {ngoc} Ngọc làm quà. Chúc bạn đấu giá thật vui!',
+      'Capy Cá gửi bạn {ngoc} Ngọc làm quà. Chúc bạn đấu giá thật vui!',
+      'Capy Cá.',
     ],
   },
 };
 
 /** Gốc: bàn ghép chờ người thật bấy nhiêu giây rồi mới thêm máy (user chốt 28/11/2026). */
 export const BASE_BOT_AFTER_SECONDS = 30;
+
+/**
+ * Gốc: số xu Cặp bảo vật — Cộng hưởng +3, Xung khắc −3 (HANDOFF_Coinpybara_XungKhacCongHuong mục 1). Chỉnh được trên trang quản trị
+ * (mục "Cặp bảo vật", user chốt 06/12/2026); MatchDO.init chép số đang chạy vào bản ghi ván lúc tạo, ván đang chơi giữ số cũ.
+ */
+export const BASE_PAIRS: PairRules = { resonanceCoins: 3, conflictCoins: 3 };
 
 export interface EconomyConfig {
   /** Phiên bản phần chỉnh đang áp (ms lúc lưu trên trang quản trị); 0 = gốc trong code. */
@@ -158,6 +167,8 @@ export interface EconomyConfig {
   botAfterMs: number;
   /** Bảo trì + phiên bản app thấp nhất. */
   gate: GateConfig;
+  /** Số xu Cặp bảo vật (ván thường; Hướng dẫn tắt cơ chế). */
+  pairs: PairRules;
   shop: ShopConfig;
   quests: QuestConfig;
   achievements: AchievementArea[];
@@ -347,6 +358,7 @@ export interface ConfigParts {
   gift: GiftConfig;
   botAfterMs: number;
   gate: GateConfig;
+  pairs: PairRules;
   configVersion: number;
 }
 
@@ -360,6 +372,7 @@ export function buildConfig(raw: { shop: unknown; quests: unknown; achievements:
     gift: BASE_GIFT,
     botAfterMs: BASE_BOT_AFTER_SECONDS * 1000,
     gate: parseGate(raw.gate),
+    pairs: BASE_PAIRS,
     configVersion: 0,
   });
 }
@@ -386,7 +399,7 @@ export function assembleConfig(parts: ConfigParts): EconomyConfig {
   for (const area of achievements) for (const d of area.achievements) achievementById.set(d.id, d);
 
   return {
-    configVersion: parts.configVersion, gift: parts.gift, botAfterMs: parts.botAfterMs, gate: parts.gate,
+    configVersion: parts.configVersion, gift: parts.gift, botAfterMs: parts.botAfterMs, gate: parts.gate, pairs: parts.pairs,
     shop, quests, achievements, tutorial, itemById, features,
     levels: tutorial.reduce((m, l) => Math.max(m, l.level), 0),
     questById, achievementById,

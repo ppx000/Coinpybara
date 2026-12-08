@@ -16,11 +16,24 @@ MonoBehaviour:
   clusterName: "\u0110\u1EA5u gi\xE1"
   title: "C\u01A1 ch\u1EBF \u0111\u1EA5u gi\xE1"
   levelType: 0
-  introText: "<b>M\u1EE5c ti\xEAu m\xE0n n\xE0y:</b> hi\u1EC3u c\xE1ch \u0111\u1EA5u
-    gi\xE1.\n\nB\u1EA1n s\u1EBD g\u1EB7p m\u1ED9t l\xE1 qu\xE1 \u0111\u1EAFt \u2014
-    h\u1ECDc c\xE1ch <b>B\u1ECF cu\u1ED9c</b>. Sau \u0111\xF3 {bot} r\xFAt m\u1ED9t
-    l\xE1 v\u1EEBa t\xFAi ti\u1EC1n \u2014 h\u1ECDc c\xE1ch <b>tr\u1EA3 cao h\u01A1n</b>
-    {bot} \u0111\u1EC3 gi\xE0nh l\u1EA5y n\xF3."
+  intro:
+    goal: "Gi\xE0nh l\u1EA5y l\xE1 B\u1EA3o v\u1EADt M\u1EA7m non"
+    points:
+    - icon: {fileID: 21300000, guid: f4717ce9e9960ea4ab5c8bc5037aafba, type: 3}
+      iconInGoldCircle: 0
+      text: "Tr\u1EA3 gi\xE1 <color=#FFE36A>cao h\u01A1n</color> \u0111\u1ED1i th\u1EE7
+        \u0111\u1EC3 gi\xE0nh th\u1EBB"
+    - icon: {fileID: 21300000, guid: 88bdf22f521becb46b31787a18aa762c, type: 3}
+      iconInGoldCircle: 0
+      text: "Th\u1EBB qu\xE1 \u0111\u1EAFt? <color=#FFE36A>B\u1ECF cu\u1ED9c</color>
+        \u0111\u1EC3 gi\u1EEF xu"
+    cards:
+    - ART_05
+    - ART_01
+    cardLayout: 0
+    rewards:
+    - icon: {fileID: 21300000, guid: 1deba36cd37d14f4c9f65d77dcacc797, type: 3}
+      text: "+{quyt} Qu\xFDt"
   botCount: 1
   startCoins: 0
   startRelics: 

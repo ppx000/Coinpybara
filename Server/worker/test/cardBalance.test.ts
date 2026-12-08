@@ -21,28 +21,28 @@ function goldenMatches(set: string): { name: string; events: MatchEvent[] }[] {
 
 const row = (rows: CardRow[], id: string): CardRow => rows.find(r => r.cardId === id)!;
 
-test('ván mẫu random_000 (đếm tay từ chuỗi sự kiện): 12 thẻ ra đấu giá, 17 lần ra, 16 lần có người mua, 1 lần huỷ; ghế 0 thắng ván', () => {
+test('ván mẫu random_000 (đếm tay từ chuỗi sự kiện): 13 thẻ ra đấu giá, 18 lần ra, 17 lần có người mua, 1 lần huỷ; ghế 2 thắng ván', () => {
   const m = goldenMatches('random').find(x => x.name === 'random_000')!;
-  // Đếm tay (AuctionStarted → AuctionWon / AuctionCancelled theo từng cardId, ghế · giá):
-  //   ART_03: ra, huỷ, ra, ghế 0 mua giá 5      OPP_09: ra, ghế 2 mua 3, ra, ghế 2 mua 3     ART_02: ra ×3, ghế 0 mua 2 + 2 + 4
-  //   OPP_06: ra, ghế 2 mua 3, ra, ghế 2 mua 4  MYS_08 / MYS_11 / MYS_01: ghế 2 mua 2 (mỗi thẻ ra một lần)  MYS_10: ghế 2 mua 1
-  //   OPP_02 / MYS_02 / MYS_05: ghế 0 mua 2     MYS_07: ghế 0 mua 4.   GameWon: ghế 0.
-  const rows = cardBalance(m.events, 0);
-  assert.equal(rows.length, 12);
-  assert.deepEqual(row(rows, 'ART_03'), { cardId: 'ART_03', offered: 2, cancelled: 1, wins: 1, priceSum: 5, winnerBought: true });
-  assert.deepEqual(row(rows, 'OPP_09'), { cardId: 'OPP_09', offered: 2, cancelled: 0, wins: 2, priceSum: 6, winnerBought: false });
-  assert.deepEqual(row(rows, 'ART_02'), { cardId: 'ART_02', offered: 3, cancelled: 0, wins: 3, priceSum: 8, winnerBought: true });
-  assert.deepEqual(row(rows, 'OPP_06'), { cardId: 'OPP_06', offered: 2, cancelled: 0, wins: 2, priceSum: 7, winnerBought: false });
-  assert.deepEqual(row(rows, 'MYS_08'), { cardId: 'MYS_08', offered: 1, cancelled: 0, wins: 1, priceSum: 2, winnerBought: false });
-  assert.deepEqual(row(rows, 'MYS_07'), { cardId: 'MYS_07', offered: 1, cancelled: 0, wins: 1, priceSum: 4, winnerBought: true });
-  assert.equal(rows.reduce((a, r) => a + r.offered, 0), 17);
-  assert.equal(rows.reduce((a, r) => a + r.wins, 0), 16);
+  // Đếm tay (bộ ván mẫu RULES_VERSION 3, 06/12/2026 — AuctionStarted → AuctionWon / AuctionCancelled theo từng cardId, ghế · giá):
+  //   ART_03: ra, huỷ, ra, ghế 2 mua 3          OPP_09: ra, ghế 2 mua 4, ra, ghế 0 mua 5     ART_02: ra ×3, ghế 0 mua 2, ghế 2 mua 5 + 5
+  //   OPP_06: ra, ghế 2 mua 4, ra, ghế 0 mua 3  MYS_08 / MYS_11 / MYS_10: ghế 2 mua 2   MYS_07: ghế 2 mua 4   MYS_05 / MYS_06: ghế 2 mua 3
+  //   OPP_02 / MYS_02: ghế 0 mua 2   MYS_01: ghế 0 mua 1.   GameWon: ghế 2.
+  const rows = cardBalance(m.events, 2);
+  assert.equal(rows.length, 13);
+  assert.deepEqual(row(rows, 'ART_03'), { cardId: 'ART_03', offered: 2, cancelled: 1, wins: 1, priceSum: 3, winnerBought: true });
+  assert.deepEqual(row(rows, 'OPP_09'), { cardId: 'OPP_09', offered: 2, cancelled: 0, wins: 2, priceSum: 9, winnerBought: true });
+  assert.deepEqual(row(rows, 'ART_02'), { cardId: 'ART_02', offered: 3, cancelled: 0, wins: 3, priceSum: 12, winnerBought: true });
+  assert.deepEqual(row(rows, 'OPP_06'), { cardId: 'OPP_06', offered: 2, cancelled: 0, wins: 2, priceSum: 7, winnerBought: true });
+  assert.deepEqual(row(rows, 'MYS_08'), { cardId: 'MYS_08', offered: 1, cancelled: 0, wins: 1, priceSum: 2, winnerBought: true });
+  assert.deepEqual(row(rows, 'OPP_02'), { cardId: 'OPP_02', offered: 1, cancelled: 0, wins: 1, priceSum: 2, winnerBought: false });
+  assert.equal(rows.reduce((a, r) => a + r.offered, 0), 18);
+  assert.equal(rows.reduce((a, r) => a + r.wins, 0), 17);
   assert.equal(rows.reduce((a, r) => a + r.cancelled, 0), 1);
   // Thứ tự theo lần ra đầu tiên.
   assert.deepEqual(rows.slice(0, 3).map(r => r.cardId), ['MYS_08', 'OPP_02', 'MYS_11']);
-  // Người về nhất khác (ghế 2) → cờ đảo lại; không biết người về nhất → không ai "có mua".
-  assert.equal(row(cardBalance(m.events, 2), 'OPP_09').winnerBought, true);
-  assert.equal(row(cardBalance(m.events, 2), 'ART_02').winnerBought, false);
+  // Người về nhất khác (ghế 0) → cờ đảo lại; không biết người về nhất → không ai "có mua".
+  assert.equal(row(cardBalance(m.events, 0), 'OPP_02').winnerBought, true);
+  assert.equal(row(cardBalance(m.events, 0), 'MYS_08').winnerBought, false);
   assert.ok(cardBalance(m.events, null).every(r => !r.winnerBought));
 });
 
@@ -114,7 +114,7 @@ test('matchPoints: match (kiểu, ghế, người thật, máy, giây, người 
   const m = goldenMatches('random').find(x => x.name === 'random_000')!;
   const pts = matchPoints({ mode: 'quick', seats: 3, humans: 2, durationMs: 185_400, left: 1, events: m.events, winnerSeat: 0 });
   assert.deepEqual(pts[0], { event: 'match', d: ['quick', '3'], n: [2, 1, 185, 1] });
-  assert.equal(pts.length, 1 + 12);
+  assert.equal(pts.length, 1 + 13);
   assert.ok(pts.slice(1).every(p => p.event === 'card'));
   const tut = matchPoints({ mode: 'tutorial', seats: 2, humans: 1, durationMs: 90_000, left: 0, events: m.events, winnerSeat: 0 });
   assert.deepEqual(tut, [{ event: 'match', d: ['tutorial', '2'], n: [1, 1, 90, 0] }]);

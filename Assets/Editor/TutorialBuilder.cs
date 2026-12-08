@@ -17,7 +17,7 @@ namespace Coinpybara.EditorTools
     /// <summary>
     /// Dựng dữ liệu chế độ Hướng dẫn (menu Coinpybara ▸ Dựng dữ liệu Hướng dẫn):
     /// - 10 asset màn trong Assets/Tutorial/Levels — CHỈ tạo màn còn thiếu và điền phần còn trống
-    ///   (vd lời giới thiệu), không đè lên chỗ bạn đã chỉnh. Muốn quay về mặc định thì dùng menu
+    ///   (vd nội dung bảng mở đầu màn), không đè lên chỗ bạn đã chỉnh. Muốn quay về mặc định thì dùng menu
     ///   "Đặt lại ... về mặc định".
     /// - TutorialCatalog, prefab TutorialOverlay, prefab InGameMenu (nút MENU trong ván).
     /// - Hai sprite vẽ bằng code: bàn tay chỉ và khung sáng.
@@ -79,6 +79,7 @@ namespace Coinpybara.EditorTools
             var inGameMenu = MainMenuBuilder.BuildInGameMenuPrefab(Root);
             var catalog = BuildCatalog(overlay, inGameMenu);
             ValidateDecks(catalog);
+            ValidateIntros(catalog);
             AssetDatabase.SaveAssets();
 
             bool wired = WireGameplayScene(catalog);
@@ -117,13 +118,13 @@ namespace Coinpybara.EditorTools
         }
 
         /// <summary>
-        /// Asset tạo từ bản builder cũ thiếu trường mới (lời giới thiệu, số lần thua để mở khoá).
-        /// Chỉ điền chỗ còn TRỐNG — chỗ bạn đã viết thì không đụng.
+        /// Asset tạo từ bản builder cũ thiếu trường mới (nội dung bảng mở đầu màn, số lần thua để mở khoá).
+        /// Chỉ điền chỗ còn TRỐNG — màn đã có bảng mở đầu (mục tiêu không rỗng) thì không đụng.
         /// </summary>
         private static bool FillMissing(TutorialLevelData existing, TutorialLevelData def)
         {
-            if (!string.IsNullOrWhiteSpace(existing.introText)) return false;
-            existing.introText = def.introText;
+            if (existing.intro != null && !string.IsNullOrWhiteSpace(existing.intro.goal)) return false;
+            existing.intro = def.intro;
             if (existing.unlockFeaturesAfterLosses == 0) existing.unlockFeaturesAfterLosses = def.unlockFeaturesAfterLosses;
             EditorUtility.SetDirty(existing);
             return true;
@@ -139,62 +140,108 @@ namespace Coinpybara.EditorTools
         {
             foreach (var l in RawLevels())
             {
-                l.introText = IntroFor(l.levelIndex);
+                l.intro = IntroFor(l.levelIndex);
                 yield return l;
             }
         }
 
-        /// <summary>
-        /// Popup mở đầu mỗi màn: giới thiệu sơ bộ màn này dạy gì và cần làm gì để qua màn.
-        /// Không nói trước nội dung lá Huyền Bí — đấu giá mù là cái cần tự trải nghiệm.
-        /// </summary>
-        private static string IntroFor(int index)
+        // ---------- Bảng mở đầu màn (HANDOFF_Coinpybara_ManChonMan mục 11 + 12) ----------
+        // Số liệu chép từ 10 board Docs/chon-man-mockup/Chot_Man01..10 (đã trích ra boards_data.json). Từ khoá tô vàng bằng thẻ
+        // <color=…> ngay trong chữ; "{quyt}" là số Quýt thưởng — lấy từ cấu hình máy chủ lúc chạy (LevelIntroInfo.Resolve).
+        private const string GpDir = "Assets/Sprites/UI/Gameplay/";
+        private const string MmDir = "Assets/Sprites/UI/MainMenu/";
+        private const string ShDir = "Assets/Sprites/UI/Shop/";
+        private const string QuytText = "+{quyt} Quýt";
+
+        /// <summary>Icon của bảng mở đầu: bản sao cắt sát lề trong suốt (TutorialArt.TrimmedIcon) để to đúng như mockup.</summary>
+        private static Sprite IntroIcon(string path) => TutorialArt.TrimmedIcon(path, "TutorialBuilder");
+
+        private static LevelIntroPoint Pt(string iconPath, string text, bool goldCircle = false)
+            => new LevelIntroPoint { icon = IntroIcon(iconPath), text = text, iconInGoldCircle = goldCircle };
+
+        private static LevelIntroReward Rw(string iconPath, string text)
+            => new LevelIntroReward { icon = IntroIcon(iconPath), text = text };
+
+        private static LevelIntroInfo Intro(string goal, LevelIntroPoint a, LevelIntroPoint b, string[] cards,
+                                            LevelIntroCardLayout layout, params LevelIntroReward[] rewards)
+            => new LevelIntroInfo
+            {
+                goal = goal,
+                points = new List<LevelIntroPoint> { a, b },
+                cards = new List<string>(cards),
+                cardLayout = layout,
+                rewards = new List<LevelIntroReward>(rewards),
+            };
+
+        private static LevelIntroInfo IntroFor(int index)
         {
             switch (index)
             {
                 case 1:
-                    return "Chào mừng tới <b>Coinpybara</b>!\n\n" +
-                           "<b>Mục tiêu màn này:</b> làm quen với bàn chơi — sân đấu, khay bảo vật, chồng bài, " +
-                           "các bảng thông tin và đồng hồ đấu giá.\n\n" +
-                           "Cứ bấm <b>Tiếp</b> và làm theo bàn tay chỉ.";
+                    return Intro("Dạo một vòng quanh bàn chơi",
+                        Pt(MmDir + "Icon_Ranking.png", "Gom đủ <color=#FFE36A>6 bảo vật</color> trước để chiến thắng"),
+                        Pt(ShDir + "Icon_MatThe.png", "Làm quen <color=#FFE36A>chồng bài</color>, <color=#FFE36A>khay bảo vật</color>, <color=#FFE36A>bảng tin</color>"),
+                        new[] { "ART_01" }, LevelIntroCardLayout.Fan,
+                        Rw(MmDir + "Icon_Quyt.png", QuytText));
                 case 2:
-                    return "<b>Mục tiêu màn này:</b> hiểu cách đấu giá.\n\n" +
-                           "Bạn sẽ gặp một lá quá đắt — học cách <b>Bỏ cuộc</b>. Sau đó {bot} rút một lá vừa túi tiền — " +
-                           "học cách <b>trả cao hơn</b> {bot} để giành lấy nó.";
+                    return Intro("Giành lấy lá Bảo vật Mầm non",
+                        Pt(GpDir + "Icon_Xu.png", "Trả giá <color=#FFE36A>cao hơn</color> đối thủ để giành thẻ"),
+                        Pt(GpDir + "Icon_Warning.png", "Thẻ quá đắt? <color=#FFE36A>Bỏ cuộc</color> để giữ xu"),
+                        new[] { "ART_05", "ART_01" }, LevelIntroCardLayout.Fan,
+                        Rw(MmDir + "Icon_Quyt.png", QuytText));
                 case 3:
-                    return "<b>Mục tiêu màn này:</b> hiểu Thẻ Bảo Vật.\n\n" +
-                           "Mỗi lá cho bạn vài lượt tung xúc xắc — ra số nào thì nhận bảo vật số đó. " +
-                           "Mua 2 lá, tung xúc xắc, và xem chuyện gì xảy ra khi tung <b>trùng</b> số đã có.";
+                    return Intro("Tìm hiểu Thẻ Bảo Vật",
+                        Pt(GpDir + "Icon_Dice.png", "Mỗi thẻ cho bạn <color=#FFE36A>vài lượt tung</color> xúc xắc"),
+                        Pt(ShDir + "Icon_Star.png", "Ra số nào, nhận ngay <color=#FFE36A>bảo vật số đó</color>"),
+                        new[] { "ART_02", "ART_01" }, LevelIntroCardLayout.Fan,
+                        Rw(ShDir + "Dice_GoSoi.png", "Xúc xắc Gỗ Sồi"),
+                        Rw(MmDir + "Icon_Shop.png", "Mở Cửa hàng"));
                 case 4:
-                    return "<b>Thẻ Cơ Hội</b> không cho bảo vật mà có hiệu ứng riêng: gọi vốn, " +
-                           "tăng lương, tung xúc xắc lấy xu, Chợ đen, Đầu tư.\n\n" +
-                           "<b>Mục tiêu:</b> chơi hết <b>5 lá</b> với {bot}. Mỗi người bắt đầu với 10 xu. " +
-                           "Chạm vào lá bài để đọc kỹ hiệu ứng trước khi trả giá.";
+                    return Intro("Tìm hiểu Thẻ Cơ Hội",
+                        Pt(GpDir + "Icon_Bonus.png", "<color=#FFE36A>Kiếm thêm xu</color> từ ngân hàng và đối thủ"),
+                        Pt(ShDir + "Icon_Sparkle.png", "Chiêu đặc biệt: <color=#FFE36A>Chợ đen</color>, <color=#FFE36A>Đầu tư</color>"),
+                        new[] { "OPP_08", "OPP_04", "OPP_03", "OPP_05", "OPP_12" }, LevelIntroCardLayout.Fan,
+                        Rw(MmDir + "Icon_Quyt.png", QuytText));
                 case 5:
-                    return "Lần này là những <b>Thẻ Cơ Hội để chơi xấu</b>: bỏ tù đối thủ, đóng băng lương, " +
-                           "cướp bảo vật. Ai cũng có sẵn bảo vật số 1 và 2 — để thẻ cướp có cái mà cướp.\n\n" +
-                           "<b>Mục tiêu:</b> chơi hết <b>3 lá</b>. Thử giành lấy chúng và dùng lên {bot}.";
+                    return Intro("Tìm hiểu Thẻ Cơ Hội chơi xấu",
+                        Pt(GpDir + "Icon_Jail.png", "Tống đối thủ vào <color=#FFE36A>nhà tù</color>"),
+                        Pt(GpDir + "Icon_Freeze.png", "<color=#FFE36A>Đóng băng</color> tiền hoặc <color=#FFE36A>cướp</color> bảo vật"),
+                        new[] { "OPP_01", "OPP_10", "OPP_07" }, LevelIntroCardLayout.Fan,
+                        Rw(ShDir + "Back_BacHa_Thuong.png", "Lưng Bạc Hà"));
                 case 6:
-                    return "<b>Thẻ Huyền Bí</b> có mặt lưng riêng và nằm <b>úp</b> suốt phiên đấu giá — không ai biết " +
-                           "mình đang trả tiền cho cái gì. Giá khởi điểm chỉ 1 xu. Lá chỉ lật lên khi đã có người mua.\n\n" +
-                           "<b>Mục tiêu:</b> chơi hết <b>3 lá úp</b> và xem đấu giá mù diễn ra thế nào.";
+                    return Intro("Tìm hiểu Thẻ Huyền Bí",
+                        Pt(GpDir + "Icon_Lock.png", "Thẻ <color=#FFE36A>úp kín</color> suốt phiên đấu giá"),
+                        Pt(GpDir + "Icon_Xu.png", "Giá khởi điểm chỉ <color=#FFE36A>1 xu</color>"),
+                        new[] { "BACK_Mystery", "MYS_08" }, LevelIntroCardLayout.Reveal,
+                        Rw(MmDir + "Icon_Quyt.png", QuytText));
                 case 7:
-                    return "Không phải lá Huyền Bí nào cũng là quà! Có lá hại chính người mua, có lá phá cả bàn. " +
-                           "Ai cũng có sẵn bảo vật số 1 và 2.\n\n" +
-                           "<b>Mục tiêu:</b> chơi hết <b>3 lá úp</b>. Cân nhắc: có đáng trả nhiều cho một lá chưa biết mặt?";
+                    return Intro("Tìm hiểu Thẻ Huyền Bí có hại",
+                        Pt(ShDir + "Icon_QuaTang.png", "Có lá là <color=#FFE36A>quà lớn</color> cho người mua"),
+                        Pt(GpDir + "Icon_Warning.png", "Có lá là <color=#FFE36A>cái bẫy</color> hại chính bạn"),
+                        new[] { "BACK_Mystery", "MYS_01" }, LevelIntroCardLayout.Reveal,
+                        Rw(ShDir + "Char_CapyGa.png", "Capy Gà"));
                 case 8:
-                    return "<b>Thẻ Minigame</b> <b>không đấu giá</b> — rút ra là cả bàn chơi ngay, " +
-                           "mỗi người lần lượt tung xúc xắc.\n\n" +
-                           "<b>Mục tiêu:</b> chơi hết <b>2 minigame</b>. Chạm vào lá để đọc luật trước khi tới lượt tung.";
+                    return Intro("Tìm hiểu Thẻ Minigame",
+                        Pt(ShDir + "Icon_MatThe.png", "Rút ra là <color=#FFE36A>chơi ngay</color>, không đấu giá"),
+                        Pt(GpDir + "Icon_Dice.png", "Cả bàn <color=#FFE36A>lần lượt tung</color> xúc xắc"),
+                        new[] { "MINI_03", "MINI_02" }, LevelIntroCardLayout.Fan,
+                        Rw(MmDir + "Icon_Quyt.png", QuytText));
                 case 9:
-                    return "Minigame có thể cho bạn bảo vật — hoặc lấy sạch túi xu. Màn này mở đầu bằng một lá " +
-                           "Bảo Vật để tranh nhau, sau đó là 2 minigame nhiều rủi ro.\n\n" +
-                           "<b>Mục tiêu:</b> chơi hết <b>3 lá</b>. Nghĩ xem nên tiêu xu vào lá Bảo Vật hay giữ lại.";
+                    return Intro("Tìm hiểu Thẻ Minigame rủi ro",
+                        Pt(ShDir + "Icon_Star.png", "Gặp may: nhận thêm <color=#FFE36A>bảo vật</color>"),
+                        Pt(GpDir + "Icon_Warning.png", "Gặp xui: <color=#FFE36A>mất sạch</color> túi xu"),
+                        new[] { "MINI_06", "MINI_07" }, LevelIntroCardLayout.Fan,
+                        Rw(MmDir + "Icon_Quyt.png", QuytText));
                 case 10:
-                    return "<b>Ván đấu thật:</b> 3 máy, bộ bài 88 lá xáo ngẫu nhiên, đủ luật và bật đồng hồ đấu giá.\n\n" +
-                           "<b>Mục tiêu:</b> là người <b>đầu tiên</b> gom đủ 6 bảo vật. Về nhất để tốt nghiệp!";
+                    return Intro("Về nhất trong ván đấu thật",
+                        Pt(ShDir + "Icon_MatThe.png", "Đấu với <color=#FFF0A0>3 máy</color>, bộ bài <color=#FFF0A0>88 lá</color>"),
+                        Pt(GpDir + "Icon_TiaSet.png", "Mỗi lượt trả giá chỉ có <color=#FFF0A0>18 giây</color>", goldCircle: true),
+                        new[] { "ART_05", "OPP_01", "BACK_Mystery", "MINI_03" }, LevelIntroCardLayout.Fan,
+                        Rw(MmDir + "Icon_Quyt.png", QuytText),
+                        Rw(MmDir + "Icon_Achievement.png", "Danh hiệu"),
+                        Rw(MmDir + "Icon_Ranking.png", "Mở Xếp hạng"));
                 default:
-                    return string.Empty;
+                    return new LevelIntroInfo();
             }
         }
 
@@ -258,7 +305,7 @@ namespace Coinpybara.EditorTools
 
         private static TutorialLevelData Level01()
         {
-            var l = Guided(1, "Giới thiệu các thành phần");
+            var l = Guided(1, "Làm quen bàn chơi");
             // Đồng hồ BẬT để còn giới thiệu — màn Guided thì nó hiện nhưng đứng yên.
             l.disableBidTimer = false;
             l.startCoins = 0;
@@ -273,12 +320,12 @@ namespace Coinpybara.EditorTools
                      TutorialTarget.Arena),
                 Step("Đây là capybara của bạn. Chạm vào mặt sân là nó chạy tới đó.",
                      TutorialTarget.MyCapybara),
-                Step("<b>Khay 6 ô</b> của bạn. Mỗi ô là một bảo vật, đánh số từ 1 đến 6. Lấp đầy cả 6 ô là thắng!",
+                Step("<b>Khay bảo vật</b> của bạn, đánh số từ 1 đến 6. Lấp đầy cả 6 ô là thắng!",
                      TutorialTarget.MyRelicTray),
                 Step("Còn đây là đối thủ của bạn — <b>{bot}</b>.", TutorialTarget.BotCapybara),
-                Step("<b>Chồng bài rút</b>. Đầu mỗi lượt, người tới lượt rút lá trên cùng.",
+                Step("<b>Chồng bài</b>. Tới lượt ai người đó rút 1 lá.",
                      TutorialTarget.DrawPile),
-                Step("<b>Bảng người chơi</b>: tên và số xu của bạn. Bảng của {bot} nằm ở góc trên.",
+                Step("<b>Bảng người chơi</b> hiển thị tên và số xu của bạn.",
                      TutorialTarget.MyPlayerPanel),
                 // Màn này chưa có tin nào lúc khoanh → đẩy một dòng mẫu. Màn 2 khoanh lại khi có tin thật.
                 Step("<b>Bảng tin</b> báo ngay chuyện vừa xảy ra: ai đặt giá, ai nhận bảo vật…",
@@ -288,11 +335,10 @@ namespace Coinpybara.EditorTools
                      TutorialTarget.ChatLog),
                 Step("Đầu mỗi vòng, ngân hàng phát cho mỗi người <b>2 xu</b>. Bạn vừa nhận 2 xu đầu tiên!",
                      TutorialTarget.MyCoins),
-                Step("Bạn đi trước. Bấm <b>Tiếp</b> để rút lá bài đầu tiên.", TutorialTarget.DrawPile),
-                Step("Tới lượt bạn trả giá thì <b>đồng hồ</b> này đếm ngược 18 giây. Hết giờ mà chưa bấm gì " +
-                     "thì bị tính là Bỏ cuộc. Trong màn hướng dẫn, đồng hồ tạm dừng.",
+                Step("Bạn đi trước. Bấm <b>Tiếp</b> để rút bài.", TutorialTarget.DrawPile),
+                Step("Mỗi lần tới lượt trả giá, bạn có <b>18 giây</b>. Hết giờ là tự Bỏ cuộc. Màn hướng dẫn không tính giờ.",
                      TutorialTarget.BidTimer, showAfter: TutorialTrigger.AuctionOpened),
-                Step("Chữ trên lá bài hơi nhỏ. <b>Chạm vào lá bài</b> để phóng to và đọc kỹ.",
+                Step("<b>Chạm vào lá bài</b> để phóng to.",
                      TutorialTarget.CurrentCard, TutorialWaitFor.CardZoomOpened, hand: true),
             };
             return l;
@@ -431,7 +477,7 @@ namespace Coinpybara.EditorTools
             l.reward = new TutorialReward { quyt = 500, unlockItemId = "title_graduate" };
             l.unlocksOnWin = new List<string> { PlayerProfile.FeatureRanking, PlayerProfile.FeatureShop };
             // Thua tới lần thứ 3 thì vẫn mở Xếp hạng + Cửa hàng, để không ai bị kẹt ở ngoài.
-            l.unlockFeaturesAfterLosses = 3;
+            l.unlockFeaturesAfterLosses = 1;   // user chốt 06/12/2026: chơi xong màn 10, thắng hay thua đều mở Xếp hạng + Cửa hàng
             return l;
         }
 
@@ -473,6 +519,31 @@ namespace Coinpybara.EditorTools
                     if (r < 1 || r > 6)
                         Debug.LogError($"[TutorialBuilder] Màn {l.levelIndex}: bảo vật khởi đầu {r} phải nằm trong 1–6.", l);
             }
+        }
+
+        /// <summary>
+        /// Bảng mở đầu màn: mỗi màn phải có mục tiêu + 2 ý + ảnh thẻ + phần thưởng; ảnh lá bài được chép sang Resources/TutorialCards
+        /// (bản nhỏ, không mipmap) cho bảng và màn chọn màn dùng.
+        /// </summary>
+        private static void ValidateIntros(TutorialCatalog catalog)
+        {
+            var cardIds = new HashSet<string>();
+            foreach (var l in catalog.levels)
+            {
+                var intro = l.intro;
+                if (intro == null || string.IsNullOrWhiteSpace(intro.goal) || intro.points == null || intro.points.Count != 2
+                    || intro.cards == null || intro.cards.Count == 0 || intro.rewards == null || intro.rewards.Count == 0)
+                {
+                    Debug.LogError($"[TutorialBuilder] Màn {l.levelIndex}: bảng mở đầu thiếu dữ liệu (mục tiêu, 2 ý, ảnh thẻ, phần thưởng).", l);
+                    continue;
+                }
+                foreach (var p in intro.points)
+                    if (p == null || p.icon == null) Debug.LogError($"[TutorialBuilder] Màn {l.levelIndex}: một ý của bảng mở đầu thiếu icon.", l);
+                foreach (var r in intro.rewards)
+                    if (r == null || r.icon == null) Debug.LogError($"[TutorialBuilder] Màn {l.levelIndex}: một mục thưởng của bảng mở đầu thiếu icon.", l);
+                foreach (var id in intro.cards) cardIds.Add(id);
+            }
+            TutorialArt.EnsureCardCopies(cardIds, "TutorialBuilder");
         }
 
         /// <summary>Đường dẫn scene theo tên (vd "Gameplay" → Assets/Scenes/Gameplay.unity), hoặc null.</summary>
@@ -629,9 +700,9 @@ namespace Coinpybara.EditorTools
             // Icon + chữ được TutorialOverlay.ShowResult dời vào giữa hàng theo bề rộng chữ thật; số ở đây là vị trí gốc.
             var quytIcon = GameplaySkin.IconImage(quytRow, "Icon", 218, 8, 76, 76, GameplaySkin.Icon("Icon_Quyt.png", 256));
             var quytText = GameplaySkin.FText(quytRow, "QuytText", 298, 4, 400, 84, 50f, true, GameplaySkin.Gold, TextAlignmentOptions.MidlineLeft, navy);
-            var unlock = GameplaySkin.FText(rReward, "UnlockText", 20, 78, 720, 46, 28f, false, Color.white, TextAlignmentOptions.Center, null);
+            var unlock = GameplaySkin.FText(rReward, "UnlockText", 20, 17, 720, 96, 28f, false, Color.white, TextAlignmentOptions.Center, null);
             unlock.enableAutoSizing = true;
-            unlock.fontSizeMin = 18;
+            unlock.fontSizeMin = 24;
             unlock.fontSizeMax = 28;
             var note = GameplaySkin.FText(rReward, "NoteText", 20, 20, 720, 90, 40f, true, Color.white, TextAlignmentOptions.Center, navy);
             note.enableAutoSizing = true;

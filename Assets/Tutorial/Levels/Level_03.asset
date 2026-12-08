@@ -16,11 +16,26 @@ MonoBehaviour:
   clusterName: "Th\u1EBB B\u1EA3o V\u1EADt"
   title: "Th\u1EBB B\u1EA3o V\u1EADt v\xE0 c\xE1ch nh\u1EADn b\u1EA3o v\u1EADt"
   levelType: 0
-  introText: "<b>M\u1EE5c ti\xEAu m\xE0n n\xE0y:</b> hi\u1EC3u Th\u1EBB B\u1EA3o
-    V\u1EADt.\n\nM\u1ED7i l\xE1 cho b\u1EA1n v\xE0i l\u01B0\u1EE3t tung x\xFAc x\u1EAFc
-    \u2014 ra s\u1ED1 n\xE0o th\xEC nh\u1EADn b\u1EA3o v\u1EADt s\u1ED1 \u0111\xF3.
-    Mua 2 l\xE1, tung x\xFAc x\u1EAFc, v\xE0 xem chuy\u1EC7n g\xEC x\u1EA3y ra khi
-    tung <b>tr\xF9ng</b> s\u1ED1 \u0111\xE3 c\xF3."
+  intro:
+    goal: "T\xECm hi\u1EC3u Th\u1EBB B\u1EA3o V\u1EADt"
+    points:
+    - icon: {fileID: 21300000, guid: d6be0ddf531eb5d47831745c43243b6a, type: 3}
+      iconInGoldCircle: 0
+      text: "M\u1ED7i th\u1EBB cho b\u1EA1n <color=#FFE36A>v\xE0i l\u01B0\u1EE3t
+        tung</color> x\xFAc x\u1EAFc"
+    - icon: {fileID: 21300000, guid: 81fe91b3d0a3be947bc9071209e6c8f0, type: 3}
+      iconInGoldCircle: 0
+      text: "Ra s\u1ED1 n\xE0o, nh\u1EADn ngay <color=#FFE36A>b\u1EA3o v\u1EADt s\u1ED1
+        \u0111\xF3</color>"
+    cards:
+    - ART_02
+    - ART_01
+    cardLayout: 0
+    rewards:
+    - icon: {fileID: 21300000, guid: f8c159c4516573e44ad4258fca89e665, type: 3}
+      text: "X\xFAc x\u1EAFc G\u1ED7 S\u1ED3i"
+    - icon: {fileID: 21300000, guid: a0fe011e683709248a31629941c9834b, type: 3}
+      text: "M\u1EDF C\u1EEDa h\xE0ng"
   botCount: 1
   startCoins: 0
   startRelics: 

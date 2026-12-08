@@ -88,7 +88,7 @@ namespace Coinpybara.Shop
                 if (item != null && !ShopConfig.Listed(item)) item = null;
                 offers[i].Bind(item, item != null ? ShopService.State(catalog, item) : ShopItemState.Locked, false);
             }
-            if (offerTimer != null) offerTimer.text = $"Đổi mới sau {ShopService.OfferDaysLeft()} ngày";
+            if (offerTimer != null) offerTimer.text = $"Làm mới sau {ShopService.OfferDaysLeft()} ngày";
         }
 
         private void Claim()

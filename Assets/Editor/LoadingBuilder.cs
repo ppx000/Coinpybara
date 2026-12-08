@@ -49,14 +49,19 @@ namespace Coinpybara.EditorTools
         private const float CapyPivotY = 32f / 512f;
         private const float LabelX = 370f, LabelTop = 934f, LabelSize = 34f;
         private const float PercentRight = 1550f, PercentTop = 930f, PercentSize = 38f;
-        private const float TipTop = 1010f, TipSize = 30f;
+        private const float TipSize = 30f;
         // Logo gốc 3520×1504 → 640×273, nằm ở y 40–313: gọn trên mái quầy đấu giá của BG_Loading (mái bắt đầu ~y 300).
         // Rộng 760 thì chữ đè lên mép mái.
         private const float LogoTop = 40f, LogoWidth = 640f;
         private const float ShadeTop = 700f;
-        private const float VersionRight = 30f, VersionBottom = 20f, VersionSize = 22f;
+        private const float VersionRight = 30f, VersionSize = 22f;
+        /// <summary>
+        /// Đường đáy chung của chân trang (user chốt 06/12/2026): đáy logo FMOD = chân chữ mẹo = chân chữ số phiên bản = chân chữ "Gặp sự cố…"
+        /// (LoginBuilder), cách đáy vùng an toàn 26 như các bảng đáy trong ván. Chữ căn Baseline: chân chữ nằm giữa ô cao FmodLogoHeight.
+        /// </summary>
+        internal const float FooterBaseline = 26f;
         /// <summary>Logo FMOD góc dưới trái (giấy phép FMOD, 30/11/2026): cách lề như số phiên bản, cao 40.</summary>
-        private const float FmodLogoLeft = 30f, FmodLogoBottom = 20f, FmodLogoHeight = 40f;
+        internal const float FmodLogoLeft = 30f, FmodLogoHeight = 40f;
         /// <summary>Logo trắng của gói FMOD for Unity — chép sang thư mục ảnh Loading để dùng làm Sprite (ảnh gốc là ảnh Editor).</summary>
         private const string FmodLogoSource = "Assets/Plugins/FMOD/images/FMODLogoWhite.png";
         private const string FmodLogoFile = "FMOD_Logo_White.png";
@@ -220,7 +225,7 @@ namespace Coinpybara.EditorTools
             // Chữ dưới thanh, toạ độ tính theo góc trên trái rãnh.
             var label = Text(barRt, "Label", new Vector2(0f, 1f), new Vector2(LabelX - BarX, -(LabelTop - BarY)),
                              new Vector2(820, 56), LabelSize, TextAlignmentOptions.TopLeft, font, outline);
-            label.text = "Đang xáo bài...";
+            label.text = "Đang xáo bài…";
             var labelFade = label.gameObject.AddComponent<FadingText>();
 
             var percent = Text(barRt, "Percent", new Vector2(1f, 1f), new Vector2(PercentRight - BarX, -(PercentTop - BarY)),
@@ -237,15 +242,17 @@ namespace Coinpybara.EditorTools
             });
 
             // ---- Mẹo + phiên bản ----
-            var tipRt = MakeRect(safe, "Tip", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 1f),
-                                 new Vector2(0f, 1080f - TipTop), new Vector2(1700, 50));
-            var tip = AddText(tipRt, TipSize, FontStyles.Bold, TextAlignmentOptions.Top, font, outline);
+            // Mẹo, logo FMOD và số phiên bản: ĐÁY ngang nhau trên FooterBaseline (user báo 06/12/2026 — căn tâm dọc thì chữ có dấu / nét
+            // thả lệch đáy logo). Ô chữ cao FmodLogoHeight, tâm ô = FooterBaseline, căn Baseline → chân chữ nằm đúng đường đó.
+            var tipRt = MakeRect(safe, "Tip", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                                 new Vector2(0f, FooterBaseline - FmodLogoHeight * 0.5f), new Vector2(1700, FmodLogoHeight));
+            var tip = AddText(tipRt, TipSize, FontStyles.Bold, TextAlignmentOptions.Baseline, font, outline);
             tip.text = texts != null && texts.tips.Count > 0 ? texts.tips[0] : "Mẹo:";
             var tipFade = tip.gameObject.AddComponent<FadingText>();
 
             var verRt = MakeRect(safe, "Version", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-                                 new Vector2(-VersionRight, VersionBottom), new Vector2(200, 30));
-            var version = AddText(verRt, VersionSize, FontStyles.Bold, TextAlignmentOptions.BottomRight, font, null);
+                                 new Vector2(-VersionRight, FooterBaseline - FmodLogoHeight * 0.5f), new Vector2(200, FmodLogoHeight));
+            var version = AddText(verRt, VersionSize, FontStyles.Bold, TextAlignmentOptions.BaselineRight, font, null);
             version.color = new Color(1f, 1f, 1f, 0.8f);
             version.text = "v" + PlayerSettings.bundleVersion;
 
@@ -256,7 +263,7 @@ namespace Coinpybara.EditorTools
             {
                 float w = FmodLogoHeight * fmodLogo.rect.width / fmodLogo.rect.height;
                 var fmodRt = MakeRect(safe, "FmodLogo", Vector2.zero, Vector2.zero, Vector2.zero,
-                                      new Vector2(FmodLogoLeft, FmodLogoBottom), new Vector2(w, FmodLogoHeight));
+                                      new Vector2(FmodLogoLeft, FooterBaseline), new Vector2(w, FmodLogoHeight));   // ảnh logo không có lề trong suốt: đáy ảnh = đáy nét
                 var fmodImg = fmodRt.gameObject.AddComponent<Image>();
                 fmodImg.sprite = fmodLogo;
                 fmodImg.color = new Color(1f, 1f, 1f, 0.8f);

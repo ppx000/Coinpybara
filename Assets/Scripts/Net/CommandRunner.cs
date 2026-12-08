@@ -32,7 +32,7 @@ namespace Coinpybara.Net
         public const string OwnedText = "Bạn đã có món này rồi";
         public const string PriceChangedText = "Giá món này vừa đổi";
         public const string LimitText = "Số dư đã đầy, chưa nhận thêm được";
-        public const string TooManyText = "Bạn thao tác nhanh quá, đợi vài giây nhé";
+        public const string TooManyText = "Thao tác quá nhanh, vui lòng thử lại sau ít phút";
         public const string TopUpDisabledText = "Nạp Ngọc — sắp ra mắt!";
         public const string NoQuytText = "Không đủ Quýt";
         public const string TutorialRequiredText = "Hãy hoàn thành Hướng dẫn trước khi chơi online nhé";

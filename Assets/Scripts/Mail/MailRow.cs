@@ -7,7 +7,7 @@ namespace Coinpybara.Mail
 {
     /// <summary>
     /// Một thư trong cột trái Hộp thư (HANDOFF Đăng nhập mục 9.2): cao 112, ô ảnh túi Ngọc, tiêu đề (dài thì "…"),
-    /// "Nhóm Coinpybara · dd/MM", nhãn quà, chấm đỏ chưa đọc. Thư đang chọn viền cam có độ dày.
+    /// "Capy Cá · dd/MM", nhãn quà, chấm đỏ chưa đọc. Thư đang chọn viền cam có độ dày.
     /// </summary>
     public class MailRow : MonoBehaviour
     {
@@ -45,8 +45,8 @@ namespace Coinpybara.Mail
             iconGroup.alpha = claimed ? 0.6f : 1f;
             subject.text = m.subject;
             meta.text = m.sender + " · " + MailText.ShortDate(m.date);
-            tag.gameObject.SetActive(m.HasGift);
-            tag.text = m.claimed ? "Đã nhận quà" : "Có quà: " + m.ngoc + " Ngọc";
+            tag.gameObject.SetActive(m.HasGift && m.claimed);   // user chốt 06/12/2026: bỏ dòng "Có quà: N Ngọc", chỉ còn "Đã nhận quà"
+            tag.text = "Đã nhận quà";
             tag.color = m.claimed ? doneColor : giftColor;
             unreadDot.SetActive(!m.read);
         }

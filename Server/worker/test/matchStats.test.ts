@@ -21,28 +21,29 @@ function goldenMatches(set: string): { name: string; seats: number[]; events: Ma
 
 const jailStatus = (inJail: boolean) => ({ inJail, jailLeft: inJail ? 2 : 0, pendingJail: 0, frozenNext: false, buffs: [] });
 
-test('ván mẫu random_000 (số đếm tay từ chính chuỗi sự kiện): ghế 0 thắng, ghế 2 từng vào tù', () => {
-  const m = goldenMatches('random').find(x => x.name === 'random_000')!;
-  // Đếm tay: ghế 0 thắng 8 phiên, 3 lá MYS, 11 lần tung tìm bảo vật, 7 bảo vật nhận được (1 bị phá), 13 xu cao nhất, không vào tù;
-  // ghế 2 thắng 8 phiên, 4 lá MYS, 9 lần tung, 5 bảo vật, 11 xu cao nhất, vào tù lần đầu ở sự kiện #188. 5 minigame, không ai ở tù lúc đó.
+test('ván mẫu random_001 (số đếm tay từ chính chuỗi sự kiện): ghế 0 thắng, ghế 1 từng vào tù', () => {
+  const m = goldenMatches('random').find(x => x.name === 'random_001')!;
+  // Đếm tay (bộ ván mẫu RULES_VERSION 3, 06/12/2026): ghế 0 thắng 5 phiên, 3 lá MYS, 14 lần tung tìm bảo vật, 7 bảo vật nhận được, 19 xu
+  // cao nhất, không vào tù; ghế 1 thắng 5 phiên, 3 lá MYS, 6 lần tung, 3 bảo vật, 11 xu cao nhất, vào tù lần đầu ở sự kiện #478 (sau cả
+  // 7 minigame).
   assert.deepEqual(computeSeatStats(m.events, 0, CardCatalog, null, 1), {
-    played: true, won: true, rank: 1, auctionsWon: 8, mysteryBought: 3, relicDiceRolled: 11, relicsGained: 7, minigamesPlayed: 5,
-    coinsHeldMax: 13, everJailed: false, jailWinner: false,
+    played: true, won: true, rank: 1, auctionsWon: 5, mysteryBought: 3, relicDiceRolled: 14, relicsGained: 7, minigamesPlayed: 7,
+    coinsHeldMax: 19, everJailed: false, jailWinner: false,
   });
-  assert.deepEqual(computeSeatStats(m.events, 2, CardCatalog, null, 2), {
-    played: true, won: false, rank: 2, auctionsWon: 8, mysteryBought: 4, relicDiceRolled: 9, relicsGained: 5, minigamesPlayed: 5,
+  assert.deepEqual(computeSeatStats(m.events, 1, CardCatalog, null, 2), {
+    played: true, won: false, rank: 2, auctionsWon: 5, mysteryBought: 3, relicDiceRolled: 6, relicsGained: 3, minigamesPlayed: 7,
     coinsHeldMax: 11, everJailed: true, jailWinner: false,
   });
 });
 
-test('ván mẫu random_001: người thắng từng vào tù → jailWinner; minigame bỏ những lần người đó ở tù (8 minigame, ghế 0 và 1 mỗi người vắng 1)', () => {
-  const m = goldenMatches('random').find(x => x.name === 'random_001')!;
+test('ván mẫu random_000: người thắng (ghế 2) từng vào tù → jailWinner; minigame bỏ những lần người đó ở tù (6 minigame, ghế 2 vắng 2)', () => {
+  const m = goldenMatches('random').find(x => x.name === 'random_000')!;
   const s = Object.fromEntries(m.seats.map(seat => [seat, computeSeatStats(m.events, seat, CardCatalog, null, 1)]));
-  assert.equal(s[1].won, true);
-  assert.equal(s[1].everJailed, true);
-  assert.equal(s[1].jailWinner, true);
-  assert.deepEqual(m.seats.map(seat => s[seat].minigamesPlayed), [7, 7, 8]);
-  assert.equal(m.events.filter(e => e.type === 'MinigameStarted').length, 8);
+  assert.equal(s[2].won, true);
+  assert.equal(s[2].everJailed, true);
+  assert.equal(s[2].jailWinner, true);
+  assert.deepEqual(m.seats.map(seat => s[seat].minigamesPlayed), [6, 4]);
+  assert.equal(m.events.filter(e => e.type === 'MinigameStarted').length, 6);
 });
 
 test('mọi ván mẫu: đúng một người thắng, jailWinner ⇒ thắng + từng vào tù, played ai cũng có, người chưa chơi/ngoài ván không có số liệu', () => {

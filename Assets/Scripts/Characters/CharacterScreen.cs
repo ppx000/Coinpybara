@@ -66,7 +66,6 @@ namespace Coinpybara.Characters
         [SerializeField] private Image infoRarityTag;
         [SerializeField] private Sprite[] infoRarityTagByRarity = new Sprite[4];
         [SerializeField] private TextMeshProUGUI infoRarityText;
-        [SerializeField] private GameObject equippedChip;
         [SerializeField] private TextMeshProUGUI infoName;
         [SerializeField] private TextMeshProUGUI infoDescription;
         [SerializeField] private Image sourceDot;
@@ -226,7 +225,6 @@ namespace Coinpybara.Characters
 
             if (infoRarityTag != null) infoRarityTag.sprite = infoRarityTagByRarity[r];
             if (infoRarityText != null) infoRarityText.text = ShopText.Rarity(selected.rarity);
-            if (equippedChip != null) equippedChip.SetActive(state == ShopItemState.Equipped);
             if (infoName != null) infoName.text = selected.displayName;
             if (infoDescription != null) infoDescription.text = selected.description;
             if (sourceDot != null) sourceDot.sprite = sourceDotByRarity[r];
@@ -244,7 +242,7 @@ namespace Coinpybara.Characters
             switch (item.unlockSource)
             {
                 case UnlockSource.Default:
-                    return "Có sẵn từ đầu";
+                    return "Mặc định";
                 case UnlockSource.Tutorial:
                     var level = RewardLevel(item.id);
                     return level != null ? $"Thưởng khi hoàn thành Hướng dẫn màn {level.levelIndex}" : "Thưởng khi hoàn thành Hướng dẫn";
@@ -252,8 +250,8 @@ namespace Coinpybara.Characters
                     return $"Phần thưởng khi đạt {item.lockLabel} ở Xếp hạng";
                 case UnlockSource.Gacha:
                     return GachaService.IsActive()
-                        ? $"Rung Cây (sự kiện giới hạn) · chắc chắn ra ở lượt thứ {ShopConfig.Pity}"
-                        : "Rung Cây (sự kiện giới hạn) · đã kết thúc";
+                        ? $"Rung Cây · chắc chắn ra ở lượt {ShopConfig.Pity}"
+                        : "Rung Cây · đã kết thúc";
                 default:
                     // Món ẩn / chưa có trong cấu hình máy chủ: chưa bán.
                     return ShopConfig.Listed(item) ? $"Cửa hàng · {ShopText.Money(item.Price)} Quýt" : "Cửa hàng · chưa bán";
@@ -269,8 +267,7 @@ namespace Coinpybara.Characters
 
             if (state == ShopItemState.Equipped)
             {
-                style = ButtonStyle.Gray; label = "ĐANG DÙNG"; interactable = false;
-                sub = "Capy này sẽ cưỡi mây trong ván kế tiếp";
+                style = ButtonStyle.Gray; label = "ĐÃ TRANG BỊ"; interactable = false;
             }
             else if (state == ShopItemState.Owned)
             {
@@ -281,7 +278,6 @@ namespace Coinpybara.Characters
                     {
                         if (this == null) return;
                         Refresh();
-                        if (ok) Toast($"Đã trang bị {item.displayName}!");
                     });
                 };
             }
@@ -294,15 +290,13 @@ namespace Coinpybara.Characters
             else if (item.unlockSource == UnlockSource.Ranked)
             {
                 style = ButtonStyle.Navy; label = $"Đạt {item.lockLabel}"; lockIcon = true;
-                sub = "Bấm để xem Xếp hạng";
                 actionClick = () => Toast("Xếp hạng — sắp ra mắt!");   // Xếp hạng chưa có, như nút ở màn chính
             }
             else if (item.unlockSource == UnlockSource.Gacha)
             {
                 if (GachaService.IsActive())
                 {
-                    style = ButtonStyle.Purple; label = "ĐẾN RUNG CÂY";
-                    sub = "Mở Cửa hàng ở tab Giới hạn";
+                    style = ButtonStyle.Purple; label = "RUNG CÂY";
                     actionClick = () => CharacterScene.Close(menuScene, CharacterExit.ShopLimited);
                 }
                 else
@@ -342,7 +336,6 @@ namespace Coinpybara.Characters
             else
             {
                 style = ButtonStyle.Gray; label = "MUA " + ShopText.Money(item.Price); quytIcon = true; interactable = false;
-                sub = $"Thiếu {ShopText.Money(item.Price - PlayerProfile.Quyt)} Quýt";
             }
 
             if (actionBackground != null && (int)style < actionSprites.Length) actionBackground.sprite = actionSprites[(int)style];

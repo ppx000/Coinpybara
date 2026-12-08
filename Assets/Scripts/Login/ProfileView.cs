@@ -8,7 +8,7 @@ namespace Coinpybara.Login
     /// <summary>
     /// Đặt tên lần đầu, mọi cách đăng nhập kể cả khách (HANDOFF Đăng nhập mục 5.6): pill "Đã đăng nhập bằng…", ô tên
     /// + xúc xắc gợi ý, dòng gợi ý (gõ xong 0,45 s mới hỏi máy chủ), ô tích đồng ý (mặc định chưa tích),
-    /// BẮT ĐẦU CHƠI (luôn bấm được, mờ khi chưa đủ) → Hướng dẫn màn 1. Quy tắc tên dùng chung <see cref="NameRules"/>.
+    /// BẮT ĐẦU (luôn bấm được, mờ khi chưa đủ) → Hướng dẫn màn 1. Quy tắc tên dùng chung <see cref="NameRules"/>.
     /// </summary>
     public class ProfileView : LoginView
     {
@@ -19,6 +19,8 @@ namespace Coinpybara.Login
         };
 
         public TextMeshProUGUI providerText;
+        [Tooltip("Hàng pill \"Tài khoản khách · …\" — chỉ hiện cho khách (user chốt 06/12/2026)")]
+        public GameObject providerRow;
         public InputBox nameBox;
         public TextMeshProUGUI counter;
         public Button diceButton;
@@ -62,6 +64,7 @@ namespace Coinpybara.Login
         public void Begin(string suggested)
         {
             providerText.text = ProviderLine();
+            providerRow.SetActive(!HideProviderRow);
             agreed = false;
             string s = NameRules.Normalize(suggested);
             bool ok = s.Length <= NameRules.MaxLength && NameRules.Check(s, out _) == NameRules.Verdict.Valid;
@@ -69,19 +72,19 @@ namespace Coinpybara.Login
             OnTyped();
         }
 
-        private static string ProviderLine()
+        /// <summary>
+        /// Hàng "Đã đăng nhập bằng…" chỉ còn cho tài khoản khách (user chốt 06/12/2026: bỏ với Google, Facebook, Email —
+        /// Apple đi cùng nhóm này; giữ dòng nhắc của khách).
+        /// </summary>
+        private static bool HideProviderRow => GameServices.Account.Links.Count > 0;
+
+        public override void SetKeyboard(bool open)
         {
-            var links = GameServices.Account.Links;
-            if (links.Count == 0) return "Tài khoản khách · chỉ lưu trên máy này";
-            var l = links[0];
-            switch (l.provider)
-            {
-                case AuthProvider.Google: return "Đã đăng nhập bằng Google · " + l.label;
-                case AuthProvider.Facebook: return "Đã đăng nhập bằng Facebook";
-                case AuthProvider.Apple: return "Đã đăng nhập bằng Apple · email ẩn";
-                default: return "Đã tạo tài khoản bằng Email · " + l.label;
-            }
+            base.SetKeyboard(open);
+            if (HideProviderRow) providerRow.SetActive(false);   // base bật lại hàng này khi hạ bàn phím
         }
+
+        private static string ProviderLine() => HideProviderRow ? string.Empty : "Tài khoản khách · chỉ lưu trên máy này";
 
         private void OnTyped()
         {
@@ -155,8 +158,9 @@ namespace Coinpybara.Login
             switch (state)
             {
                 case NameState.Invalid:
-                case NameState.Taken:
                     screen.Toast(hint.text);
+                    return;
+                case NameState.Taken:   // user chốt 06/12/2026: bỏ thông báo nổi "Tên đã tồn tại", dòng chữ đỏ dưới ô tên vẫn còn
                     return;
                 case NameState.Checking:
                     screen.Toast("Đợi kiểm tra tên xong nhé");
@@ -165,7 +169,7 @@ namespace Coinpybara.Login
                     screen.Toast("Đặt tên từ 3 đến 12 ký tự trước đã");
                     return;
             }
-            if (!agreed) { screen.Toast("Hãy đồng ý Điều khoản và Chính sách bảo mật để bắt đầu"); return; }
+            if (!agreed) { screen.Toast("Vui lòng đồng ý Điều khoản và Chính sách bảo mật"); return; }
 
             // Kiểm lại lúc bấm (mục 3.3): có thể có người vừa lấy tên này.
             string name = checkedName;
@@ -200,7 +204,7 @@ namespace Coinpybara.Login
             if (screen.Busy) return;
             GameServices.Account.Logout();
             screen.ToHub();
-            screen.Toast("Đã thoát. Chọn cách đăng nhập khác nhé");
+            screen.Toast("Đã đăng xuất");
         }
     }
 }

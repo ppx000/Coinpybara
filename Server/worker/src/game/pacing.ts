@@ -38,9 +38,25 @@ export function drawBotMs(rand: Rand): number {
   return Math.round(500 + rand() * 2_000);
 }
 
-/** Thời gian hoạt ảnh của một sự kiện (ms) — như GameManager.Play. */
-export function eventMs(e: MatchEvent): number {
+// Cặp bảo vật (HANDOFF_Coinpybara_XungKhacCongHuong) — Unity: GameManager.pairsIntroSeconds / pairOwnSeconds / pairOtherSeconds.
+/** Bảng CẶP BẢO VẬT đầu ván: ván chờ cố định bấy lâu rồi mới tới lượt đầu (user chốt 06/12/2026: 5 s; ai chạm đóng sớm thì nhìn bàn chờ). */
+export const PAIRS_INTRO_MS = 5_000;
+/** Người thật kích hoạt cặp: bảng kích hoạt giữa sân trên máy người đó. */
+export const PAIR_HUMAN_MS = 2_400;
+/** Bot kích hoạt cặp: chỉ chip trên dải nảy. */
+export const PAIR_BOT_MS = 1_200;
+/** Biểu ngữ "VÒNG n" lướt qua giữa sân rồi xu bay vào khung (user chốt 06/12/2026) — Unity: GameManager.roundBannerSeconds. */
+export const ROUND_BANNER_MS = 1_200;
+
+/**
+ * Thời gian hoạt ảnh của một sự kiện (ms) — như GameManager.Play. `humans` = ghế người thật (bảng kích hoạt cặp chỉ hiện trên máy người
+ * kích hoạt; ghế bot chỉ nảy chip). Không đưa = coi mọi ghế là bot.
+ */
+export function eventMs(e: MatchEvent, humans?: ReadonlySet<number>): number {
   switch (e.type) {
+    case 'PairsDealt': return PAIRS_INTRO_MS;
+    case 'PairTriggered': return humans?.has(e.player) ? PAIR_HUMAN_MS : PAIR_BOT_MS;
+    case 'RoundStarted': return ROUND_BANNER_MS;
     case 'TurnStarted': return 800;            // drawDelay
     case 'CardDrawn': return 2_200;            // revealDelay
     case 'AuctionWon': return 2_500;           // chờ lật thẻ + phóng to + thẻ bay về tay người mua
@@ -72,9 +88,9 @@ export function jailMs(events: readonly MatchEvent[], jailed: Set<number>): numb
   return Math.max(jailIn ? JAIL_IN_MS : 0, jailOut ? JAIL_OUT_MS : 0);
 }
 
-export function presentationMs(events: readonly MatchEvent[]): number {
+export function presentationMs(events: readonly MatchEvent[], humans?: ReadonlySet<number>): number {
   let ms = 0;
-  for (const e of events) ms += eventMs(e);
+  for (const e of events) ms += eventMs(e, humans);
   return ms;
 }
 

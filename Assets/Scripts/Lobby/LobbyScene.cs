@@ -12,7 +12,7 @@ namespace Coinpybara.Lobby
         Left,
         /// <summary>Phòng tự đóng (hết 10 phút) hoặc mình bị mời ra.</summary>
         Closed,
-        /// <summary>XUẤT PHÁT khi còn ghế trống → màn ghép bàn (nguồn = phòng).</summary>
+        /// <summary>BẮT ĐẦU khi còn ghế trống → màn ghép bàn (nguồn = phòng).</summary>
         Matchmaking,
         /// <summary>Đủ ghế → vào trận.</summary>
         Match,

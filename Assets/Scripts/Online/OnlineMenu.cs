@@ -21,15 +21,15 @@ namespace Coinpybara.Online
     /// hộp "Phòng đã đóng". Prefab Resources/Online/OnlineMenu (Canvas riêng), dựng bằng Coinpybara ▸ Dựng giao diện online;
     /// MainMenuController tạo một bản lúc vào màn hình chính.
     ///   • TÌM VÁN / thẻ Lập đội khi đang bị khoá → thông báo nhỏ, ở lại pop-up. Chơi với máy luôn chơi được.
-    ///   • MỞ PHÒNG (Đợt 3, 30/11/2026): trong lúc chờ nút thành "ĐANG MỞ…" xám, không bấm được. Không mở được → ở lại pop-up,
+    ///   • TẠO PHÒNG (Đợt 3, 30/11/2026): trong lúc chờ nút thành "ĐANG TẠO…" xám, không bấm được. Không mở được → ở lại pop-up,
     ///     thông báo nhỏ <see cref="RoomFailedText"/>, không mở Phòng chờ. Đã rời pop-up (đóng / TÌM VÁN / CHƠI NGAY) trước
     ///     khi xong → tự rời phòng vừa tạo.
     ///   • Hết giờ xác nhận mà mình chưa bấm → về thẳng màn hình chính, không hiện gì. Người cùng phòng chưa bấm → cả phòng về,
-    ///     thông báo "Bạn cùng phòng từ chối ghép trận.".
+    ///     thông báo "Bạn cùng phòng đã từ chối vào ván.".
     ///   • HUỶ GHÉP / vé không còn: Ghép nhanh → màn hình chính; từ phòng → về lại Phòng chờ.
     ///   • Người cùng phòng bấm HUỶ GHÉP (Đợt 3) → về lại Phòng chờ, ở đó thông báo nhỏ "&lt;tên&gt; đã huỷ ghép bàn."; người đó
-    ///     mất kết nối quá 10 phút lúc đang tìm (lỗi soát #6) → "&lt;tên&gt; mất kết nối quá lâu nên ghép bàn đã huỷ.".
-    ///   • Máy chủ vừa cập nhật (Đợt 3) → màn hình chính, thông báo "Máy chủ vừa cập nhật, hãy tìm lại." (phòng cũng đã đóng).
+    ///     mất kết nối quá 10 phút lúc đang tìm (lỗi soát #6) → "&lt;tên&gt; mất kết nối, đã huỷ ghép bàn.".
+    ///   • Máy chủ vừa cập nhật (Đợt 3) → màn hình chính, thông báo "Máy chủ vừa cập nhật." (phòng cũng đã đóng).
     ///   • Định về Phòng chờ mà phòng đã đóng trong lúc ghép (rớt mạng rồi vào lại không được…) → hộp "Phòng đã đóng".
     ///   • Vào trận → màn Loading đã có → Gameplay.
     /// "Về màn hình chính" luôn là màn hình chính (không phải pop-up CHẾ ĐỘ).
@@ -37,18 +37,18 @@ namespace Coinpybara.Online
     public class OnlineMenu : MonoBehaviour
     {
         public const string ResourcePath = "Online/OnlineMenu";
-        public const string BanText = "Bạn tạm thời bị khóa ghép trận do từ chối ghép trận";
-        public const string MateDeclinedText = "Bạn cùng phòng từ chối ghép trận.";
-        public const string KickedText = "Bạn đã bị mời ra khỏi phòng này.";
+        public const string BanText = "Bạn bị tạm khoá ghép vì đã từ chối vào ván";
+        public const string MateDeclinedText = "Bạn cùng phòng đã từ chối vào ván.";
+        public const string KickedText = "Bạn đã bị mời ra khỏi phòng.";
         public const string RoomFailedText = "Không mở được phòng. Kiểm tra mạng rồi thử lại.";
         public const string MateCancelledText = "Bạn cùng phòng đã huỷ ghép bàn.";
         /// <summary>Người cùng phòng mất kết nối quá 10 phút lúc đang tìm, máy chủ huỷ vé (lỗi soát #6) — không rõ tên.</summary>
-        public const string MateOfflineText = "Bạn cùng phòng mất kết nối quá lâu nên ghép bàn đã huỷ.";
-        public const string ServerUpdateText = "Máy chủ vừa cập nhật, hãy tìm lại.";
+        public const string MateOfflineText = "Bạn cùng phòng mất kết nối, đã huỷ ghép bàn.";
+        public const string ServerUpdateText = "Máy chủ vừa cập nhật.";
         /// <summary>Câu trong hộp "Phòng đã đóng" khi máy chủ vừa cập nhật (tin 'closed' reason 'Update').</summary>
         public const string RoomUpdateText = "Máy chủ vừa cập nhật, phòng đã đóng.";
         /// <summary>Câu trong hộp "Phòng đã đóng" khi rớt mạng rồi vào lại phòng không được (RoomClosedReason.Lost).</summary>
-        public const string RoomLostText = "Mất kết nối nên không vào lại được phòng.";
+        public const string RoomLostText = "Mất kết nối.";
 
         public ModeSelectPopup modeSelect;
         public MatchmakingOverlay matchmaking;
@@ -58,7 +58,7 @@ namespace Coinpybara.Online
         public string loadingScene = "Loading";
 
         private IOnlineMenuHost host;
-        /// <summary>Đang chờ máy chủ mở phòng (MỞ PHÒNG) — bấm thêm thì bỏ qua.</summary>
+        /// <summary>Đang chờ máy chủ mở phòng (TẠO PHÒNG) — bấm thêm thì bỏ qua.</summary>
         private bool creatingRoom;
         /// <summary>Câu builder đặt trong hộp "Phòng đã đóng" (hết 10 phút).</summary>
         private string roomClosedBody;
@@ -140,7 +140,7 @@ namespace Coinpybara.Online
             matchmaking.StartQuick(tableSize);
         }
 
-        /// <summary>MỞ PHÒNG (Đợt 3, 30/11/2026 — xem đầu lớp).</summary>
+        /// <summary>TẠO PHÒNG (Đợt 3, 30/11/2026 — xem đầu lớp).</summary>
         private void CreateRoom()
         {
             if (creatingRoom || Banned()) return;
@@ -234,7 +234,7 @@ namespace Coinpybara.Online
         /// <summary>
         /// "&lt;tên&gt; đã huỷ ghép bàn." — tên lấy theo uid trong danh sách người của phòng, rồi trong nhóm của vé (người đó đã rời
         /// phòng — máy chủ gửi reason 'left'); không có uid / không thấy thì câu chung. Người đó mất kết nối quá lâu
-        /// (<paramref name="offline"/>, lỗi soát #6) thì "&lt;tên&gt; mất kết nối quá lâu nên ghép bàn đã huỷ."
+        /// (<paramref name="offline"/>, lỗi soát #6) thì "&lt;tên&gt; mất kết nối, đã huỷ ghép bàn."
         /// </summary>
         private static string MateCancelledNotice(string by, bool offline, MatchTicket ticket)
         {
@@ -242,7 +242,7 @@ namespace Coinpybara.Online
             if (string.IsNullOrEmpty(by)) return general;
             var p = GameServices.Rooms.Current?.Find(by) ?? ticket?.group.Find(x => x != null && x.id == by);
             if (p == null || string.IsNullOrEmpty(p.name)) return general;
-            return offline ? $"{p.name} mất kết nối quá lâu nên ghép bàn đã huỷ." : $"{p.name} đã huỷ ghép bàn.";
+            return offline ? $"{p.name} mất kết nối, đã huỷ ghép bàn." : $"{p.name} đã huỷ ghép bàn.";
         }
 
         /// <summary>

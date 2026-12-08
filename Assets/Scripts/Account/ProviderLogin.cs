@@ -6,7 +6,7 @@ namespace Coinpybara.Account
 {
     /// <summary>
     /// Vé lấy được từ Google / Facebook, trước khi đưa cho Firebase. status: Ok, Cancelled, Offline, Failed, NotSupported.
-    /// name / email: tên và email bên Google / Facebook (điền sẵn ô tên; hộp EMAIL ĐÃ CÓ TÀI KHOẢN).
+    /// name / email: tên và email bên Google / Facebook (điền sẵn ô tên; ghi vào hộp TÀI KHOẢN BỊ KHOÁ khi đăng nhập hỏng).
     /// </summary>
     public struct ProviderToken
     {

@@ -179,10 +179,10 @@ namespace Coinpybara.EditorTools
             // Mặt thẻ (Cửa hàng: chỉ có ở ưu đãi Nổi bật). Capy Nguyên Bản = bộ gốc, đứng ĐẦU loại; ảnh ô lưới tạm
             // dùng lá OPP_03 (sau này thay bằng ảnh xoè CardSet_NguyenBan).
             Add(cat, ShopIds.FaceNguyenBan, "Capy Nguyên Bản", ShopCategory.CardFace, ShopRarity.Common, 0, null, owned: true,
-                pic: RoundedCard("OPP_03"), sub: "Mặt thẻ · 35 mẫu",
+                pic: RoundedCard("OPP_03"), sub: "Mặt thẻ",
                 desc: "Bộ thẻ gốc của Coinpybara, chuyển từ bản board game giấy.");
             Add(cat, ShopIds.FaceCapyQuyt, "Capy Quýt", ShopCategory.CardFace, ShopRarity.Legendary, 3000, "CardSet_CapyQuyt",
-                sub: "Mặt thẻ · 35 mẫu",
+                sub: "Mặt thẻ",
                 desc: "Cả bộ vẽ lại kiểu bài tây, capy nào cũng đội quả quýt trên đầu.");
 
             cat.offerIds = new[] { ShopIds.CapyCaSau, ShopIds.DiceKeoDau, ShopIds.FaceCapyQuyt };   // bỏ Bạc Hà (quà màn 5) — 03/12/2026
@@ -383,13 +383,13 @@ namespace Coinpybara.EditorTools
             var ngoc = Hug(right, "Ngoc", 0, 0, 68, Vector2.up, pill, 10, 10, 0, 0, 10, fit: false);
             HIcon(ngoc, "Icon", Icon("Icon_Ngoc"), 56);
             so.FindProperty("ngocText").objectReferenceValue = HText(ngoc, "So", "0", 38, true, White, null);
-            // Ảnh nút có lề bóng (bóng đặc 4 + bóng mềm phía dưới) → Place nới lề ra ngoài ô 50×50. Gán thẳng sprite
-            // vào ô thì hình tròn bị thu nhỏ và lệch lên trên (user báo 23/11).
-            const float plusSize = 42f;   // Figma 50, user thấy hơi to (23/11)
+            // Dấu + trắng trơn, bỏ nền tròn xanh (user chốt 06/12/2026, ảnh 574); vùng bấm giữ nguyên 42×42.
+            const float plusSize = 42f;
             var plusBox = HBox(ngoc, "NutNap", plusSize, plusSize);
-            var plus = Place(plusBox, SK.PlusButton(plusSize), "Bg", raycast: true);
+            var plus = Place(plusBox, SK.PlusGlyph(plusSize), "Bg", raycast: true);
             var plusBtn = Undo.AddComponent<Button>(plusBox.gameObject);
             plusBtn.targetGraphic = plus;
+            UIKit.PadHitArea(plusBtn);   // vùng bấm nới 48×48, hình giữ 42 (G7, user duyệt 06/12/2026)
             so.FindProperty("topUpButton").objectReferenceValue = plusBtn;
         }
 
@@ -484,8 +484,10 @@ namespace Coinpybara.EditorTools
             slot.picture = GS.IconImage(rt, "Anh", 29, 30, 250, 250, null);
             slot.lockOverlay = GS.IconImage(rt, "OKhoa", 112, 102, 84, 84, Icon("Icon_OKhoa")).gameObject;
 
-            var chip = Hug(rt, "DoHiem", 16, 16, 26, Vector2.up, SK.RarityChip(), 14, 14, 4, 2, 0);
+            // Nhãn độ hiếm: đệm trên = dưới + chữ Capline (06/12/2026, ảnh 547: Midline căn theo cả dấu Ế/Ử/Ờ nên chữ hoa tụt xuống).
+            var chip = Hug(rt, "DoHiem", 16, 16, 26, Vector2.up, SK.RarityChip(), 14, 14, 3, 3, 0);
             slot.rarityText = HText(chip, "Chu", "HIẾM", 18, true, Navy, null);
+            slot.rarityText.alignment = TextAlignmentOptions.Capline;
 
             slot.nameText = GS.FText(rt, "Ten", 20, 296, 270, 32, 28, true, Navy, TextAlignmentOptions.TopLeft, null);
             slot.nameText.enableWordWrapping = false;
@@ -523,13 +525,13 @@ namespace Coinpybara.EditorTools
         {
             float Off(float h) => centerOnPrice ? (52f - h) * 0.5f : 0f;
 
-            var eq = Hug(rt, "DangDung", x, y + Off(38), 38, pivot, SK.StatusPill(true), 16, 18, 8, 6, 6);
+            var eq = Hug(rt, "DangDung", x, y + Off(38), 38, pivot, SK.StatusPill(true), 16, 18, 7, 7, 6);
             HIcon(eq, "Tich", SK.Check().sprite, 20);
-            HText(eq, "Chu", "ĐANG DÙNG", 22, true, Navy, null);
+            HText(eq, "Chu", "ĐÃ TRANG BỊ", 22, true, Navy, null).alignment = TextAlignmentOptions.Capline;
             slot.equippedPill = eq.gameObject;
 
-            var own = Hug(rt, "DaCo", x, y + Off(38), 38, pivot, SK.StatusPill(false), 18, 18, 8, 6, 0);
-            HText(own, "Chu", "ĐÃ CÓ", 22, true, Navy, null);
+            var own = Hug(rt, "DaCo", x, y + Off(38), 38, pivot, SK.StatusPill(false), 18, 18, 7, 7, 0);
+            HText(own, "Chu", "ĐÃ CÓ", 22, true, Navy, null).alignment = TextAlignmentOptions.Capline;   // như nhãn độ hiếm (ảnh 547)
             slot.ownedPill = own.gameObject;
 
             var buy = Hug(rt, "Gia", x, y, 52, pivot, SK.PricePill(false), 8, 18, 2, 2, 4);
@@ -577,9 +579,10 @@ namespace Coinpybara.EditorTools
             var row = Hug(rt, "Loai", 30, 28, 32, Vector2.up, null, 0, 0, 0, 0, 12);
             view.rarityTagByRarity = new Sprite[4];
             for (int r = 0; r < 4; r++) view.rarityTagByRarity[r] = SK.ColorTag("RarityTag" + SK.RarityName[r], SK.RarityTag[r], 32).sprite;
-            var tag = Hug(row, "DoHiem", 0, 0, 32, Vector2.up, SK.ColorTag("RarityTagRare", SK.RarityTag[1], 32), 18, 18, 6, 4, 0, fit: false);
+            var tag = Hug(row, "DoHiem", 0, 0, 32, Vector2.up, SK.ColorTag("RarityTagRare", SK.RarityTag[1], 32), 18, 18, 5, 5, 0, fit: false);
             view.rarityTag = tag.Find("Bg").GetComponent<Image>();
             view.rarityText = HText(tag, "Chu", "HIẾM", 20, true, Navy, null);
+            view.rarityText.alignment = TextAlignmentOptions.Capline;
             view.categoryText = HText(row, "TenLoai", "Nhân vật", 22, false, Sub, null);
 
             // Sân khấu
@@ -616,9 +619,9 @@ namespace Coinpybara.EditorTools
 
             if (kind == PreviewKind.Character)
             {
-                GS.FText(rt, "TrangPhuc", 30, 600, 300, 30, 24, true, Navy, TextAlignmentOptions.TopLeft, null, "Trang phục");
-                var opt = Hug(rt, "LuaChon", 30, 640, 31, Vector2.up, SK.WhiteTag(31), 18, 18, 6, 4, 0);
-                HText(opt, "Chu", "Mở khi có nhân vật này", 19, true, Navy, null);
+                GS.FText(rt, "TrangPhuc", 30, 625, 300, 30, 24, true, Navy, TextAlignmentOptions.TopLeft, null, "Trang phục");
+                var opt = Hug(rt, "LuaChon", 30, 665, 31, Vector2.up, SK.WhiteTag(31), 18, 18, 6, 4, 0);
+                HText(opt, "Chu", "Mở khi sở hữu nhân vật", 19, true, Navy, null);
             }
 
             // Nút đáy (30, 764, 500×104): 4 nền theo trạng thái, nội dung canh giữa
@@ -667,8 +670,9 @@ namespace Coinpybara.EditorTools
             slot.button.targetGraphic = baseImg;
 
             PictureArea(slot, rt, 2, 2, 464, 388, 28);
-            var tag = Hug(rt, "DoHiem", 16, 16, 30, Vector2.up, SK.WhiteTag(30), 18, 18, 6, 4, 0);
+            var tag = Hug(rt, "DoHiem", 16, 16, 30, Vector2.up, SK.WhiteTag(30), 18, 18, 5, 5, 0);
             slot.rarityText = HText(tag, "Chu", "HIẾM", 18, true, Navy, null);
+            slot.rarityText.alignment = TextAlignmentOptions.Capline;
 
             slot.picture = BackCard(rt, "LungThuong", 134.4f, 180.6f, 150, 225, 12, 3, 5, -5f);
             slot.pictureAlt = BackCard(rt, "LungHuyenBi", 334.0f, 167.5f, 150, 225, 12, 3, 5, 5f);
@@ -797,7 +801,7 @@ namespace Coinpybara.EditorTools
             var head = Hug(page, "DauUuDai", 330, 676, 51, Vector2.up, null, 0, 0, 0, 0, 20);
             HText(head, "Chu", "Ưu đãi", 46, true, White, GS.NavyOutline);
             var timer = Hug(head, "DongHo", 0, 0, 34, Vector2.up, SK.NavyPill(34), 18, 18, 6, 4, 0, fit: false);
-            view.offerTimer = HText(timer, "Chu", "Đổi mới sau 14 ngày", 22, false, White, null);
+            view.offerTimer = HText(timer, "Chu", "Làm mới sau 14 ngày", 22, false, White, null);
 
             float[] xs = { 330, 725, 1119, 1514 };
             view.offers = new ShopItemSlot[4];
@@ -820,8 +824,9 @@ namespace Coinpybara.EditorTools
             slot.backThuong = BackCard(pair, "LungThuong", 109.4f, 94.2f, 90, 135, 7.5f, 4.5f, 7.5f, -5f);
             slot.backHuyenBi = BackCard(pair, "LungHuyenBi", 256.2f, 86.3f, 90, 135, 7.5f, 4.5f, 7.5f, 5f);
 
-            var tag = Hug(rt, "DoHiem", 14, 14, 29, Vector2.up, SK.WhiteTag(29), 18, 18, 6, 4, 0);
+            var tag = Hug(rt, "DoHiem", 14, 14, 29, Vector2.up, SK.WhiteTag(29), 18, 18, 5, 5, 0);
             slot.rarityText = HText(tag, "Chu", "HIẾM", 17, true, Navy, null);
+            slot.rarityText.alignment = TextAlignmentOptions.Capline;
             slot.nameText = GS.FText(rt, "Ten", 20, 206, 330, 30, 27, true, Navy, TextAlignmentOptions.TopLeft, null);
             slot.nameText.enableWordWrapping = false;
             slot.subtitleText = GS.FText(rt, "Phu", 20, 240, 200, 22, 19, false, Sub, TextAlignmentOptions.TopLeft, null);
@@ -866,8 +871,14 @@ namespace Coinpybara.EditorTools
             view.stage = Place(stage, SK.Stage(1, 340), "Bg");
             Ellipse(stage, "Be", 30, 270, 240, 50, 0.6f);
             view.picture = GS.IconImage(stage, "Anh", 10, 30, 280, 280, null);
-            var tag = Hug(stage, "DoHiem", 14, 14, 30, Vector2.up, SK.WhiteTag(30), 18, 18, 6, 4, 0);
+            // Lưng thẻ: hai lá cạnh nhau, cân giữa khung (tâm x 150), nằm trên bóng "Be"
+            var backs = GS.Box(stage, "Lung", 0, 0, 300, 340);
+            view.backCommon = BackCard(backs, "LungThuong", 84, 165, 120, 200, 10, 3, 4, -5f);
+            view.backMystery = BackCard(backs, "LungHuyenBi", 216, 165, 120, 200, 10, 3, 4, 5f);
+            view.backPair = backs.gameObject;
+            var tag = Hug(stage, "DoHiem", 14, 14, 30, Vector2.up, SK.WhiteTag(30), 18, 18, 5, 5, 0);
             view.rarityText = HText(tag, "Chu", "HIẾM", 18, true, Navy, null);
+            view.rarityText.alignment = TextAlignmentOptions.Capline;
 
             view.nameText = GS.FText(rt, "Ten", 396, 76, 500, 62, 54, true, Navy, TextAlignmentOptions.TopLeft, null);
             view.nameText.enableWordWrapping = false;
@@ -882,12 +893,14 @@ namespace Coinpybara.EditorTools
             view.remainText = PriceRow(table, "ConLai", "Còn lại", 108, 40, 30, 40, Navy);
 
             view.cancelButton = BigButton(rt, "NutHuy", 85, 456, 300, 96, SK.Button("Btn_White_96", SK.White, 96, 29, 7, 13, 14, 0.22f), 0, out var cancelContent);
-            HText(cancelContent, "Chu", "HUỶ", 35, true, Navy, null);
+            // Capline như hộp NHẬN ĐƯỢC (dấu Ỷ làm Midline tụt chữ ~4 px so với MUA — ảnh 567).
+            HText(cancelContent, "Chu", "HUỶ", 35, true, Navy, null).alignment = TextAlignmentOptions.Capline;
             view.buyButton = BigButton(rt, "NutMua", 415, 456, 420, 96, SK.Button("Btn_Orange_96", SK.Orange, 96, 29, 7, 13, 14, 0.22f), 14, out var buyContent);
-            HText(buyContent, "Chu", "MUA", 36, true, White, GS.NavyOutline);
+            HText(buyContent, "Chu", "MUA", 36, true, White, GS.NavyOutline).alignment = TextAlignmentOptions.Capline;
             var price = HGroup(buyContent, "Gia", 6);
             HIcon(price, "Quyt", Icon("Icon_Quyt"), 54);
             view.buyPriceText = HText(price, "So", "1.000", 40, true, White, GS.NavyOutline);
+            view.buyPriceText.alignment = TextAlignmentOptions.Capline;
             return view;
         }
 
@@ -927,18 +940,25 @@ namespace Coinpybara.EditorTools
             GS.FText(frame, "TieuDe", 0, 60, 1920, 110, 100, true, White, TextAlignmentOptions.Top, GS.NavyOutline, "NHẬN ĐƯỢC!");
             Ellipse(frame, "Be", 780, 560, 360, 70, 0.35f);
             view.picture = GS.IconImage(frame, "Anh", 750, 190, 420, 420, null);
+            // Lưng thẻ: hai lá cạnh nhau, cân quanh tâm x 960, cùng tâm với ảnh (y 400)
+            var backs = GS.Box(frame, "Lung", 0, 0, 1920, 1080);
+            view.backCommon = BackCard(backs, "LungThuong", 820, 385, 228, 380, 16, 4, 6, -5f);
+            view.backMystery = BackCard(backs, "LungHuyenBi", 1100, 385, 228, 380, 16, 4, 6, 5f);
+            view.backPair = backs.gameObject;
 
             view.tagByRarity = new Sprite[4];
             for (int r = 0; r < 4; r++) view.tagByRarity[r] = SK.ColorTag("RarityTag" + SK.RarityName[r], SK.RarityTag[r], 36).sprite;
-            var tag = Hug(frame, "Nhan", 960, 640, 36, new Vector2(0.5f, 1f), SK.ColorTag("RarityTagRare", SK.RarityTag[1], 36), 18, 18, 6, 4, 0);
+            var tag = Hug(frame, "Nhan", 960, 640, 36, new Vector2(0.5f, 1f), SK.ColorTag("RarityTagRare", SK.RarityTag[1], 36), 18, 18, 5, 5, 0);
             view.tagImage = tag.Find("Bg").GetComponent<Image>();
-            view.tagText = HText(tag, "Chu", "HIẾM · NHÂN VẬT", 24, true, Navy, null);
+            view.tagText = HText(tag, "Chu", "HIẾM", 24, true, Navy, null);
+            view.tagText.alignment = TextAlignmentOptions.Capline;
             view.nameText = GS.FText(frame, "Ten", 0, 700, 1920, 90, 76, true, White, TextAlignmentOptions.Top, GS.NavyOutline);
 
             view.laterButton = BigButton(frame, "NutDeSau", 566, 860, 300, 100, SK.Button("Btn_White_100", SK.White, 100, 30, 7, 13, 14, 0.22f), 0, out var laterContent);
-            HText(laterContent, "Chu", "ĐỂ SAU", 36, true, Navy, null);
+            // user chốt 06/12/2026: Midline căn theo chữ cao nhất của dòng nên "ĐỂ SAU" (dấu Ể) tụt thấp hơn "TRANG BỊ NGAY"; Capline căn theo chiều cao chữ hoa, hai nút cùng hàng.
+            HText(laterContent, "Chu", "ĐỂ SAU", 36, true, Navy, null).alignment = TextAlignmentOptions.Capline;
             view.equipButton = BigButton(frame, "NutTrangBi", 894, 860, 460, 100, SK.Button("Btn_Orange_100", SK.Orange, 100, 30, 7, 13, 14, 0.22f), 0, out var equipContent);
-            HText(equipContent, "Chu", "TRANG BỊ NGAY", 38, true, White, GS.NavyOutline);
+            HText(equipContent, "Chu", "TRANG BỊ NGAY", 38, true, White, GS.NavyOutline).alignment = TextAlignmentOptions.Capline;
             return view;
         }
 
@@ -1256,8 +1276,8 @@ namespace Coinpybara.EditorTools
             view.tabOn = on.sprite;
             view.tabOff = off.sprite;
             var row = Hug(rt, "Tab", 38, 28, 72, Vector2.up, null, 0, 0, 0, 0, 16);
-            view.infoTab = PopupTab(row, "Tab_ThongTin", "Thông tin chi tiết", on, out view.infoTabBg);
-            view.historyTab = PopupTab(row, "Tab_LichSu", "Lịch sử quay", off, out view.historyTabBg);
+            view.infoTab = PopupTab(row, "Tab_ThongTin", "Chi tiết", on, out view.infoTabBg);
+            view.historyTab = PopupTab(row, "Tab_LichSu", "Lịch sử", off, out view.historyTabBg);
 
             view.infoPage = BuildInfoPage(rt, view, catalog);
             view.historyPage = BuildHistoryPage(rt, view);
@@ -1580,7 +1600,9 @@ namespace Coinpybara.EditorTools
             t.fontSize = size;
             t.fontStyle = extraBold ? FontStyles.Bold : FontStyles.Normal;
             t.color = color;
-            t.alignment = TextAlignmentOptions.Midline;
+            // Capline: căn giữa theo chiều cao chữ hoa, không tính dấu — Midline lấy nét cao nhất nên chữ có dấu (HUỶ, ĐỂ SAU, VÀO)
+            // tụt 2–5 px so với nút bên cạnh (soát 06/12/2026, user chốt sửa ở hàm dùng chung).
+            t.alignment = TextAlignmentOptions.Capline;
             t.enableWordWrapping = false;
             t.raycastTarget = false;
             t.text = text;

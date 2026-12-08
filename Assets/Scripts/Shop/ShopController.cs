@@ -114,7 +114,11 @@ namespace Coinpybara.Shop
             var first = want == ShopTab.Limited && !GachaService.IsActive() ? ShopTab.Featured : want;
             current = first;
             ShowTab(first);
-            if (ShopScene.TakeRequestedTopUp()) OpenTopUp();
+            if (ShopScene.TakeRequestedTopUp())
+            {
+                topUpFromMenu = true;   // user chốt 06/12/2026: mở từ nút + ở màn hình chính thì Quay lại về thẳng màn hình chính
+                OpenTopUp();
+            }
         }
 
         private void OnDestroy() => GameConfig.Changed -= OnConfigChanged;
@@ -136,8 +140,16 @@ namespace Coinpybara.Shop
         /// <summary>Đóng Cửa hàng về màn hình chính (LIÊN KẾT NGAY của hộp nhắc liên kết ở trang Nạp Ngọc).</summary>
         public void CloseShop() => ShopScene.Close(menuScene);
 
+        private bool topUpFromMenu;
+
         private void Back()
         {
+            if (topUpMode && topUpFromMenu)
+            {
+                topUpFromMenu = false;
+                ShopScene.Close(menuScene);
+                return;
+            }
             if (topUpMode)
             {
                 SetTopUpMode(false);
@@ -238,6 +250,12 @@ namespace Coinpybara.Shop
         {
             ShowBalances(PlayerProfile.Quyt, PlayerProfile.Ngoc);
 
+            if (topUpMode && topUpFromMenu)
+            {
+                topUpFromMenu = false;
+                ShopScene.Close(menuScene);
+                return;
+            }
             if (topUpMode)
             {
                 if (topUpPage != null) topUpPage.Refresh();

@@ -12,7 +12,7 @@ namespace Coinpybara.Settings
     /// Hộp ĐỔI TÊN 760×440 (HANDOFF Cài đặt mục 3.6 a): ô nhập tối đa 12 ký tự, đếm "8/12", dòng báo cập nhật theo
     /// từng ký tự gõ, LƯU chỉ mở khi tên hợp lệ. Kiểm tra trùng tên là việc của máy chủ (IAccountService.CheckName — hỏi sau khi
     /// ngừng gõ <see cref="CheckDelay"/> giây, đỡ mỗi ký tự một lượt hỏi; K19, tên duy nhất). LƯU giữ chỗ tên lần nữa: có người vừa lấy
-    /// mất (NameTaken) thì dòng đỏ "Tên này đã có người dùng".
+    /// mất (NameTaken) thì dòng đỏ "Tên đã tồn tại".
     /// Bấm LƯU (Đợt 4, 30/11/2026): khoá LƯU + ô nhập, dòng báo "Đang lưu…", chờ máy chủ. Lưu xong → hộp đóng, phát
     /// <see cref="Saved"/>. Lỗi → hộp vẫn mở, giữ tên đã gõ, dòng đỏ báo lỗi, bấm LƯU lại được. HUỶ lúc đang lưu thì bỏ qua kết
     /// quả (tên vẫn có thể đổi nếu máy chủ lưu xong — nơi hiện tên nghe IAccountService.NameChanged).
@@ -105,7 +105,7 @@ namespace Coinpybara.Settings
             var verdict = NameRules.Check(name, out string error);
             if (verdict == NameRules.Verdict.Empty) Show(NameRules.HintEmpty, neutralColor, false, false);
             else if (verdict == NameRules.Verdict.Invalid) Show(error, errorColor, true, false);
-            else if (name == current) Show("Đây là tên hiện tại của bạn", neutralColor, false, false);
+            else if (name == current) Show(string.Empty, neutralColor, false, false);
             else
             {
                 // Hỏi máy chủ sau khi ngừng gõ (Update). Chờ thì LƯU còn khoá, trả lời cũ (đã gõ tiếp) thì bỏ qua.

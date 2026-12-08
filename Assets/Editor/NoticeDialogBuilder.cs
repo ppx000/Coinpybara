@@ -28,7 +28,7 @@ namespace Coinpybara.EditorTools
         {
             if (Build() != null)
                 Debug.Log($"<color=#FFB347>[{Who}] Xong.</color> Prefab {PrefabPath} (mất mạng, bảo trì, cập nhật, bị khoá, máy khác, " +
-                          "email trùng, tài khoản khách, nhắc liên kết, xoá thư).");
+                          "tài khoản khách, nhắc liên kết, xoá thư).");
             if (BuildWaitCover() != null)
                 Debug.Log($"<color=#FFB347>[{Who}] Xong.</color> Prefab {WaitPath} (lớp phủ chờ máy chủ: mờ + vòng xoay, chặn bấm).");
         }
@@ -133,7 +133,7 @@ namespace Coinpybara.EditorTools
 
             d.title = LK.Text(panel, "TieuDe", "MẤT KẾT NỐI", 44, true, Color.white, 58, TextAlignmentOptions.Center, true, GS.NavyOutline);
             // Nội dung nhiều dòng: cao theo chữ (bỏ chiều cao cố định của LK.Text).
-            d.body = SB.HText(panel, "NoiDung", "Coinpybara cần mạng để chơi.", 24, false, LK.Ink, null);
+            d.body = SB.HText(panel, "NoiDung", "Vui lòng kiểm tra kết nối mạng rồi thử lại.", 24, false, LK.Ink, null);
             d.body.alignment = TextAlignmentOptions.Top;
             d.body.enableWordWrapping = true;
             d.body.lineSpacing = -20f;   // Baloo 1,6 em → gần 1,4 của mockup
@@ -155,8 +155,11 @@ namespace Coinpybara.EditorTools
             }
 
             // Thông báo nhanh của hộp (Vẫn chưa có mạng) — pill navy viền vàng ở đầu màn hình.
-            var frame = SB.CenteredFrame(root, "ThongBao");
-            var pill = GS.Box(frame, "Pill", 570, 24, 780, 64);
+            // Neo mép trên-giữa của canvas (như thông báo của Cài đặt) — khung 1920×1080 giữa màn bị cắt mất mép trên ở máy 20:9.
+            var pill = GS.Box(root, "Pill", 0, 24, 780, 64);
+            pill.anchorMin = pill.anchorMax = new Vector2(0.5f, 1f);
+            pill.pivot = new Vector2(0.5f, 1f);
+            pill.anchoredPosition = new Vector2(0f, -24f);
             Place(pill, Bake("LgToast", 76, 76, Slice.Full, RR(0, 0, 76, 76, 32, Solid("#14284A", 0.95f), Solid("#FFD54A"), 3)), "Bg");
             d.toastText = GS.FText(pill, "Chu", 28, 0, 724, 64, 24, true, Color.white, TextAlignmentOptions.Center, null, "");
             d.toastPill = pill.gameObject;

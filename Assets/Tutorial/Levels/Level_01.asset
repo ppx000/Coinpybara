@@ -14,13 +14,25 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   levelIndex: 1
   clusterName: "\u0110\u1EA5u gi\xE1"
-  title: "Gi\u1EDBi thi\u1EC7u c\xE1c th\xE0nh ph\u1EA7n"
+  title: "L\xE0m quen b\xE0n ch\u01A1i"
   levelType: 0
-  introText: "Ch\xE0o m\u1EEBng t\u1EDBi <b>Coinpybara</b>!\n\n<b>M\u1EE5c ti\xEAu
-    m\xE0n n\xE0y:</b> l\xE0m quen v\u1EDBi b\xE0n ch\u01A1i \u2014 s\xE2n \u0111\u1EA5u,
-    khay b\u1EA3o v\u1EADt, ch\u1ED3ng b\xE0i, c\xE1c b\u1EA3ng th\xF4ng tin v\xE0
-    \u0111\u1ED3ng h\u1ED3 \u0111\u1EA5u gi\xE1.\n\nC\u1EE9 b\u1EA5m <b>Ti\u1EBFp</b>
-    v\xE0 l\xE0m theo b\xE0n tay ch\u1EC9."
+  intro:
+    goal: "D\u1EA1o m\u1ED9t v\xF2ng quanh b\xE0n ch\u01A1i"
+    points:
+    - icon: {fileID: 21300000, guid: a5e47c725014a4740933ea939e07be4d, type: 3}
+      iconInGoldCircle: 0
+      text: "Gom \u0111\u1EE7 <color=#FFE36A>6 b\u1EA3o v\u1EADt</color> tr\u01B0\u1EDBc
+        \u0111\u1EC3 chi\u1EBFn th\u1EAFng"
+    - icon: {fileID: 21300000, guid: ce131e4aee155b84d85569dbd8fc92c2, type: 3}
+      iconInGoldCircle: 0
+      text: "L\xE0m quen <color=#FFE36A>ch\u1ED3ng b\xE0i</color>, <color=#FFE36A>khay
+        b\u1EA3o v\u1EADt</color>, <color=#FFE36A>b\u1EA3ng tin</color>"
+    cards:
+    - ART_01
+    cardLayout: 0
+    rewards:
+    - icon: {fileID: 21300000, guid: 1deba36cd37d14f4c9f65d77dcacc797, type: 3}
+      text: "+{quyt} Qu\xFDt"
   botCount: 1
   startCoins: 0
   startRelics: 
@@ -70,9 +82,8 @@ MonoBehaviour:
     showAfter: 0
     announcement: 
     bubbleAtBottom: 0
-  - text: "<b>Khay 6 \xF4</b> c\u1EE7a b\u1EA1n. M\u1ED7i \xF4 l\xE0 m\u1ED9t b\u1EA3o
-      v\u1EADt, \u0111\xE1nh s\u1ED1 t\u1EEB 1 \u0111\u1EBFn 6. L\u1EA5p \u0111\u1EA7y
-      c\u1EA3 6 \xF4 l\xE0 th\u1EAFng!"
+  - text: "<b>Khay b\u1EA3o v\u1EADt</b> c\u1EE7a b\u1EA1n, \u0111\xE1nh s\u1ED1
+      t\u1EEB 1 \u0111\u1EBFn 6. L\u1EA5p \u0111\u1EA7y c\u1EA3 6 \xF4 l\xE0 th\u1EAFng!"
     highlightTarget: 3
     anchorId: 
     showHandPointer: 0
@@ -93,8 +104,8 @@ MonoBehaviour:
     showAfter: 0
     announcement: 
     bubbleAtBottom: 0
-  - text: "<b>Ch\u1ED3ng b\xE0i r\xFAt</b>. \u0110\u1EA7u m\u1ED7i l\u01B0\u1EE3t,
-      ng\u01B0\u1EDDi t\u1EDBi l\u01B0\u1EE3t r\xFAt l\xE1 tr\xEAn c\xF9ng."
+  - text: "<b>Ch\u1ED3ng b\xE0i</b>. T\u1EDBi l\u01B0\u1EE3t ai ng\u01B0\u1EDDi \u0111\xF3
+      r\xFAt 1 l\xE1."
     highlightTarget: 4
     anchorId: 
     showHandPointer: 0
@@ -104,8 +115,8 @@ MonoBehaviour:
     showAfter: 0
     announcement: 
     bubbleAtBottom: 0
-  - text: "<b>B\u1EA3ng ng\u01B0\u1EDDi ch\u01A1i</b>: t\xEAn v\xE0 s\u1ED1 xu c\u1EE7a
-      b\u1EA1n. B\u1EA3ng c\u1EE7a {bot} n\u1EB1m \u1EDF g\xF3c tr\xEAn."
+  - text: "<b>B\u1EA3ng ng\u01B0\u1EDDi ch\u01A1i</b> hi\u1EC3n th\u1ECB t\xEAn v\xE0
+      s\u1ED1 xu c\u1EE7a b\u1EA1n."
     highlightTarget: 8
     anchorId: 
     showHandPointer: 0
@@ -150,7 +161,7 @@ MonoBehaviour:
     announcement: 
     bubbleAtBottom: 0
   - text: "B\u1EA1n \u0111i tr\u01B0\u1EDBc. B\u1EA5m <b>Ti\u1EBFp</b> \u0111\u1EC3
-      r\xFAt l\xE1 b\xE0i \u0111\u1EA7u ti\xEAn."
+      r\xFAt b\xE0i."
     highlightTarget: 4
     anchorId: 
     showHandPointer: 0
@@ -160,10 +171,9 @@ MonoBehaviour:
     showAfter: 0
     announcement: 
     bubbleAtBottom: 0
-  - text: "T\u1EDBi l\u01B0\u1EE3t b\u1EA1n tr\u1EA3 gi\xE1 th\xEC <b>\u0111\u1ED3ng
-      h\u1ED3</b> n\xE0y \u0111\u1EBFm ng\u01B0\u1EE3c 18 gi\xE2y. H\u1EBFt gi\u1EDD
-      m\xE0 ch\u01B0a b\u1EA5m g\xEC th\xEC b\u1ECB t\xEDnh l\xE0 B\u1ECF cu\u1ED9c.
-      Trong m\xE0n h\u01B0\u1EDBng d\u1EABn, \u0111\u1ED3ng h\u1ED3 t\u1EA1m d\u1EEBng."
+  - text: "M\u1ED7i l\u1EA7n t\u1EDBi l\u01B0\u1EE3t tr\u1EA3 gi\xE1, b\u1EA1n c\xF3
+      <b>18 gi\xE2y</b>. H\u1EBFt gi\u1EDD l\xE0 t\u1EF1 B\u1ECF cu\u1ED9c. M\xE0n
+      h\u01B0\u1EDBng d\u1EABn kh\xF4ng t\xEDnh gi\u1EDD."
     highlightTarget: 13
     anchorId: 
     showHandPointer: 0
@@ -173,8 +183,7 @@ MonoBehaviour:
     showAfter: 3
     announcement: 
     bubbleAtBottom: 0
-  - text: "Ch\u1EEF tr\xEAn l\xE1 b\xE0i h\u01A1i nh\u1ECF. <b>Ch\u1EA1m v\xE0o l\xE1
-      b\xE0i</b> \u0111\u1EC3 ph\xF3ng to v\xE0 \u0111\u1ECDc k\u1EF9."
+  - text: "<b>Ch\u1EA1m v\xE0o l\xE1 b\xE0i</b> \u0111\u1EC3 ph\xF3ng to."
     highlightTarget: 5
     anchorId: 
     showHandPointer: 1

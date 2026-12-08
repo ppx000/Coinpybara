@@ -36,9 +36,9 @@ const norm = (x: unknown): Json => JSON.parse(JSON.stringify(x));
 
 const seatsFor = (n: number): number[] => (n === 2 ? [0, 2] : n === 3 ? [0, 1, 3] : [0, 1, 2, 3]);
 
-/** Ván thường: bộ 88 lá có xáo, 2–4 người, xu khởi đầu 0. */
+/** Ván thường: bộ 88 lá có xáo, 2–4 người, xu khởi đầu 0, Cặp bảo vật bật như ván thật (số xu gốc 3/3 — RULES_VERSION 3). */
 function randomConfig(g: number): MatchConfig {
-  return matchConfig({ seed: (g * 2654435761 + 12345) % 4294967296, seats: seatsFor(2 + (g % 3)) });
+  return matchConfig({ seed: (g * 2654435761 + 12345) % 4294967296, seats: seatsFor(2 + (g % 3)), pairs: { resonanceCoins: 3, conflictCoins: 3 } });
 }
 
 /** Ván kịch bản kiểu màn Hướng dẫn: bộ bài, xúc xắc, đồng xu định sẵn, bỏ lượt, mức thắng, bảo vật có sẵn. */
@@ -192,6 +192,15 @@ function check(evs: MatchEvent[], eng: MatchEngine, sh: Map<number, Shadow>, cou
         const x = sh.get(e.player)!;
         if (x.relics[e.relic - 1] === e.gained) fail(`RelicChanged thừa: ghế ${e.player} #${e.relic}`);
         x.relics[e.relic - 1] = e.gained;
+        break;
+      }
+      case 'PairTriggered': {
+        // Đúng cặp đã chia cho ghế này, đủ cả 2 món lúc kích hoạt, xu đúng chiều (đi tù = 0).
+        const x = sh.get(e.player)!;
+        if (!x.relics[e.a - 1] || !x.relics[e.b - 1]) fail(`PairTriggered ghế ${e.player} #${e.a}+#${e.b} khi chưa đủ cặp`);
+        const own = eng.State.player(e.player)!.pairs.some(q => q.kind === e.kind && q.a === e.a && q.b === e.b);
+        if (!own) fail(`PairTriggered ghế ${e.player}: cặp ${e.kind} #${e.a}+#${e.b} không phải của ghế này`);
+        if (e.kind === 'Resonance' ? e.coins < 0 : e.kind === 'ConflictCoins' ? e.coins > 0 : e.coins !== 0) fail(`PairTriggered ${e.kind} xu sai chiều: ${e.coins}`);
         break;
       }
       case 'StatusChanged':

@@ -13,7 +13,7 @@ namespace Coinpybara.Net
     ///     giữ ghế người rớt mạng tới khi phòng tự đóng (Đợt 3), nên vào lại thường được; bị từ chối (phòng không còn, hết
     ///     ghế, đã vào trận, bị mời ra lúc vắng) thì bỏ phòng (Current = null) và báo <see cref="Closed"/> (Lost / Kicked) để
     ///     Phòng chờ đóng hẳn, không đứng im với nút bấm không ăn.
-    ///   • NHẬP MÃ BẠN BÈ (Đợt 3, 30/11/2026): thử mã trên kết nối THỨ HAI (<c>joinSocket</c>), phòng đang ở giữ nguyên. Chỉ khi
+    ///   • NHẬP MÃ PHÒNG (Đợt 3, 30/11/2026): thử mã trên kết nối THỨ HAI (<c>joinSocket</c>), phòng đang ở giữ nguyên. Chỉ khi
     ///     phòng mới trả 'joined' Ok + 'room' mới rời phòng cũ và chuyển sang phòng mới. Sai mã / hết ghế → báo lỗi, vẫn ở
     ///     phòng cũ; mất mạng → <see cref="JoinResult.NoConnection"/>; trùng mã phòng đang ở → <see cref="JoinResult.SameRoom"/>
     ///     (không nối gì — nối thì máy chủ coi như mình rời rồi vào lại). Phòng cũ đóng / vào trận / sang ghép bàn / bấm RỜI
@@ -178,7 +178,7 @@ namespace Coinpybara.Net
                     Debug.LogWarning($"[Phòng] Máy chủ báo: {(string)m["message"]}");
                     if ((string)m["code"] == "banned")
                     {
-                        // XUẤT PHÁT bị từ chối vì có người đang bị khoá ghép (rà lỗi 02/12 #18). Là mình → câu khoá có sẵn kèm thời
+                        // BẮT ĐẦU bị từ chối vì có người đang bị khoá ghép (rà lỗi 02/12 #18). Là mình → câu khoá có sẵn kèm thời
                         // gian còn lại (và ghi mức khoá theo máy chủ); người khác → câu máy chủ gửi.
                         var ban = NetParse.Ban(m["ban"]);
                         bool me = (string)m["uid"] == ServerConfig.MyUid;
@@ -279,7 +279,7 @@ namespace Coinpybara.Net
 
         /// <summary>
         /// Bỏ lượt thử mã đang chạy (không gọi callback). Phòng đó đã nhận mình ('joined' Ok, chưa có tin 'room' — vd chủ phòng
-        /// cũ vừa XUẤT PHÁT) thì rời luôn phòng đó, kẻo để lại ghế ma (lỗi soát #1).
+        /// cũ vừa BẮT ĐẦU) thì rời luôn phòng đó, kẻo để lại ghế ma (lỗi soát #1).
         /// </summary>
         private void CancelJoin()
         {
@@ -319,7 +319,7 @@ namespace Coinpybara.Net
         /// <summary>
         /// Rời phòng <paramref name="code"/> bằng POST /v1/rooms/{mã}/leave (lỗi soát #1, 30/11/2026). Trước đây gửi 'leave'
         /// trên kết nối phòng: kết nối đó đang chờ nối lại hoặc chết ngầm (chưa quá 10 s không có pong) thì lệnh mất, mà từ
-        /// Đợt 3 máy chủ coi đóng kết nối là rớt mạng — phòng giữ "ghế ma" (chủ phòng không XUẤT PHÁT được, hoặc vương miện kẹt
+        /// Đợt 3 máy chủ coi đóng kết nối là rớt mạng — phòng giữ "ghế ma" (chủ phòng không BẮT ĐẦU được, hoặc vương miện kẹt
         /// 60 s). Kết nối cũ <paramref name="old"/> (có thể null) giữ tới lần trả lời đầu — rời được thì máy chủ tự đóng nó,
         /// người khác không thấy "mất kết nối" nhảy qua lại — rồi bỏ. Không tới được máy chủ (mất mạng / lỗi 5xx) thì 2 s sau
         /// gửi lại như kết nối phòng tự nối lại, tới khi máy chủ trả lời hoặc mình vào lại đúng phòng đó.

@@ -99,9 +99,12 @@ export class MatchDO extends DurableObject<Env> {
 
   /** Room / Matchmaker / POST /v1/solo gọi khi mở ván. Gọi lại lần nữa thì bỏ qua. */
   async init(rec: MatchRecord): Promise<void> {
+    // Số xu Cặp bảo vật đang chạy (trang quản trị) chép vào bản ghi ván — lấy TRƯỚC khi nạp ván như finishTutorial. Hướng dẫn tắt cơ chế.
+    const cfg = await liveConfig(this.env);
     if (await this.load()) return;
     if (this.outdated) await this.dropOutdated();
-    this.host = MatchHost.create(rec, Date.now(), Math.random);
+    const pairs = rec.tutorial != null ? null : { resonanceCoins: cfg.pairs.resonanceCoins, conflictCoins: cfg.pairs.conflictCoins };
+    this.host = MatchHost.create({ ...rec, pairs }, Date.now(), Math.random);
     await this.flush();
   }
 

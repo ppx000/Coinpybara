@@ -1,7 +1,22 @@
 // Bản TypeScript của Assets/Scripts/Rules/MatchState.cs.
 import { CardCatalog } from './cardCatalog';
 import { CoinSide } from './enums';
-import { BuffInfo, DeckTop, PlayerStatus } from './matchEvents';
+import { BuffInfo, DeckTop, PairKind, PlayerStatus } from './matchEvents';
+
+/** Luật Cặp bảo vật của một ván (số xu chỉnh trên trang quản trị, chép vào bản ghi ván lúc tạo). */
+export interface PairRules {
+  /** Cộng hưởng: nhận bấy nhiêu xu từ ngân hàng. */
+  resonanceCoins: number;
+  /** Xung khắc – mất xu: mất bấy nhiêu xu (không đủ thì về 0). */
+  conflictCoins: number;
+}
+
+/** Một cặp của một người; a < b. */
+export interface RelicPair {
+  kind: PairKind;
+  a: number;
+  b: number;
+}
 
 /** Cấu hình một ván. Ván thường chỉ cần seats + seed; màn Hướng dẫn đặt thêm phần kịch bản. */
 export interface MatchConfig {
@@ -21,6 +36,8 @@ export interface MatchConfig {
   startRelics: number[] | null;
   /** Ghế bị bỏ lượt hẳn (Hướng dẫn dắt tay). */
   skipTurnSeats: number[] | null;
+  /** Cặp bảo vật; null = tắt (màn Hướng dẫn, ván mẫu cũ). */
+  pairs: PairRules | null;
 }
 
 /** Cấu hình với mặc định y như `new MatchConfig()` bên C#. */
@@ -34,6 +51,7 @@ export function matchConfig(c: Partial<MatchConfig> & { seed: number; seats: num
     scriptedCoins: null,
     startRelics: null,
     skipTurnSeats: null,
+    pairs: null,
     ...c,
   };
 }
@@ -56,6 +74,8 @@ export class PlayerState {
   /** không nhận lương đầu vòng sau */
   frozenNext = false;
   readonly buffs: IncomeBuffState[] = [];
+  /** 3 cặp bảo vật (rỗng khi tắt), theo thứ tự Cộng hưởng → Xung khắc mất xu → Xung khắc đi tù. */
+  readonly pairs: RelicPair[] = [];
 
   hasRelic(n: number): boolean {
     return n >= 1 && n <= 6 && this.relics[n - 1];

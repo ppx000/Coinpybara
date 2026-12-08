@@ -64,10 +64,6 @@ namespace Coinpybara.Login
                     case AuthStatus.Cancelled:
                         screen.Toast("Đã huỷ đăng nhập bằng " + name);
                         break;
-                    case AuthStatus.EmailUsedByOtherMethod:
-                        var box = NoticeDialog.Instance;
-                        if (box != null) box.ShowEmailCollision(r.email, name, () => screen.ToEmail(r.email, true));
-                        break;
                     case AuthStatus.TooManyAttempts:
                         screen.Toast(AuthText.TooManyText);
                         break;

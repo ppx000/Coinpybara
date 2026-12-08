@@ -35,7 +35,7 @@ namespace Coinpybara.Online
         void SetReady(bool ready);
         void SendChat(string text);
 
-        /// <summary>Chủ phòng bấm XUẤT PHÁT: còn ghế trống → <see cref="GoToMatchmaking"/>, đủ ghế → <see cref="GoToMatch"/>.</summary>
+        /// <summary>Chủ phòng bấm BẮT ĐẦU: còn ghế trống → <see cref="GoToMatchmaking"/>, đủ ghế → <see cref="GoToMatch"/>.</summary>
         void Start();
         /// <summary>Huỷ ghép bàn (đi từ phòng): cả phòng về lại Phòng chờ.</summary>
         void BackFromMatchmaking();
@@ -52,7 +52,7 @@ namespace Coinpybara.Online
         event Action<MatchTicket> GoToMatchmaking;
         event Action<MatchInfo> GoToMatch;
         /// <summary>
-        /// Câu báo nhỏ cho Phòng chờ khi máy chủ từ chối một lệnh (vd XUẤT PHÁT khi có người đang bị khoá ghép — rà lỗi 02/12
+        /// Câu báo nhỏ cho Phòng chờ khi máy chủ từ chối một lệnh (vd BẮT ĐẦU khi có người đang bị khoá ghép — rà lỗi 02/12
         /// #18; trước đây chỉ ghi log, nút bấm mãi không đi đâu).
         /// </summary>
         event Action<string> Notice;
@@ -79,7 +79,10 @@ namespace Coinpybara.Online
         bool Confirming { get; }
         /// <summary>Lần ghép thứ mấy (≥ 2 = đang ghép lại vì người lạ chưa sẵn sàng).</summary>
         int Round { get; }
-        /// <summary>Đã chờ bao nhiêu giây (giai đoạn tìm).</summary>
+        /// <summary>
+        /// Đã chờ bao nhiêu giây (giai đoạn tìm), tính từ lúc mở màn ghép trên máy này — đếm liền cả khi nối lại và ghép lại
+        /// (user chốt 05/12/2026); 0 lúc đang xác nhận.
+        /// </summary>
         float SearchSeconds { get; }
         /// <summary>Còn bao nhiêu giây để bấm Sẵn sàng.</summary>
         float ConfirmSecondsLeft { get; }

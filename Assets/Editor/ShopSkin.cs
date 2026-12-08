@@ -66,7 +66,7 @@ namespace Coinpybara.EditorTools
 
         /// <summary>
         /// Nhãn / sân khấu theo độ hiếm. Figma chỉ có nhãn HIẾM (xanh) ở panel xem trước; ba mức còn lại lấy
-        /// bộ màu có sẵn trong file: THƯỜNG = xanh bạc hà (ĐANG DÙNG), SỬ THI = tím (Huyền Bí),
+        /// bộ màu có sẵn trong file: THƯỜNG = xanh bạc hà (ĐÃ TRANG BỊ), SỬ THI = tím (Huyền Bí),
         /// HUYỀN THOẠI = vàng (−20%).
         /// </summary>
         internal static readonly Pal[] RarityTag =
@@ -133,6 +133,18 @@ namespace Coinpybara.EditorTools
                         Lines(4.3333f * k, Solid("#1E3A5F"),
                               Pts(o, o, 13f * k, 5.4167f * k, 13f * k, 20.5833f * k), Pts(o, o, 5.4167f * k, 13f * k, 20.5833f * k, 13f * k)));
         }
+        /// <summary>
+        /// Dấu cộng trắng trơn cỡ d, không nền tròn (user chốt 06/12/2026: nền xanh ở nút nạp trông lạc quẻ) — trắng để nổi trên viên Ngọc navy.
+        /// Tâm nét = o + 17 phải bằng d/2 (25k): o = 8k. Trước 08/12 là 4k → dấu lệch lên-trái 4k so với hộp.
+        /// </summary>
+        internal static Baked PlusGlyph(float d = 50f)
+        {
+            float k = d / 50f, o = 8f * k;
+            return Bake($"PlusGlyph_{d}", d, d, Slice.None,
+                        Lines(5.5f * k, Solid("#FFFFFF"),
+                              Pts(o, o, 17f * k, 7f * k, 17f * k, 27f * k), Pts(o, o, 7f * k, 17f * k, 27f * k, 17f * k)));
+        }
+
 
         /// <summary>Nút đóng (×) hồng 72×72 bo 36 (Popup xác nhận ▸ Nút đóng, icon 30 nét 5 trắng).</summary>
         internal static Baked CloseButton()
@@ -140,7 +152,7 @@ namespace Coinpybara.EditorTools
                     RR(0, 0, 72, 72, 36, Pink.Fill, Solid(Pink.stroke, Pink.strokeA), 2, Align.Inside, Raised(Pink, 5, 11, 14, 0.2f)),
                     Lines(5f, Solid("#FFFFFF"), Pts(21, 21, 7.5f, 7.5f, 22.5f, 22.5f), Pts(21, 21, 22.5f, 7.5f, 7.5f, 22.5f)));
 
-        /// <summary>Dấu tích navy 20×20 (ĐANG DÙNG, dòng mô tả banner): path M4.17 10.42 L7.92 14.17 L15.83 5.83, nét 3.33.</summary>
+        /// <summary>Dấu tích navy 20×20 (ĐÃ TRANG BỊ, dòng mô tả banner): path M4.17 10.42 L7.92 14.17 L15.83 5.83, nét 3.33.</summary>
         internal static Baked Check()
             => Bake("Check", 20, 20, Slice.None,
                     Lines(3.3333f, Solid("#1E3A5F"), Pts(0, 0, 4.1667f, 10.4167f, 7.9167f, 14.1667f, 15.8333f, 5.8333f)));
@@ -182,7 +194,7 @@ namespace Coinpybara.EditorTools
         internal static Baked RarityChip()
             => Pill("RarityChip", 26, 13, Solid("#FFFFFF"), "#8FA4BC", 0.6f, Chip("#8FA4BC"));
 
-        /// <summary>Nhãn trắng ngả xám (#fff → #fff → #d1d1d1) bo 24 — độ hiếm ở ô ưu đãi, bộ lưng, popup; "Thường"; "Mở khi có nhân vật này".</summary>
+        /// <summary>Nhãn trắng ngả xám (#fff → #fff → #d1d1d1) bo 24 — độ hiếm ở ô ưu đãi, bộ lưng, popup; "Thường"; "Mở khi sở hữu nhân vật".</summary>
         internal static Baked WhiteTag(float h)
             => Pill($"WhiteTag_{h}", h, h * 0.5f, V("#FFFFFF", "#FFFFFF", "#D1D1D1"), "#8FA4BC", 0.6f, Chip("#8FA4BC"));
 
@@ -194,7 +206,7 @@ namespace Coinpybara.EditorTools
         internal static Baked NewTag()
             => Pill("NewTag", 30, 15, V("#FFC1CC", "#FF8FA3", "#D17586"), "#A85E6C", 0.6f, Chip("#A85E6C"));
 
-        /// <summary>Trạng thái ĐANG DÙNG (#7ee0b5) / ĐÃ CÓ (#dff3ff) cao 38 bo 18.</summary>
+        /// <summary>Trạng thái ĐÃ TRANG BỊ (#7ee0b5) / ĐÃ CÓ (#dff3ff) cao 38 bo 18.</summary>
         internal static Baked StatusPill(bool equipped)
             => equipped ? Pill("Status_Equipped", 38, 18, Solid("#7EE0B5"), "#539477", 0.6f, Chip("#539477"))
                         : Pill("Status_Owned", 38, 18, Solid("#DFF3FF"), "#8FA4BC", 0.6f, Chip("#8FA4BC"));

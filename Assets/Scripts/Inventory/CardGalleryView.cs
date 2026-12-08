@@ -19,7 +19,6 @@ namespace Coinpybara.Inventory
         [SerializeField] private GameObject root;
         [SerializeField] private Button closeButton;
         [SerializeField] private TextMeshProUGUI titleText;
-        [SerializeField] private TextMeshProUGUI countText;
 
         [Header("Nut loc")]
         [SerializeField] private RectTransform chipRow;
@@ -50,7 +49,6 @@ namespace Coinpybara.Inventory
         [SerializeField] private Button zoomLayer;
         [SerializeField] private Image zoomImage;
         [SerializeField] private Vector2 zoomPortraitSize = new Vector2(456f, 760f);
-        [SerializeField] private TextMeshProUGUI zoomCopiesText;
 
         private readonly List<GameObject> spawned = new List<GameObject>();
         private readonly List<Button> chips = new List<Button>();
@@ -88,20 +86,11 @@ namespace Coinpybara.Inventory
             foreach (var k in kinds) if (!groups.Contains(k.type)) groups.Add(k.type);
 
             if (titleText != null) titleText.text = item.displayName;
-            if (countText != null) countText.text = CountLine(kinds);
 
             BuildChips();
             filter = -1;
             if (zoomLayer != null) zoomLayer.gameObject.SetActive(false);
             Rebuild();
-        }
-
-        /// <summary>"35 mẫu · 88 lá".</summary>
-        public static string CountLine(List<CardDatabase.CardKind> list)
-        {
-            int copies = 0;
-            foreach (var k in list) copies += k.copies;
-            return $"{list.Count} mẫu · {copies} lá";
         }
 
         private void BuildChips()
@@ -159,7 +148,6 @@ namespace Coinpybara.Inventory
                 header.name = "Nhom_" + groups[g];
                 header.gameObject.SetActive(true);
                 SetText(header, "Ten", CardDatabase.TypeName(groups[g]));
-                SetText(header, "So", CountLine(list));
                 spawned.Add(header.gameObject);
 
                 var grid = Instantiate(gridTemplate, content);
@@ -213,7 +201,6 @@ namespace Coinpybara.Inventory
                 zoomImage.rectTransform.sizeDelta = zoomPortraitSize;
                 zoomImage.rectTransform.localRotation = wide ? Quaternion.Euler(0f, 0f, -90f) : Quaternion.identity;
             }
-            if (zoomCopiesText != null) zoomCopiesText.text = $"{kind.copies} lá như thế này trong bộ";
             zoomLayer.gameObject.SetActive(true);
         }
     }

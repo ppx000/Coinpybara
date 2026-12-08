@@ -59,7 +59,7 @@ namespace Coinpybara.Login
                 }
                 if (!r.Ok) { screen.UnexpectedError("RequestPasswordReset", r.status); return; }
                 screen.ToEmail(e, true);
-                screen.Toast("Đã gửi link đặt lại mật khẩu tới " + AuthText.Mask(e) + ". Đặt xong thì đăng nhập bằng mật khẩu mới nhé");
+                screen.Toast("Đã gửi link đặt lại mật khẩu tới " + AuthText.Mask(e));
             });
         }
     }

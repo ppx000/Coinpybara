@@ -16,7 +16,7 @@ namespace Coinpybara.Mail
     public sealed class ServerMailService : IMailService
     {
         /// <summary>Tên người gửi của thư máy chủ (MAIL_SENDER ở economy/mail.ts) — chỉ để dựng mockup Hộp thư; thư thật mang tên người gửi riêng.</summary>
-        public const string DefaultSender = "Nhóm Coinpybara";
+        public const string DefaultSender = "Capy Cá";
 
         private readonly List<MailItem> items = new List<MailItem>();
         private readonly HashSet<string> pendingRead = new HashSet<string>();

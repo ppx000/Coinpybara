@@ -29,4 +29,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Lobby.unity
     guid: b315aa98ae9adb0429b50bcec4377415
+  - enabled: 1
+    path: Assets/Scenes/TutorialSelect.unity
+    guid: 8fee8009d0c9f394787e6a673461d64d
   m_configObjects: {}

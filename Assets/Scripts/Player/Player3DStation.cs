@@ -576,6 +576,72 @@ namespace Coinpybara.Player
             if (cell == null) return;
 
             cell.material.color = isAcquired ? OwnerColor : EmptyCellColor;
+            EnsureCellNumbers();
+            if (index < cellNumbers.Length && cellNumbers[index] != null) cellNumbers[index].gameObject.SetActive(!isAcquired);
+        }
+
+        // ---------- Số 1–6 trên ô khay CHƯA có bảo vật (user chốt 06/12/2026: nhìn khay là biết còn thiếu số nào) ----------
+
+        [Header("So tren o khay trong")]
+        [Tooltip("Font so 1-6 tren o khay chua co bao vat — Coinpybara ▸ Dựng Canvas UI tu noi (Coinpybara SDF)")]
+        public TMPro.TMP_FontAsset cellNumberFont;
+
+        [Tooltip("Do dac cua so (1 = trang ro, nho hon = mo)")]
+        [Range(0f, 1f)] public float cellNumberAlpha = 0.45f;
+
+        [Tooltip("Khung chu so so voi canh o khay (Baloo dong cao 1,6 em nen so cao ~ nua khung)")]
+        [Range(0.3f, 1.2f)] public float cellNumberSize = 0.9f;
+
+        private TMPro.TextMeshPro[] cellNumbers;
+
+        /// <summary>Tạo một lần: chữ số nằm phẳng trên mặt ô, xoay cho đứng thẳng theo hướng camera nhìn xuống bàn.</summary>
+        private void EnsureCellNumbers()
+        {
+            if (cellNumbers != null) return;
+            cellNumbers = new TMPro.TextMeshPro[relicCells != null ? relicCells.Count : 0];
+            if (cellNumbers.Length == 0) return;
+            if (cellNumberFont == null)
+            {
+                Debug.LogError($"[Player3DStation] Ghế {targetPlayerId}: chưa nối font số ô khay (cellNumberFont) — chạy Coinpybara ▸ Dựng Canvas UI.");
+                return;
+            }
+            var cam = Camera.main;
+            Vector3 away = cam != null ? Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up) : Vector3.forward;
+            if (away.sqrMagnitude < 1e-4f) away = Vector3.forward;
+            var rot = Quaternion.LookRotation(Vector3.down, away.normalized);   // mặt chữ ngửa lên trời, đầu chữ quay ra xa camera
+
+            for (int i = 0; i < cellNumbers.Length; i++)
+            {
+                var cell = relicCells[i];
+                if (cell == null) continue;
+                var b = cell.bounds;
+                float side = Mathf.Min(b.size.x, b.size.z) * cellNumberSize;
+                var go = new GameObject($"SoO_{i + 1}");
+                go.transform.SetParent(transform, true);
+                go.transform.SetPositionAndRotation(new Vector3(b.center.x, b.max.y + 0.004f, b.center.z), rot);
+                var t = go.AddComponent<TMPro.TextMeshPro>();
+                t.font = cellNumberFont;
+                t.text = (i + 1).ToString();
+                t.alignment = TMPro.TextAlignmentOptions.Center;
+                t.enableWordWrapping = false;
+                t.rectTransform.sizeDelta = new Vector2(side, side);
+                t.enableAutoSizing = true;
+                t.fontSizeMin = 0.1f;
+                t.fontSizeMax = 200f;
+                t.fontStyle = TMPro.FontStyles.Bold;
+                t.raycastTarget = false;
+                cellNumbers[i] = t;
+            }
+            SetCellNumberAlpha(cellNumberAlpha);
+        }
+
+        /// <summary>Đổi độ đậm của số ô khay lúc chạy (công cụ chụp so bản mờ / bản rõ).</summary>
+        public void SetCellNumberAlpha(float alpha)
+        {
+            cellNumberAlpha = Mathf.Clamp01(alpha);
+            if (cellNumbers == null) return;
+            foreach (var t in cellNumbers)
+                if (t != null) t.color = new Color(1f, 1f, 1f, cellNumberAlpha);
         }
 
         /// <summary>Màu của người giữ khay này — lấy từ người chơi thật, chưa bind thì từ bảng màu.</summary>

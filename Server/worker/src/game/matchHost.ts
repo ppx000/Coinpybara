@@ -22,7 +22,7 @@
 //     chỉ trong lúc bốc, user chốt 29/11/2026), Hướng dẫn không bốc — người chơi đi trước;
 //   • rớt mạng thì ván đứng chờ; không ghi "ván đang chơi", không khoá ghép; 1 giờ không có lệnh nào thì xoá (user chốt
 //     29/11/2026), ván xong giữ SOLO_KEEP_ENDED_MS.
-import { BotBrain, Command, CommandKind, MatchConfig, MatchEngine, MatchEvent, Pending, Rng, matchConfig } from '../rules';
+import { BotBrain, Command, CommandKind, MatchConfig, MatchEngine, MatchEvent, PairRules, Pending, Rng, matchConfig } from '../rules';
 import { staleDeploy } from './deploy';
 import { DECISION_MS, DRAW_LEAD_MS, DRAW_PICK_MS, DRAW_REVEAL_MS, botThinkMs, drawBotMs, jailMs, presentationMs } from './pacing';
 import { BotAsk, DrawView, MatchRank, MatchResult, MatchS2C, SeatView, TurnInfo } from './protocol';
@@ -48,6 +48,11 @@ export interface MatchRecord {
    * mở ván thẳng). Chỉ để ghi sự kiện; bản ghi cũ không có = 'quick'.
    */
   kind?: 'quick' | 'room';
+  /**
+   * Số xu Cặp bảo vật của ván (MatchDO.init chép từ cấu hình đang chạy lúc tạo — đổi trên trang quản trị không ảnh hưởng ván đang chơi,
+   * phát lại lệnh vẫn ra đúng). null / vắng = tắt cơ chế (Hướng dẫn, bản ghi cũ).
+   */
+  pairs?: PairRules | null;
 }
 
 interface Due {
@@ -310,6 +315,14 @@ export class MatchHost {
 
   uidOf(seat: number): string | null {
     return this.rec.seats[seat]?.uid ?? null;
+  }
+
+  /**
+   * Ghế người thật đang kết nối — để ước nhịp bảng kích hoạt cặp (pacing.eventMs): chỉ máy của chính người kích hoạt hiện bảng giữa sân;
+   * người vắng / đã Rời ván thì máy chơi hộ, không ai xem bảng đó → nhịp như bot.
+   */
+  private humanSeats(): Set<number> {
+    return new Set(this.rec.seats.filter(s => s.uid != null && this.online.has(s.seat)).map(s => s.seat));
   }
 
   /** Uid những người thật đang kết nối (người đã Rời ván không tính). */
@@ -595,7 +608,7 @@ export class MatchHost {
   private configFor(order: number[]): MatchConfig {
     const level = this.rec.tutorial != null ? tutorialLevel(this.rec.tutorial) : null;
     if (this.rec.tutorial != null && level == null) throw new Error(`Không có màn Hướng dẫn ${this.rec.tutorial} trên máy chủ.`);
-    return level ? tutorialConfig(level, this.rec.seed, order) : matchConfig({ seed: this.rec.seed, seats: order });
+    return level ? tutorialConfig(level, this.rec.seed, order) : matchConfig({ seed: this.rec.seed, seats: order, pairs: this.rec.pairs ?? null });
   }
 
   private createEngine(order: number[]): void {
@@ -617,7 +630,7 @@ export class MatchHost {
       this.checkOver(now);
       return;
     }
-    this.schedule(now + DRAW_REVEAL_MS + presentationMs(this.events));
+    this.schedule(now + DRAW_REVEAL_MS + presentationMs(this.events, this.humanSeats()));
     this.out.push({ to: 'all', msg: { t: 'ev', from: 0, events: this.events, turn: this.turn(), serverTime: now } });
   }
 
@@ -679,7 +692,7 @@ export class MatchHost {
     const evs = this.engine.takeEvents();
     const from = this.events.length;
     this.events.push(...evs);
-    this.schedule(now + presentationMs(evs) + jailMs(evs, this.jailed));
+    this.schedule(now + presentationMs(evs, this.humanSeats()) + jailMs(evs, this.jailed));
     const p = this.engine.Pending!;
 
     this.out.push({ to: 'all', msg: { t: 'ev', from, events: evs, turn: this.turn(), serverTime: now } });

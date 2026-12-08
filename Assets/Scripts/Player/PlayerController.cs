@@ -113,6 +113,29 @@ namespace Coinpybara.Player
             OnRelicChanged?.Invoke(relicNumber1To6, gained);
         }
 
+        // ============================================================
+        //  CẶP BẢO VẬT (Xung khắc & Cộng hưởng — HANDOFF_Coinpybara_XungKhacCongHuong)
+        // ============================================================
+
+        private readonly List<RelicPair> pairs = new List<RelicPair>();
+
+        /// <summary>3 cặp của người này (rỗng = ván không có cơ chế, vd Hướng dẫn), theo thứ tự Cộng hưởng → Xung khắc mất xu → đi tù.</summary>
+        public IReadOnlyList<RelicPair> Pairs => pairs;
+
+        /// <summary>Có đủ cả 2 món của cặp.</summary>
+        public bool PairComplete(RelicPair p) => HasRelic(p.a) && HasRelic(p.b);
+
+        /// <summary>Bộ cặp vừa được gán (PairsDealt lúc mở ván, hoặc ảnh chụp khi vào lại ván).</summary>
+        public event Action<PlayerController> OnPairsChanged;
+
+        internal void ApplyPairs(IEnumerable<RelicPair> list)
+        {
+            pairs.Clear();
+            if (list != null) pairs.AddRange(list);
+            pairs.Sort((x, y) => ((int)x.kind).CompareTo((int)y.kind));
+            OnPairsChanged?.Invoke(this);
+        }
+
         internal void ApplyStatus(PlayerStatus s)
         {
             SetStatus(s);

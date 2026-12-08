@@ -98,6 +98,9 @@ namespace Coinpybara.Net
                 c["type"] = c["minigameType"];
                 c.Remove("minigameType");
             }
+            // PairsDealt: số ghế nằm trong từng phần tử của mảng pairs (MapSeats chỉ đổi khoá cấp ngoài).
+            if (type == "PairsDealt" && c["pairs"] is JArray pairs)
+                foreach (var p in pairs) if (p is JObject po) MapSeats(po, EventSeatKeys, map);
             return (MatchEvent)c.ToObject(t, Serializer);
         }
 

@@ -15,7 +15,6 @@ namespace Coinpybara.Mail
     {
         public GameObject root;
         public RectTransform panel;
-        public TextMeshProUGUI body;
         public Button laterButton;
         public Button openButton;
 
@@ -37,10 +36,6 @@ namespace Coinpybara.Mail
         public void Show(MailItem m)
         {
             mailId = m.id;
-            string x = AuthText.Name(m.provider);
-            body.text = m.kind == MailKinds.LinkGift
-                ? "Tài khoản đã liên kết với " + x + ": đổi máy hay cài lại game cũng không mất dữ liệu. Nhóm gửi bạn 300 Ngọc, quà đang chờ trong Hộp thư."
-                : "Cảm ơn bạn đã tạo tài khoản bằng " + x + ". Nhóm gửi bạn 300 Ngọc, quà đang chờ trong Hộp thư.";
             root.SetActive(true);
             LayoutRebuilder.ForceRebuildLayoutImmediate(panel);
             GameServices.Mail.MarkGiftPopupShown(m.id);

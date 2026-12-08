@@ -77,7 +77,6 @@ namespace Coinpybara.Inventory
         [SerializeField] private Image infoRarityTag;
         [SerializeField] private Sprite[] infoRarityTagByRarity = new Sprite[4];
         [SerializeField] private TextMeshProUGUI infoRarityText;
-        [SerializeField] private GameObject equippedChip;
         [SerializeField] private TextMeshProUGUI infoName;
         [SerializeField] private TextMeshProUGUI infoType;
         [SerializeField] private TextMeshProUGUI infoDescription;
@@ -240,7 +239,6 @@ namespace Coinpybara.Inventory
 
             if (infoRarityTag != null) infoRarityTag.sprite = infoRarityTagByRarity[r];
             if (infoRarityText != null) infoRarityText.text = ShopText.Rarity(sel.rarity);
-            if (equippedChip != null) equippedChip.SetActive(state == ShopItemState.Equipped);
             if (infoName != null) infoName.text = sel.displayName;
             if (infoType != null) infoType.text = TypeLine(sel);
             if (infoDescription != null) infoDescription.text = sel.description;
@@ -249,16 +247,13 @@ namespace Coinpybara.Inventory
             ApplyAction(sel, state);
         }
 
-        /// <summary>Dòng loại: "Xúc xắc", "Lưng thẻ · 2 mặt", "Mặt thẻ · 35 mẫu, 88 lá" (đếm từ CardDatabase).</summary>
+        /// <summary>Dòng loại: "Xúc xắc", "Lưng thẻ · 2 mặt", "Mặt thẻ".</summary>
         private string TypeLine(ShopItem item)
         {
             switch (item.category)
             {
                 case ShopCategory.CardBack: return "Lưng thẻ · 2 mặt";
-                case ShopCategory.CardFace:
-                    int copies = 0;
-                    foreach (var k in cardKinds) copies += k.copies;
-                    return $"Mặt thẻ · {cardKinds.Count} mẫu, {copies} lá";
+                case ShopCategory.CardFace: return "Mặt thẻ";   // bỏ số mẫu / số lá (user chốt 06/12/2026)
                 default: return ShopText.Category(item.category);
             }
         }
@@ -318,8 +313,7 @@ namespace Coinpybara.Inventory
 
             if (state == ShopItemState.Equipped)
             {
-                style = ButtonStyle.Gray; label = "ĐANG DÙNG"; interactable = false;
-                sub = "Món này đang dùng trong ván";
+                style = ButtonStyle.Gray; label = "ĐÃ TRANG BỊ"; interactable = false;
             }
             else if (state == ShopItemState.Owned)
             {
@@ -330,7 +324,6 @@ namespace Coinpybara.Inventory
                     {
                         if (this == null) return;
                         Refresh();
-                        if (ok) Toast($"Đã trang bị {item.displayName}!");
                     });
                 };
             }
@@ -343,7 +336,6 @@ namespace Coinpybara.Inventory
             else if (item.unlockSource == UnlockSource.Ranked)
             {
                 style = ButtonStyle.Navy; label = $"Đạt {item.lockLabel}"; lockIcon = true;
-                sub = "Bấm để xem Xếp hạng";
                 actionClick = () => Toast("Xếp hạng — sắp ra mắt!");   // Xếp hạng chưa có, như màn Nhân vật
             }
             else if (state == ShopItemState.Buy)
@@ -378,7 +370,6 @@ namespace Coinpybara.Inventory
             else
             {
                 style = ButtonStyle.Gray; label = "MUA " + ShopText.Money(item.Price); quytIcon = true; interactable = false;
-                sub = $"Thiếu {ShopText.Money(item.Price - PlayerProfile.Quyt)} Quýt";
             }
 
             if (actionBackground != null && (int)style < actionSprites.Length) actionBackground.sprite = actionSprites[(int)style];

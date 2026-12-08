@@ -175,6 +175,7 @@ namespace Coinpybara.EditorTools
             t.raycastTarget = true;
             var b = t.gameObject.AddComponent<Button>();
             b.targetGraphic = t;
+            UIKit.PadHitArea(b, 48f, 8f);   // vùng bấm cao 48, rộng thêm 8 mỗi bên (G7, user duyệt 06/12/2026)
             b.transition = Selectable.Transition.None;
             return b;
         }

@@ -182,10 +182,20 @@ namespace Coinpybara.Profile
             root.SetActive(false);
         }
 
+        /// <summary>
+        /// Bot chủ phòng thêm ở Phòng chờ có tên kiểu "Bé Ong (máy)" (máy chủ đặt, Server/worker/src/game/people.ts). Hồ sơ chỉ hiện
+        /// "Bé Ong" (user chốt 06/12/2026, ảnh 662); Phòng chờ vẫn giữ đuôi "(máy)".
+        /// </summary>
+        private static string ShownName(string name)
+        {
+            const string botSuffix = " (máy)";
+            return name != null && name.EndsWith(botSuffix) ? name.Substring(0, name.Length - botSuffix.Length) : name;
+        }
+
         private void Bind(PlayerCard c)
         {
             portrait.Show(c.characterId);
-            nameText.text = c.name;
+            nameText.text = ShownName(c.name);
             renameButton.gameObject.SetActive(c.self);
             idText.text = "ID " + c.idText;
 

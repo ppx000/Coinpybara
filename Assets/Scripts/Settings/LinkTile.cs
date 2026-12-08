@@ -7,7 +7,7 @@ namespace Coinpybara.Settings
 {
     /// <summary>
     /// Một ô trong thẻ Liên kết tài khoản (HANDOFF Đăng nhập mục 8.3): đã liên kết = nền xanh nhạt, "✓ nhãn", không bấm
-    /// được; chưa liên kết = viền xanh dương có độ dày, "+ Liên kết" (Email: "+ Thêm"), cả ô là một nút.
+    /// được; chưa liên kết = viền xanh dương có độ dày, "+ Liên kết", cả ô là một nút.
     /// </summary>
     public class LinkTile : MonoBehaviour
     {
@@ -27,7 +27,7 @@ namespace Coinpybara.Settings
             background.sprite = linked ? linkedSprite : unlinkedSprite;
             button.interactable = !linked;
             subCheck.SetActive(linked);
-            sub.text = linked ? label : provider == AuthProvider.Email ? "+ Thêm" : "+ Liên kết";
+            sub.text = linked ? label : "+ Liên kết";
             sub.color = linked ? linkedColor : unlinkedColor;
         }
     }

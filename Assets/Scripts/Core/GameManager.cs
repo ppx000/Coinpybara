@@ -68,6 +68,17 @@ namespace Coinpybara.Core
         [Tooltip("Cho toi da khi phai mo phong tai cho (khong co cu bake hop)")]
         [SerializeField] private float coinMaxWaitSeconds = 4f;
 
+        // Cặp bảo vật — khớp Server/worker/src/game/pacing.ts (PAIRS_INTRO_MS / PAIR_HUMAN_MS / PAIR_BOT_MS).
+        [Header("Nhip cap bao vat")]
+        [Tooltip("Bang CAP BAO VAT dau van: van cho co dinh bay lau roi moi toi luot dau (user chot 06/12/2026)")]
+        [SerializeField] private float pairsIntroSeconds = 5f;
+        [Tooltip("Chinh minh kich hoat cap: bang kich hoat giua san")]
+        [SerializeField] private float pairOwnSeconds = 2.4f;
+        [Tooltip("Nguoi khac kich hoat cap: chi chip tren dai nay")]
+        [SerializeField] private float pairOtherSeconds = 1.2f;
+        [Tooltip("Bieu ngu VONG n luot qua giua san truoc khi phat luong (khop ROUND_BANNER_MS may chu)")]
+        [SerializeField] private float roundBannerSeconds = 1.2f;
+
         [Header("Runtime State")]
         [SerializeField] private GamePhase currentPhase = GamePhase.Setup;
         [SerializeField] private CardData currentDrawnCard;
@@ -103,6 +114,14 @@ namespace Coinpybara.Core
         public DeckTop DeckTopBack { get; private set; } = DeckTop.Empty;
         public int DrawPileCount { get; private set; }
         public bool IsScriptedDeck { get; private set; }
+
+        // Cặp bảo vật của ván (PairsDealt / ảnh chụp). Tắt (Hướng dẫn) thì PairsOn = false, mọi người không có cặp.
+        public bool PairsOn { get; private set; }
+        /// <summary>Số xu Cộng hưởng nhận / Xung khắc mất của ván (chỉnh trên trang quản trị) — giao diện ghi "+3" / "−3".</summary>
+        public int PairResonanceCoins { get; private set; }
+        public int PairConflictCoins { get; private set; }
+        public float PairOwnSeconds => pairOwnSeconds;
+        public float PairOtherSeconds => pairOtherSeconds;
 
         // ---------- Đồng hồ đặt giá ----------
 
@@ -350,6 +369,23 @@ namespace Coinpybara.Core
 
             if (snap != null)
             {
+                // Cặp bảo vật theo ảnh chụp (vào lại ván giữa chừng: không hiện lại bảng công bố — PairsDealt nằm trước mốc `at`).
+                if (snap["pairRules"] is Newtonsoft.Json.Linq.JObject pr && rows != null)
+                {
+                    var all = new List<PairInfo>();
+                    foreach (var row in rows)
+                        if (row["pairs"] is Newtonsoft.Json.Linq.JArray pa)
+                            foreach (var x in pa)
+                                all.Add(new PairInfo
+                                {
+                                    player = Coinpybara.Net.NetJson.Int(row["seat"], -9),
+                                    kind = x["kind"].ToObject<PairKind>(Coinpybara.Net.NetJson.Serializer),
+                                    a = Coinpybara.Net.NetJson.Int(x["a"]),
+                                    b = Coinpybara.Net.NetJson.Int(x["b"]),
+                                });
+                    SetPairs(Coinpybara.Net.NetJson.Int(pr["resonanceCoins"]), Coinpybara.Net.NetJson.Int(pr["conflictCoins"]), all);
+                }
+
                 // Bày bàn theo ảnh chụp: chồng bài, vòng, người tới lượt; đấu giá đang dở thì dựng lại lá + thanh đấu giá.
                 int at = Coinpybara.Net.NetJson.Int(snap["at"]);
                 netNext = Mathf.Clamp(at, 0, s.events.Count);
@@ -601,7 +637,7 @@ namespace Coinpybara.Core
 
         /// <summary>
         /// Ván một người: cảnh bot quyết định, như ván chạy trên máy — đặt giá thì đồng hồ chạy + nghĩ 3–5 s; tung xúc xắc /
-        /// đồng xu thì bảng "Lượt tung của …"; Chợ đen thì bảng chào mua (bot mua hay không theo lệnh bot đã gửi).
+        /// đồng xu thì bảng "Lượt của …"; Chợ đen thì bảng chào mua (bot mua hay không theo lệnh bot đã gửi).
         /// Chọn đối thủ / bảo vật thì không dừng (ván trên máy cũng vậy).
         /// </summary>
         private IEnumerator BotThinks(Coinpybara.Net.NetAsk a)
@@ -799,7 +835,7 @@ namespace Coinpybara.Core
             && PlayerProfile.InOnboarding(Coinpybara.Account.GameServices.Account.PlayerId);
 
         /// <summary>Câu báo khi màn Hướng dẫn bắt buộc hỏng giữa chừng (máy chủ lỗi / ván không còn) — rà lỗi 02/12 #19.</summary>
-        public const string ForcedTutorialErrorText = "Có lỗi xảy ra. Đang vào lại màn chơi…";
+        public const string ForcedTutorialErrorText = "Đang tải lại màn chơi…";
 
         /// <summary>
         /// Về màn hình chính (lỗi máy chủ, ván không còn…). Màn Hướng dẫn bắt buộc 1–3 thì KHÔNG về (rà lỗi 02/12 #19, user chốt):
@@ -863,7 +899,27 @@ namespace Coinpybara.Core
                     CurrentRound = r.round;
                     currentPhase = GamePhase.RoundStart;
                     Debug.Log($"<color=yellow>================= VONG {r.round} =================</color>");
-                    break;
+                    // Biểu ngữ "VÒNG n" (RoundBannerView nghe MatchFeed) chạy hết rồi mới phát lương (máy chủ phát RoundStarted TRƯỚC
+                    // các CoinsChanged lương, chờ ROUND_BANNER_MS — user chốt 06/12/2026).
+                    Publish(e);
+                    yield return new WaitForSeconds(roundBannerSeconds);
+                    yield break;
+
+                case PairsDealt d:
+                    // Bảng CẶP BẢO VẬT (PairIntroView nghe MatchFeed) mở; ván chờ cố định pairsIntroSeconds rồi mới tới lượt đầu
+                    // (máy chủ cũng chờ PAIRS_INTRO_MS) — ai chạm đóng sớm thì nhìn bàn chờ.
+                    SetPairs(d.resonanceCoins, d.conflictCoins, d.pairs);
+                    Publish(e);
+                    yield return new WaitForSeconds(pairsIntroSeconds);
+                    yield break;
+
+                case PairTriggered t:
+                    // Bảng tin + chip nảy (PairStripView) + bảng kích hoạt giữa sân nếu là chính mình (PairTriggerView). Hiệu ứng xu / tù
+                    // là các sự kiện CoinsChanged / StatusChanged ngay sau — áp khi bảng đã đóng.
+                    Publish(e);
+                    var who = P(t.player);
+                    yield return new WaitForSeconds(who != null && !who.isAI ? pairOwnSeconds : pairOtherSeconds);
+                    yield break;
 
                 case CoinsChanged c: P(c.player)?.ApplyCoins(c.total); break;
                 case RelicChanged r: P(r.player)?.ApplyRelic(r.relic, r.gained); break;
@@ -1039,6 +1095,24 @@ namespace Coinpybara.Core
         {
             DeckTopBack = top;
             DrawPileCount = count;
+        }
+
+        /// <summary>Cặp bảo vật của ván: số xu + cặp từng ghế (PairsDealt lúc mở ván, hoặc ảnh chụp khi vào lại ván).</summary>
+        private void SetPairs(int resonanceCoins, int conflictCoins, IEnumerable<PairInfo> all)
+        {
+            PairsOn = true;
+            PairResonanceCoins = resonanceCoins;
+            PairConflictCoins = conflictCoins;
+            foreach (var p in players)
+            {
+                if (p == null) continue;
+                var mine = new List<RelicPair>();
+                if (all != null)
+                    foreach (var x in all)
+                        if (x != null && x.player == p.playerId) mine.Add(new RelicPair { kind = x.kind, a = x.a, b = x.b });
+                if (mine.Count != 3) Debug.LogError($"[GameManager] Ghế {p.playerId} có {mine.Count} cặp bảo vật (cần 3).");
+                p.ApplyPairs(mine);
+            }
         }
 
         private void ClearAuction()

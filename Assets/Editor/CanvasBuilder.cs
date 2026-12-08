@@ -54,6 +54,16 @@ namespace Coinpybara.EditorTools
 
             var slots = new List<PlayerSlotUI>();
             for (int seat = 0; seat < 4; seat++) slots.Add(BuildCornerPanel(canvas, seat));
+            // Cặp bảo vật (HANDOFF_Coinpybara_XungKhacCongHuong): dải 3 cặp cạnh từng khung + bảng chi tiết, ô "Vòng n" (bám vùng an toàn).
+            for (int seat = 0; seat < 4; seat++)
+            {
+                var strip = PairUIBuilder.BuildStrip(canvas, seat);
+                var so = new SerializedObject(slots[seat]);
+                so.FindProperty("pairStrip").objectReferenceValue = strip;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            PairUIBuilder.BuildDetail(canvas);
+            PairUIBuilder.BuildRoundBadge(canvas);
 
             var feed = BuildFeed(canvas, out var pills);
             BuildChatLog(canvas);
@@ -67,11 +77,16 @@ namespace Coinpybara.EditorTools
             BuildOfferPrompt(canvas, auction.panel);
             BuildTargetPanel(canvas);
             BuildTraySelect(canvas);
+            // Lớp phủ cả màn của Cặp bảo vật + biểu ngữ vòng mới (sort 605: trên bánh răng 600, dưới pop-up Cài đặt 610). Xu bay vào khung lúc phát lương: CoinFlowView sẵn có.
+            PairUIBuilder.BuildIntro(canvas);
+            PairUIBuilder.BuildTrigger(canvas);
+            PairUIBuilder.BuildRoundBanner(canvas);
             var victory = BuildVictory(canvas);
             Undo.AddComponent<BidTimerView>(canvas.gameObject);   // đồng hồ đặt giá → viền bảng góc
 
             WireManagers(canvas, slots, feed, pills, auction);
             WireDiceCube(canvas);
+            WireCellNumbers();
             if (!PodiumBuilder.Wire(victory))
                 Debug.LogWarning("[CanvasBuilder] Chưa có cảnh bục [Podium] — chạy Coinpybara ▸ Dựng màn thắng để nối màn thắng.");
             ApplyPacing();
@@ -417,7 +432,8 @@ namespace Coinpybara.EditorTools
         private static AuctionRefs BuildAuctionBar(RectTransform canvas)
         {
             var r = new AuctionRefs();
-            var bar = Anchored(canvas, "AuctionBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(900f, 186f));
+            // Đáy thanh ngang đáy bảng góc (PanelMargin 26 — user chốt 06/12/2026: các bảng đáy cùng một đường, không sát mép màn).
+            var bar = Anchored(canvas, "AuctionBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, PanelMargin), new Vector2(900f, 186f));
             r.panel = bar.gameObject;
             Place(bar, NavyPanel("AuctionPanel", 186f, 28f, 1f, Slice.Full), "Bg");
 
@@ -437,8 +453,9 @@ namespace Coinpybara.EditorTools
             BuildBidSlider(controls, r);
 
             r.sliderValue = FText(controls, "BidSliderValueText", 750, 2, 124, 44, 28f, true, Hex("#FFE27A"), TextAlignmentOptions.MidlineRight, NavyOutline, "+1 xu");
-            r.bid = MakeButton(controls, "BidButton", 158, 52, 280, 72, Kind.Orange, "Đặt giá", 32f, out r.bidLabel);
-            r.pass = MakeButton(controls, "PassButton", 462, 52, 280, 72, Kind.Gray, "Bỏ cuộc", 32f, out r.passLabel);
+            // Bỏ cuộc (lựa chọn tiêu cực) bên trái, Đặt giá bên phải (user chốt 06/12/2026; TabletopUIManager xếp lại theo bề ngang).
+            r.pass = MakeButton(controls, "PassButton", 158, 52, 280, 72, Kind.Gray, "Bỏ cuộc", 32f, out r.passLabel);
+            r.bid = MakeButton(controls, "BidButton", 462, 52, 280, 72, Kind.Orange, "Đặt giá", 32f, out r.bidLabel);
 
             r.controls.SetActive(false);
             return r;
@@ -527,7 +544,7 @@ namespace Coinpybara.EditorTools
 
         private static DiceRollPrompt BuildRollPrompt(RectTransform canvas, GameObject auctionBar)
         {
-            var p = Anchored(canvas, "RollPromptPanel", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(660f, 150f));
+            var p = Anchored(canvas, "RollPromptPanel", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, PanelMargin), new Vector2(660f, 150f));   // đáy ngang đáy bảng góc
             Place(p, NavyPanel("AuctionPanel", 186f, 28f, 1f, Slice.Full), "Bg");
 
             var owner = FText(p, "RollOwnerText", 10, 6, 640, 46, 30f, true, Color.white, TextAlignmentOptions.Center, NavyOutline, "");
@@ -576,9 +593,9 @@ namespace Coinpybara.EditorTools
 
         private static DiceResultView BuildCoinResult(RectTransform canvas)
         {
-            var p = Anchored(canvas, "DicePanel", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(460f, 170f));
+            var p = Anchored(canvas, "DicePanel", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, PanelMargin), new Vector2(460f, 170f));   // đáy ngang đáy bảng góc
             p.pivot = new Vector2(0.5f, 0.5f);   // nảy quanh tâm
-            p.anchoredPosition = new Vector2(0f, 20f + 85f);
+            p.anchoredPosition = new Vector2(0f, PanelMargin + 85f);   // tâm cách đáy 26 + nửa cao 85 → đáy ngang đáy bảng góc
             Place(p, Bake("CoinResultPanel", 460f, 170f, Slice.Horizontal,
                           RR(0, 0, 460, 170, 30, V("#2A4E7F", "#1E3A5F"), Solid("#FFD45E"), 4, Align.Inside,
                              Drop("#FFD45E", 0.6f, 0, 0, 18), Drop("#0A142E", 0.35f, 0, 6, 14))), "Bg");
@@ -652,10 +669,7 @@ namespace Coinpybara.EditorTools
             var face = Undo.AddComponent<Image>(faceRt.gameObject);
             face.preserveAspect = false;
 
-            // Gợi ý: viên thuốc tối dưới đáy (Figma Gợi ý 440×50, cách đáy 24).
-            var hint = Anchored(p, "ZoomHint", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(440f, 50f));
-            Place(hint, Pill("HintPill50", 50f, "#14203E", 0.72f), "Bg");
-            FText(hint, "Text", 0, 0, 440, 50, 28f, false, Color.white, TextAlignmentOptions.Center, NavyOutline, "Bấm ra ngoài để đóng");
+            // Bỏ viên nhắc "Bấm ra ngoài để đóng" (V03, user chốt 06/12/2026).
 
             p.gameObject.SetActive(false);
 
@@ -709,8 +723,9 @@ namespace Coinpybara.EditorTools
             var fbName = FText(fb, "FallbackNameText", 16, 40, 292, 80, 30f, true, ink, TextAlignmentOptions.Center, null, "");
             var fbDesc = FText(fb, "FallbackDescText", 16, 140, 292, 320, 22f, false, ink, TextAlignmentOptions.Top, null, "");
 
-            var buy = MakeButton(f, "OfferBuyButton", 670, 816, 280, 74, Kind.Orange, "MUA", 32f, out var buyLabel);
-            var skip = MakeButton(f, "OfferSkipButton", 970, 816, 280, 74, Kind.Gray, "BỎ QUA", 32f, out _);
+            // BỎ QUA (tiêu cực) bên trái, MUA bên phải (user chốt 06/12/2026).
+            var skip = MakeButton(f, "OfferSkipButton", 670, 816, 280, 74, Kind.Gray, "BỎ QUA", 32f, out _);
+            var buy = MakeButton(f, "OfferBuyButton", 970, 816, 280, 74, Kind.Orange, "MUA", 32f, out var buyLabel);
 
             p.gameObject.SetActive(false);
 
@@ -793,6 +808,12 @@ namespace Coinpybara.EditorTools
         private static TraySelectView BuildTraySelect(RectTransform canvas)
         {
             var p = Full(canvas, "TraySelectPanel");
+            // Canvas riêng, sort 620: trên nút cài đặt (InGameMenu, 600) để lớp tối phủ cả bánh răng + dải NHẬT KÝ và chặn bấm
+            // (user chốt 06/12/2026, ảnh 644); vẫn dưới lớp Hướng dẫn (640) nên bong bóng chỉ dẫn không bị che.
+            var trayCanvas = Undo.AddComponent<Canvas>(p.gameObject);
+            trayCanvas.overrideSorting = true;
+            trayCanvas.sortingOrder = 620;
+            Undo.AddComponent<GraphicRaycaster>(p.gameObject);
             var mask = BuildHoleMask(p, Hex("#0A1430", 0.66f), 24f,
                                      Bake("TrayFrame", 140f, 127f, Slice.Full,
                                           RR(0, 0, 140, 127, 30, null, Solid("#FFD45E"), 5, Align.Inside, Drop("#FFD45E", 1f, 0, 0, 18, 2))));
@@ -813,15 +834,11 @@ namespace Coinpybara.EditorTools
                 btn.targetGraphic = hit;
                 var tile = Anchored(b, "Tile", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(62f, 48f));
                 Place(tile, pick, "Bg");
-                var num = FText(b, "Number", 0, 0, 62, 48, 30f, true, Color.white, TextAlignmentOptions.Center, NavyOutline, $"{i + 1}");
-                var nrt = num.rectTransform;
-                nrt.anchorMin = nrt.anchorMax = nrt.pivot = new Vector2(0.5f, 0f);
-                nrt.anchoredPosition = Vector2.zero;
                 badges.Add(btn);
             }
 
             // Gợi ý dưới khay (Figma Gợi ý 620×56, cách đáy 134).
-            var hint = Anchored(p, "Hint", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 134f), new Vector2(620f, 56f));
+            var hint = Anchored(p, "Hint", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, PanelMargin), new Vector2(620f, 56f));   // đáy ngang đáy bảng góc
             Place(hint, Pill("HintPill56", 56f, "#14203E", 0.85f, "#8FD3FF", 1f, 2f), "Bg");
             var hintT = FText(hint, "Text", 0, 0, 620, 56, 30f, false, Color.white, TextAlignmentOptions.Center, NavyOutline, "");
 
@@ -945,7 +962,7 @@ namespace Coinpybara.EditorTools
                 plates.Add(pl);
             }
 
-            var hint = Anchored(p, "Hint", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 94f), new Vector2(500f, 56f));
+            var hint = Anchored(p, "Hint", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, PanelMargin), new Vector2(500f, 56f));   // đáy ngang đáy bảng góc
             Place(hint, Pill("HintPill56Dark", 56f, "#14203E", 0.72f), "Bg");
             FText(hint, "Text", 0, 0, 500, 56, 30f, false, Color.white, TextAlignmentOptions.Center, NavyOutline, "Bấm để trở về màn hình chính");
 
@@ -1017,6 +1034,21 @@ namespace Coinpybara.EditorTools
         // ============================================================
         //  XÚC XẮC 3D
         // ============================================================
+
+        /// <summary>Font số 1–6 trên ô khay trống của 4 trạm (Player3DStation tự tạo chữ lúc chạy — user chốt 06/12/2026).</summary>
+        private static void WireCellNumbers()
+        {
+            var font = GameplaySkin.Font;
+            var stations = Object.FindObjectsOfType<Player3DStation>(true);
+            if (stations.Length == 0) { Debug.LogWarning("[CanvasBuilder] Chưa thấy trạm người chơi (Player3DStation) — chạy \"Coinpybara ▸ Dựng sân đấu\" trước."); return; }
+            if (font == null) { Debug.LogError("[CanvasBuilder] Không nạp được font Coinpybara SDF — số trên ô khay sẽ không hiện."); return; }
+            foreach (var st in stations)
+            {
+                var so = new SerializedObject(st);
+                so.FindProperty("cellNumberFont").objectReferenceValue = font;
+                so.ApplyModifiedProperties();
+            }
+        }
 
         private static void WireDiceCube(RectTransform canvas)
         {
@@ -1130,7 +1162,7 @@ namespace Coinpybara.EditorTools
         //  TIỆN ÍCH
         // ============================================================
 
-        private static void FillList(SerializedProperty list, List<Object> values)
+        internal static void FillList(SerializedProperty list, List<Object> values)
         {
             list.ClearArray();
             list.arraySize = values.Count;
@@ -1141,7 +1173,7 @@ namespace Coinpybara.EditorTools
         private static Color Fade(Color c, float a) { c.a = a; return c; }
 
         /// <summary>RectTransform neo theo anchor/pivot cho trước (bảng góc, dải đáy...).</summary>
-        private static RectTransform Anchored(RectTransform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
+        internal static RectTransform Anchored(RectTransform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
         {
             var rt = Box(parent, name, 0, 0, size.x, size.y);
             rt.anchorMin = rt.anchorMax = anchor;
@@ -1151,7 +1183,7 @@ namespace Coinpybara.EditorTools
         }
 
         /// <summary>Kín cha.</summary>
-        private static RectTransform Full(RectTransform parent, string name)
+        internal static RectTransform Full(RectTransform parent, string name)
         {
             var rt = Box(parent, name, 0, 0, 0, 0);
             StretchInside(rt, 0f, 0f);
@@ -1175,7 +1207,7 @@ namespace Coinpybara.EditorTools
             return rt;
         }
 
-        private static void StretchInside(RectTransform rt, float padX, float padY)
+        internal static void StretchInside(RectTransform rt, float padX, float padY)
         {
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.one;
@@ -1221,9 +1253,9 @@ namespace Coinpybara.EditorTools
             fit.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
         }
 
-        private static void IgnoreLayout(GameObject g) => Undo.AddComponent<LayoutElement>(g).ignoreLayout = true;
+        internal static void IgnoreLayout(GameObject g) => Undo.AddComponent<LayoutElement>(g).ignoreLayout = true;
 
-        private static void Fixed(GameObject g, float w, float h)
+        internal static void Fixed(GameObject g, float w, float h)
         {
             var le = Undo.AddComponent<LayoutElement>(g);
             le.minWidth = le.preferredWidth = w;

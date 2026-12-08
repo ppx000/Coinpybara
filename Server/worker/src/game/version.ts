@@ -5,4 +5,4 @@
 // thẻ…), rồi mới deploy. Đổi giao diện / nhịp / tin nhắn không đụng luật thì không cần tăng.
 // Từ 30/11/2026 mỗi lần deploy đã xoá mọi ván đang chơi (src/game/deploy.ts), nên số này tạm thời không có tác dụng
 // riêng — vẫn tăng theo quy ước trên, để khi bỏ cơ chế dọn theo deploy thì không phải nhớ lại.
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 3;   // 3: Cặp bảo vật — Xung khắc & Cộng hưởng (06/12/2026)

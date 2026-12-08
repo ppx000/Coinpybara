@@ -110,7 +110,7 @@ namespace Coinpybara.Mail
 
         private void ShowDetail(MailItem m)
         {
-            dateText.text = MailText.LongDate(m.date) + (m.HasGift ? " · Quà không hết hạn" : string.Empty);
+            dateText.text = MailText.LongDate(m.date);
             subjectText.text = m.subject;
             var sb = new System.Text.StringBuilder();
             sb.Append("Chào <color=#1E3A5F><b>").Append(GameServices.Account.DisplayName).Append("</b></color>,");

@@ -115,6 +115,69 @@ namespace Coinpybara.Tutorial
         public string unlockItemId;
     }
 
+    /// <summary>Một trong hai ý của bảng mở đầu màn (bàn giao Màn chọn màn mục 10.5 + 11): icon 40×40 + câu ngắn.</summary>
+    [Serializable]
+    public class LevelIntroPoint
+    {
+        public Sprite icon;
+        [Tooltip("Icon nam trong vien tron vang vien trang (man 10, dong 18 giay)")]
+        public bool iconInGoldCircle;
+        [Tooltip("Cau ngan, tu khoa boc <color=#FFE36A>…</color>")]
+        public string text;
+    }
+
+    /// <summary>Một mục trong huy hiệu phần thưởng (mục 10.7 + 12): icon + chữ. "{quyt}" = số Quýt thưởng màn này, lấy từ cấu hình máy chủ.</summary>
+    [Serializable]
+    public class LevelIntroReward
+    {
+        public Sprite icon;
+        [Tooltip("Vd \"+{quyt} Quýt\", \"Xúc xắc Gỗ Sồi\", \"Mở Cửa hàng\"")]
+        public string text;
+    }
+
+    /// <summary>Cách xếp ảnh thẻ trong khung kính: Fan = xoè đè nhau; Reveal = mặt lưng Huyền Bí → mũi tên → mặt thẻ (màn 6, 7).</summary>
+    public enum LevelIntroCardLayout { Fan, Reveal }
+
+    /// <summary>
+    /// Nội dung bảng mở đầu màn (Phần B của HANDOFF_Coinpybara_ManChonMan) — thẻ ở màn chọn màn cũng dùng <see cref="cards"/>
+    /// (thẻ nhỏ / vừa: lá đầu; thẻ đang chọn: xoè cả bộ) và mục đầu của <see cref="rewards"/> (huy hiệu thưởng).
+    /// </summary>
+    [Serializable]
+    public class LevelIntroInfo
+    {
+        [Tooltip("Thẻ mục tiêu (chữ sẫm trên nền trắng)")]
+        public string goal;
+        public List<LevelIntroPoint> points = new List<LevelIntroPoint>();
+        [Tooltip("Mã ảnh trong Resources/CardsRounded (ART_01, OPP_08, BACK_Mystery…), theo thứ tự hiện")]
+        public List<string> cards = new List<string>();
+        public LevelIntroCardLayout cardLayout = LevelIntroCardLayout.Fan;
+        public List<LevelIntroReward> rewards = new List<LevelIntroReward>();
+
+        public const string QuytToken = "{quyt}";
+
+        /// <summary>Thư mục (trong Resources) chứa bản sao nhỏ của ảnh lá bài cho màn chọn màn + bảng mở đầu — builder chép từ CardsRounded.</summary>
+        public const string CardResourceDir = "TutorialCards/";
+
+        /// <summary>Ảnh lá bài <paramref name="id"/> (bản sao nhỏ, không mipmap). Thiếu → LogError, trả null.</summary>
+        public static Sprite CardSprite(string id)
+        {
+            var s = Resources.Load<Sprite>(CardResourceDir + id);
+            if (s == null)
+                Debug.LogError($"[Hướng dẫn] Không có ảnh {CardResourceDir}{id} — chạy Coinpybara ▸ Dựng dữ liệu Hướng dẫn (chép ảnh lá bài).");
+            return s;
+        }
+
+        /// <summary>Thay "{quyt}" bằng số Quýt thưởng màn <paramref name="levelIndex"/> trong cấu hình máy chủ (tutorialQuyt).</summary>
+        public static string Resolve(string text, int levelIndex)
+        {
+            if (string.IsNullOrEmpty(text) || !text.Contains(QuytToken)) return text;
+            if (Coinpybara.Net.GameConfig.Data.tutorialQuyt.TryGetValue(levelIndex, out int quyt))
+                return text.Replace(QuytToken, quyt.ToString());
+            Debug.LogError($"[Hướng dẫn] Cấu hình máy chủ không có thưởng Quýt cho màn {levelIndex} — huy hiệu hiện \"?\".");
+            return text.Replace(QuytToken, "?");
+        }
+    }
+
     /// <summary>
     /// Dữ liệu của MỘT màn hướng dẫn. Tạo/cập nhật bằng menu Coinpybara ▸ Dựng dữ liệu Hướng dẫn,
     /// sau đó chỉnh thẳng trong Inspector — không cần sửa code.
@@ -128,8 +191,8 @@ namespace Coinpybara.Tutorial
         public string title;
         public TutorialLevelType levelType = TutorialLevelType.Guided;
 
-        [Tooltip("Popup mo dau man: gioi thieu so bo man nay day gi, can lam gi. {me} / {bot} dung duoc. De trong = khong co")]
-        [TextArea(3, 8)] public string introText;
+        [Header("Bang mo dau man (HANDOFF Man chon man, phan B)")]
+        public LevelIntroInfo intro = new LevelIntroInfo();
 
         [Header("Nguoi choi")]
         [Range(1, 3)] public int botCount = 1;

@@ -7,7 +7,7 @@ namespace Coinpybara.Settings
 {
     /// <summary>
     /// Hộp NGÔN NGỮ 640×500 (HANDOFF Cài đặt mục 3.6 c): danh sách lấy từ <see cref="SettingsService.Languages"/>,
-    /// ngôn ngữ chưa có bản dịch ghi "Sắp có", mờ, không bấm được. Chọn là lưu ngay (chưa có hệ thống dịch).
+    /// ngôn ngữ chưa có bản dịch ghi "Sắp ra mắt", mờ, không bấm được. Chọn là lưu ngay (chưa có hệ thống dịch).
     /// </summary>
     public class LanguageDialog : MonoBehaviour
     {
@@ -60,7 +60,7 @@ namespace Coinpybara.Settings
             {
                 var lang = SettingsService.Languages[i];
                 bool on = lang.code == current;
-                rows[i].Bind(lang.name, on ? "Đang dùng" : lang.available ? string.Empty : "Sắp có", on, lang.available);
+                rows[i].Bind(lang.name, on ? "Đang dùng" : lang.available ? string.Empty : "Sắp ra mắt", on, lang.available);
             }
         }
     }

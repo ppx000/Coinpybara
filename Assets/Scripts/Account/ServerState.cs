@@ -85,7 +85,7 @@ namespace Coinpybara.Account
         {
             GameApi.GetState(r =>
             {
-                if (r.Ok) { done(Take(r)); return; }
+                if (r.Ok) { var s = Take(r); freshFromLoad = s == LoadStatus.Ok; done(s); return; }
                 if (r.Stale) { done(LoadStatus.Stale); return; }
                 if (r.Global) { done(LoadStatus.Refused); return; }
                 if (r.Http == 404 && r.Code == "noState")
@@ -93,13 +93,26 @@ namespace Coinpybara.Account
                     Debug.Log("[ServerState] Tài khoản chưa có state — tạo mới (POST /v1/account/init).");
                     GameApi.InitAccount(i =>
                     {
-                        if (i.Ok) { done(Take(i)); return; }
+                        if (i.Ok) { var s = Take(i); freshFromLoad = s == LoadStatus.Ok; done(s); return; }
                         done(Failure(i, "init"));
                     });
                     return;
                 }
                 done(Failure(r, "state"));
             });
+        }
+
+        private static bool freshFromLoad;
+
+        /// <summary>
+        /// true nếu bản chụp vừa được <see cref="Load"/> (màn Loading) mà màn hình chính chưa đón — đọc xong thì hạ cờ.
+        /// Màn hình chính vào sau ván (không qua Loading) thì cờ đã hạ → tự tải lại state để Hồ sơ có số ván mới (user chốt 06/12/2026, lỗi L8).
+        /// </summary>
+        public static bool TakeFreshFromLoad()
+        {
+            bool v = freshFromLoad;
+            freshFromLoad = false;
+            return v;
         }
 
         private static LoadStatus Take(ApiReply r)

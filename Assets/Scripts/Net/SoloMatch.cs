@@ -116,6 +116,9 @@ namespace Coinpybara.Net
             Open(players, tutorialLevel, done);
         }
 
+        /// <summary>Mất mạng / máy chủ lỗi: một câu chung, không ghi mã HTTP (user chốt 06/12/2026, gợi ý chữ T01).</summary>
+        public const string ServerDownText = "Không vào được ván. Kiểm tra mạng rồi thử lại.";
+
         private static string Reason(long code, int tutorialLevel, string body)
         {
             if (code == ServerHttp.NoToken) return "Chưa đăng nhập nên chưa vào ván được. Về màn hình chính rồi đăng nhập lại.";
@@ -124,12 +127,12 @@ namespace Coinpybara.Net
             if (code == 0)
                 return ServerConfig.UseLocal
                     ? "Máy chủ trên máy chưa chạy. Mở terminal ở thư mục Server/worker, chạy npm run dev rồi bấm THỬ LẠI."
-                    : "Không kết nối được máy chủ Coinpybara. Kiểm tra Wi-Fi hoặc dữ liệu di động rồi thử lại.";
+                    : ServerDownText;
             if (code == 400 && tutorialLevel > 0)
                 return ServerConfig.UseLocal
                     ? $"Máy chủ trên máy chưa có màn {tutorialLevel}. Chạy menu Coinpybara ▸ Công cụ lẻ ▸ Xuất kịch bản Hướng dẫn cho máy chủ, chạy lại npm run dev rồi bấm THỬ LẠI."
                     : $"Máy chủ chưa có màn {tutorialLevel}. Thử lại sau nhé!";
-            return $"Máy chủ đang gặp lỗi (mã {code}). Thử lại sau nhé!";
+            return ServerDownText;   // mã lỗi chỉ ghi vào log (dòng LogError ở trên)
         }
 
         /// <summary>"Bạn vừa mở nhiều ván quá. Chờ 45 giây / 3 phút rồi thử lại nhé!" — thời gian làm tròn lên.</summary>

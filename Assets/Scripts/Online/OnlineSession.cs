@@ -9,7 +9,7 @@ namespace Coinpybara.Online
         /// <summary>Ván online chờ mở ở scene Gameplay (đặt trước khi nạp Loading). GameManager lấy ra bằng <see cref="TakePendingMatch"/>.</summary>
         public static MatchInfo PendingMatch;
 
-        /// <summary>Thông báo nhỏ tự mờ hiện khi vào màn hình chính (vd. "Bạn cùng phòng từ chối ghép trận.").</summary>
+        /// <summary>Thông báo nhỏ tự mờ hiện khi vào màn hình chính (vd. "Bạn cùng phòng đã từ chối vào ván.").</summary>
         public static string MenuNotice;
 
         /// <summary>

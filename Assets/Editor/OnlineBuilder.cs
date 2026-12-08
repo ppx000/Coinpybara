@@ -24,7 +24,7 @@ namespace Coinpybara.EditorTools
     ///   • CapyRig — cụm capy-trên-mây cho CapyPortrait (Phòng chờ, Hồ sơ);
     ///   • OnlineMenu — pop-up CHẾ ĐỘ, màn GHÉP BÀN, thông báo nhỏ tự mờ, hộp "Phòng đã đóng" (màn hình chính);
     ///   • ProfilePopup — Hồ sơ người chơi (của mình có nút LỊCH SỬ ĐẤU);
-    ///   • MatchHistoryPopup — Lịch sử đấu 20 ván gần nhất (K33), mở từ Hồ sơ của mình;
+    ///   • MatchHistoryPopup — Lịch sử đấu (20 ván gần nhất) (K33), mở từ Hồ sơ của mình;
     ///   • OnlineMatchHud — chỉ báo mạng, rớt mạng, hộp Rời ván (trong ván online);
     ///   • ResumeMatch — màn Vào lại (màn Loading).
     /// Cần có trước: font (Đặt font chữ), mây + mô hình capy (Dựng sân đấu), ảnh màn hình chính / Cửa hàng / Thành tựu / Cài đặt.
@@ -114,7 +114,7 @@ namespace Coinpybara.EditorTools
             menu.modeSelect = BuildModeSelect(root);
             menu.matchmaking = BuildMatchmaking(root);
             menu.roomClosed = Dialog(root, "Hop_PhongDaDong", 800, 0.55f, false, "Phòng đã đóng", 46,
-                                     "Phòng chờ quá lâu mà chưa xuất phát nên đã tự đóng.", 27,
+                                     "Phòng đã tự đóng vì chờ quá lâu.", 27,
                                      new[] { ("OK", Kind.Orange) }, 32, 34, 40);
             menu.toast = Toast(Frame(root, "KhungThongBao"));
             menu.loadingScene = System.IO.Path.GetFileNameWithoutExtension(LoadingBuilder.ScenePath);
@@ -160,10 +160,10 @@ namespace Coinpybara.EditorTools
             Picture(room, "CapyCaSau", 115 + 70, 42, 140, 140, Existing("Assets/Sprites/UI/Shop/Char_CapyCaSau.png", "Dựng màn Cửa hàng"));
             Centered(room, "Ten", 0, 224 + 28.6f, 440, 52, true, White, "Lập đội", true);
             Desc(room, 295, "#0F3558", "Mở ngay một phòng riêng, rủ bạn bè hoặc ghép thêm người.");
-            // Chỉ nút MỞ PHÒNG bấm được và xám khi bấm, như TÌM VÁN / CHƠI NGAY (user chốt 30/11/2026 — trước cả thẻ là nút,
+            // Chỉ nút TẠO PHÒNG bấm được và xám khi bấm, như TÌM VÁN / CHƠI NGAY (user chốt 30/11/2026 — trước cả thẻ là nút,
             // bấm nền thẻ cũng mở phòng và nền thẻ xám).
-            // Đang chờ máy chủ mở phòng thì chữ thành "ĐANG MỞ…" và nút xám (ModeSelectPopup.SetRoomBusy — Đợt 3, 30/11/2026).
-            p.roomCard = CardButton(room, "NutMoPhong", "MỞ PHÒNG", "#2A7FC0", "#144678", out p.roomLabel);
+            // Đang chờ máy chủ mở phòng thì chữ thành "ĐANG TẠO…" và nút xám (ModeSelectPopup.SetRoomBusy — Đợt 3, 30/11/2026).
+            p.roomCard = CardButton(room, "NutMoPhong", "TẠO PHÒNG", "#2A7FC0", "#144678", out p.roomLabel);
 
             var bots = Card(panel, "ChoiVoiMay", 56 + 940, "#C4F5DF", "#7EE0B5", "#4FC896", "#2F9C6C");
             Picture(bots, "Anh", 145, 52, 150, 150, Existing("Assets/Sprites/UI/MainMenu/Mode_Normal.png", "Dựng màn hình chính"));
@@ -246,7 +246,7 @@ namespace Coinpybara.EditorTools
             var panel = GS.Box(frame, "Panel", 372, 92, 1400, 780);
             Place(panel, SP.CreamPanel("OnPanel44", 44f), "Nen", raycast: true);
 
-            o.title = Centered(panel, "TieuDe", 0, 28 + 28, 1400, 56, true, White, "ĐANG GHÉP BÀN", true);
+            o.title = Centered(panel, "TieuDe", 0, 28 + 28, 1400, 56, true, White, "ĐANG GHÉP VÁN", true);
 
             // Đồng hồ: viên cao 60, đệm 28, icon QuestClock 36 + chữ 34.
             o.clockNavy = Bake("OnClockNavy", 72, 60, Slice.Horizontal, RR(0, 0, 72, 60, 30, V("#24477A", "#1E3A5F"))).sprite;
@@ -291,7 +291,7 @@ namespace Coinpybara.EditorTools
             }
 
             // Dòng trạng thái (x 170, y 580, rộng 1060) + thanh cao 22.
-            o.hint = Text(panel, "TrangThai", 170, 578, 760, 38, 24, false, Ink, TextAlignmentOptions.MidlineLeft, "Đang tìm bạn cùng bàn xứng tầm…");
+            o.hint = Text(panel, "TrangThai", 170, 578, 760, 38, 24, false, Ink, TextAlignmentOptions.MidlineLeft, "Đang tìm đối thủ xứng tầm…");
             o.hint.enableWordWrapping = false;
             o.counter = Text(panel, "Dem", 930, 578, 300, 38, 24, false, Ink, TextAlignmentOptions.MidlineRight, "1/4 người");
             o.counter.enableWordWrapping = false;
@@ -434,7 +434,7 @@ namespace Coinpybara.EditorTools
             // ---------- Phong độ (660, 438) 1110×76 ----------
             var formBox = GS.Box(panel, "PhongDo", 660, 438, 1110, 76);
             Place(formBox, WhiteBox(), "Nen");
-            Text(formBox, "TieuDe", 24, 0, 500, 76, 28, true, Navy, TextAlignmentOptions.MidlineLeft, "Phong độ 5 ván gần đây").enableWordWrapping = false;
+            Text(formBox, "TieuDe", 24, 0, 500, 76, 28, true, Navy, TextAlignmentOptions.MidlineLeft, "5 ván gần nhất").enableWordWrapping = false;
             for (int r = 0; r < 4; r++) p.formSprites[r] = Bake($"OnForm{r + 1}", 56, 56, Slice.None, Circle(0, 0, 56, Solid(RankColors[r]))).sprite;
             for (int i = 0; i < 5; i++)
             {
@@ -450,7 +450,7 @@ namespace Coinpybara.EditorTools
             // ---------- Đang diện (660, 540) 546×288 ----------
             var equip = GS.Box(panel, "DangDien", 660, 540, 546, 288);
             Place(equip, WhiteBox(), "Nen");
-            Text(equip, "TieuDe", 22, 18, 300, 42, 28, true, Navy, TextAlignmentOptions.MidlineLeft, "Đang diện").enableWordWrapping = false;
+            Text(equip, "TieuDe", 22, 18, 300, 42, 28, true, Navy, TextAlignmentOptions.MidlineLeft, "Đang trang bị").enableWordWrapping = false;
             p.changeOutfitButton = HugButton(equip, "NutDoiDo", 546 - 22, 18, 42, new Vector2(1f, 1f),
                                              WhiteBtn("OnOutlineBlue42", "#2A7FC0", 42, 16, 3, 0), 16, 0, out var outfit);
             SB.HText(outfit, "Chu", "ĐỔI ĐỒ", 20, true, Hex("#2A7FC0"), null);
@@ -506,7 +506,6 @@ namespace Coinpybara.EditorTools
             Place(panel, SP.CreamPanel("OnPanel44", 44f), "Nen", raycast: true);
 
             Text(panel, "TieuDe", 48, 20, 800, 88, 52, true, Navy, TextAlignmentOptions.MidlineLeft, "LỊCH SỬ ĐẤU").enableWordWrapping = false;
-            Text(panel, "PhuDe", 52, 104, 800, 42, 24, false, Hex("#6E86A6"), TextAlignmentOptions.MidlineLeft, "20 ván gần nhất").enableWordWrapping = false;
 
             var close = GS.Box(panel, "NutDong", 1700, 22, 76, 76);
             var closeBg = Place(close, SP.CloseButton76(), "Bg", raycast: true);
@@ -584,7 +583,7 @@ namespace Coinpybara.EditorTools
 
         private static Baked WhiteBox() => Bake("OnWhiteBox28", 76, 76, Slice.Full, RR(0, 0, 76, 76, 28, Solid("#FFFFFF"), Solid("#E6DCC8"), 3));
 
-        /// <summary>Ô "Đang diện" 158×186 tại (22 + i·172, 72): ảnh + tên (2 dòng), căn giữa dọc.</summary>
+        /// <summary>Ô "Đang trang bị" 158×186 tại (22 + i·172, 72): ảnh + tên (2 dòng), căn giữa dọc.</summary>
         private static void Tile(RectTransform box, int i, string top, string bottom, float iw, float ih, out Image img, out TextMeshProUGUI name)
         {
             var tile = GS.Box(box, $"O_{i + 1}", 22 + i * 172, 72, 158, 186);
@@ -620,15 +619,15 @@ namespace Coinpybara.EditorTools
                               NavyPill("OnOtherPill", 66, "#6EC6FF", 1f, 3, 6), 28, 28, 0, 0, 0);
             Reanchor(pill, new Vector2(0.5f, 1f));
             hud.otherPill = pill.gameObject;
-            hud.otherText = SB.HText(pill, "Chu", "<color=#FFD54A><b>Capy Xù</b></color> mất kết nối...", 26, false, White, null);
+            hud.otherText = SB.HText(pill, "Chu", "<color=#FFD54A><b>Capy Xù</b></color> mất kết nối…", 26, false, White, null);
             hud.otherText.richText = true;
 
             hud.reconnect = Dialog(root, "Hop_KetNoiLai", 900, 0.55f, true, "Đang kết nối lại…", 52,
-                                   "Đừng lo, ván vẫn chạy và capy của bạn đang được đánh hộ. Có mạng lại là bạn cầm lái ngay.", 28,
+                                   null, 0,   // user chốt 06/12/2026: bỏ dòng mô tả
                                    null, 0, 36, 44);
-            hud.leaveDialog = Dialog(root, "Hop_RoiVan", 800, 0.55f, false, "Rời bàn giữa chừng?", 52,
-                                     "Rời rồi là không quay lại ván này được nữa, máy sẽ chơi thay bạn tới hết ván.", 28,
-                                     new[] { ("Ở LẠI", Kind.Orange), ("RỜI VÁN", Kind.Gray) }, 32, 34, 40);
+            hud.leaveDialog = Dialog(root, "Hop_RoiVan", 800, 0.55f, false, "Rời ván?", 52,
+                                     "Bạn sẽ không vào lại được, máy sẽ chơi thay tới hết ván.", 28,
+                                     new[] { ("RỜI VÁN", Kind.Gray), ("Ở LẠI", Kind.Orange) }, 32, 34, 40);   // lựa chọn tiêu cực bên trái (user chốt 06/12/2026)
             SavePrefab<OnlineMatchHud>(root.gameObject, $"{PrefabDir}/OnlineMatchHud.prefab");
         }
 
@@ -718,8 +717,6 @@ namespace Coinpybara.EditorTools
             fimg.type = Image.Type.Sliced;
             fimg.pixelsPerUnitMultiplier = Scale;
             v.barFill = fill;
-            Text(run, "GhiChu", 0, 40 + 44 + 16 + 30 + 8, 1220, 36, 22, false, Hex("#6E86A6"), TextAlignmentOptions.Center,
-                 "Ván vẫn chạy trong lúc tải, bạn không lỡ lượt nào đâu.").enableWordWrapping = false;
 
             // Đã khép lại: VỀ MÀN HÌNH CHÍNH (xanh dương cao 88, đệm 70) — cách trên 40.
             var endRow = SB.HBox(panel, "HangNut", 10, 40 + 95);

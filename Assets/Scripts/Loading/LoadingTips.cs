@@ -14,20 +14,20 @@ namespace Coinpybara.Loading
     {
         public static readonly string[] DefaultStatusLines =
         {
-            "Đang xáo bài...",
-            "Đang đếm xu...",
-            "Đang mở phiên đấu giá...",
-            "Đang lau bóng bảo vật...",
-            "Đang gọt quýt...",
-            "Đang đánh thức capy...",
-            "Đang lắc xúc xắc...",
-            "Đang tung đồng xu...",
-            "Đang mài búa đấu giá...",
-            "Đang pha nước ấm cho capy...",
-            "Đang giấu thẻ Huyền Bí...",
-            "Đang thổi phồng đám mây...",
-            "Đang in tiền xu mới...",
-            "Đang dựng sạp chợ đen...",
+            "Đang xáo bài…",
+            "Đang đếm xu…",
+            "Đang mở phiên đấu giá…",
+            "Đang lau bóng bảo vật…",
+            "Đang gọt quýt…",
+            "Đang đánh thức capy…",
+            "Đang lắc xúc xắc…",
+            "Đang tung đồng xu…",
+            "Đang mài búa đấu giá…",
+            "Đang pha nước ấm cho capy…",
+            "Đang giấu thẻ Huyền Bí…",
+            "Đang thổi phồng đám mây…",
+            "Đang in tiền xu mới…",
+            "Đang dựng sạp chợ đen…",
         };
 
         // Mỗi câu tối đa ~70 ký tự để vừa một dòng ở cỡ chữ 30. Chỉ nhắc cơ chế có thật trong game.
@@ -35,8 +35,8 @@ namespace Coinpybara.Loading
         {
             "Mẹo: Trả giá vào phút chót có thể giúp bạn giật được món hời!",
             "Mẹo: Gom đủ 6 bảo vật là thành Coinpybara tối thượng!",
-            "Mẹo: Đầu mỗi vòng ai cũng nhận 2 xu, đừng vung tay hết sạch nhé!",
-            "Mẹo: Thẻ Huyền Bí úp mặt khi đấu giá, mua xong mới biết quà hay họa!",
+            "Mẹo: Đầu mỗi vòng ai cũng nhận 2 xu, đừng vung tay hết quá trán nhé!",
+            "Mẹo: Thẻ Huyền Bí úp mặt khi đấu giá, mua xong mới biết quà hay hoạ!",
             "Mẹo: Thẻ Minigame không cần đấu giá, cả bàn cùng chơi luôn!",
             "Mẹo: Mỗi lượt trả giá có 18 giây, hết giờ là tính bỏ cuộc đó!",
             "Mẹo: Đang ngồi tù thì không được đấu giá, coi chừng thẻ Cảnh sát!",

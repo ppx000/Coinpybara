@@ -306,6 +306,36 @@ namespace Coinpybara.EditorTools
             return t;
         }
 
+        /// <summary>
+        /// Nới VÙNG BẤM của nút nhỏ (user duyệt 06/12/2026, nhóm G7): thêm con "VungBam" Image trong suốt (alpha 0, raycastTarget)
+        /// căn giữa nút; hình cũ và hiệu ứng bấm giữ nguyên (targetGraphic không đổi, sự kiện chạm nổi lên Button cha).
+        /// <paramref name="padX"/> &gt; 0: bề ngang bám theo nút + padX mỗi bên (link chữ co giãn); bằng 0: ô vuông cỡ max(nút, <paramref name="minSize"/>).
+        /// </summary>
+        internal static RectTransform PadHitArea(Button b, float minSize = 48f, float padX = 0f)
+        {
+            var host = (RectTransform)b.transform;
+            var go = new GameObject("VungBam", typeof(RectTransform), typeof(Image));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(host, false);
+            if (padX > 0f)
+            {
+                rt.anchorMin = new Vector2(0f, 0.5f);
+                rt.anchorMax = new Vector2(1f, 0.5f);
+                rt.sizeDelta = new Vector2(2f * padX, Mathf.Max(minSize, host.rect.height));
+            }
+            else
+            {
+                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.sizeDelta = new Vector2(Mathf.Max(minSize, host.rect.width), Mathf.Max(minSize, host.rect.height));
+            }
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            var img = go.GetComponent<Image>();
+            img.color = new Color(1f, 1f, 1f, 0f);
+            img.raycastTarget = true;
+            return rt;
+        }
+
         internal static Button Btn(RectTransform parent, string name, string label, Color bg, Color fg,
                                   TMP_FontAsset font, out TextMeshProUGUI labelText)
         {

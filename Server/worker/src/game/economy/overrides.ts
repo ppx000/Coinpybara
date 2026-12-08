@@ -1,7 +1,7 @@
 // Phần chỉnh cấu hình trên Cloudflare KV (Docs/KeHoach_CauHinhMayChu.md, Phụ lục A + B): kiểm hợp lệ, ghép lên cấu hình gốc, và rút lại
 // dạng "mục" từ một cấu hình (cho trang quản trị hiện số gốc / số đang chạy). Toàn hàm THUẦN — không đọc KV (liveConfig.ts), không đồng hồ.
 //
-// Khoá `config` trong KV: { version, sections: { shop?, gacha?, quests?, achievements?, rewards?, matchmaking?, maintenance? } }.
+// Khoá `config` trong KV: { version, sections: { shop?, gacha?, quests?, achievements?, rewards?, matchmaking?, pairs?, maintenance? } }.
 // Mục vắng = dùng gốc trong code. Mục có mặt phải ĐỦ trường (trang quản trị luôn ghi cả mục); riêng các bảng tra theo mã (shop.items,
 // shop.topUps, quests.daily / journey, achievements, rewards.tutorialQuyt) có thể thiếu mã — mã gốc vắng trong mục thì giữ số gốc (món của
 // bản app sau). Mã KHÔNG có trong gốc thì là lỗi. Lỗi trả về dạng [{ path, message }] — message tiếng Việt, path theo dạng mục
@@ -10,7 +10,7 @@ import { dayNumber } from './clock';
 import { EconomyConfig, GiftConfig, MailText, QuestDef, assembleConfig } from './config';
 import { MONEY_MAX } from './state';
 
-export const SECTION_NAMES = ['shop', 'gacha', 'quests', 'achievements', 'rewards', 'matchmaking', 'maintenance'] as const;
+export const SECTION_NAMES = ['shop', 'gacha', 'quests', 'achievements', 'rewards', 'matchmaking', 'pairs', 'maintenance'] as const;
 export type SectionName = (typeof SECTION_NAMES)[number];
 export const isSectionName = (v: string): v is SectionName => (SECTION_NAMES as readonly string[]).includes(v);
 
@@ -46,9 +46,13 @@ export interface QuestsSection {
 export type AchievementsSection = Record<string, { targets: number[]; rewards: number[] }>;
 export interface RewardsSection { tutorialQuyt: Record<string, number>; gift: GiftConfig }
 export interface MatchmakingSection { botAfterSeconds: number }
+/** Cặp bảo vật (HANDOFF_Coinpybara_XungKhacCongHuong): xu Cộng hưởng nhận / Xung khắc mất. */
+export interface PairsSection { resonanceCoins: number; conflictCoins: number }
 export interface MaintenanceSection { until: string; minAppVersion: string }
 
 export const BOT_AFTER_MIN_SECONDS = 5;
+/** Trần số xu một lần kích hoạt cặp (ván bắt đầu 0 xu, lương 2 xu mỗi vòng). */
+export const PAIR_COINS_MAX = 20;
 export const BOT_AFTER_MAX_SECONDS = 300;
 /** Số bản app dạng số chấm ("0.2.0"); rỗng = không bắt cập nhật. */
 export const APP_VERSION_PATTERN = /^\d+(\.\d+){0,3}$/;
@@ -312,6 +316,14 @@ function checkMatchmaking(s: Sink, v: unknown): v is MatchmakingSection {
   });
 }
 
+function checkPairs(s: Sink, v: unknown): v is PairsSection {
+  return s.clean(() => {
+    if (!exact(s, 'pairs', v, ['resonanceCoins', 'conflictCoins'], 'mục pairs')) return;
+    int(s, 'pairs.resonanceCoins', v.resonanceCoins, 0, PAIR_COINS_MAX, 'Xu Cộng hưởng');
+    int(s, 'pairs.conflictCoins', v.conflictCoins, 0, PAIR_COINS_MAX, 'Xu Xung khắc');
+  });
+}
+
 function checkMaintenance(s: Sink, v: unknown): v is MaintenanceSection {
   return s.clean(() => {
     if (!exact(s, 'maintenance', v, ['until', 'minAppVersion'], 'mục maintenance')) return;
@@ -332,6 +344,7 @@ export function validateSection(name: SectionName, value: unknown, base: Economy
     case 'achievements': checkAchievements(s, value, base); break;
     case 'rewards': checkRewards(s, value, base); break;
     case 'matchmaking': checkMatchmaking(s, value); break;
+    case 'pairs': checkPairs(s, value); break;
     case 'maintenance': checkMaintenance(s, value); break;
   }
   return s.issues;
@@ -362,6 +375,7 @@ export function applySections(base: EconomyConfig, sections: Sections, version: 
   const ach = has(sections, 'achievements') ? (sections.achievements as AchievementsSection) : null;
   const rewards = has(sections, 'rewards') ? (sections.rewards as RewardsSection) : null;
   const mm = has(sections, 'matchmaking') ? (sections.matchmaking as MatchmakingSection) : null;
+  const pr = has(sections, 'pairs') ? (sections.pairs as PairsSection) : null;
   const mt = has(sections, 'maintenance') ? (sections.maintenance as MaintenanceSection) : null;
 
   const cfg = assembleConfig({
@@ -391,6 +405,7 @@ export function applySections(base: EconomyConfig, sections: Sections, version: 
       ? { ...l, reward: { ...l.reward, quyt: rewards.tutorialQuyt[String(l.level)] } } : l)),
     gift: rewards == null ? base.gift : cloneGift(rewards.gift),
     botAfterMs: mm == null ? base.botAfterMs : mm.botAfterSeconds * 1000,
+    pairs: pr == null ? base.pairs : { resonanceCoins: pr.resonanceCoins, conflictCoins: pr.conflictCoins },
     gate: mt == null ? base.gate : { maintenanceUntil: mt.until, minAppVersion: mt.minAppVersion },
     configVersion: version,
   });
@@ -451,6 +466,10 @@ export function extractSection(cfg: EconomyConfig, name: SectionName): unknown {
     }
     case 'matchmaking': {
       const out: MatchmakingSection = { botAfterSeconds: cfg.botAfterMs / 1000 };
+      return out;
+    }
+    case 'pairs': {
+      const out: PairsSection = { resonanceCoins: cfg.pairs.resonanceCoins, conflictCoins: cfg.pairs.conflictCoins };
       return out;
     }
     case 'maintenance': {

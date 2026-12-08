@@ -42,6 +42,12 @@ namespace Coinpybara.Tutorial
         /// <summary>Về màn hình chính từ một màn hướng dẫn → màn hình chính mở sẵn bảng chọn màn.</summary>
         public static bool ReturnToLevelSelect;
 
+        /// <summary>
+        /// Người chơi vừa bấm BẮT ĐẦU trên bảng mở đầu màn ở màn chọn màn → vào sân thì KHÔNG hiện lại bảng đó (đọc một lần rồi hạ).
+        /// Vào màn bằng đường khác (MÀN TIẾP, THỬ LẠI, màn bắt buộc, thẻ Màn tiếp ở màn hình chính) thì cờ tắt → bảng hiện trên sân.
+        /// </summary>
+        public static bool SkipIntroBoardOnce;
+
         [Header("Du lieu")]
         [SerializeField] private TutorialCatalog catalog;
 
@@ -58,6 +64,7 @@ namespace Coinpybara.Tutorial
         private bool onboarding;             // chưa thắng hết màn bắt buộc, đang ở một trong số đó (1..PlayerProfile.OnboardingLevels)
         private bool leaving;                // đã gọi chuyển scene — đếm ngược và nút không gọi lần nữa
         private TutorialOverlay overlay;
+        private LevelIntroBoard introBoard;  // bảng mở đầu màn trên sân; null khi đã tắt / không có
         private PlayerController human;
 
         private TutorialStep armedStep;      // bước đang nhận sự kiện (đã qua showAfter)
@@ -129,15 +136,21 @@ namespace Coinpybara.Tutorial
         /// </summary>
         public static IEnumerator WaitWhilePopupOpen()
         {
-            while (IsActive && Instance.overlay != null && Instance.overlay.IsPopupOpen) yield return null;
+            while (IsActive && Instance.PopupOpen) yield return null;
         }
+
+        /// <summary>Bảng mở đầu màn đang hiện (kể cả đang mờ dần).</summary>
+        private bool IntroBoardOpen => introBoard != null && introBoard.IsOpen;
+
+        /// <summary>Có thứ che sân mà người chơi phải bấm mới đi tiếp: bảng mở đầu màn hoặc pop-up của lớp phủ.</summary>
+        private bool PopupOpen => IntroBoardOpen || (overlay != null && overlay.IsPopupOpen);
 
         private bool IsHolding =>
             levelOver
             // Mở Cài đặt giữa màn: Hướng dẫn tạm dừng, đóng thì chạy tiếp đúng chỗ đó (user chốt 30/11/2026).
             || Coinpybara.Menu.InGameMenu.IsSettingsOpen
             || (stepDisplayed && armedStep != null && armedStep.waitFor == TutorialWaitFor.NextButton)
-            || (overlay != null && overlay.IsPopupOpen);
+            || PopupOpen;
 
         // ============================================================
         //  VÒNG ĐỜI
@@ -177,6 +190,10 @@ namespace Coinpybara.Tutorial
         /// </summary>
         public bool TryBeginPendingLevel()
         {
+            // Cờ "đã bấm BẮT ĐẦU trên bảng ở màn chọn màn": đọc một lần rồi hạ, dù màn có vào được hay không.
+            bool skipIntroBoard = SkipIntroBoardOnce;
+            SkipIntroBoardOnce = false;
+
             TutorialLevelData lvl = null;
             if (PendingLevelIndex > 0 && catalog != null) lvl = catalog.GetLevel(PendingLevelIndex);
             if (PendingLevelIndex > 0 && lvl == null)
@@ -185,11 +202,35 @@ namespace Coinpybara.Tutorial
 
             if (lvl == null) return false;
 
-            Begin(lvl);
+            Begin(lvl, skipIntroBoard);
             return true;
         }
 
-        private void Begin(TutorialLevelData lvl)
+        /// <summary>
+        /// Mở bảng mở đầu màn trên sân ván. BẮT ĐẦU → bảng mờ đi rồi bị huỷ, ván chạy (bảng vẫn tính là đang mở tới lúc mờ xong,
+        /// nên ván chưa chạy dưới bảng đang tan). ← (chỉ ngoài màn bắt buộc) → về màn hình chính, mở sẵn màn chọn màn.
+        /// Thiếu nội dung hoặc thiếu prefab → báo lỗi, ván chạy luôn không có bảng.
+        /// </summary>
+        private void OpenIntroBoard(TutorialLevelData lvl)
+        {
+            if (lvl.intro == null || string.IsNullOrWhiteSpace(lvl.intro.goal))
+            {
+                Debug.LogError($"[Tutorial] Màn {lvl.levelIndex} chưa có nội dung bảng mở đầu — chạy menu Coinpybara ▸ Dựng dữ liệu Hướng dẫn.");
+                return;
+            }
+            var board = LevelIntroBoard.Spawn(gameObject.scene);
+            if (board == null) return;
+            introBoard = board;
+            board.Show(lvl, showBack: !onboarding,
+                       onStart: () => board.Hide(true, () =>
+                       {
+                           if (introBoard == board) introBoard = null;
+                           if (board != null) Destroy(board.gameObject);
+                       }),
+                       onBack: GoToMenu, fadeIn: false);
+        }
+
+        private void Begin(TutorialLevelData lvl, bool skipIntroBoard)
         {
             level = lvl;
             levelOver = false;
@@ -206,16 +247,13 @@ namespace Coinpybara.Tutorial
             var seats = SeatsFor(lvl.botCount);
 
             Subscribe();
-            bool hasIntro = overlay != null && !string.IsNullOrWhiteSpace(lvl.introText);
-            // Popup mở đầu: màn này dạy gì, cần làm gì. Popup đang mở thì ván đấu đứng yên
-            // (IsHolding), nên lá đầu tiên chỉ được rút sau khi bấm BẮT ĐẦU — bảng đặt giá (và âm "Tới lượt bạn"
-            // đi kèm nó) không thể hiện dưới popup.
+            // Bảng mở đầu màn: màn này dạy gì, cần làm gì (thay cho pop-up giới thiệu cũ — user chốt 08/12/2026: hiện MỌI lần vào màn).
+            // Bảng đang mở thì ván đấu đứng yên (IsHolding / WaitWhilePopupOpen nhìn cả bảng), nên lá đầu tiên chỉ được rút sau khi
+            // bấm BẮT ĐẦU — bảng đặt giá (và âm "Tới lượt bạn" đi kèm nó) không thể hiện dưới bảng.
             // Mở TRƯỚC khi nhận ván (rà lỗi 02/12 K8): ván đã mở sẵn ở màn Loading thì StartSoloMatch nhận ngay trong cùng lời
-            // gọi, bảng hỏi + đồng hồ bắt đầu trước khi có popup → WaitWhilePopupOpen không thấy popup, thanh thời gian bị trừ
+            // gọi, bảng hỏi + đồng hồ bắt đầu trước khi có bảng → WaitWhilePopupOpen không thấy bảng, thanh thời gian bị trừ
             // dưới bảng BẮT ĐẦU. Tên máy trên bảng được cập nhật khi máy chủ trả ván (xem chỗ ghi tên máy bên dưới).
-            if (hasIntro)
-                overlay.ShowPopup($"MÀN {lvl.levelIndex} · {(lvl.title ?? string.Empty).ToUpper()}",
-                                  Format(lvl.introText), "BẮT ĐẦU", null);
+            if (!skipIntroBoard) OpenIntroBoard(lvl);
 
             // Luật chạy trên máy chủ (đợt 3, 29/11/2026): máy chủ giữ phần luật của màn (bộ bài, xúc xắc, đồng xu, bảo vật
             // có sẵn, bot bỏ lượt, mức thắng, bot đặt giá theo kịch bản — xuất từ asset này bằng TutorialServerExport).
@@ -255,8 +293,8 @@ namespace Coinpybara.Tutorial
 
         private IEnumerator RunSteps()
         {
-            // Đọc xong popup mở đầu rồi mới bắt đầu dắt tay.
-            while (overlay.IsPopupOpen) yield return null;
+            // Đọc xong bảng mở đầu màn rồi mới bắt đầu dắt tay.
+            while (PopupOpen) yield return null;
 
             doneMark = (int[])triggerCounts.Clone();
             int[] prevStart = doneMark;   // mốc lúc bước liền trước bắt đầu (bước đầu: lúc vào dắt tay)
@@ -499,10 +537,13 @@ namespace Coinpybara.Tutorial
                 lines.Add($"+{quyt} Quýt");
                 quytRewarded = true;   // tiếng nhận Quýt phát lúc bảng kết quả hiện (ShowResultAfterDelay)
             }
+            // Món + tính năng mở khoá gộp MỘT dòng (user báo 06/12/2026: màn 10 có 2 dòng mở khoá đè lên dòng Quýt trong ô thưởng).
+            var unlocked = new List<string>();
             string itemId = (string)result["itemId"];
-            if (!string.IsNullOrEmpty(itemId)) lines.Add($"Mở khoá: {PlayerProfile.DisplayName(itemId)}");
+            if (!string.IsNullOrEmpty(itemId)) unlocked.Add(PlayerProfile.DisplayName(itemId));
             if (result["features"] is JArray features)
-                foreach (var f in features) lines.Add($"Mở khoá tính năng: {PlayerProfile.DisplayName((string)f)}");
+                foreach (var f in features) unlocked.Add(PlayerProfile.DisplayName((string)f));
+            if (unlocked.Count > 0) lines.Add("Mở khoá: " + string.Join(" · ", unlocked));
 
             Debug.Log($"[Tutorial] Phat thuong man {level.levelIndex}: {string.Join(" | ", lines)}");
             return lines.Count > 0 ? string.Join("\n", lines) : null;
@@ -524,21 +565,21 @@ namespace Coinpybara.Tutorial
         private string LossNote()
         {
             ServiceRunner.After(2.5f, () => ServerState.RefreshQuiet(null));
+            // User chốt 06/12/2026: bỏ "Lần thử thứ N" (không đếm lần thử nữa); màn không mở gì khi thua thì không có ô ghi chú.
             int losses = PlayerProfile.GetLosses(level.levelIndex) + 1;
             int need = level.unlockFeaturesAfterLosses;
-            if (need <= 0 || level.unlocksOnWin == null || level.unlocksOnWin.Count == 0)
-                return $"Lần thử thứ {losses}.";
+            if (need <= 0 || level.unlocksOnWin == null || level.unlocksOnWin.Count == 0) return null;
 
             if (losses < need)
-                return $"Lần thử thứ {losses}. Thua {need} lần thì vẫn mở khoá " +
+                return $"Thua thêm {need - losses} ván nữa là mở khoá " +
                        $"{string.Join(" và ", level.unlocksOnWin.ConvertAll(PlayerProfile.DisplayName))}.";
 
             var opened = new List<string>();
             foreach (var f in level.unlocksOnWin)
                 if (!PlayerProfile.IsFeatureUnlocked(f)) opened.Add(PlayerProfile.DisplayName(f));
             return opened.Count > 0
-                ? $"Lần thử thứ {losses} — đã mở khoá {string.Join(" và ", opened)}!\nThắng để nhận phần thưởng tốt nghiệp."
-                : $"Lần thử thứ {losses}. Thắng để nhận phần thưởng tốt nghiệp.";
+                ? $"Đã mở khoá {string.Join(" và ", opened)}!\nThắng để nhận thưởng tốt nghiệp."
+                : "Thắng để nhận thưởng tốt nghiệp.";
         }
 
         private IEnumerator ShowResultAfterDelay(bool won, PlayerController winner, string note)

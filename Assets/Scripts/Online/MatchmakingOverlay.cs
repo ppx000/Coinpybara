@@ -9,10 +9,10 @@ namespace Coinpybara.Online
 {
     /// <summary>
     /// Màn GHÉP BÀN (HANDOFF Chơi online bản 2 mục 5.2, mockup GhepNhanh / GhepPhong) — overlay trên màn hình chính làm tối,
-    /// dùng chung cho Ghép nhanh và Phòng chờ bấm XUẤT PHÁT khi còn ghế trống.
+    /// dùng chung cho Ghép nhanh và Phòng chờ bấm BẮT ĐẦU khi còn ghế trống.
     ///
     /// | Giai đoạn        | Tiêu đề         | Đồng hồ          | Dòng trạng thái · đếm                           | Nút           |
-    /// | Đang tìm         | ĐANG GHÉP BÀN   | 0:12 đã chờ      | Đang tìm bạn cùng bàn xứng tầm… · x/N người     | HUỶ GHÉP      |
+    /// | Đang tìm         | ĐANG GHÉP VÁN   | 0:12 đã chờ      | Đang tìm đối thủ xứng tầm… · x/N người     | HUỶ GHÉP      |
     /// | Ghép lại         | ĐANG GHÉP LẠI…  | như trên         | Có người chưa sẵn sàng, đang tìm người mới…     | HUỶ GHÉP      |
     /// | Đủ người         | ĐÃ ĐỦ N CAPY!   | Còn 12 giây (≤5 đỏ) | Bấm Sẵn sàng trước khi hết giờ… · x/N sẵn sàng | SẴN SÀNG → ĐÃ SẴN SÀNG |
     /// | Cả bàn sẵn sàng  | VÀO TRẬN THÔI!  | Đang vào…        | Cả bàn đã sẵn sàng!                             | (tự sang Loading) |
@@ -236,18 +236,18 @@ namespace Coinpybara.Online
             }
             else if (confirm)
             {
-                title.text = $"ĐÃ ĐỦ {n} CAPY!";
+                title.text = $"ĐÃ TÌM THẤY VÁN!";
                 // Mất kết nối lúc xác nhận: giữ màn ghép, nối lại bằng vé cũ (30/11/2026). Không có nút HUỶ.
-                hint.text = reconnecting ? "Mất kết nối — đang nối lại…" : "Bấm Sẵn sàng trước khi hết giờ để vào trận.";
+                hint.text = reconnecting ? "Mất kết nối — đang nối lại…" : "Bấm Sẵn sàng để vào ván.";
                 counter.text = $"{s.Ready}/{n} sẵn sàng";
             }
             else
             {
                 bool again = mm.Round > 1;
-                title.text = again ? "ĐANG GHÉP LẠI…" : "ĐANG GHÉP BÀN";
+                title.text = again ? "ĐANG GHÉP LẠI…" : "ĐANG GHÉP VÁN";
                 // Mất kết nối lúc đang tìm (Đợt 3, 30/11/2026): vé vẫn tìm trên máy chủ, giữ màn ghép như lúc xác nhận.
                 hint.text = reconnecting ? "Mất kết nối — đang nối lại…"
-                          : again ? "Có người chưa sẵn sàng, đang tìm người mới thay vào…" : "Đang tìm bạn cùng bàn xứng tầm…";
+                          : again ? "Có người chưa sẵn sàng, đang tìm người mới thay vào…" : "Đang tìm đối thủ xứng tầm…";
                 counter.text = $"{s.Filled}/{n} người";
             }
 

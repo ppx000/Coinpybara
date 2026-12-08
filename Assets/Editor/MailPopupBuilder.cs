@@ -120,13 +120,13 @@ namespace Coinpybara.EditorTools
             r.packIcon = GS.IconImage(iconBox, "Tui", 8, 8, 56, 56, r.packNormal);
 
             const float tx = 18 + 72 + 14, tw = 388 - tx - 30;
-            r.subject = GS.FText(row, "TieuDe", tx, 12, tw, 34, 23, true, Navy, TextAlignmentOptions.MidlineLeft, null, "Quà liên kết tài khoản");
+            r.subject = GS.FText(row, "TieuDe", tx, 20, tw, 34, 23, true, Navy, TextAlignmentOptions.MidlineLeft, null, "Quà liên kết tài khoản");
             r.subject.enableWordWrapping = false;
             r.subject.overflowMode = TextOverflowModes.Ellipsis;   // khung 34 < 1,6 em: dùng Ellipsis phải đủ cao
             r.subject.rectTransform.sizeDelta = new Vector2(tw, 40);
-            r.meta = GS.FText(row, "Nguoi", tx, 46, tw, 26, 17, false, Muted, TextAlignmentOptions.MidlineLeft, null, "Nhóm Coinpybara · 24/11");
+            r.meta = GS.FText(row, "Nguoi", tx, 54, tw, 26, 17, false, Muted, TextAlignmentOptions.MidlineLeft, null, "Capy Cá · 24/11");
             r.meta.enableWordWrapping = false;
-            r.tag = GS.FText(row, "Nhan", tx, 72, tw, 26, 16, true, Hex("#C25E00"), TextAlignmentOptions.MidlineLeft, null, "Có quà: 300 Ngọc");
+            r.tag = GS.FText(row, "Nhan", tx, 80, tw, 26, 16, true, Hex("#C25E00"), TextAlignmentOptions.MidlineLeft, null, "Đã nhận quà");
             r.tag.enableWordWrapping = false;
             var dot = GS.Box(row, "ChuaDoc", 388 - 14 - 20, 12, 20, 20);
             Place(dot, LK.RedDot(20), "Bg");
@@ -142,7 +142,7 @@ namespace Coinpybara.EditorTools
             p.detail = box.gameObject;
             const float x = 40, w = 984 - 80;
 
-            // Người gửi: capy Ø60 viền 3 trắng + "Nhóm Coinpybara" 21 / ngày 17.
+            // Người gửi: capy Ø60 viền 3 trắng + "Capy Cá" 21 / ngày 17.
             var avatar = GS.Box(box, "AnhNguoiGui", x, 30, 60, 60);
             var mask = avatar.gameObject.AddComponent<Image>();
             Apply(mask, Bake("MailCircle60", 60, 60, Slice.None, Circle(0, 0, 60, Solid("#FFE3C2"))));
@@ -153,7 +153,7 @@ namespace Coinpybara.EditorTools
             GS.IconImage(avatar, "Anh", 0, 0, 60, 60, face);
             Place(GS.Box(box, "Vien", x, 30, 60, 60), Bake("MailRing60", 60, 60, Slice.None, Circle(0, 0, 60, null, Solid("#FFFFFF"), 3)), "Bg");
             GS.FText(box, "NguoiGui", x + 74, 30, 500, 30, 21, true, Navy, TextAlignmentOptions.MidlineLeft, null, Coinpybara.Mail.ServerMailService.DefaultSender);
-            p.dateText = GS.FText(box, "Ngay", x + 74, 60, 600, 28, 17, false, Muted, TextAlignmentOptions.MidlineLeft, null, "24/11/2026 · Quà không hết hạn");
+            p.dateText = GS.FText(box, "Ngay", x + 74, 60, 600, 28, 17, false, Muted, TextAlignmentOptions.MidlineLeft, null, "24/11/2026");
             p.dateText.enableWordWrapping = false;
 
             // XOÁ (K32, user chốt 04/12/2026): góc trên phải cột nội dung, cạnh ngày. Chỉ hiện khi thư không có quà hoặc quà đã nhận
@@ -243,24 +243,18 @@ namespace Coinpybara.EditorTools
 
             LK.Title(panel, "QUÀ LIÊN KẾT", 50, 60);
 
-            // Vùng hình 300×256: đốm sáng Ø260, túi Ngọc 220, nhãn cam "300 Ngọc" ở mép dưới.
-            var picRow = LK.CenterRow(panel, "Hinh", 256, 0);
-            var pic = SB.HBox(picRow, "Khung", 300, 256);
+            // Vùng hình 300×282: đốm sáng Ø260, túi Ngọc 220, nhãn cam "300 Ngọc" ở mép dưới.
+            var picRow = LK.CenterRow(panel, "Hinh", 282, 0);
+            var pic = SB.HBox(picRow, "Khung", 300, 282);
             var glow = GS.IconImage(pic, "DomSang", 20, -10, 260, 260, BakeRadial("MailGlow").sprite);
             glow.color = Hex("#FFF1B8");
             GS.IconImage(pic, "TuiNgoc", 40, 0, 220, 220, SB.Art("Pack_Ngoc_3"));
-            var tag = SB.Hug(pic, "Nhan", 150, 256 - 58, 58, new Vector2(0.5f, 1f),
+            var tag = SB.Hug(pic, "Nhan", 150, 224, 58, new Vector2(0.5f, 1f),
                 Bake("MailGiftTag58", 64, 58, Slice.Horizontal,
                      SP.Raised(RR(0, 0, 64, 58, 29, V("#FFE36A", "#FFB12E", "#F08A12"), Solid("#C25E00"), 3), "#C25E00", 1f, 4)),
-                10, 22, 0, 0, 6);
+                10, 22, 6, 0, 6);
             SB.HIcon(tag, "Icon", SB.Icon("Icon_Ngoc"), 42);
             SB.HText(tag, "Chu", "300 Ngọc", 32, true, Color.white, GS.OrangeOutline);
-
-            g.body = SB.HText(panel, "NoiDung", "Cảm ơn bạn đã tạo tài khoản bằng Google. Nhóm gửi bạn 300 Ngọc, quà đang chờ trong Hộp thư.",
-                              24, false, Ink, null);
-            g.body.alignment = TextAlignmentOptions.Top;
-            g.body.enableWordWrapping = true;
-            g.body.lineSpacing = -20f;
 
             var row = LK.CenterRow(panel, "HangNut", 90, 28);
             row.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(0, 0, 8, 0);

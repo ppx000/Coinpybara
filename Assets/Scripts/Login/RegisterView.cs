@@ -6,7 +6,7 @@ using Coinpybara.Account;
 namespace Coinpybara.Login
 {
     /// <summary>
-    /// Đăng ký (HANDOFF Đăng nhập mục 5.3): Email, Mật khẩu + điều kiện, dòng báo (kèm link "Đăng nhập bằng email này"
+    /// Đăng ký (HANDOFF Đăng nhập mục 5.3): Email, Mật khẩu + điều kiện, dòng báo (kèm link "Đăng nhập bằng email"
     /// khi email đã có tài khoản), TẠO TÀI KHOẢN, link Đăng nhập. Không có ô nhập lại mật khẩu (đã có nút mắt).
     /// </summary>
     public class RegisterView : LoginView

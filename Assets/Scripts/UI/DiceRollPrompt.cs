@@ -11,7 +11,7 @@ namespace Coinpybara.UI
     ///
     /// Tới lượt ai thì hiện tên người đó cùng một nút duy nhất. Người chơi thật có 5 giây để bấm — thời gian
     /// còn lại hiện bằng viền giảm dần quanh bảng góc của họ (PanelTimer, Figma Gameplay_RollPrompt), hết giờ
-    /// thì tự tung. Bot chỉ hiện dòng "Lượt tung của …" (bảng nhỏ lại), dừng một nhịp ngắn rồi tung luôn.
+    /// thì tự tung. Bot chỉ hiện dòng "Lượt của …" (bảng nhỏ lại), dừng một nhịp ngắn rồi tung luôn.
     ///
     /// Trong lúc này thanh đấu giá bị ẩn — chỉ còn đúng một nút trên màn hình, không thể bấm nhầm.
     ///
@@ -107,13 +107,21 @@ namespace Coinpybara.UI
             if (panel.transform is RectTransform prt) prt.sizeDelta = isHuman ? humanPanelSize : botPanelSize;
 
             panel.SetActive(true);
+            // Lượt của chính mình: chỉ còn nút tung — bỏ dòng tên và khung navy phía sau (user chốt 06/12/2026).
+            // Lượt người khác giữ khung + dòng "Lượt của {tên}". Dùng chung cho tung đồng xu lẫn tung xúc xắc.
+            var bg = panel.transform.Find("Bg");
+            if (bg != null) bg.gameObject.SetActive(!isHuman);
             if (ownerText != null)
             {
-                NameFit.Set(ownerText, "Lượt tung của {0}", player.playerName);
-                // Neo trên, giãn ngang: lượt bạn chữ nằm trên nút, lượt bot chữ căn giữa bảng thấp.
-                var ort = ownerText.rectTransform;
-                ort.anchoredPosition = new Vector2(ort.anchoredPosition.x, isHuman ? -6f : -4f);
-                ort.sizeDelta = new Vector2(ort.sizeDelta.x, isHuman ? 46f : 60f);
+                ownerText.gameObject.SetActive(!isHuman);
+                if (!isHuman)
+                {
+                    NameFit.Set(ownerText, "Lượt của {0}", player.playerName);
+                    // Neo trên, giãn ngang: lượt bot chữ căn giữa bảng thấp.
+                    var ort = ownerText.rectTransform;
+                    ort.anchoredPosition = new Vector2(ort.anchoredPosition.x, -4f);
+                    ort.sizeDelta = new Vector2(ort.sizeDelta.x, 60f);
+                }
             }
             if (rollButtonText != null) rollButtonText.text = action;
             if (rollIcon != null)

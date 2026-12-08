@@ -89,7 +89,7 @@ namespace Coinpybara.Settings
 
             int len = (input.text ?? string.Empty).Length, trimmed = TrimmedLength;
             bool bad = trimmed < MinLength;
-            counter.text = bad ? "Viết ít nhất 10 ký tự · " + len + "/" + MaxLength : len + "/" + MaxLength;
+            counter.text = bad ? "Viết tối thiểu 10 ký tự · " + len + "/" + MaxLength : len + "/" + MaxLength;
             counter.color = bad && trimmed > 0 ? errorColor : mutedColor;
 
             attachBox.sprite = attach ? attachOn : attachOff;
@@ -104,7 +104,7 @@ namespace Coinpybara.Settings
             if (sending) return;
             if (TrimmedLength < MinLength)
             {
-                toast.Show("Viết ít nhất 10 ký tự rồi gửi nhé");
+                toast.Show("Cần tối thiểu 10 ký tự");
                 return;
             }
             sending = true;

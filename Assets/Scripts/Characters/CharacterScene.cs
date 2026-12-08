@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 namespace Coinpybara.Characters
 {
-    /// <summary>Màn chính làm gì tiếp sau khi màn Nhân vật đóng (nút chính "ĐẾN HƯỚNG DẪN" / "ĐẾN RUNG CÂY").</summary>
+    /// <summary>Màn chính làm gì tiếp sau khi màn Nhân vật đóng (nút chính "ĐẾN HƯỚNG DẪN" / "RUNG CÂY").</summary>
     public enum CharacterExit { None, TutorialLevels, ShopLimited }
 
     /// <summary>
@@ -38,7 +38,7 @@ namespace Coinpybara.Characters
         /// <summary>Đóng màn Nhân vật. Không mở chồng thì nạp hẳn <paramref name="menuScene"/> (bỏ qua <paramref name="exit"/>).</summary>
         public static void Close(string menuScene, CharacterExit exit = CharacterExit.None)
         {
-            if (closing) return;   // lần chạm thứ hai (hoặc ← cùng ĐẾN RUNG CÂY) trong lúc đang gỡ
+            if (closing) return;   // lần chạm thứ hai (hoặc ← cùng RUNG CÂY) trong lúc đang gỡ
             if (!IsOpenAdditive)
             {
                 SceneManager.LoadScene(menuScene);

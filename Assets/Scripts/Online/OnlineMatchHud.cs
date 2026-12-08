@@ -15,10 +15,10 @@ namespace Coinpybara.Online
     ///   • Chỉ báo mạng của mình: nằm TRONG bảng góc của mình, bên phải viên số xu (thu còn cao 38 — 30/11/2026; trước gắn
     ///     ngoài bảng thì đè thanh đặt giá). Cũ: gắn sát bên phải, đáy thẳng đáy bảng góc của mình (không che viền
     ///     sáng đếm giờ).
-    ///   • Người khác rớt mạng / vào lại: viên xanh đậm giữa trên "Capy Xù mất kết nối..." / "Capy Xù đã vào lại" (tên vàng),
+    ///   • Người khác rớt mạng / vào lại: viên xanh đậm giữa trên "Capy Xù mất kết nối…" / "Capy Xù đã vào lại" (tên vàng),
     ///     hiện 3 giây rồi tự ẩn. Bảng người đó không đổi gì.
     ///   • Mình rớt mạng: lớp tối + hộp "Đang kết nối lại…" có vòng xoay, không nút.
-    ///   • Rời ván: hộp "Rời bàn giữa chừng?" (Ở LẠI · RỜI VÁN) thay hộp hỏi của pop-up Cài đặt. Rời là rời hẳn, máy chơi thay tới hết ván.
+    ///   • Rời ván: hộp "Rời ván?" (Ở LẠI · RỜI VÁN) thay hộp hỏi của pop-up Cài đặt. Rời là rời hẳn, máy chơi thay tới hết ván.
     ///   • Chạm bảng người chơi → Hồ sơ người đó (của mình: hồ sơ của mình, không có ĐỔI ĐỒ).
     /// Prefab Resources/Online/OnlineMatchHud (Canvas riêng), dựng bằng Coinpybara ▸ Dựng giao diện online. GameManager tạo lúc
     /// mở ván online.
@@ -314,7 +314,7 @@ namespace Coinpybara.Online
             string name = who.Replace("<", string.Empty).Replace(">", string.Empty);
             otherText.text = connected
                 ? $"<color=#FFD54A><b>{name}</b></color> đã vào lại"
-                : $"<color=#FFD54A><b>{name}</b></color> mất kết nối...";
+                : $"<color=#FFD54A><b>{name}</b></color> mất kết nối…";
             if (pillRoutine != null) StopCoroutine(pillRoutine);
             pillRoutine = StartCoroutine(ShowPillBriefly());
         }
@@ -358,7 +358,7 @@ namespace Coinpybara.Online
         /// </summary>
         public bool AskLeave()
         {
-            leaveDialog.Show(null, null, () =>
+            leaveDialog.Show(null, () =>   // RỜI VÁN bên trái, Ở LẠI bên phải (user chốt 06/12/2026)
             {
                 SetResyncing(true);
                 service.Leave(() =>

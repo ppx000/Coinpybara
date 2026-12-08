@@ -15,7 +15,7 @@ namespace Coinpybara.Menu
     /// nhận), nút Nhiệm vụ mở pop-up, nút Cài đặt mở pop-up Cài đặt (tên người chơi trái trên đọc từ IAccountService).
     /// Nút Hộp thư mở pop-up Hộp thư (số đỏ = thư chưa đọc + quà chưa nhận); vào màn hình chính thì hiện pop-up quà hoặc
     /// hộp nhắc khách liên kết (tối đa một hộp — HANDOFF Đăng nhập mục 7, 9). Capy trên mây giữa màn đổi theo nhân vật đang dùng (CapyStage).
-    /// Nút Hướng dẫn mở bảng chọn 10 màn.
+    /// Nút Hướng dẫn mở màn chọn màn (scene TutorialSelect tải chồng, như màn Nhân vật).
     ///
     /// Scene dựng bằng menu Coinpybara ▸ Dựng dữ liệu Hướng dẫn — đừng kéo thả tay.
     /// </summary>
@@ -126,16 +126,8 @@ namespace Coinpybara.Menu
         [Header("Nut chua co tinh nang")]
         [SerializeField] private ComingSoonButton[] comingSoonButtons;
 
-        [Header("Bang chon man")]
-        [SerializeField] private GameObject levelPanel;
-        [SerializeField] private RectTransform levelGrid;
-        [SerializeField] private TutorialLevelCard cardTemplate;
-        [SerializeField] private Button backButton;
-        [SerializeField] private TextMeshProUGUI levelQuytText;
-
         [SerializeField] private float toastSeconds = 2f;
 
-        private readonly List<TutorialLevelCard> cards = new List<TutorialLevelCard>();
         private Coroutine toastRoutine;
         private TutorialLevelData nextLevel;
 
@@ -158,8 +150,7 @@ namespace Coinpybara.Menu
             if (normalButton != null) normalButton.onClick.AddListener(PlayNormal);
             if (profileButton != null) profileButton.onClick.AddListener(OpenOwnProfile);
             if (namePillButton != null) namePillButton.onClick.AddListener(OpenOwnProfile);
-            if (tutorialButton != null) tutorialButton.onClick.AddListener(() => ShowLevels(true));
-            if (backButton != null) backButton.onClick.AddListener(() => ShowLevels(false));
+            if (tutorialButton != null) tutorialButton.onClick.AddListener(OpenTutorialSelect);
             if (rankingButton != null) rankingButton.onClick.AddListener(() => Toast("Xếp hạng — sắp ra mắt!"));
             if (shopButton != null) shopButton.onClick.AddListener(() => OpenShop(null));
             if (ngocPlusButton != null) ngocPlusButton.onClick.AddListener(OpenTopUp);
@@ -182,7 +173,7 @@ namespace Coinpybara.Menu
             if (settingsButton != null && settingsPopup != null) settingsButton.onClick.AddListener(settingsPopup.Open);
             if (settingsPopup != null)
             {
-                settingsPopup.TutorialLevelsRequested += () => ShowLevels(true);
+                settingsPopup.TutorialLevelsRequested += OpenTutorialSelect;
                 settingsPopup.Closed += Refresh;
                 settingsPopup.LinksChanged += Refresh;
                 settingsPopup.LinkGiftReady += ShowPendingGift;
@@ -211,15 +202,17 @@ namespace Coinpybara.Menu
                     c.button.onClick.AddListener(() => Toast(msg));
                 }
 
-            if (cardTemplate != null) cardTemplate.gameObject.SetActive(false);
             if (toastText != null) toastText.gameObject.SetActive(false);
 
-            // Vừa thoát từ một màn hướng dẫn → mở luôn bảng chọn màn, đỡ phải bấm lại.
+            // Vào từ ván (không qua màn Loading, state chưa tải lại): hỏi máy chủ một lần để Hồ sơ có số ván mới (user chốt 06/12/2026, lỗi L8).
+            if (!Coinpybara.Account.ServerState.TakeFreshFromLoad()) Coinpybara.Account.ServerState.RefreshQuiet(null);
+
+            // Vừa thoát từ một màn hướng dẫn → mở luôn màn chọn màn, đỡ phải bấm lại.
             bool backFromTutorial = TutorialManager.ReturnToLevelSelect;
             TutorialManager.ReturnToLevelSelect = false;
 
             Refresh();
-            ShowLevels(backFromTutorial);
+            if (backFromTutorial) OpenTutorialSelect();
             ShowArrivalPopup();
         }
 
@@ -270,7 +263,6 @@ namespace Coinpybara.Menu
                 else Debug.LogError("[MainMenu] Không có ảnh mặt capy (Resources/Avatars/Avatar_0).");
             }
             if (ngocText != null) ngocText.text = PlayerProfile.Ngoc.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', '.');
-            if (levelQuytText != null) levelQuytText.text = $"Quýt: <b>{amount}</b>";
 
             bool rankingOpen = PlayerProfile.IsFeatureUnlocked(PlayerProfile.FeatureRanking);
             bool shopOpen = PlayerProfile.IsFeatureUnlocked(PlayerProfile.FeatureShop);
@@ -297,13 +289,21 @@ namespace Coinpybara.Menu
             SetBadge(achievementBadge, achievementBadgeText, Coinpybara.Achievements.AchievementService.BadgeCount(achievementCatalog));
             SetBadge(mailBadge, mailBadgeText, Coinpybara.Account.GameServices.Mail.BadgeCount);
             if (settingsDot != null) settingsDot.SetActive(Coinpybara.Account.GameServices.Account.IsGuest);
-
-            BuildCards();
         }
+
+        // Ô tên co giãn theo tên (user chốt 06/12/2026): rộng = bề rộng chữ + lề 26 hai bên, trong khoảng 170…340 (tên tối đa 12 ký tự).
+        private const float NamePillMinW = 170f, NamePillMaxW = 340f, NamePillPad = 26f;
 
         private void ShowPlayerName()
         {
-            if (playerNameText != null) playerNameText.text = Coinpybara.Account.GameServices.Account.DisplayName;
+            if (playerNameText == null) return;
+            playerNameText.text = Coinpybara.Account.GameServices.Account.DisplayName;
+            var pill = playerNameText.rectTransform.parent as RectTransform;
+            if (pill == null) return;
+            float w = Mathf.Clamp(playerNameText.GetPreferredValues(playerNameText.text).x + NamePillPad * 2f, NamePillMinW, NamePillMaxW);
+            pill.sizeDelta = new Vector2(w, pill.sizeDelta.y);
+            var t = playerNameText.rectTransform;
+            t.sizeDelta = new Vector2(w - NamePillPad * 2f, t.sizeDelta.y);
         }
 
         private void OnDestroy()
@@ -385,45 +385,6 @@ namespace Coinpybara.Menu
             return 0;
         }
 
-        private void BuildCards()
-        {
-            if (catalog == null || cardTemplate == null || levelGrid == null) return;
-
-            // Đã dựng rồi (mỗi ProfileChanged — Quýt, số đỏ, thư đổi cũng vào đây): chỉ gán lại dữ liệu cho thẻ có sẵn, KHÔNG xoá dựng lại —
-            // dựng lại làm bảng chọn màn đang mở bị giật, mất vị trí cuộn / ô đang nhấn.
-            int levelCount = 0;
-            foreach (var level in catalog.levels) if (level != null) levelCount++;
-            if (cards.Count == levelCount && cards.TrueForAll(c => c != null))
-            {
-                int i = 0;
-                foreach (var level in catalog.levels)
-                {
-                    if (level == null) continue;
-                    cards[i++].Bind(level, PlayTutorial);
-                }
-                return;
-            }
-
-            foreach (var c in cards) if (c != null) Destroy(c.gameObject);
-            cards.Clear();
-
-            foreach (var level in catalog.levels)
-            {
-                if (level == null) continue;
-                var card = Instantiate(cardTemplate, levelGrid);
-                card.name = $"Card_Level_{level.levelIndex:00}";
-                card.gameObject.SetActive(true);
-                card.Bind(level, PlayTutorial);
-                cards.Add(card);
-            }
-        }
-
-        private void ShowLevels(bool show)
-        {
-            if (mainPanel != null) mainPanel.SetActive(!show);
-            if (levelPanel != null) levelPanel.SetActive(show);
-        }
-
         /// <summary>Nút "Chế độ Thường" (và ĐI của nhiệm vụ ván Thường) → pop-up CHẾ ĐỘ.</summary>
         private void PlayNormal()
         {
@@ -464,6 +425,15 @@ namespace Coinpybara.Menu
             TutorialManager.PendingLevelIndex = level.levelIndex;
             // Qua màn Loading: ván mở sẵn trên máy chủ trong lúc nạp scene (như MÀN TIẾP).
             SceneManager.LoadScene(loadingScene);
+        }
+
+        // ---------- Màn chọn màn Hướng dẫn — tải chồng như màn Nhân vật ----------
+
+        private void OpenTutorialSelect()
+        {
+            if (Coinpybara.TutorialSelect.TutorialSelectScene.IsOpenAdditive) return;
+            HideForOverlay(Coinpybara.TutorialSelect.TutorialSelectScene.SceneName);
+            Coinpybara.TutorialSelect.TutorialSelectScene.Open(RestoreAfterOverlay);
         }
 
         // ============================================================
@@ -513,7 +483,7 @@ namespace Coinpybara.Menu
             switch (exit)
             {
                 case Coinpybara.Characters.CharacterExit.TutorialLevels:
-                    ShowLevels(true);
+                    OpenTutorialSelect();
                     break;
                 case Coinpybara.Characters.CharacterExit.ShopLimited:
                     OpenShop(Coinpybara.Shop.ShopTab.Limited);
@@ -561,7 +531,7 @@ namespace Coinpybara.Menu
                     PlayNormal();
                     break;
                 case Coinpybara.Quests.QuestGo.TutorialLevels:
-                    ShowLevels(true);
+                    OpenTutorialSelect();
                     break;
                 case Coinpybara.Quests.QuestGo.Shop:
                     // Cửa hàng còn khoá (chưa xong Hướng dẫn) thì không mở lén qua nhiệm vụ.
@@ -586,7 +556,7 @@ namespace Coinpybara.Menu
         private void OnInventoryClosed(Coinpybara.Inventory.InventoryExit exit)
         {
             RestoreAfterOverlay();
-            if (exit == Coinpybara.Inventory.InventoryExit.TutorialLevels) ShowLevels(true);
+            if (exit == Coinpybara.Inventory.InventoryExit.TutorialLevels) OpenTutorialSelect();
         }
 
         // ---------- Màn Thành tựu — tải chồng như màn Kho đồ ----------

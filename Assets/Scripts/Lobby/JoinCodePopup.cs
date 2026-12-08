@@ -8,7 +8,7 @@ using Coinpybara.Online;
 namespace Coinpybara.Lobby
 {
     /// <summary>
-    /// Pop-up VÀO PHÒNG BẠN BÈ (HANDOFF mục 5.3, mockup PhongBanBe): 6 ô mã (ô đang nhập viền cam, ô có số viền xanh, lỗi viền đỏ),
+    /// Pop-up VÀO PHÒNG (HANDOFF mục 5.3, mockup PhongBanBe): 6 ô mã (ô đang nhập viền cam, ô có số viền xanh, lỗi viền đỏ),
     /// DÁN MÃ (lấy từ clipboard), bàn phím số tự vẽ 3×4 (1–9, XOÁ, 0, VÀO) — không bật bàn phím hệ thống vì màn ngang.
     /// VÀO chỉ sáng khi đủ 6 số. Dòng báo căn giữa: Đang vào phòng… (xanh lá) hoặc câu lỗi (hồng #C2405E). Vào không được thì
     /// vẫn ở phòng đang ở (NetRoomService thử mã trên kết nối riêng — Đợt 3, 30/11/2026).
@@ -141,7 +141,7 @@ namespace Coinpybara.Lobby
                 case JoinResult.NotFound: return "Mã phòng không tồn tại.";
                 case JoinResult.Full:     return "Phòng đã đủ người.";
                 case JoinResult.Started:  return "Phòng đã vào trận.";
-                case JoinResult.Kicked:   return "Bạn đã bị mời ra khỏi phòng này.";
+                case JoinResult.Kicked:   return "Bạn đã bị mời ra khỏi phòng.";
                 // Chỉ máy khách (Đợt 3, 30/11/2026): thử mã trên kết nối riêng, phòng đang ở vẫn giữ nguyên.
                 case JoinResult.NoConnection: return "Không kết nối được máy chủ.";
                 case JoinResult.SameRoom: return "Bạn đang ở trong phòng này rồi.";

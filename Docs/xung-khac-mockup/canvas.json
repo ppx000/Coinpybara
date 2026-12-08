@@ -1,19 +1,616 @@
 {
   "v": 3,
-  "createdOnFiles": { "v": 1, "at": "2026-11-28T19:47:18Z" },
-  "title": "Coinpybara — Xung khắc & Cộng hưởng",
-  "launch": { "view": "canvas" },
-  "pages": [],
+  "attachments": {},
   "boards": {
-    "Main.dc.html": { "x": 0, "y": 0, "w": 2145, "h": 965, "title": "Chạy thử cả luồng (bấm Play): công bố cặp → bàn chơi → bấm nút mô phỏng / chạm dải cặp", "is_interactive": true },
-    "B01_CongBoCap.dc.html": { "x": 0, "y": 1450, "w": 2145, "h": 965, "title": "01 · Đầu ván, sau Bốc thẻ: công bố cặp của cả bàn · tự đóng sau 8 giây" },
-    "B02_BanChoi.dc.html": { "x": 2225, "y": 1450, "w": 2145, "h": 965, "title": "02 · Thường trực: dải 3 cặp gắn với bảng góc của từng người" },
-    "B03_XemChiTiet.dc.html": { "x": 4450, "y": 1450, "w": 2145, "h": 965, "title": "03 · Chạm dải cặp: bảng chi tiết + đánh số khay 3D, sáng 2 ô của cặp đang chọn" },
-    "B04_XungKhac_MatXu.dc.html": { "x": 6675, "y": 1450, "w": 2145, "h": 965, "title": "04 · Kích hoạt Xung khắc: mất xu (không đủ thì về 0)" },
-    "B05_XungKhac_DiTu.dc.html": { "x": 0, "y": 2535, "w": 2145, "h": 965, "title": "05 · Kích hoạt Xung khắc: đi tù vòng sau" },
-    "B06_CongHuong.dc.html": { "x": 2225, "y": 2535, "w": 2145, "h": 965, "title": "06 · Kích hoạt Cộng hưởng (ở đây là lần 2: mất #6 rồi lấy lại)" },
-    "B07_MayGap.dc.html": { "x": 4450, "y": 2535, "w": 2145, "h": 965, "title": "07 · Máy gắp bảo vật: ô số báo trước cặp sẽ kích hoạt" },
-    "B08_HuyGiaoDich.dc.html": { "x": 6675, "y": 2535, "w": 2145, "h": 965, "title": "08 · Huỷ giao dịch: ô số báo đối thủ lấy lại sẽ bị gì" }
+    "B01_CongBoCap.dc.html": {
+      "guides": [
+        {
+          "color": "rgba(255,40,40,0.22)",
+          "kind": "grid",
+          "size": 10
+        },
+        {
+          "color": "rgba(0,230,255,0.55)",
+          "kind": "grid",
+          "size": 50
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        }
+      ],
+      "h": 965,
+      "title": "01 · Bấm Play ở đây để chạy thử luồng (dùng đúng các màn bạn sửa)",
+      "w": 2145,
+      "x": 0,
+      "y": 1450,
+      "is_interactive": true
+    },
+    "B02_BanChoi.dc.html": {
+      "guides": [
+        {
+          "color": "rgba(255,40,40,0.22)",
+          "kind": "grid",
+          "size": 10
+        },
+        {
+          "color": "rgba(0,230,255,0.55)",
+          "kind": "grid",
+          "size": 50
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        }
+      ],
+      "h": 965,
+      "title": "02 · Thường trực: dải 3 cặp đứng sát cạnh khung người chơi (ping đã vào trong khung)",
+      "w": 2145,
+      "x": 2225,
+      "y": 1450,
+      "is_interactive": true
+    },
+    "B03_XemChiTiet.dc.html": {
+      "guides": [
+        {
+          "color": "rgba(255,40,40,0.22)",
+          "kind": "grid",
+          "size": 10
+        },
+        {
+          "color": "rgba(0,230,255,0.55)",
+          "kind": "grid",
+          "size": 50
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        }
+      ],
+      "h": 965,
+      "title": "03 · Chạm dải cặp: bảng chi tiết + đánh số khay 3D",
+      "w": 2145,
+      "x": 4450,
+      "y": 1450,
+      "is_interactive": true
+    },
+    "B04_XungKhac_MatXu.dc.html": {
+      "guides": [
+        {
+          "color": "rgba(255,40,40,0.22)",
+          "kind": "grid",
+          "size": 10
+        },
+        {
+          "color": "rgba(0,230,255,0.55)",
+          "kind": "grid",
+          "size": 50
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        }
+      ],
+      "h": 965,
+      "title": "04 · Kích hoạt Xung khắc: mất xu (không đủ thì về 0)",
+      "w": 2145,
+      "x": 6675,
+      "y": 1450,
+      "is_interactive": true
+    },
+    "B05_XungKhac_DiTu.dc.html": {
+      "guides": [
+        {
+          "color": "rgba(255,40,40,0.22)",
+          "kind": "grid",
+          "size": 10
+        },
+        {
+          "color": "rgba(0,230,255,0.55)",
+          "kind": "grid",
+          "size": 50
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        }
+      ],
+      "h": 965,
+      "title": "05 · Kích hoạt Xung khắc: đi tù vòng sau",
+      "w": 2145,
+      "x": 0,
+      "y": 2535,
+      "is_interactive": true
+    },
+    "B09_DauGia.dc.html": {
+      "guides": [
+        {
+          "color": "rgba(255,40,40,0.22)",
+          "kind": "grid",
+          "size": 10
+        },
+        {
+          "color": "rgba(0,230,255,0.55)",
+          "kind": "grid",
+          "size": 50
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        }
+      ],
+      "h": 965,
+      "title": "09 · Lượt bạn đấu giá (điện thoại 20:9): còn chỗ nên giữ 900",
+      "w": 2145,
+      "x": 0,
+      "y": 3620,
+      "is_interactive": true
+    },
+    "B10_DauGia_LuotMay.dc.html": {
+      "guides": [
+        {
+          "color": "rgba(255,40,40,0.22)",
+          "kind": "grid",
+          "size": 10
+        },
+        {
+          "color": "rgba(0,230,255,0.55)",
+          "kind": "grid",
+          "size": 50
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        }
+      ],
+      "h": 965,
+      "title": "10 · Đấu giá lượt người khác: giữ 680, không đổi",
+      "w": 2145,
+      "x": 2225,
+      "y": 3620,
+      "is_interactive": true
+    },
+    "B11_DauGia_ThieuXu.dc.html": {
+      "guides": [
+        {
+          "color": "rgba(255,40,40,0.22)",
+          "kind": "grid",
+          "size": 10
+        },
+        {
+          "color": "rgba(0,230,255,0.55)",
+          "kind": "grid",
+          "size": 50
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        }
+      ],
+      "h": 965,
+      "title": "11 · Đấu giá khi không đủ xu (20:9): giữ 900, chỉ còn Bỏ cuộc",
+      "w": 2145,
+      "x": 4450,
+      "y": 3620,
+      "is_interactive": true
+    },
+    "B12_16x9_Bang900.dc.html": {
+      "guides": [
+        {
+          "color": "rgba(255,40,40,0.22)",
+          "kind": "grid",
+          "size": 10
+        },
+        {
+          "color": "rgba(0,230,255,0.55)",
+          "kind": "grid",
+          "size": 50
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        }
+      ],
+      "h": 1080,
+      "title": "12 · Ảnh thật 16:9: dải cạnh khung, bảng đấu giá tự co còn 892",
+      "w": 1920,
+      "x": 6675,
+      "y": 3620
+    },
+    "B13_16x9_Bang760.dc.html": {
+      "guides": [
+        {
+          "color": "rgba(255,40,40,0.22)",
+          "kind": "grid",
+          "size": 10
+        },
+        {
+          "color": "rgba(0,230,255,0.55)",
+          "kind": "grid",
+          "size": 50
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 66,
+          "size": 125
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 56,
+          "size": 125
+        }
+      ],
+      "h": 1200,
+      "title": "13 · Ảnh thật iPad Air: dải cạnh khung, bảng đấu giá tự co còn 699",
+      "w": 1727,
+      "x": 2225,
+      "y": 4820
+    },
+    "Main.dc.html": {
+      "guides": [
+        {
+          "color": "rgba(255,40,40,0.22)",
+          "kind": "grid",
+          "size": 10
+        },
+        {
+          "color": "rgba(0,230,255,0.55)",
+          "kind": "grid",
+          "size": 50
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "columns",
+          "offset": 26,
+          "size": 356
+        },
+        {
+          "align": "start",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        },
+        {
+          "align": "end",
+          "color": "rgba(0,170,255,0.18)",
+          "count": 1,
+          "kind": "rows",
+          "offset": 26,
+          "size": 125
+        }
+      ],
+      "h": 965,
+      "is_interactive": true,
+      "title": "Chạy thử cả luồng (bấm Play). Các màn bên dưới là bản tĩnh, sửa tay được",
+      "w": 2145,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-28T19:47:18Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "tungman",
+    "luat",
+    "giaodinh"
+  ],
+  "notes": {
+    "giaodinh": {
+      "fill": "blue",
+      "size": 24,
+      "text": "Giả định của mockup: ô khay 3D đánh số 1→6 theo thứ tự trong ảnh (khay gần: trái → phải). Nền là ảnh chụp thật (ONLINE4) nên tượng trên khay và chữ trong Nhật ký đứng yên khi mô phỏng.",
+      "w": 620,
+      "x": 2225,
+      "y": 520
+    },
+    "luat": {
+      "fill": "orange",
+      "size": 40,
+      "text": "Luật (đã chốt 29/11): mỗi người 3 cặp, chia 6 bảo vật thành 3 cặp không trùng: 1 Cộng hưởng (+3 xu), 2 Xung khắc (−3 xu, đi tù 1 vòng). Random riêng từng người, công khai cả bàn. Gom đủ cặp là kích hoạt ngay; mất 1 món rồi gom lại thì kích hoạt lần nữa. Trừ xu về 0. Đã có án tù vòng sau thì không cộng thêm.",
+      "w": 620,
+      "x": 2225,
+      "y": -40
+    },
+    "tungman": {
+      "kind": "title1",
+      "maxW": 8000,
+      "text": "Từng màn — bấm đúp để sửa chữ, kéo để dời, chỉnh màu/cỡ trong Properties",
+      "w": 240,
+      "x": 0,
+      "y": 1185
+    }
   },
   "order": [
     "Main.dc.html",
@@ -22,14 +619,12 @@
     "B03_XemChiTiet.dc.html",
     "B04_XungKhac_MatXu.dc.html",
     "B05_XungKhac_DiTu.dc.html",
-    "B06_CongHuong.dc.html",
-    "B07_MayGap.dc.html",
-    "B08_HuyGiaoDich.dc.html"
+    "B09_DauGia.dc.html",
+    "B10_DauGia_LuotMay.dc.html",
+    "B11_DauGia_ThieuXu.dc.html",
+    "B12_16x9_Bang900.dc.html",
+    "B13_16x9_Bang760.dc.html"
   ],
-  "notes": {
-    "tungman": { "kind": "title1", "maxW": 8800, "text": "Từng màn — sửa trực tiếp ở đây", "x": 0, "y": 1185 },
-    "luat": { "x": 2225, "y": -40, "w": 620, "size": "l", "fill": "orange", "text": "Luật (đã chốt 29/11): mỗi người 3 cặp, chia 6 bảo vật thành 3 cặp không trùng: 1 Cộng hưởng (+3 xu), 2 Xung khắc (−3 xu, đi tù 1 vòng). Random riêng từng người, công khai cả bàn. Gom đủ cặp là kích hoạt ngay; mất 1 món rồi gom lại thì kích hoạt lần nữa. Trừ xu về 0. Đã có án tù vòng sau thì không cộng thêm." },
-    "giaodinh": { "x": 2225, "y": 520, "w": 620, "size": "m", "fill": "blue", "text": "Giả định của mockup: ô khay 3D đánh số 1→6 theo thứ tự trong ảnh (khay gần: trái → phải). Nền là ảnh chụp thật (ONLINE4) nên tượng trên khay và chữ trong Nhật ký đứng yên khi mô phỏng." }
-  },
-  "designSystems": []
+  "pages": [],
+  "title": "Coinpybara — Xung khắc & Cộng hưởng"
 }

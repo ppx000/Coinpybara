@@ -96,7 +96,7 @@ namespace Coinpybara.Shop
                 case ShopItemState.Buy:      label = "MUA";       bg = buySprite;      break;
                 case ShopItemState.Short:    label = "MUA";       bg = disabledSprite; break;
                 case ShopItemState.Owned:    label = "TRANG BỊ";  bg = equipSprite;    break;
-                case ShopItemState.Equipped: label = "ĐANG DÙNG"; bg = disabledSprite; break;
+                case ShopItemState.Equipped: label = "ĐÃ TRANG BỊ"; bg = disabledSprite; break;
                 default:                     label = item.lockLabel; bg = lockedSprite; break;
             }
             if (actionLabel != null) actionLabel.text = label;

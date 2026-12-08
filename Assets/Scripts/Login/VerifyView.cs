@@ -6,13 +6,11 @@ using Coinpybara.Account;
 namespace Coinpybara.Login
 {
     /// <summary>
-    /// Xác minh email bằng LINK trong thư (Firebase — thay cho ô mã 6 số của HANDOFF mục 5.4): "Mở thư gửi tới … và
-    /// bấm link xác minh", nút TÔI ĐÃ XÁC MINH (hỏi lại máy chủ), "Gửi lại thư" sau 60 giây, "Không thấy thư? … · Đổi email".
+    /// Xác minh email bằng LINK trong thư (Firebase — thay cho ô mã 6 số của HANDOFF mục 5.4): nút ĐÃ XÁC MINH (hỏi lại máy chủ), "Gửi lại thư" sau 60 giây, "Không thấy thư? … · Đổi email".
     /// Đã xác minh → màn Đặt tên (hoặc vào game nếu tài khoản đã có tên).
     /// </summary>
     public class VerifyView : LoginView
     {
-        public TextMeshProUGUI description;
         public TextMeshProUGUI message;
         public ActionButton verifyButton;
         public ResendRow resend;
@@ -39,7 +37,6 @@ namespace Coinpybara.Login
         {
             address = emailAddress;
             from = previous;
-            description.text = "Mở thư gửi tới <color=#1E3A5F><b>" + AuthText.Mask(emailAddress) + "</b></color>\nvà bấm link xác minh, rồi quay lại đây.";
             message.text = string.Empty;
             verifyButton.SetDim(false);
             resend.Restart();
@@ -67,7 +64,7 @@ namespace Coinpybara.Login
                         else screen.EnterMainWelcome();
                         break;
                     case AuthStatus.EmailUnverified:
-                        message.text = "Email chưa được xác minh. Mở thư và bấm link trước nhé";
+                        message.text = "Email chưa được xác minh";
                         message.color = MessageColors.Error;
                         break;
                     default:
@@ -89,7 +86,7 @@ namespace Coinpybara.Login
             });
         }
 
-        /// <summary>Lỗi chung của TÔI ĐÃ XÁC MINH và Gửi lại thư (Đợt 4: báo đúng từng lỗi, lỗi lạ vẫn có câu chung).</summary>
+        /// <summary>Lỗi chung của ĐÃ XÁC MINH và Gửi lại thư (Đợt 4: báo đúng từng lỗi, lỗi lạ vẫn có câu chung).</summary>
         private void CommonError(string what, AuthStatus status)
         {
             switch (status)

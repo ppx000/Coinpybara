@@ -17,7 +17,7 @@ namespace Coinpybara.EditorTools
 {
     /// <summary>
     /// Dựng scene màn hình chính (menu Coinpybara ▸ Dựng màn hình chính). Cần catalog Hướng dẫn có sẵn
-    /// (bảng chọn màn trỏ tới nó) — chưa có thì báo chạy Dựng dữ liệu Hướng dẫn trước.
+    /// (thẻ "Màn tiếp theo" và tiến độ trỏ tới nó) — chưa có thì báo chạy Dựng dữ liệu Hướng dẫn trước.
     /// Prefab nút MENU trong ván (<see cref="BuildInGameMenuPrefab"/>) cũng nằm ở file này nhưng do
     /// TutorialBuilder gọi, vì catalog trỏ tới nó.
     ///
@@ -37,7 +37,7 @@ namespace Coinpybara.EditorTools
     {
         private const string Who = "MainMenuBuilder";
 
-        // Bảng chọn màn và nền dự phòng vẫn theo tông nâu tối cũ.
+        // Nền dự phòng vẫn theo tông nâu tối cũ.
         private static readonly Color ColBg     = new Color(0.10f, 0.08f, 0.055f);
         private static readonly Color ColPanel  = new Color(0.071f, 0.063f, 0.043f, 0.88f);
         // Màn hình chính tông sáng (Docs/figma-ui-assets.md mục 5).
@@ -82,7 +82,7 @@ namespace Coinpybara.EditorTools
             if (catalog == null)
             {
                 Debug.LogError($"[{Who}] Chưa có {TutorialBuilder.CatalogPath} — chạy Coinpybara ▸ Dựng dữ liệu Hướng dẫn trước, " +
-                               "vì bảng chọn màn của màn hình chính trỏ tới catalog đó.");
+                               "vì thẻ Màn tiếp theo của màn hình chính trỏ tới catalog đó.");
                 return;
             }
             if (SettingsPopupBuilder.LoadPrefab() == null)
@@ -375,7 +375,11 @@ namespace Coinpybara.EditorTools
             avatar.preserveAspect = true;
             avatar.raycastTarget = false;
 
-            var namePill = Picture(main, "NamePill", TL, 196, 40, 340, 60, Ref1080, s.pillName);
+            var namePill = Picture(main, "NamePill", TL, 196, 44, 340, 60, Ref1080, s.pillName);   // y 44 = cùng tâm dọc với WorldChatBar (user chốt 06/12/2026)
+            // Co giãn theo tên (MainMenuController.ShowPlayerName): kéo giãn đoạn giữa, giữ chiều cao 60, như WorldChatBar.
+            namePill.type = Image.Type.Sliced;
+            namePill.preserveAspect = false;
+            namePill.pixelsPerUnitMultiplier = 1f;
             var nameText = Label(namePill.rectTransform, "NameText", "Người chơi", 26, 6, 288, 48, 30, TextAlignmentOptions.MidlineLeft, font, outline);
             // Chạm avatar / bảng tên → Hồ sơ của mình (HANDOFF Chơi online bản 2 mục 7.10, user chốt 27/11/2026).
             var profileButton = avatarFrame.gameObject.AddComponent<Button>();
@@ -458,13 +462,14 @@ namespace Coinpybara.EditorTools
             ngoc.enableAutoSizing = true;
             ngoc.fontSizeMin = 22;
             ngoc.fontSizeMax = 32;
-            // Nút + (chỉ bấm nút này mới vào Nạp Ngọc): cùng ảnh nút + của Cửa hàng, ô 42 sát mép phải, giữa chiều cao viên.
+            // Nút + (chỉ bấm nút này mới vào Nạp Ngọc): dấu + trắng trơn như Cửa hàng, bỏ nền tròn xanh (user chốt 06/12/2026); vùng bấm giữ 42×42, sát mép phải, giữa chiều cao viên.
             var plusBox = GameplaySkin.Box(ngocPill, "NutNap", pillW - 50, 11, 42, 42);
             MidY(plusBox, 1f, -11f);   // tâm nút = tâm đầu bo phải (cách mép 32), nút 42
             Image plusImg;
-            using (FigmaSkin.Output(ShopSkin.OutDir)) plusImg = FigmaSkin.Place(plusBox, ShopSkin.PlusButton(42f), "Bg", raycast: true);
+            using (FigmaSkin.Output(ShopSkin.OutDir)) plusImg = FigmaSkin.Place(plusBox, ShopSkin.PlusGlyph(42f), "Bg", raycast: true);
             var ngocPlus = plusBox.gameObject.AddComponent<Button>();
             ngocPlus.targetGraphic = plusImg;
+            UIKit.PadHitArea(ngocPlus);   // vùng bấm nới 48×48, hình giữ 42 (G7, user duyệt 06/12/2026)
 
             var settings = FramedButton(main, "SettingsButton", TR, 1646, 44, 58, 58, Ref1080, s.panel, 1.25f);
             Whole(settings.GetComponent<Image>());
@@ -488,8 +493,9 @@ namespace Coinpybara.EditorTools
             // ---------- Cột trái: Cửa hàng / thẻ màn kế (cùng một chỗ) ----------
             var shop = FramedButton(main, "ShopButton", TL, 54, 265, 112, 112, Ref1080, s.panel, 1f);
             Whole(shop.GetComponent<Image>());
-            Icon((RectTransform)shop.transform, "Icon", "Icon_Shop", 11, 3, 90, null, font, outline);            // Figma 65, 268, 90×90
-            Label((RectTransform)shop.transform, "Label", "Cửa hàng", 4.2f, 79.8f, 103.6f, 27, 17,              // Figma 58.2, 344.8, 103.6×27
+            Icon((RectTransform)shop.transform, "Icon", "Icon_Shop", 11, 11, 90, null, font, outline);           // nhãn đã ra ngoài nên icon về giữa nút (112: 11 + 90 + 11)
+            // Nhãn nằm NGOÀI nút, ngay dưới (user chốt 06/12/2026): nút cao 112 → nhãn y 116, 130×34 chữ 20 (≥ 1,6 em, tránh bẫy Ellipsis).
+            Label((RectTransform)shop.transform, "Label", "Cửa hàng", -9f, 116f, 130f, 34, 20,
                   TextAlignmentOptions.Center, font, outline);
 
             var next = Framed(main, "NextLevelCard", TL, 54, 265, 460, 170, Ref1080, s.panel, 1f).rectTransform;
@@ -573,40 +579,6 @@ namespace Coinpybara.EditorTools
             // Khung chính + thông báo vào vùng an toàn (tránh tai thỏ). Nền nằm ở Canvas riêng nên vẫn phủ kín.
             WrapInSafeArea(root);
 
-            // ---------- Bảng chọn màn (giữ kiểu cũ) ----------
-            var levels = Stretch(root, "LevelPanel");
-            FullDim(levels, new Color(ColBg.r, ColBg.g, ColBg.b, 0.94f));   // che capy 3D và hình nền phía sau cho dễ đọc
-            var lTitle = Txt(levels, "LevelTitle", new Vector2(0.5f, 1f), new Vector2(0, -95), new Vector2(1200, 90),
-                             72, FontStyles.Bold, ColGold, TextAlignmentOptions.Center, font);
-            lTitle.text = "HƯỚNG DẪN";
-            var lSub = Txt(levels, "LevelSubtitle", new Vector2(0.5f, 1f), new Vector2(0, -165), new Vector2(1200, 44),
-                           28, FontStyles.Normal, ColInk, TextAlignmentOptions.Center, font);
-            lSub.text = "Hoàn thành từng màn để mở màn tiếp theo";
-            var lQuyt = Txt(levels, "QuytText", new Vector2(1f, 1f), new Vector2(-40, -36), new Vector2(420, 50),
-                            30, FontStyles.Normal, ColGold, TextAlignmentOptions.Right, font, new Vector2(1f, 1f));
-
-            var grid = MakeRect(levels, "LevelGrid", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                                new Vector2(0.5f, 0.5f), new Vector2(0, -30), new Vector2(1640, 560));
-            var gl = grid.gameObject.AddComponent<GridLayoutGroup>();
-            gl.cellSize = new Vector2(300, 250);
-            gl.spacing = new Vector2(30, 30);
-            gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            gl.constraintCount = 5;
-            gl.childAlignment = TextAnchor.MiddleCenter;
-
-            var card = BuildCardTemplate(grid, font);
-
-            var back = Btn(levels, "BackButton", "QUAY LẠI", ColGray, Color.white, font, out var backLabel);
-            // Nút xám kiểu Figma (gờ đáy 7px) — cùng bộ với nút Bỏ cuộc / BỎ QUA trong ván.
-            FigmaSkin.Apply(back.GetComponent<Image>(), GameplaySkin.ButtonSkin(GameplaySkin.Kind.Gray, 72f));
-            if (outline != null) backLabel.fontSharedMaterial = outline;
-            backLabel.rectTransform.anchoredPosition = new Vector2(0f, 3.5f);   // giữa mặt nút, chừa gờ đáy
-            var brt = (RectTransform)back.transform;
-            brt.anchorMin = brt.anchorMax = brt.pivot = Vector2.zero;
-            brt.anchoredPosition = new Vector2(60, 50);
-            brt.sizeDelta = new Vector2(260, 72);
-            WrapInSafeArea(levels, 1);   // chừa lớp nền mờ (con đầu) phủ kín màn hình
-
             // ---------- Pop-up Nhiệm vụ (con cuối của Canvas, đè lên mọi thứ) ----------
             var questPopup = QuestPopupBuilder.Build(root);
 
@@ -676,16 +648,9 @@ namespace Coinpybara.EditorTools
             so.FindProperty("mailBadge").objectReferenceValue = mailBadge.gameObject;
             so.FindProperty("mailBadgeText").objectReferenceValue = mailBadgeText;
             so.FindProperty("settingsDot").objectReferenceValue = settingsDot.gameObject;
-            so.FindProperty("levelPanel").objectReferenceValue = levels.gameObject;
-            so.FindProperty("levelGrid").objectReferenceValue = grid;
-            so.FindProperty("cardTemplate").objectReferenceValue = card;
-            so.FindProperty("backButton").objectReferenceValue = back;
-            so.FindProperty("levelQuytText").objectReferenceValue = lQuyt;
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            lQuyt.text = "Quýt: 0";
             toast.text = string.Empty;
-            levels.gameObject.SetActive(false);
 
             // Scene lưu sẵn trạng thái của người chơi mới (chưa tốt nghiệp, chưa có đồ), để nhìn trong Editor
             // giống lúc chạy. Bấm Play thì MainMenuController bật/tắt lại theo tiến trình thật.
@@ -777,7 +742,7 @@ namespace Coinpybara.EditorTools
 
             // Tin mới nằm dưới cùng; tin cũ đẩy lên trên và bị RectMask2D cắt mất.
             var logArea = Place(box, "ChatLogArea", TL, 24, 12, 492, 88, size);
-            logArea.gameObject.AddComponent<RectMask2D>();
+            logArea.gameObject.AddComponent<RectMask2D>().softness = new Vector2Int(0, 16);   // dòng trên cùng mờ dần thay vì bị cắt ngang nửa chữ (user chốt 06/12/2026)
             var log = Stretch(logArea, "ChatLogText").gameObject.AddComponent<TextMeshProUGUI>();
             if (font != null) log.font = font;
             if (outline != null) log.fontSharedMaterial = outline;
@@ -868,7 +833,7 @@ namespace Coinpybara.EditorTools
                 blue     = LoadWholeSprite(BrightDir + "Button_Blue.png", Who),        // 257×191
                 blueWide = LoadWholeSprite(BrightDir + "Button_Blue_Wide.png", Who),   // 532×191
                 purple   = LoadWholeSprite(BrightDir + "Button_Purple.png", Who),      // 257×191
-                pillName     = LoadWholeSprite(BrightDir + "Frame_Pill_PlayerName.png", Who),   // 340×60
+                pillName     = LoadWholeSprite(BrightDir + "Frame_Pill_PlayerName.png", Who, new Vector4(30, 0, 30, 0)),   // 340×60, cắt ngang tại 2 đầu bo để co giãn theo tên
                 pillChat     = LoadWholeSprite(BrightDir + "Frame_Pill_WorldChat.png", Who, new Vector4(30, 0, 30, 0)),   // 560×60, cắt ngang tại 2 đầu bo (bán kính 30)
                 pillCurrency = LoadWholeSprite(BrightDir + "Frame_Pill_Currency.png", Who, new Vector4(32, 0, 32, 0)),     // 300×64
                 // Thanh dưới: bo 26, gradient #2A4E7F → #1E3A5F (95% — mockup ghi 85% nhưng nền sáng lộ qua loang lổ), viền trong #8FD3FF 3px.
@@ -1100,47 +1065,13 @@ namespace Coinpybara.EditorTools
             crop.raycastTarget = false;
         }
 
-        /// <summary>Ô mẫu cho bảng chọn màn — MainMenuController nhân bản ra đủ số màn trong catalog.</summary>
-        private static TutorialLevelCard BuildCardTemplate(RectTransform grid, TMP_FontAsset font)
-        {
-            var bg = Img(grid, "LevelCardTemplate", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300, 250), ColPanel);
-            var rt = bg.rectTransform;
-            var btn = bg.gameObject.AddComponent<Button>();
-            btn.targetGraphic = bg;
-
-            var number = Txt(rt, "NumberText", new Vector2(0.5f, 1f), new Vector2(0, -38), new Vector2(270, 46),
-                             34, FontStyles.Bold, ColGold, TextAlignmentOptions.Center, font);
-            var title = Txt(rt, "TitleText", new Vector2(0.5f, 0.5f), new Vector2(0, 8), new Vector2(270, 90),
-                            25, FontStyles.Normal, ColInk, TextAlignmentOptions.Center, font);
-            title.enableAutoSizing = true;
-            title.fontSizeMin = 18;
-            title.fontSizeMax = 25;
-            var cluster = Txt(rt, "ClusterText", new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(270, 30),
-                              20, FontStyles.Italic, new Color(0.75f, 0.72f, 0.66f), TextAlignmentOptions.Center, font);
-            var status = Txt(rt, "StatusText", new Vector2(0.5f, 0f), new Vector2(0, 30), new Vector2(270, 36),
-                             22, FontStyles.Bold, ColGold, TextAlignmentOptions.Center, font);
-
-            var card = bg.gameObject.AddComponent<TutorialLevelCard>();
-            var so = new SerializedObject(card);
-            so.FindProperty("button").objectReferenceValue = btn;
-            so.FindProperty("background").objectReferenceValue = bg;
-            so.FindProperty("numberText").objectReferenceValue = number;
-            so.FindProperty("titleText").objectReferenceValue = title;
-            so.FindProperty("clusterText").objectReferenceValue = cluster;
-            so.FindProperty("statusText").objectReferenceValue = status;
-            so.ApplyModifiedPropertiesWithoutUndo();
-
-            bg.gameObject.SetActive(false);
-            return card;
-        }
-
         // ============================================================
         //  NÚT CÀI ĐẶT TRONG VÁN (Figma Gameplay_SettingsButton_Drag / Gameplay_Settings / Gameplay_MenuConfirm)
         // ============================================================
 
         /// <summary>
         /// Prefab InGameMenu: nút bánh răng 72×72 trên dải NHẬT KÝ + pop-up Cài đặt dùng chung lồng vào (prefab
-        /// SettingsPopup bản trong ván: không tab Tài khoản, có RỜI TRẬN và hộp hỏi "Về màn hình chính?").
+        /// SettingsPopup bản trong ván: không tab Tài khoản, có RỜI VÁN và hộp hỏi "Rời ván?").
         /// Cần chạy Dựng pop-up Cài đặt trước (TutorialBuilder kiểm tra).
         /// </summary>
         internal static InGameMenu BuildInGameMenuPrefab(string folder)
@@ -1170,7 +1101,7 @@ namespace Coinpybara.EditorTools
             WrapInSafeArea(root);
 
             // ---------- Pop-up Cài đặt dùng chung, bản trong ván (HANDOFF_Coinpybara_CaiDat mục 8) ----------
-            // Thay popup CÀI ĐẶT trống + hộp hỏi thoát cũ: RỜI TRẬN và "Về màn hình chính?" nằm trong pop-up mới.
+            // Thay popup CÀI ĐẶT trống + hộp hỏi thoát cũ: RỜI VÁN và "Rời ván?" nằm trong pop-up mới.
             var settingsPopup = SettingsPopupBuilder.Instantiate(root, inGame: true);
 
             var menu = root.gameObject.AddComponent<InGameMenu>();

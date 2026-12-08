@@ -56,16 +56,18 @@ test('giftProvider: Google > Facebook > Apple > Email; không gì (khách) → n
 test('chữ thư: chép nguyên văn LocalMailService.AddGift (chào mừng / liên kết, chèn tên cách đăng nhập), 300 Ngọc, ngày giờ Việt Nam', () => {
   const w = giftEntry('welcome_gift', 'Google', T0, ID(1), config);
   assert.equal(w.subject, 'Quà chào mừng');
-  assert.equal(w.sender, 'Nhóm Coinpybara');
+  assert.equal(w.sender, 'Capy Cá');
   assert.deepEqual(w.paragraphs, [
-    'Chào mừng bạn tới Coinpybara! Tài khoản của bạn đã gắn với Google, nên đổi máy hay cài lại game, chỉ cần đăng nhập bằng Google là vào lại đúng tài khoản này.',
-    'Nhóm gửi bạn 300 Ngọc làm quà khởi đầu. Chúc bạn đấu giá thật vui!',
+    'Chào mừng bạn tới Coinpybara! Tài khoản của bạn đã liên kết với Google.',
+    'Capy Cá gửi bạn 300 Ngọc làm quà khởi đầu. Chúc bạn đấu giá thật vui!',
+    'Capy Cá.',
   ]);
   const l = giftEntry('link_gift', 'Facebook', T0, ID(2), config);
   assert.equal(l.subject, 'Quà liên kết tài khoản');
   assert.deepEqual(l.paragraphs, [
     'Cảm ơn bạn đã liên kết tài khoản với Facebook. Từ giờ Quýt, Ngọc và vật phẩm của bạn được giữ an toàn: đổi máy hay cài lại game, chỉ cần đăng nhập bằng Facebook là vào lại đúng tài khoản này.',
-    'Nhóm gửi bạn 300 Ngọc làm quà. Chúc bạn đấu giá thật vui!',
+    'Capy Cá gửi bạn 300 Ngọc làm quà. Chúc bạn đấu giá thật vui!',
+    'Capy Cá.',
   ]);
   assert.equal(w.ngoc, 300);
   assert.equal(w.provider, 'Google');

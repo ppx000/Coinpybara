@@ -10,8 +10,6 @@ namespace Coinpybara.Account
     {
         Ok, Cancelled, Offline, Maintenance, UpdateRequired, Banned, SessionExpired, Kicked,
         WrongCredentials, TooManyAttempts, EmailUnverified, EmailTaken,
-        /// <summary>Email của Google/Facebook/Apple trùng một tài khoản Email đã có.</summary>
-        EmailUsedByOtherMethod,
         CodeWrong, CodeExpired, CodeLocked,
         /// <summary>Lúc liên kết: tài khoản Google/… đó đã thuộc một tài khoản Coinpybara khác.</summary>
         AccountTakenByOther,
@@ -40,7 +38,7 @@ namespace Coinpybara.Account
         public string until;
         /// <summary>Tài khoản mới, chưa đặt tên.</summary>
         public bool needsProfile;
-        /// <summary>EmailUsedByOtherMethod: email bị trùng. SignIn bằng nhà cung cấp: tên nhà cung cấp trả về (điền sẵn ô tên).</summary>
+        /// <summary>Email của tài khoản (EmailUnverified, SessionExpired; SignIn bằng Google/Facebook: email bên đó).</summary>
         public string email;
         public string suggestedName;
         /// <summary>
@@ -83,14 +81,14 @@ namespace Coinpybara.Account
         /// <summary>Lỗi lạ / chưa lường trước (đã ghi log).</summary>
         public const string FailedText = "Có lỗi xảy ra, thử lại sau nhé";
         /// <summary>Firebase chặn vì thao tác quá nhiều (TooManyRequests).</summary>
-        public const string TooManyText = "Bạn thao tác nhanh quá. Thử lại sau ít phút nhé";
+        public const string TooManyText = "Thao tác quá nhanh, vui lòng thử lại sau ít phút";
         /// <summary>Email sai dạng (gõ sai, hoặc Firebase từ chối email).</summary>
-        public const string BadEmailText = "Email chưa đúng dạng, ví dụ: ten@gmail.com";
+        public const string BadEmailText = "Email không hợp lệ";
         public const string OfflineText = "Không có mạng. Kiểm tra Wi-Fi hoặc dữ liệu di động.";
         /// <summary>Phiên hết hạn khi đang ở màn hình chính (Cài đặt) — không có màn Đăng nhập để quay về.</summary>
         public const string SessionExpiredText = "Phiên đăng nhập đã hết hạn. Hãy đăng xuất rồi đăng nhập lại nhé";
         /// <summary>Khởi động Firebase hỏng (<see cref="AuthStatus.ServiceUnavailable"/>).</summary>
-        public const string ServiceUnavailableText = "Không khởi động được dịch vụ đăng nhập. Hãy cập nhật Google Play services rồi thử lại.";
+        public const string ServiceUnavailableText = "Vui lòng cập nhật Google Play services rồi thử lại.";
 
         public static string Name(AuthProvider p)
         {

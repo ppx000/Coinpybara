@@ -183,7 +183,7 @@
   },
   {
     "id": "OPP_09",
-    "name": "Hủy giao dịch",
+    "name": "Huỷ giao dịch",
     "description": "Loại bỏ 1 bảo vật bất kỳ của 1 người chơi khác.",
     "type": "Opportunity",
     "basePrice": 3,
@@ -239,7 +239,7 @@
   },
   {
     "id": "MYS_01",
-    "name": "\"Nghỉ dưỡng\"",
+    "name": "Nghỉ dưỡng",
     "description": "Tự bỏ tù mình vào vòng sau.",
     "type": "Mystery",
     "basePrice": 1,
@@ -281,8 +281,8 @@
   },
   {
     "id": "MYS_04",
-    "name": "Công tắc tự hủy",
-    "description": "Đổ xúc xắc X: Tự hủy đi 1 bảo vật số X của mình.",
+    "name": "Công tắc tự huỷ",
+    "description": "Đổ xúc xắc X: Tự huỷ đi 1 bảo vật số X của mình.",
     "type": "Mystery",
     "basePrice": 1,
     "copies": 2,
@@ -310,7 +310,7 @@
   {
     "id": "MYS_06",
     "name": "Máy gắp bảo vật",
-    "description": "Được chọn tùy ý 1 bảo vật bất kỳ (1-6).",
+    "description": "Được chọn tuỳ ý 1 bảo vật bất kỳ (1-6).",
     "type": "Mystery",
     "basePrice": 1,
     "copies": 2,
@@ -352,7 +352,7 @@
   {
     "id": "MYS_09",
     "name": "Thao túng thị trường",
-    "description": "Hủy 1 bảo vật của mỗi người chơi khác.",
+    "description": "Huỷ 1 bảo vật của mỗi người chơi khác.",
     "type": "Mystery",
     "basePrice": 1,
     "copies": 2,

@@ -3,6 +3,7 @@
 import { CardCatalog } from './cardCatalog';
 import { Command, Pending } from './matchIO';
 import { MatchState, PlayerState } from './matchState';
+import { pairOf, partnerOf } from './pairs';
 import { Rng } from './rng';
 
 export const BotBrain = {
@@ -32,8 +33,30 @@ export const BotBrain = {
     return best != null ? best.id : (options.length > 0 ? options[0] : -1);
   },
 
-  relic(options: number[], rng: Rng): number {
-    return options[rng.next(options.length)];
+  /**
+   * Chọn bảo vật, có tính cặp của chủ khay (HANDOFF Xung khắc mục 2):
+   * • nhận (Máy gắp — khay của mình): ưu tiên số hoàn thành Cộng hưởng, tránh số hoàn thành Xung khắc;
+   * • phá (Huỷ giao dịch… — khay đối thủ): ưu tiên món thuộc cặp Xung khắc ĐÃ ĐỦ của họ (gom lại là bị phạt lần nữa), tránh món thuộc
+   *   Cộng hưởng đã đủ (gom lại là được cộng lần nữa).
+   * Bốc ngẫu nhiên trong nhóm ưu tiên → nhóm thường → nhóm tránh; luôn đúng một lần rng.next như trước.
+   */
+  relic(s: MatchState, p: Pending, rng: Rng): number {
+    const options = p.options!;
+    const owner = s.player(p.trayOwner);
+    if (owner == null || owner.pairs.length === 0) return options[rng.next(options.length)];
+    const good: number[] = [], plain: number[] = [], bad: number[] = [];
+    for (const n of options) {
+      const pair = pairOf(owner.pairs, n);
+      let side = 0;
+      if (pair != null) {
+        if (!p.destroy) {
+          if (owner.hasRelic(partnerOf(pair, n))) side = pair.kind === 'Resonance' ? 1 : -1;
+        } else if (owner.hasRelic(pair.a) && owner.hasRelic(pair.b)) side = pair.kind === 'Resonance' ? -1 : 1;
+      }
+      (side > 0 ? good : side < 0 ? bad : plain).push(n);
+    }
+    const pool = good.length > 0 ? good : plain.length > 0 ? plain : bad;
+    return pool[rng.next(pool.length)];
   },
 
   /** Chợ đen: thẻ bảo vật thì mua ngay; thẻ khác chỉ mua khi giá ≤ nửa túi + 1, và 70%. */
@@ -53,7 +76,7 @@ export const BotBrain = {
       case 'Roll': return Command.roll(p.player);
       case 'Flip': return Command.flip(p.player);
       case 'ChooseOpponent': return Command.opponent(p.player, BotBrain.target(s, p.options!));
-      case 'ChooseRelic': return Command.relic(p.player, BotBrain.relic(p.options!, rng));
+      case 'ChooseRelic': return Command.relic(p.player, BotBrain.relic(s, p, rng));
       case 'OfferBuy': return Command.offer(p.player, BotBrain.wantsToBuy(s, p, rng));
     }
     return Command.none();

@@ -78,7 +78,7 @@ namespace Coinpybara.Login
         private void Submit()
         {
             if (screen.Busy) return;
-            if (Locked) { screen.Toast("Đợi hết giờ khoá rồi thử lại nhé"); return; }
+            if (Locked) return;   // user chốt 06/12/2026: bỏ thông báo "Đợi hết giờ khoá…"
             string e = emailBox.Text.Trim();
             string pw = password.box.Text;
             if (e.Length == 0 || pw.Length == 0)
@@ -105,11 +105,11 @@ namespace Coinpybara.Login
                         break;
                     case AuthStatus.EmailUnverified:
                         screen.ToVerify(e, this);
-                        screen.Toast("Email chưa xác minh. Đã gửi thư xác minh tới " + AuthText.Mask(e));
+                        screen.Toast("Đã gửi thư xác minh tới " + AuthText.Mask(e));
                         break;
                     case AuthStatus.WrongCredentials:
                         // Lần sai thứ 3 trở đi (còn ≤ 2 lần) mới nói số lần còn lại.
-                        Error("Email hoặc mật khẩu chưa đúng" + (r.triesLeft <= 2 ? " · còn " + r.triesLeft + " lần thử" : string.Empty));
+                        Error("Sai email hoặc mật khẩu" + (r.triesLeft <= 2 ? " · còn " + r.triesLeft + " lần thử" : string.Empty));
                         emailBox.SetError(true);
                         password.box.SetError(true);
                         break;

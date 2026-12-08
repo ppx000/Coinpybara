@@ -42,7 +42,7 @@ namespace Coinpybara.Shop
             return t;
         }
 
-        /// <param name="tab">Mở thẳng vào tab này (vd. màn Nhân vật ▸ ĐẾN RUNG CÂY → tab Giới hạn).</param>
+        /// <param name="tab">Mở thẳng vào tab này (vd. màn Nhân vật ▸ RUNG CÂY → tab Giới hạn).</param>
         /// <param name="topUp">Mở thẳng trang Nạp Ngọc (user chốt 30/11/2026: nút + ở ô Ngọc màn hình chính).</param>
         public static void Open(Action closed, ShopTab? tab = null, bool topUp = false)
         {

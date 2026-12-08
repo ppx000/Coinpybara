@@ -72,7 +72,7 @@ add('OPP_07', 'Cướp kho bạc', 'Đổ xúc xắc X: Lấy bảo vật số X
   'Opportunity', 3, 2, { action: 'StealTargetRelicByDice', target: 'SingleOpponent' });
 add('OPP_08', 'Gọi vốn', 'Lấy 1 xu của mỗi người chơi và lấy thêm 2 xu từ ngân hàng.',
   'Opportunity', 1, 2, { action: 'CapitalRaise', target: 'AllPlayers' });
-add('OPP_09', 'Hủy giao dịch', 'Loại bỏ 1 bảo vật bất kỳ của 1 người chơi khác.',
+add('OPP_09', 'Huỷ giao dịch', 'Loại bỏ 1 bảo vật bất kỳ của 1 người chơi khác.',
   'Opportunity', 3, 2, { action: 'DestroyTargetRelicAny', target: 'SingleOpponent' });
 add('OPP_10', 'Đóng băng tài khoản', 'Chỉ định 1 người chơi sẽ không được ngân hàng phát tiền vào vòng sau.',
   'Opportunity', 1, 2, { action: 'FreezeIncomeNextRound', target: 'SingleOpponent' });
@@ -82,23 +82,23 @@ add('OPP_12', 'Đầu tư', 'Số tiền dùng để mua thẻ này sẽ bằng 
   'Opportunity', 2, 2, { action: 'InvestCard' });
 
 // 3. THẺ HUYỀN BÍ (22 lá = 11 loại x 2)
-add('MYS_01', '"Nghỉ dưỡng"', 'Tự bỏ tù mình vào vòng sau.',
+add('MYS_01', 'Nghỉ dưỡng', 'Tự bỏ tù mình vào vòng sau.',
   'Mystery', 1, 2, { action: 'SendSelfToJail' });
 add('MYS_02', 'Nhà từ thiện', 'Lập tức chia toàn bộ số xu của mình cho các người chơi khác.',
   'Mystery', 1, 2, { action: 'DistributeCoinsToAll' });
 add('MYS_03', 'Ủng hộ', 'Lấy 2 xu của mỗi người chơi khác.',
   'Mystery', 1, 2, { action: 'StealCoinsFromAll', param1: 2 });
-add('MYS_04', 'Công tắc tự hủy', 'Đổ xúc xắc X: Tự hủy đi 1 bảo vật số X của mình.',
+add('MYS_04', 'Công tắc tự huỷ', 'Đổ xúc xắc X: Tự huỷ đi 1 bảo vật số X của mình.',
   'Mystery', 1, 2, { action: 'SelfDestroyRelicByDice' });
 add('MYS_05', 'Kho báu vô biên', 'Được cộng thêm 3 xu mỗi vòng trong 2 vòng tiếp theo.',
   'Mystery', 1, 2, { action: 'AddIncomeBuff', param1: 3, param2: 2 });
-add('MYS_06', 'Máy gắp bảo vật', 'Được chọn tùy ý 1 bảo vật bất kỳ (1-6).',
+add('MYS_06', 'Máy gắp bảo vật', 'Được chọn tuỳ ý 1 bảo vật bất kỳ (1-6).',
   'Mystery', 1, 2, { action: 'ChooseAnyRelic' });
 add('MYS_07', 'Gán nợ', 'Ép 1 người chơi khác trả tiền cho thẻ này.',
   'Mystery', 1, 2, { action: 'TransferAuctionCostToTarget', target: 'SingleOpponent' });
 add('MYS_08', 'Mưa tiền', 'Nhận ngay 10 xu từ ngân hàng.',
   'Mystery', 1, 2, { action: 'GainCoinsFromBank', param1: 10 });
-add('MYS_09', 'Thao túng thị trường', 'Hủy 1 bảo vật của mỗi người chơi khác.',
+add('MYS_09', 'Thao túng thị trường', 'Huỷ 1 bảo vật của mỗi người chơi khác.',
   'Mystery', 1, 2, { action: 'DestroyAllOpponentsRelic', target: 'AllOpponents' });
 add('MYS_10', 'Bùng lương', 'Tất cả các người chơi khác đều không được phát tiền vào vòng sau.',
   'Mystery', 1, 2, { action: 'FreezeIncomeNextRound', target: 'AllOpponents' });

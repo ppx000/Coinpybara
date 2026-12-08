@@ -50,7 +50,7 @@ namespace Coinpybara.EditorTools
             return SP.Btn($"On{k}_{h}_{r}_{dy}", p[0], p[1], p[2], p[3], h, r, dy);
         }
 
-        /// <summary>Nút nền trắng, viền 4 màu, độ dày đặc cùng màu (NHẬP MÃ BẠN BÈ, DÁN MÃ…).</summary>
+        /// <summary>Nút nền trắng, viền 4 màu, độ dày đặc cùng màu (NHẬP MÃ PHÒNG, DÁN MÃ…).</summary>
         internal static Baked WhiteBtn(string name, string border, float h, float r, float strokeW, float dy)
         {
             float w = r * 2f + 12f;

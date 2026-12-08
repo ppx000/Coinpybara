@@ -7,3 +7,4 @@ export * from './matchIO';
 export * from './matchState';
 export * from './matchEngine';
 export * from './botBrain';
+export * from './pairs';

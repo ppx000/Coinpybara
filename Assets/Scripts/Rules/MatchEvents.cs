@@ -29,6 +29,35 @@ namespace Coinpybara.Rules
         public BuffInfo[] buffs;
     }
 
+    // ---------- Cặp bảo vật (Docs/HANDOFF_Coinpybara_XungKhacCongHuong.md, luật ở máy chủ — Server/worker/src/rules/pairs.ts) ----------
+
+    /// <summary>Cộng hưởng = nhận xu; Xung khắc mất xu = mất xu (không đủ thì về 0); Xung khắc đi tù = đi tù vòng sau.</summary>
+    public enum PairKind { Resonance, ConflictCoins, ConflictJail }
+
+    /// <summary>Một cặp của một người; a &lt; b (số bảo vật 1..6).</summary>
+    public struct RelicPair
+    {
+        public PairKind kind;
+        public int a;
+        public int b;
+        public bool Has(int relic) => relic == a || relic == b;
+        public int Partner(int relic) => relic == a ? b : a;
+    }
+
+    public sealed class PairInfo { public int player; public PairKind kind; public int a; public int b; }
+
+    /// <summary>
+    /// Đầu ván (trước DeckShuffled): 3 cặp của mọi ghế (mỗi ghế theo thứ tự Cộng hưởng → Xung khắc mất xu → Xung khắc đi tù) + số xu của
+    /// ván. Ván Hướng dẫn không có sự kiện này (cơ chế tắt).
+    /// </summary>
+    public sealed class PairsDealt : MatchEvent { public int resonanceCoins; public int conflictCoins; public PairInfo[] pairs; }
+
+    /// <summary>
+    /// Một ghế vừa nhận món thứ hai của một cặp (kể cả gom lại sau khi mất). Đi sau sự kiện nhận bảo vật, TRƯỚC CoinsChanged / StatusChanged
+    /// do cặp gây ra. coins = số xu THỰC SỰ cộng (+) / trừ (−); đi tù = 0.
+    /// </summary>
+    public sealed class PairTriggered : MatchEvent { public int player; public PairKind kind; public int a; public int b; public int coins; }
+
     // ---------- Chồng bài ----------
 
     /// <summary>Xáo bài. initial = lúc mở ván (không báo "hết bài"); false = hết chồng rút, xáo chồng bỏ lên.</summary>

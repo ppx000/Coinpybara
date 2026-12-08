@@ -16,12 +16,23 @@ MonoBehaviour:
   clusterName: "Huy\u1EC1n B\xED"
   title: "Th\u1EBB Huy\u1EC1n B\xED (1)"
   levelType: 1
-  introText: "<b>Th\u1EBB Huy\u1EC1n B\xED</b> c\xF3 m\u1EB7t l\u01B0ng ri\xEAng
-    v\xE0 n\u1EB1m <b>\xFAp</b> su\u1ED1t phi\xEAn \u0111\u1EA5u gi\xE1 \u2014 kh\xF4ng
-    ai bi\u1EBFt m\xECnh \u0111ang tr\u1EA3 ti\u1EC1n cho c\xE1i g\xEC. Gi\xE1 kh\u1EDFi
-    \u0111i\u1EC3m ch\u1EC9 1 xu. L\xE1 ch\u1EC9 l\u1EADt l\xEAn khi \u0111\xE3 c\xF3
-    ng\u01B0\u1EDDi mua.\n\n<b>M\u1EE5c ti\xEAu:</b> ch\u01A1i h\u1EBFt <b>3 l\xE1
-    \xFAp</b> v\xE0 xem \u0111\u1EA5u gi\xE1 m\xF9 di\u1EC5n ra th\u1EBF n\xE0o."
+  intro:
+    goal: "T\xECm hi\u1EC3u Th\u1EBB Huy\u1EC1n B\xED"
+    points:
+    - icon: {fileID: 21300000, guid: 181b8d461c7263647b3dce099fff3ed9, type: 3}
+      iconInGoldCircle: 0
+      text: "Th\u1EBB <color=#FFE36A>\xFAp k\xEDn</color> su\u1ED1t phi\xEAn \u0111\u1EA5u
+        gi\xE1"
+    - icon: {fileID: 21300000, guid: f4717ce9e9960ea4ab5c8bc5037aafba, type: 3}
+      iconInGoldCircle: 0
+      text: "Gi\xE1 kh\u1EDFi \u0111i\u1EC3m ch\u1EC9 <color=#FFE36A>1 xu</color>"
+    cards:
+    - BACK_Mystery
+    - MYS_08
+    cardLayout: 1
+    rewards:
+    - icon: {fileID: 21300000, guid: 1deba36cd37d14f4c9f65d77dcacc797, type: 3}
+      text: "+{quyt} Qu\xFDt"
   botCount: 1
   startCoins: 10
   startRelics: 

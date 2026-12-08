@@ -11,7 +11,7 @@
 //   minAppVersion      phiên bản app thấp nhất còn chơi được, dạng số chấm (vd "0.2.0"), so với Application.version của
 //                      app: thấp hơn → hộp CÓ BẢN MỚI, không vào game. Sai dạng → bỏ qua + ghi lỗi.
 // Còn là biến trong wrangler.jsonc ("vars", sửa xong `npm run deploy`):
-//   SUPPORT_EMAIL      email hiện trong hộp TÀI KHOẢN BỊ KHOÁ ("Cần hỗ trợ, gửi email tới …"). Trống → hộp bỏ câu đó.
+//   SUPPORT_EMAIL      email gửi kèm hộp TÀI KHOẢN BỊ KHOÁ. Từ 06/12/2026 app KHÔNG còn hiện câu "Cần hỗ trợ, gửi email tới …" (user bỏ, gợi ý chữ C13) — biến vẫn gửi, để dùng lại nếu cần.
 import type { GateConfig } from './economy/config';
 
 export interface StatusVars {

@@ -4631,3 +4631,180 @@ Dự án `Docs/KeHoach_ThongKe.md` (Đợt 5–7). Máy chủ ghi số liệu v�
 ### File
 - **Máy chủ — mới:** `src/game/stats.ts` (chỗ ghi duy nhất, khuôn cột), `economy/statDiff.ts`, `cardBalance.ts`, `statsQuery.ts`, `statsReport.ts`; test `stats`, `statDiff`, `statService`, `cardBalance`, `statsReport`, `statsApi`, `statsFixture`. **Sửa:** `index.ts`, `common.ts`, `playerDO.ts`, `matchDO.ts`, `matchmakerDO.ts`, `roomDO.ts`, `stateService.ts`, `state.ts` (`statMarks`), `matchHost.ts`, `matchmaker.ts`, `types.ts`, `adminApi.ts` (`/admin/api/testers`, `/admin/api/stats`), `admin/page.ts`, `wrangler.jsonc` (binding `STATS`, biến `CF_ACCOUNT_ID`).
 - **Unity — mới:** `Analytics/GameAnalytics.cs`. **Sửa:** `Net/ServerConfig.cs` (`X-Coinpybara-Platform`), `ServerHttp.cs`, `ServerSocket.cs`, `Account/FirebaseAccountService.cs`, và một dòng `GameAnalytics.Screen(...)` ở các màn: Loading, Đăng nhập, màn hình chính, Cửa hàng, Nhân vật, Kho đồ, Thành tựu, Nhiệm vụ, Cài đặt, Hộp thư, chọn chế độ, Ghép bàn, Phòng chờ, ván đấu, kết quả ván, kết quả Hướng dẫn; `TutorialManager.cs` (`tutorial_step`).
+
+## Phụ lục 79 — Bỏ hộp EMAIL ĐÃ CÓ TÀI KHOẢN (06/12/2026)
+
+### Đổi gì (nói thường)
+1. **Firebase (user tự đổi 06/12):** Authentication ▸ Settings ▸ User account linking = **Create multiple accounts for each identity provider** (trước là "Link accounts that use the same email"). Đăng nhập bằng Email, Google, Facebook là các tài khoản Coinpybara **riêng**, kể cả khi cùng một email — bấm Facebook là vào tài khoản Facebook.
+2. Vì thế Firebase không còn báo "email đã có tài khoản" lúc đăng nhập, nên **hộp EMAIL ĐÃ CÓ TÀI KHOẢN bị bỏ hẳn** (user chốt 06/12). Nếu sau này đổi Firebase về "Link accounts that use the same email" thì lỗi trùng email chỉ hiện báo lỗi chung "Có lỗi xảy ra" — muốn có hộp lại phải làm lại.
+3. Còn một hộp gần giống vẫn có: **"Không liên kết được"** (Cài đặt ▸ Tài khoản, liên kết một Google / Facebook đã tự là một tài khoản Coinpybara). Với chế độ tách riêng sẽ gặp nhiều hơn trước: ai lỡ bấm Facebook ở màn Đăng nhập là đã tạo tài khoản riêng cho Facebook đó, không gộp vào tài khoản cũ được.
+4. Các bảng thử ở Phụ lục 35 ("EmailUsedByOtherMethod → hộp EMAIL ĐÃ CÓ TÀI KHOẢN") và Phụ lục 41 (dòng "Email trùng") không còn đúng.
+
+### File
+- **Sửa:** `UI/NoticeDialog.cs` (bỏ `ShowEmailCollision`), `Login/LoginHubView.cs` (bỏ nhánh email trùng), `Account/FirebaseAccountService.cs` (bỏ nhánh `AccountExistsWithDifferentCredentials` lúc đăng nhập — lúc liên kết vẫn giữ, ra "Không liên kết được"), `Account/AuthTypes.cs` (bỏ `AuthStatus.EmailUsedByOtherMethod`; không có scene / prefab nào lưu số của enum này), `Account/ProviderLogin.cs` (chú thích).
+- Không cần chạy menu Unity nào. Biên dịch kiểm tra (Roslyn, 341 file) sạch.
+
+## Phụ lục 80 — Sửa theo trang soát giao diện (06/12/2026)
+
+Theo danh sách user chốt trên trang soát "Soát giao diện Coinpybara" (lượt chụp `chup_05-12_20-45`): 19 đề xuất giao diện LÀM, 76 gợi ý câu chữ (58 đồng ý + 18 sửa lại), 65 yêu cầu tự gõ theo từng ảnh. Mục "Để sau" (B7, W8, T4, T5) và các mục chưa chốt không đụng — ghi ở danh sách lỗi hẹn sửa. Chưa chạy Unity; biên dịch kiểm tra (Roslyn) sạch; máy chủ `npm test` qua hết.
+
+### Lỗi / luồng
+- **L1 Lịch sử đấu** chỉ hiện dòng mẫu: lớp `MatchHistoryRow` tách ra file riêng `Profile/MatchHistoryRow.cs` (Unity chỉ gắn được script khi tên file = tên lớp).
+- **L2** thông báo "Vẫn chưa có mạng" lẹm mép trên: neo theo mép trên Canvas (`NoticeDialogBuilder`).
+- **L3 / W5 / V02** thanh đấu giá lượt người khác: "{tên} đang suy nghĩ…" (bỏ "Đang chờ:"), đo bề rộng tên SAU khi đổi bố cục thanh.
+- **L4** nhật ký Gán nợ / Tự huỷ viết lại có dấu. **L6** nhãn loại thẻ dự phòng có dấu (THẺ BẢO VẬT…).
+- **L7** bục thắng cắt đầu capy hạng 1: camera lùi z −11 → −13, nhìn y 1,6 → 2,05; số "4" ở bục thấp nâng lên khỏi viên tên.
+- **L8** Hồ sơ "0 ván đã chơi" sau ván: vào màn hình chính không qua Loading thì tải lại state một lần (`ServerState.TakeFreshFromLoad` / `RefreshQuiet`).
+- **F1** Nạp Ngọc mở từ nút "+" ở màn hình chính: Quay lại về thẳng màn hình chính.
+- **W9 (user đổi luật):** chơi xong màn 10 Hướng dẫn, **thắng hay thua đều mở Xếp hạng + Cửa hàng** — `unlockFeaturesAfterLosses` 3 → 1 ở `Level_10.asset`, `TutorialBuilder.cs`, máy chủ `tutorialLevels.json` (+ test). Tài khoản đã thua màn 10 trước đây được mở bù lúc mở game (catchUpFeatures).
+- **T01** câu lỗi mở ván: mất mạng / máy chủ lỗi chỉ còn "Không vào được ván. Kiểm tra mạng rồi thử lại." (mã lỗi chỉ ghi log — `Net/SoloMatch.cs`).
+
+### Giao diện
+- Căn: chân trang Loading + Đăng nhập (logo FMOD, mẹo / "Gặp sự cố…", số phiên bản cùng tâm dọc); dải "Không có mạng" ở giữa trên; nhãn Email / Mật khẩu sát ô nhập, "Quên mật khẩu?" cùng hàng "Mật khẩu"; ô tên màn hình chính cùng tâm với ô chat, **co theo độ dài tên** (ảnh nhãn cắt 9 mảnh 30 px hai đầu); nhãn "Cửa hàng" ra ngoài, dưới nút; khung chat thế giới mờ dần ở mép trên (B8); hộp Đổi tên / hộp hỏi đăng xuất thu lại sau khi bỏ dòng.
+- **Chữ có dấu bị tụt:** nhãn độ hiếm, ĐÃ CÓ, ĐÃ TRANG BỊ, nút XÁC NHẬN MUA / NHẬN ĐƯỢC, link Điều khoản · Bảo mật chuyển sang căn `Capline` (căn theo chữ hoa, không tính dấu) — Midline căn theo cả dấu Ể Ỷ Ế nên chữ tụt xuống.
+- Cửa hàng: mô tả nhân vật không chạm nhãn "Trang phục" (B6); XÁC NHẬN MUA / NHẬN ĐƯỢC món Lưng thẻ hiện **đủ 2 lưng** (thường + Huyền Bí) giữa khung như khung xem trước (ảnh 567/568); nút "+" Ngọc bỏ nền tròn xanh (Cửa hàng + màn hình chính).
+- Trong ván: bảng mời tung của **chính mình chỉ còn nút** (không khung, không dòng tên); người khác "Lượt của {tên}"; bỏ viên "Bấm ra ngoài để đóng" khi phóng to thẻ; **chọn bảo vật trên khay: bỏ số, tô sáng ô** được chọn (vùng chạm ≥ 56), lớp chọn nằm trên nút bánh răng (sort 620).
+- Hướng dẫn: khung "Mở khoá…" ở bảng HOÀN THÀNH cao 96 (C1, ca không có dòng Quýt).
+- **C3** vùng bấm ≥ 48 cho nút nhỏ (+ Ngọc, sao chép ID, ô tích Đồng ý, link chữ) — hàm `UIKit.PadHitArea`.
+- Màn Đặt tên: icon xúc xắc ngẫu nhiên tên dùng `Icon_Dice.png`; dòng "Đã đăng nhập bằng …" chỉ còn cho tài khoản khách.
+
+### Câu chữ
+Đổi theo danh sách chốt (Đăng nhập, Hướng dẫn màn 1, Cài đặt, Cửa hàng, Nhân vật, Kho đồ, Hộp thư, Chơi online, thông báo). Đáng nhớ: "RỜI VÁN" / "Rời ván?" / "Ở LẠI" thống nhất cho mọi chỗ rời ván (W10); "Đồ hoạ", "khoá" (W1); "…" một ký tự (W2); hộp bị khoá **không còn câu email hỗ trợ** (C13); tên bot ở Hồ sơ bỏ đuôi "(máy)" (Phòng chờ vẫn giữ). **Máy chủ:** tên thẻ "Huỷ giao dịch", "Công tắc tự huỷ", "Nghỉ dưỡng" (bỏ ngoặc kép, W6), "tuỳ ý" → `npm run catalog` đã sinh lại `Resources/Rules/CardCatalog.json`; thư hệ thống người gửi **Capy Cá**, thư chào mừng: "…đã liên kết với {cach}." + "Capy Cá gửi bạn {ngoc} Ngọc làm quà khởi đầu…" + ký "Capy Cá." (thư liên kết đổi theo cho cùng giọng).
+
+### Cần làm (user)
+1. Mở Unity, chạy (theo thứ tự): **Dựng hộp báo → Dựng pop-up Cài đặt → Dựng màn Loading + Đăng nhập → Dựng giao diện online → Dựng màn hình chính → Dựng màn Cửa hàng → Dựng màn Nhân vật → Dựng màn Kho đồ → Dựng Phòng chờ → Dựng dữ liệu Hướng dẫn → Dựng Canvas UI → Dựng màn thắng** (xem thêm Phụ lục 81 — cùng một lượt).
+2. **Deploy máy chủ** (`npx.cmd wrangler deploy` ở `Server/worker`) — cùng đợt với Phụ lục 81.
+3. Nếu đã từng LƯU mục **Phần thưởng** trên `/admin`: chữ thư cũ đang nằm trên KV và thắng bản gốc mới → sửa lại 2 thư trên trang (hoặc bấm về gốc).
+4. Xem lại bằng mắt: ô tên co theo tên (tên ngắn / 12 ký tự), nhãn "Cửa hàng" dưới nút, chữ trong nhãn độ hiếm, hộp XÁC NHẬN MUA lưng thẻ, lớp chọn bảo vật cả 4 khay, bục thắng với Bumblebara / Capy Gà.
+
+## Phụ lục 81 — Cặp bảo vật (Xung khắc & Cộng hưởng) + báo vòng mới (06/12/2026)
+
+Theo `Docs/HANDOFF_Coinpybara_XungKhacCongHuong.md` (bản 05/12) + mockup `Docs/xung-khac-mockup/`. Chưa chạy Unity; biên dịch kiểm tra sạch; máy chủ `npm test` 526/526.
+
+### Luật (nói thường)
+- Đầu ván mỗi người 3 cặp bảo vật ngẫu nhiên, cả bàn thấy: **Cộng hưởng** nhận xu, **Xung khắc** mất xu (không đủ thì về 0), **Xung khắc** đi tù vòng sau. Gom đủ cặp là kích hoạt; mất một món rồi gom lại thì kích hoạt lần nữa. Bảo vật có sẵn đầu ván không kích hoạt. **Hướng dẫn không có cơ chế này.**
+- **Số xu (gốc 3 / 3) chỉnh trên `/admin` ▸ thẻ "Cặp bảo vật"** (0–20 xu). Ván tạo SAU khi lưu mới dùng số mới.
+- User chốt 06/12: ván **chờ cố định 5 s** sau bảng CẶP BẢO VẬT (chạm để đóng sớm, ván vẫn đợi đủ 5 s); nhấp nháy cảnh báo chỉ trên dải của mình; đã có án tù mà gom thêm cặp đi tù thì vẫn câu thường; chưa đưa vào Hướng dẫn; bot chọn đối thủ như cũ.
+- Bot: Máy gắp ưu tiên số đủ Cộng hưởng, tránh số đủ Xung khắc; Huỷ giao dịch phá món thuộc Xung khắc đã đủ của đối thủ, tránh Cộng hưởng đã đủ.
+- Nhịp: mình kích hoạt → bảng giữa sân 2,4 s; người khác / bot → chip trên dải nảy, 1,2 s. Vào lại ván giữa chừng: dải cặp dựng từ ảnh chụp, không hiện lại bảng công bố.
+
+### Giao diện
+- Dải 3 cặp cạnh phía trong của từng khung người chơi (112×125); chạm dải → bảng chi tiết "Cặp của {tên}" + số trên khay 3D; bảng công bố đầu ván; bảng kích hoạt (chỉ khi chính mình).
+- Chữ ngắn (user chốt 06/12): bảng tin "[CỘNG HƯỞNG] Khôi +3 xu", "[XUNG KHẮC] Bé Thử −3 xu", "[XUNG KHẮC] Bé Thử đi tù vòng sau"; bảng công bố "Gom đủ cặp để kích hoạt", "Chạm để đóng".
+- Thanh đấu giá + dải tin tự co ở màn hẹp (16:9, iPad, 4:3) để không chạm dải cặp.
+- **Báo vòng mới:** máy chủ báo vòng TRƯỚC rồi mới phát lương; biểu ngữ "VÒNG n" lướt qua giữa sân 1,2 s, xu bay từ giữa sân vào khung (CoinFlowView sẵn có); ô nhỏ "Vòng n" cố định phía trên nút bánh răng (đi theo nút khi thu Nhật ký). Bảng tin "[VÒNG n] Mỗi người +2 xu"; bỏ hai dòng đầu vòng [Ở TÙ] / [BUFF] (trùng với "[Ở TÙ] … mất lượt" và nhãn dưới khung).
+- Kiểm chồng chéo (số đo, đơn vị Canvas): ô "Vòng n" cách bánh răng 12, cách mép trái Nhật ký 12, cách dải cặp góc trên phải ≥ 100 ở 20:9 / 16:9 / 4:3; bảng chi tiết ở khung dưới cách thanh đấu giá 13 (bảng bên phải che Nhật ký + bánh răng lúc đang mở — bàn giao chấp nhận); dải cặp nằm ngoài vùng thanh đấu giá + dải tin nhờ bề ngang FIT; bảng mời tung lượt mình chỉ còn nút, lượt người khác rộng 520 nên không chạm dải ở 4:3.
+
+### Cần làm (user) — gộp với Phụ lục 80
+1. Mở Unity, chạy các menu ở Phụ lục 80 bước 1; **Dựng Canvas UI** dựng thêm dải cặp, các bảng, biểu ngữ, ô số vòng (icon mới `Icon_TuCap.png`, `Icon_TiaSet.png`, `Icon_HaiVong.png` tự nhập).
+2. **Deploy máy chủ:** Terminal → `cd C:\Unity\Coinpybara\Server\worker` → `npx.cmd wrangler deploy`. Ván đang chơi bị dọn như mọi lần deploy (phiên bản luật 3).
+3. Chơi thử Chơi với máy: bảng công bố, dải cặp, kích hoạt (thử cả lúc hết xu), bảng chi tiết + số trên khay (thứ tự ô khay theo bàn giao 3.8 — kiểm cả 4 khay), biểu ngữ vòng, ô "Vòng n" lúc thu / mở Nhật ký. Thử màn 4:3 / iPad bằng Simulator.
+
+### File
+- **Máy chủ — mới:** `src/rules/pairs.ts`, `test/pairs.test.ts`. **Sửa:** `rules/matchEvents.ts`, `matchState.ts`, `matchEngine.ts` (chia + kích hoạt + RoundStarted trước lương), `botBrain.ts`, `index.ts`; `game/pacing.ts`, `matchHost.ts`, `snapshot.ts`, `version.ts` (3), `economy/config.ts`, `overrides.ts`, `do/matchDO.ts`, `admin/page.ts`; `tools/golden.ts`; `Server/golden/*` sinh lại; test `matchStats`, `cardBalance` đếm lại theo ván mẫu mới.
+- **Unity — mới:** `UI/Pairs/` (PairStripView, PairChip, PairToken, PairDetailView, PairIntroView, PairTriggerView, PairStyle), `UI/RoundBannerView.cs`, `UI/RoundBadgeView.cs`, `Editor/PairUIBuilder.cs`, 3 icon. **Sửa:** `Rules/MatchEvents.cs`, `Net/NetJson.cs`, `Player/PlayerController.cs`, `Core/GameManager.cs`, `Core/MatchText.cs`, `UI/EventTagColors.cs`, `UI/TabletopUIManager.cs`, `UI/PlayerSlotUI.cs`, `Menu/InGameMenu.cs` (ButtonRect), `Editor/CanvasBuilder.cs`.
+
+## Phụ lục 82 — Lựa chọn tiêu cực bên trái + các bảng đáy ngang đáy khung (06/12/2026)
+
+User chốt: lựa chọn tiêu cực (bỏ, rời, huỷ, xoá, đăng xuất, để sau, đóng, bỏ qua) **luôn bên trái**; thanh đấu giá và các bảng / dòng nhắc neo đáy **đáy ngang đáy khung người chơi** (lề 26), không sát mép màn.
+
+### Đổi chỗ nút (trái → phải)
+- Thanh đấu giá: **Bỏ cuộc · Đặt giá** (`CanvasBuilder`, `TabletopUIManager.LayoutAuctionBar`).
+- Chợ đen: **BỎ QUA · MUA**.
+- Hộp hỏi Cài đặt (dùng chung): **RỜI VÁN · Ở LẠI**, **VẪN THOÁT / ĐĂNG XUẤT · HUỶ**, **XOÁ · HUỶ** (xoá tài khoản) — nút "có" đỏ bên trái (`SettingsPopupBuilder.BuildConfirm`; hộp một nút "Liên kết thất bại" vẫn ở giữa — `ConfirmDialog.ShowSingle`).
+- Hộp Rời ván online: **RỜI VÁN · Ở LẠI**. Phòng chờ, hộp mời ra: **MỜI RA · HUỶ**.
+- Hộp thông báo chung: **ĐÓNG · THỬ LẠI** (chưa vào được ván), **XOÁ · HUỶ** (xoá thư).
+- Đã đúng sẵn, không đổi: HUỶ · MUA, ĐỂ SAU · TRANG BỊ NGAY, ĐÓNG · NẠP NGỌC, HUỶ · LƯU / GỬI / TIẾP TỤC, QUAY LẠI · CHƠI NGAY, ĐỂ SAU · LIÊN KẾT NGAY, ĐỂ SAU · MỞ HỘP THƯ, VỀ DANH SÁCH · MÀN TIẾP.
+
+### Căn đáy (đơn vị Canvas, tính từ đáy vùng an toàn)
+- Trước: bảng góc 26 · thanh đấu giá 12 · bảng mời tung 12 · kết quả xúc xắc / đồng xu 20 · dòng nhắc chọn đối thủ 94 · dòng nhắc chọn bảo vật 134 · bong bóng Hướng dẫn (khi không có thanh) 16.
+- Sau: **tất cả 26**. Bảng chi tiết Cặp bảo vật ở khung dưới dời lên 4 (đáy 215) để vẫn nằm trên đỉnh thanh đấu giá (212).
+
+### Cần làm (user)
+Chạy lại: **Dựng pop-up Cài đặt → Dựng giao diện online → Dựng màn hình chính → Dựng Phòng chờ → Dựng dữ liệu Hướng dẫn (nút cài đặt trong ván) → Dựng Canvas UI** (mở scene Gameplay trước khi chạy Dựng Canvas UI). Hộp thông báo chung không cần dựng lại.
+
+### Bổ sung: chân trang Loading + Đăng nhập (06/12/2026)
+Logo FMOD, mẹo Loading, "Gặp sự cố khi đăng nhập?", số phiên bản: **đáy ngang nhau** trên một đường cách đáy 26 (`LoadingBuilder.FooterBaseline`). Chữ căn Baseline (chân chữ nằm trên đường đó, nét thả của p / g xuống dưới như chữ in), logo đặt đáy ảnh đúng đường đó (ảnh không có lề trong suốt). Trước đó căn theo tâm dọc nên chữ có dấu / nét thả lệch đáy logo. Chạy lại **Dựng màn Loading + Đăng nhập**.
+
+## Phụ lục 83 — Việc lẻ cuối ngày 06/12 + soát căn chữ (06/12/2026)
+
+### Đã làm chiều 06/12 (trước khi bàn giao)
+- **Số 1–6 trên ô khay trống** (`Player3DStation` tự tạo chữ TextMeshPro 3D phẳng trên mặt ô, ẩn khi ô có bảo vật; `cellNumberAlpha` mặc định 0,45). Chờ user chọn bản mờ (0,45) hay rõ (1,0) qua ảnh `M_SoOKhay_Mo` / `M_SoOKhay_Ro`.
+- **Bỏ 6 số trên khay của bảng chi tiết Cặp bảo vật** (user chốt): `PairDetailView` + `PairUIBuilder.BuildDetail` không còn ô số; chạm một dòng chỉ sáng viền dòng đó.
+- Hướng dẫn màn 10: chơi xong là mở Xếp hạng (thắng hay thua); bảng kết quả gộp dòng mở khoá (hết đè dòng Quýt), bỏ "Lần thử thứ N".
+- Kho đồ ▸ Xem cả bộ thẻ: bỏ các dòng đếm.
+- Công cụ chụp: ghi `cap` (dải chữ hoa dòng đầu); `phan_tich_ui.js` thêm **chu_lech_doc** (chữ lệch dọc trong nút / viên) và **chan_chu_lech** (hai chữ cùng hàng lệch chân chữ 2–10 px); CaptureDriver chụp bảng CẶP BẢO VẬT rồi chạm đóng (trước đó bảng không đóng nên đè mọi ảnh ván đấu sau nó).
+
+### Sửa bảng CẶP BẢO VẬT đầu ván (user chốt 06/12)
+- **Ba nhãn cột** (CỘNG HƯỞNG · +3 xu / XUNG KHẮC · −3 xu / XUNG KHẮC · Đi tù) hiện lại thành **viên xanh / đỏ / tím viền trắng** như mockup B01. Lỗi cũ: nền viên nằm trong hàng xếp ngang nên bị ép cao 0 (chỉ còn vạch mảnh bên trái chữ) — thêm `IgnoreLayout` (`PairUIBuilder.BuildIntro`).
+- **Cột Đi tù có dấu "+"** giữa 2 số như hai cột kia (mockup B01) — `PairIntroView`.
+- **Bảng tin Xung khắc mất xu luôn ghi mức phạt của ván** ("[XUNG KHẮC] Bé Thử −3 xu"), kể cả khi người chơi không đủ xu — giống bảng giữa sân (trước đó ra "−0 xu") — `MatchText.Pair`.
+
+### Soát căn chữ (lượt chụp `chup_06-12_soat2`, 730 ảnh)
+- Lệch thật đều cùng một gốc: chữ một dòng trong nút / tab / viên dựng bằng `ShopBuilder.HText` căn **Midline** (giữa theo nét cao nhất, tính cả dấu) → chữ có dấu tụt 2–5 px so với nút cạnh: HUỶ / LƯU, ĐỂ SAU / MỞ HỘP THƯ, ĐÓNG / NẠP NGỌC, QUAY LẠI / CHƠI NGAY, phím số / VÀO, tab Chi tiết / Lịch sử, nút lọc Xem cả bộ thẻ, "Cần thêm", điều kiện mật khẩu, "Đổi email", tên ở Bốc thẻ.
+- **Sửa (user chốt):** `HText` đổi sang **Capline** (giữa theo chiều cao chữ hoa, không tính dấu) — một dòng, áp cho cả 169 chỗ gọi trong 14 builder.
+- Báo nhầm, giữ nguyên: chữ bị pop-up che; số Quýt / Ngọc lệch để chừa icon; dải NHẬT KÝ (mũi tên ở trên); bục 1-2-3; ruy băng XÁC NHẬN MUA; chữ trong viên giá đấu (viên chứa 2 chữ).
+
+### Cần làm (user) — Unity
+Chạy lại (theo thứ tự): **Dựng hộp báo → Dựng pop-up Cài đặt → Dựng màn Loading + Đăng nhập → Dựng giao diện online → Dựng màn Thành tựu → Dựng màn hình chính → Dựng màn Cửa hàng → Dựng màn Nhân vật → Dựng màn Kho đồ → Dựng Phòng chờ → Dựng pop-up Bốc thẻ → Dựng Canvas UI** (mở `Gameplay.unity` trước, xong Ctrl+S). Không cần: Dựng dữ liệu Hướng dẫn, Dựng màn thắng.
+
+## Phụ lục 84 — Màn Chọn màn Hướng dẫn + bảng mở đầu màn (08/12/2026)
+
+Theo `Docs/HANDOFF_Coinpybara_ManChonMan.md` (Phần A: màn chọn màn, phương án B7; Phần B: 10 bảng mở đầu `Chot_Man01–10`) + mockup `Docs/chon-man-mockup/`. Biên dịch kiểm tra sạch. Đã chạy trong bản sao chụp màn hình (build Windows, lượt `chup_08-12_*`); **chưa chạy trong Unity Editor của dự án**.
+
+### User chốt 08/12
+- **Bảng mở đầu hiện MỖI lần vào màn**; bỏ pop-up giới thiệu màn cũ trong ván. Từ màn chọn màn: bảng hiện ngay, ← về màn chọn màn, BẮT ĐẦU → Loading → ván (không hiện bảng lần nữa). Từ MÀN TIẾP / THỬ LẠI / màn bắt buộc: bảng phủ sân, ván đứng yên tới khi bấm BẮT ĐẦU. Màn bắt buộc (1–3 lần đầu) **không có nút ←**; ← trong ván → màn hình chính, màn chọn màn tự mở.
+- **Chơi lại màn đã thắng:** không nhận thưởng lại; huy hiệu thưởng mờ 50 % (08/12 chiều user bỏ chữ "Đã nhận" — chỉ mờ).
+- **Chuyển cảnh:** nền thẻ đang chọn phóng to phủ kín màn (~0,35 s) rồi nội dung bảng hiện dần; ← chạy ngược lại.
+- **Băng thẻ đúng như mockup B7**, không ló thẻ ở mép (đã có thanh chấm + nút trước / sau). Thẻ ở tâm nghiêng liên tục như mockup.
+- **Không có công tắc "giảm chuyển động"** — theo Cài đặt ▸ Chất lượng: **Thấp** đứng yên hết; **Vừa** thẻ nghiêng + ánh lấp lánh + vệt sáng chạy, nền và tia sáng đứng yên; **Cao** chạy hết.
+- **Màu** theo bảng 3.2 / 10.2 của bàn giao, theo loại màn (bảo vật thấp / cao, Cơ Hội, Huyền Bí, Minigame, Tốt nghiệp).
+
+### Đã làm
+- **Màn chọn màn** = scene riêng `TutorialSelect` tải chồng lên màn hình chính (như Nhân vật / Cửa hàng). Thanh đầu (←, "Hướng dẫn", ví Quýt), băng 10 thẻ ba cỡ (244×290 ở tâm · 188×224 · 148×176) đổi cỡ liên tục theo vị trí, vuốt có lò xo bắt thẻ, chạm thẻ bên cạnh thì cuộn thẻ đó về tâm, thanh chấm + nút trước / sau (mờ ở hai đầu dãy), mốc "Bạn đang ở đây" bám thẻ đang tới. Mở màn: thẻ đang tới ở tâm (xong cả 10 thì thẻ cuối).
+- **Bảng mở đầu màn**: một prefab dùng chung (`Resources/Tutorial/LevelIntroBoard.prefab`) đổi nền / viền chữ theo 6 bộ màu; nội dung (mục tiêu, 2 ý, ảnh thẻ trong khung kính, thưởng) nằm trong dữ liệu màn (`TutorialLevelData.intro`), số Quýt thưởng lấy từ cấu hình máy chủ lúc chạy.
+- **Ánh lấp lánh + vệt sáng** trên thẻ đang tới: shader UI riêng (`Coinpybara/UI/CardFoil`, `CardSheen`), chạy được trong vùng cắt bo góc.
+- **Ảnh:** bản sao nhỏ của ảnh lá bài (`Resources/TutorialCards/`, không mipmap; ảnh gốc trong ván không đổi), hoạ tiết nền thẻ + xúc xắc, icon bảng mở đầu là bản sao **cắt sát lề trong suốt** (`Sprites/UI/Tutorial/IntroIcons/`) cho to đúng như mockup.
+- **Bỏ:** bảng chọn màn cũ trong màn hình chính (LevelPanel), pop-up giới thiệu màn trong ván, `TutorialLevelCard.cs`.
+
+### Sửa sau lượt chụp soát 08/12
+- Lúc đang vuốt, hai lớp nội dung thẻ (cỡ lớn + cỡ vừa) hiện chồng nhau ~50 % → đổi sang tắt hẳn lớp cũ rồi mới hiện lớp mới quanh điểm giữa (`TutorialSelectCard.Animate`).
+- Tên màn trên thẻ cỡ vừa ngắt hai dòng dài đều nhau (`text-wrap: balance` của bàn giao) — trước đó "Thẻ Bảo Vật và cách nhận / bảo vật".
+- Icon hai ý / thưởng trên bảng nhỏ hơn mockup ~20 % vì ảnh của dự án chừa lề trong suốt 13–39 % → dùng bản cắt sát.
+- Chữ viền (màn chọn màn + bảng), đo trên ảnh chụp so với mockup — sửa bằng `Editor/TmpStroke.cs` (tính vật liệu theo đúng px viền / bóng của `text-shadow` mockup):
+  - **Màu viền + bóng sáng hơn mockup** (#9E4A00 ra #CE9300, #17654A ra #55A993): màu viền / bóng của shader chữ TMP là thuộc tính [HDR], Unity không đổi sRGB → Linear như màu thường → ghi màu đã đổi sang Linear.
+  - **Chữ mảnh như chữ thường giãn cách** (thân chữ "T" tiêu đề bảng 4: 5,4 px, mockup ~9 px): viền TMP nằm vắt ngang mép chữ, ăn mất nửa nét → nới mặt chữ thêm đúng nửa viền để viền chỉ nằm ngoài như CSS. Sau sửa: thân chữ 9,5 px, viền 2,3 px (mockup 9,3 / 2,4).
+  - Thiếu bóng đổ → bóng cùng màu lệch xuống như `text-shadow 0 2px / 0 3px`.
+  - Vật liệu: bảng `Coinpybara SDF - Intro Thin {bộ màu}` (tính ở chữ 21: viền 1 / bóng 2 px) + `- Intro Thick {bộ màu}` (chữ 40: 2 / 3 px); màn chọn màn `- ChonMan {màu} Mong` (chữ 14,5: 1 / 2), `… Day22` (tên thẻ ở tâm), `… Day40` (tiêu đề "Hướng dẫn").
+
+### Sửa sau khi user chạy menu 08/12 trưa
+- **Menu Dựng màn Chọn màn báo 2 lỗi đỏ** ("Chưa có cấu hình từ máy chủ" + "không có thưởng Quýt cho màn 4"): lúc lưu scene như mockup, builder đặt thẻ màn 4 thành thẻ đang tới → thẻ điền số Quýt từ cấu hình máy chủ, mà trong Editor chưa tải. Giờ lúc dựng không điền (chữ huy hiệu giữ `{quyt}` trong scene); lúc chạy vẫn điền, thiếu cấu hình vẫn báo lỗi như cũ (`TutorialSelectCard.SetStatus(…, resolveReward)`, `TutorialSelectController.EditorPreview`).
+- **Dấu + ở ô Ngọc lệch so với khung** (màn hình chính + Cửa hàng): hình dấu cộng (`ShopSkin.PlusGlyph`) vẽ tâm nét ở 21/50 thay vì 25/50 → lệch lên-trái ~2 px ở màn 720 px (đo trên ảnh chụp: tâm dấu 1289,5 / 51,5, tâm hộp 1291,5 / 54,4). Sửa tâm về giữa ảnh; ảnh tự vẽ lại khi chạy menu. Cần chạy lại **Dựng màn hình chính** + **Dựng màn Cửa hàng**.
+- **Vạch trắng mờ ở mép trên bảng mở đầu** (bàn giao: `inset 0 4px 0 rgba(255,255,255,.4)`): nền bảng phủ sát kính nên vạch trông như khe hở giữa bảng và mép màn → user chốt bỏ hẳn (lớp `VienTren`). Viền đen quanh bảng trong ảnh Device Simulator là vỏ máy, không phải khe hở (đo: hồng tới đúng mép trong vỏ; bản build Windows hồng tới cả 4 góc).
+- **Màn đã thắng: huy hiệu thưởng chỉ mờ, bỏ chữ "Đã nhận"** (user chốt) — xoá `LevelIntroBoard.receivedItem` + chữ `DaNhan` trong builder.
+- Cần chạy lại **Dựng bảng mở đầu màn** (sau đó **Dựng màn Chọn màn** như thứ tự cũ).
+
+### Cần làm (user) — Unity
+1. Chạy theo thứ tự: **Dựng dữ liệu Hướng dẫn → Dựng bảng mở đầu màn → Dựng màn Chọn màn → Dựng màn hình chính**. Giữa các menu Unity có thể hỏi lưu scene đang mở: chọn Save hay Don't Save đều được (menu chỉ tạo tạm rồi xoá).
+2. Chơi thử: mở màn chọn màn từ màn hình chính (nút Hướng dẫn), vuốt / bấm trước-sau, BẮT ĐẦU trên thẻ đang tới, mở bảng màn đã xong (huy hiệu thưởng mờ) rồi ←; vào một màn bằng MÀN TIẾP để thấy bảng phủ sân, bấm ← trên bảng. Đổi Cài đặt ▸ Chất lượng Thấp / Vừa / Cao để xem hiệu ứng tắt dần.
+3. Shader lấp lánh lần đầu biên dịch trên máy thật: nếu ánh sáng lệch chiều nghiêng của thẻ thì báo để đảo dấu (`_TiltShift`).
+
+### Còn để ngỏ (báo user)
+- Tiêu đề màn 3 trên thẻ ở tâm tự thu nhỏ còn ~14 px để vừa một dòng (bàn giao: 22 px, cho xuống hai dòng; ô tiêu đề thẻ chỉ cao một dòng vì phía dưới là nút BẮT ĐẦU). Màn 3 không bao giờ là thẻ "đang tới" ở màn này (chưa xong 3 màn bắt buộc thì chưa vào được màn hình chính).
+- Tiêu đề màn 3 trên bảng tự co ~34 px (mockup 32 px), vẫn một dòng.
+- Huy hiệu thưởng quá 520 thì tự thu nhỏ vừa cột trái.
+- Thẻ đã xong / khoá ở tâm không có nút (đúng bàn giao) — chạm thẻ mới mở bảng.
+- Nút trước / sau mờ ở hai đầu dãy, chạm thẻ bên cạnh thì cuộn về tâm: bàn giao không ghi, đã tự chọn.
+- **Bóng chữ nhỏ trên thẻ ngắn hơn mockup:** font chữ hiện chỉ có SDF trải 0,1 cỡ chữ quanh nét (padding 9 ở cỡ mẫu 90), TMP không cho viền + bóng vượt khoảng đó. Chữ 13–16 trên thẻ: bóng 1,3 px (mockup 2); tên thẻ ở tâm 22: viền 1,8 / bóng 1,9 px (mockup 2 / 3). Chữ 18–40 trên bảng và tiêu đề "Hướng dẫn" đủ chỗ. Muốn đủ hẳn phải dựng thêm một font SDF padding lớn hơn chỉ cho chữ viền — chưa làm. Menu dựng in cảnh báo vàng ghi rõ số này (bình thường, không phải lỗi).
+- **Viền chữ ở các màn cũ cũng sáng hơn Figma** (cùng gốc [HDR], vd "QUÀ LIÊN KẾT" navy #1E3A5F ra #6182A3) — user chọn ghi lại, sửa sau (danh sách lỗi hẹn sửa, nhóm Giao diện).
+
+### Công cụ chụp
+- `_CaptureMenus.cs`: chạy 15 menu dựng trong bản sao rồi build. Trước mỗi menu mở một scene trống — chạy không giao diện thì hộp "lưu scene đang sửa?" tự bị huỷ làm menu thoát giữa chừng mà không báo lỗi (lượt build đầu 08/12 dính lỗi này ở 9 menu dựng scene).
+- `CaptureDriver.cs`: chụp đủ màn chọn màn (mở ra, đang vuốt, từng thẻ ở tâm, hai đầu dãy, chạm thẻ bên, phóng to / thu nhỏ, bảng Đã nhận, đồ hoạ Thấp / Vừa), bảng mở đầu cả 10 màn trong ván, ← trên bảng trong ván. Sửa nhãn màn: chờ scene cũ gỡ xong mới đọc số màn.
+- `dung_trang_luoi.js`: trang soát ảnh có **lưới ô vuông bật / tắt** (phím G, cỡ ô 8–64, gốc lưới góc / vùng an toàn / tâm, đường chính, đường tâm, khung vùng an toàn, đo bằng kéo chuột).
+- Lượt cuối `C:\Unity\Coinpybara_ChupManHinh\chup_08-12_chonman4` (835 ảnh, 0 lỗi console, độ phủ 53/58 — 5 tên còn lại là ảnh / prefab nội bộ). Trang soát: artifact "Soát giao diện Coinpybara — lưới căn UI" (https://claude.ai/artifact/QTxhs8yM3BemDfmUPgy7Dp), 209 tấm ghép, đăng hai lần vì quá 64 MB một lần.
+
+### File
+- **Mới:** `Scripts/TutorialSelect/` (TutorialSelectScene, TutorialSelectController, TutorialSelectCard, TutorialSelectBand), `Scripts/Tutorial/LevelIntroBoard.cs`, `Scripts/Tutorial/TutorialTheme.cs`, `Scripts/UI/MotionLevel.cs`, `FitFrame.cs`, `PatternDrift.cs`, `Scripts/UI/Foil/` (CardFoil, CardSheen), `Shaders/UI/CardFoil.shader`, `CardSheen.shader`, `Editor/TutorialSelectBuilder.cs`, `LevelIntroBoardBuilder.cs`, `TutorialArt.cs`, `CardFoilAssets.cs`, `TmpStroke.cs`, `Sprites/UI/Tutorial/Pattern_TheXucXac.png`.
+- **Sửa:** `Tutorial/TutorialLevelData.cs` (LevelIntroInfo), `Tutorial/TutorialManager.cs` (bảng mở đầu thay pop-up cũ, SkipIntroBoardOnce), `Menu/MainMenuController.cs` (mở scene chọn màn ở mọi chỗ), `Editor/TutorialBuilder.cs` (nội dung 10 bảng), `MainMenuBuilder.cs` (bỏ LevelPanel), `SceneOrder.cs` (thêm TutorialSelect).
+- **Xoá:** `Menu/TutorialLevelCard.cs`.

@@ -15,9 +15,9 @@ namespace Coinpybara.Account
         public const int MaxLength = 12;
         public const int MinLength = 3;
 
-        public const string HintEmpty = "Từ 3 đến 12 ký tự: chữ, số và khoảng trắng";
-        public const string HintTaken = "Tên này đã có người dùng";
-        public const string HintOk = "Dùng được tên này";
+        public const string HintEmpty = "Từ 3 đến 12 ký tự bao gồm chữ, số và khoảng trắng";
+        public const string HintTaken = "Tên đã tồn tại";
+        public const string HintOk = "Tên hợp lệ";
         public const string HintBanned = "Tên có từ không phù hợp";
 
         public enum Verdict { Empty, Invalid, Valid }
@@ -32,7 +32,7 @@ namespace Coinpybara.Account
         {
             error = null;
             if (name.Length == 0) return Verdict.Empty;
-            if (name.Length < MinLength) error = "Tên cần ít nhất 3 ký tự";
+            if (name.Length < MinLength) error = "Tên cần tối thiểu 3 ký tự";
             else if (name.IndexOf('<') >= 0 || name.IndexOf('>') >= 0 || !Allowed.IsMatch(name)) error = "Chỉ dùng chữ, số và khoảng trắng";
             else if (name.Contains("  ")) error = "Không dùng hai khoảng trắng liền nhau";
             else if (HasBannedWord(name)) error = HintBanned;

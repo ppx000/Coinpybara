@@ -5,8 +5,8 @@ namespace Coinpybara.Core
 {
     /// <summary>
     /// Câu tiếng Việt cho bảng tin và các bảng hỏi, ghép từ mã sự kiện của lõi luật.
-    /// Chép nguyên văn từ CardResolver / MinigameManager cũ (kể cả mấy câu không dấu của Tự huỷ, Gán nợ —
-    /// giữ y như cũ, chưa sửa).
+    /// Chép từ CardResolver / MinigameManager cũ (câu Tự huỷ, Gán nợ đã viết lại có dấu 06/12/2026 — lỗi L4;
+    /// thêm câu Cặp bảo vật).
     /// </summary>
     public static class MatchText
     {
@@ -54,12 +54,12 @@ namespace Coinpybara.Core
                 case NoticeCode.SelfJail: return $"[NGHỈ DƯỠNG] {w} tự đi 'nghỉ dưỡng' trong tù ở vòng sau!";
                 case NoticeCode.Charity: return $"[TỪ THIỆN] {w} chia đều toàn bộ {a} xu cho mọi người!";
                 case NoticeCode.Donation: return $"[ỦNG HỘ] {w} nhận được +{a} xu từ mọi người!";
-                case NoticeCode.SelfDestructHit: return $"[Tu Huy] Do trung {a} -> {w} tu huy Bao Vat #{a} cua minh!";
-                case NoticeCode.SelfDestructMiss: return $"[Tu Huy] Do trung {a} -> May man {w} khong co Bao Vat #{a}.";
+                case NoticeCode.SelfDestructHit: return $"[TỰ HUỶ] Đổ trúng {a} → {w} tự huỷ Bảo Vật #{a} của mình!";
+                case NoticeCode.SelfDestructMiss: return $"[TỰ HUỶ] Đổ trúng {a} → may mắn, {w} không có Bảo Vật #{a}.";
                 case NoticeCode.ClawHit: return $"[MAY GẶP BẢO VẬT] {w} nhận ngay Bảo Vật #{a}!";
                 case NoticeCode.ClawFull: return $"[MAY GẶP BẢO VẬT] {w} đã có đủ 6 bảo vật!";
-                case NoticeCode.DebtFull: return $"[Gan No] {w} ep {t} tra {a} xu thay minh!";
-                case NoticeCode.DebtPartial: return $"[Gan No] {t} chi tra duoc {a}/{b} xu cho {w}!";
+                case NoticeCode.DebtFull: return $"[GÁN NỢ] {w} ép {t} trả {a} xu thay mình!";
+                case NoticeCode.DebtPartial: return $"[GÁN NỢ] {t} chỉ trả được {a}/{b} xu cho {w}!";
                 case NoticeCode.MoneyRain: return $"[MƯA TIỀN] {w} nhận ngay +{a} xu từ ngân hàng!";
                 case NoticeCode.Manipulate: return "[THAO TÚNG THỊ TRƯỜNG] Mỗi đối thủ đều bị huỷ 1 bảo vật!";
 
@@ -97,7 +97,7 @@ namespace Coinpybara.Core
                 case CardActionType.PenaltyCoinsPaidPlusExtra: s = $"MÃI LÀ BẠN \"TỐT\"\nChọn 1 đối thủ để trừ {amount} xu:"; break;
                 case CardActionType.DestroyTargetRelicByDice: s = "PHÁ KÉT!\nChọn đối thủ để phá két (sau đó đổ xúc xắc):"; break;
                 case CardActionType.StealTargetRelicByDice: s = "CƯỚP KHO BẠC!\nChọn đối thủ để cướp (sau đó đổ xúc xắc):"; break;
-                case CardActionType.DestroyTargetRelicAny: s = "HUỶ GIAO DỊCH!\nChọn đối thủ bị huỷ bảo vật:"; break;
+                case CardActionType.DestroyTargetRelicAny: s = "HUỶ GIAO DỊCH!\nChọn đối thủ bị huỷ bảo vật"; break;
                 case CardActionType.FreezeIncomeNextRound: s = "ĐÓNG BĂNG TÀI KHOẢN!\nChọn đối thủ bị chặn phát tiền vòng sau:"; break;
                 case CardActionType.TransferAuctionCostToTarget: s = $"GÁN NỢ!\nChọn đối thủ phải trả {amount} xu thay bạn:"; break;
                 default: s = "CHỌN ĐỐI THỦ"; break;
@@ -108,6 +108,22 @@ namespace Coinpybara.Core
         }
 
         /// <summary>Gợi ý trên khay khi chọn bảo vật (Huỷ giao dịch / Máy gắp bảo vật).</summary>
+        /// <summary>
+        /// Bảng tin khi gom đủ một cặp — câu NGẮN (user chốt 06/12/2026: chữ ít như các game khác; số cặp đã thấy trên dải nên bỏ "#a + #b").
+        /// Xung khắc mất xu LUÔN ghi mức phạt của ván (user chốt 06/12/2026), kể cả khi người chơi không đủ xu — giống bảng giữa sân.
+        /// Lần lặp lại dùng đúng câu này; đã có án tù vòng sau vẫn ghi câu thường.
+        /// </summary>
+        public static string Pair(PairTriggered t)
+        {
+            string w = N(t.player);
+            switch (t.kind)
+            {
+                case PairKind.Resonance: return $"[CỘNG HƯỞNG] {w} +{t.coins} xu";
+                case PairKind.ConflictCoins: return $"[XUNG KHẮC] {w} −{GameManager.Instance.PairConflictCoins} xu";
+                default: return $"[XUNG KHẮC] {w} đi tù vòng sau";
+            }
+        }
+
         public static string RelicHint(bool destroy, int trayOwner)
             => destroy ? $"Chọn 1 bảo vật của {N(trayOwner)} để huỷ" : "Chọn 1 bảo vật chưa có để nhận ngay";
     }

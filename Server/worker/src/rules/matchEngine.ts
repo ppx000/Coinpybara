@@ -10,7 +10,8 @@ import { CardCatalog, CardDef } from './cardCatalog';
 import { CardActionType, CoinSide } from './enums';
 import { MatchEvent, NoticeCode } from './matchEvents';
 import { Command, Pending } from './matchIO';
-import { AuctionState, IncomeBuffState, MatchConfig, MatchState, PlayerState } from './matchState';
+import { AuctionState, IncomeBuffState, MatchConfig, MatchState, PlayerState, RelicPair } from './matchState';
+import { dealPairs, pairOf, partnerOf } from './pairs';
 import { Rng } from './rng';
 
 type Flow<T = void> = Generator<Pending, T, void>;
@@ -33,6 +34,8 @@ export class MatchEngine {
   private readonly skipSeats = new Set<number>();
   private readonly flow: Flow;
   private input: Command = Command.none();
+  /** Cặp vừa đủ, chờ phát sau sự kiện nhận bảo vật của bước hiện tại (firePairs). */
+  private pairQueue: { p: PlayerState; pair: RelicPair }[] = [];
 
   constructor(config: MatchConfig) {
     this.Config = config;
@@ -45,6 +48,8 @@ export class MatchEngine {
       if (config.startRelics != null)
         for (const r of config.startRelics)
           if (r >= 1 && r <= 6) p.relics[r - 1] = true;
+      // Bảo vật có sẵn đầu ván không kích hoạt cặp (chỉ Hướng dẫn có, mà Hướng dẫn tắt cơ chế).
+      if (config.pairs != null) p.pairs.push(...dealPairs(config.seed, seat));
       this.State.players.push(p);
     }
     if (config.scriptedDice != null)
@@ -149,6 +154,13 @@ export class MatchEngine {
 
   private *Flow(): Flow {
     const s = this.State;
+    const pr = this.Config.pairs;
+    if (pr != null) {
+      this.emit({
+        type: 'PairsDealt', resonanceCoins: pr.resonanceCoins, conflictCoins: pr.conflictCoins,
+        pairs: s.players.flatMap(p => p.pairs.map(x => ({ player: p.id, kind: x.kind, a: x.a, b: x.b }))),
+      });
+    }
     if (this.Config.scriptedDeck != null) {
       s.scriptedDeck = true;
       for (const id of this.Config.scriptedDeck) s.drawPile.push(id);
@@ -162,8 +174,9 @@ export class MatchEngine {
     while (true) {
       s.round++;
       s.turnIndex = 0;
-      for (const p of s.players) this.roundIncome(p);
+      // Báo vòng TRƯỚC rồi mới phát lương / ra tù / buff (user chốt 06/12/2026: biểu ngữ "VÒNG n" rồi xu bay vào khung).
       this.emit({ type: 'RoundStarted', round: s.round });
+      for (const p of s.players) this.roundIncome(p);
 
       for (s.turnIndex = 0; s.turnIndex < s.players.length; s.turnIndex++) {
         const p = s.players[s.turnIndex];
@@ -364,6 +377,7 @@ export class MatchEngine {
       this.emit({ type: 'DiceRolled', player: p.id, value: v, purpose: 'Relic', context: 'relic' });
       const isNew = this.addRelic(p, v);
       this.emit({ type: 'RelicRollResult', player: p.id, value: v, isNew });
+      this.firePairs();
       this.beat(0.9);
     }
     this.emit({ type: 'RelicRollsFinished', player: p.id });
@@ -412,7 +426,38 @@ export class MatchEngine {
     if (n < 1 || n > 6 || p.relics[n - 1]) return false;
     p.relics[n - 1] = true;
     this.emit({ type: 'RelicChanged', player: p.id, relic: n, gained: true });
+    // Vừa đủ một cặp (kể cả gom lại sau khi mất) → kích hoạt; phát sau sự kiện nhận bảo vật của bước này (firePairs).
+    const pair = pairOf(p.pairs, n);
+    if (pair != null && p.hasRelic(partnerOf(pair, n))) this.pairQueue.push({ p, pair });
     return true;
+  }
+
+  /** Phát + áp các cặp vừa đủ: PairTriggered trước, rồi CoinsChanged / StatusChanged. */
+  private firePairs(): void {
+    const q = this.pairQueue;
+    this.pairQueue = [];
+    const rules = this.Config.pairs;
+    if (rules == null) return;
+    for (const { p, pair } of q) {
+      const at = { player: p.id, kind: pair.kind, a: pair.a, b: pair.b };
+      switch (pair.kind) {
+        case 'Resonance':
+          this.emit({ type: 'PairTriggered', ...at, coins: rules.resonanceCoins > 0 ? rules.resonanceCoins : 0 });
+          this.gain(p, rules.resonanceCoins);
+          break;
+        case 'ConflictCoins': {
+          const taken = Math.min(Math.max(rules.conflictCoins, 0), p.coins);
+          this.emit({ type: 'PairTriggered', ...at, coins: taken > 0 ? -taken : 0 });   // không ra -0
+          this.drain(p, rules.conflictCoins);
+          break;
+        }
+        case 'ConflictJail':
+          // Đã có án vòng sau thì không cộng thêm (sendToJail lấy án nặng hơn) — bảng tin vẫn ghi câu thường (user chốt 06/12/2026).
+          this.emit({ type: 'PairTriggered', ...at, coins: 0 });
+          this.sendToJail(p, 1);
+          break;
+      }
+    }
   }
 
   private removeRelic(p: PlayerState, n: number): boolean {
@@ -552,6 +597,7 @@ export class MatchEngine {
             this.removeRelic(t, v);
             this.addRelic(w, v);
             this.note('StealHit', { actor: w, target: t, a: v });
+            this.firePairs();
           } else this.note('StealMiss', { actor: w, target: t, a: v });
         }
         break;
@@ -654,6 +700,7 @@ export class MatchEngine {
           if (n > 0) {
             this.addRelic(w, n);
             this.note('ClawHit', { actor: w, a: n });
+            this.firePairs();
           }
         } else this.note('ClawFull', { actor: w });
         break;

@@ -7,7 +7,7 @@ namespace Coinpybara.Menu
 {
     /// <summary>
     /// Pop-up CHẾ ĐỘ (HANDOFF Chơi online bản 2 mục 5.1, mockup Main.dc.html) — mở từ nút "Chế độ Thường" ở màn hình chính.
-    /// 3 thẻ: Ghép nhanh (chọn 2 / 3 / 4 người + TÌM VÁN), Lập đội (MỞ PHÒNG; đang chờ máy chủ thì "ĐANG MỞ…" xám —
+    /// 3 thẻ: Ghép nhanh (chọn 2 / 3 / 4 người + TÌM VÁN), Lập đội (TẠO PHÒNG; đang chờ máy chủ thì "ĐANG TẠO…" xám —
     /// <see cref="SetRoomBusy"/>), Chơi với máy (2 / 3 / 4 + CHƠI NGAY).
     /// Mỗi thẻ nhớ lựa chọn số người riêng (PlayerPrefs), mặc định 4. Có bị khoá ghép trận hay không là việc của OnlineMenu.
     /// </summary>
@@ -52,13 +52,13 @@ namespace Coinpybara.Menu
         public event Action<int> PlayBotsRequested;
 
         private bool wired;
-        /// <summary>Chữ builder đặt trên nút MỞ PHÒNG (trả lại sau khi hết chờ).</summary>
+        /// <summary>Chữ builder đặt trên nút TẠO PHÒNG (trả lại sau khi hết chờ).</summary>
         private string roomIdleText;
 
         public bool IsOpen => root != null && root.activeSelf;
 
         /// <summary>
-        /// Đang chờ máy chủ mở phòng (Đợt 3, 30/11/2026): nút MỞ PHÒNG đổi chữ "ĐANG MỞ…", xám (màu khoá mặc định của Button) và
+        /// Đang chờ máy chủ mở phòng (Đợt 3, 30/11/2026): nút TẠO PHÒNG đổi chữ "ĐANG TẠO…", xám (màu khoá mặc định của Button) và
         /// không bấm được; xong thì trả lại như cũ.
         /// </summary>
         public void SetRoomBusy(bool busy)
@@ -67,10 +67,10 @@ namespace Coinpybara.Menu
             roomCard.interactable = !busy;
             if (roomLabel == null)
             {
-                Debug.LogError("[ModeSelectPopup] Thiếu chữ nút MỞ PHÒNG (roomLabel) — chạy Coinpybara ▸ Dựng giao diện online.");
+                Debug.LogError("[ModeSelectPopup] Thiếu chữ nút TẠO PHÒNG (roomLabel) — chạy Coinpybara ▸ Dựng giao diện online.");
                 return;
             }
-            roomLabel.text = busy ? "ĐANG MỞ…" : roomIdleText;
+            roomLabel.text = busy ? "ĐANG TẠO…" : roomIdleText;
         }
 
         public void Open()

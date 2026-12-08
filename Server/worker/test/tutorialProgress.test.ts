@@ -191,18 +191,17 @@ test('báo kết quả lặp cùng matchId không ghi hai lần; chỉ giữ 8 v
 //  Màn 10: thua được ghi tự động
 // ============================================================
 
-test('màn 10 thua: máy chủ tự ghi lần thua; đủ 3 lần thì mở Xếp hạng + Cửa hàng (không có Quýt / danh hiệu); cùng ván báo lại không đếm hai', async () => {
+test('màn 10 thua: máy chủ tự ghi lần thua; thua lần đầu là mở luôn Xếp hạng + Cửa hàng (user chốt 06/12/2026; không có Quýt / danh hiệu); cùng ván báo lại không đếm hai', async () => {
   const { kv, svc } = await newService();
-  assert.equal(rulesOf(10).unlockFeaturesAfterLosses, 3);
+  assert.equal(rulesOf(10).unlockFeaturesAfterLosses, 1);
   const lose = (n: number) => svc.tutorialResult(result(10, { matchId: `m_l${n}`, won: false, lost: true, at: T0 + n }), T0 + n);
   await lose(1);
-  assert.deepEqual([kv.state.tutorial.losses, kv.state.features], [{ 10: 1 }, []]);
+  assert.deepEqual([kv.state.tutorial.losses, kv.state.features], [{ 10: 1 }, ['XepHang', 'CuaHang']]);
   assert.equal(await lose(1), 'duplicate');
   assert.equal(kv.state.tutorial.losses[10], 1, 'báo lại không đếm hai');
   await lose(2);
-  assert.deepEqual(kv.state.features, []);
   await lose(3);
-  assert.deepEqual([kv.state.tutorial.losses[10], kv.state.features], [3, ['XepHang', 'CuaHang']]);
+  assert.deepEqual([kv.state.tutorial.losses[10], kv.state.features], [3, ['XepHang', 'CuaHang']], 'thua thêm không mở lặp');
   assert.equal(kv.state.quyt, 0);
   assert.deepEqual(kv.state.tutorial.completed, [], 'thua không đánh dấu xong màn');
   assert.ok(!kv.state.items.includes('title_graduate'));

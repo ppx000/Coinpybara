@@ -18,7 +18,7 @@ namespace Coinpybara.Account
     /// Assets/google-services.json (Editor dùng StreamingAssets/google-services-desktop.json).
     ///
     /// Firebase xác minh email và đặt lại mật khẩu bằng LINK trong thư (không phải mã 6 số): đăng ký xong gửi thư,
-    /// người chơi bấm link rồi về game bấm TÔI ĐÃ XÁC MINH (<see cref="CheckEmailVerified"/>).
+    /// người chơi bấm link rồi về game bấm ĐÃ XÁC MINH (<see cref="CheckEmailVerified"/>).
     ///
     /// Xoá tài khoản (khách lẫn đã liên kết): máy chủ Coinpybara xoá hộ bằng quyền quản trị Firebase (POST /v1/account/delete,
     /// Đợt 4 — Firebase phía máy đòi "vừa đăng nhập gần đây" nên khách cũ không xoá / đăng xuất được).
@@ -398,9 +398,8 @@ namespace Coinpybara.Account
             {
                 if (t.IsFaulted)
                 {
-                    // Email Facebook trùng một tài khoản đã có (Email/Google) — Firebase "một tài khoản mỗi email".
-                    if (ErrorCode(t.Exception) == FB.AuthError.AccountExistsWithDifferentCredentials)
-                        return Task.FromResult(new AuthResult { status = AuthStatus.EmailUsedByOtherMethod, email = tok.email });
+                    // Không còn nhánh "email trùng" (hộp EMAIL ĐÃ CÓ TÀI KHOẢN, bỏ 06/12/2026): Firebase đặt "Create multiple accounts
+                    // for each identity provider" nên cùng email ở cách đăng nhập khác là tài khoản riêng, không báo lỗi trùng.
                     var r = ProviderFailure(tok.provider, "SignIn", t.Exception);
                     // Chưa có ID (đăng nhập hỏng): hộp TÀI KHOẢN BỊ KHOÁ ghi cách đăng nhập + email (rà lỗi 02/12 #8).
                     if (r.status == AuthStatus.Banned) r.bannedWho = $"{AuthText.Name(tok.provider)} {tok.email}".Trim();
@@ -489,7 +488,7 @@ namespace Coinpybara.Account
 
         public void RegisterEmail(string email, string password, Action<AuthResult> done)
         {
-            // serverGate (rà lỗi 02/12 #32): Đăng ký, TÔI ĐÃ XÁC MINH, BẮT ĐẦU cũng xét bảo trì / bắt cập nhật như các nút đăng nhập.
+            // serverGate (rà lỗi 02/12 #32): Đăng ký, ĐÃ XÁC MINH, BẮT ĐẦU cũng xét bảo trì / bắt cập nhật như các nút đăng nhập.
             Run(done, true, () => auth.CreateUserWithEmailAndPasswordAsync(email.Trim(), password).ContinueWithOnMainThread(t =>
             {
                 if (t.IsFaulted) return Map(t.Exception);

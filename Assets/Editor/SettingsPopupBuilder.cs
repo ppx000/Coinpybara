@@ -195,7 +195,7 @@ namespace Coinpybara.EditorTools
                           Raised(RR(0, 0, 64, 84, 26, V("#FFE36A", "#FFB12E", "#F08A12"), Solid("#C25E00"), 3), "#C25E00", 1f, 5));
             var off = Bake("SetTab_Off", 64, 84, Slice.Horizontal,
                            Raised(RR(0, 0, 64, 84, 26, V("#FFFFFF", "#FFF8EC", "#FFEFD6"), Solid("#A9B9CC"), 3), "#A9B9CC", 1f, 5));
-            string[] labels = { "Âm thanh", "Đồ họa", "Chung", "Tài khoản" };
+            string[] labels = { "Âm thanh", "Đồ hoạ", "Chung", "Tài khoản" };
             string[] icons = { "sound", "image", "sliders", "user" };
             for (int i = 0; i < 4; i++)
             {
@@ -234,19 +234,19 @@ namespace Coinpybara.EditorTools
             p.versionText = GS.FText(footer, "PhienBan", 0, 0, 284, 30, 18, false, Faint, TextAlignmentOptions.Center, null,
                                      "Phiên bản " + PlayerSettings.bundleVersion);
             // Ghi công FMOD (giấy phép FMOD miễn phí, 30/11/2026): 2 dòng ngay trên "Phiên bản", trong khoảng trống dưới các tab;
-            // con của chân cột nên ẩn theo lúc trong ván (chỗ đó là nút RỜI TRẬN).
+            // con của chân cột nên ẩn theo lúc trong ván (chỗ đó là nút RỜI VÁN).
             GS.FText(footer, "GhiCongFmod", 0, -48, 284, 44, 15, false, Faint, TextAlignmentOptions.Center, null,
                      "Made with FMOD Studio\nby Firelight Technologies Pty Ltd.");
             var links = SB.Hug(footer, "LienKet", 142, 31, 30, new Vector2(0.5f, 1f), null, 0, 0, 0, 0, 6);
             p.termsButton = LinkButton(links, "DieuKhoan", "Điều khoản");
-            SB.HText(links, "Cham", "·", 18, false, Faint, null);
+            SB.HText(links, "Cham", "·", 18, false, Faint, null).alignment = TextAlignmentOptions.Capline;
             p.privacyButton = LinkButton(links, "BaoMat", "Bảo mật");
 
-            // Trong ván: RỜI TRẬN (36, 678) 284×80 bo 26 đỏ, icon cửa + mũi tên ra 34, chữ 32.
+            // Trong ván: RỜI VÁN (36, 678) 284×80 bo 26 đỏ, icon cửa + mũi tên ra 34, chữ 32.
             var red = Btn("SetBtnRed80", "#FFB0A8", "#F25C5C", "#D93B3B", "#A82626", 80, 26, 7);
             p.leaveButton = SB.BigButton(panel, "NutRoiTran", 36, 678, 284, 80, red, 10, out var leave);
             SB.HIcon(leave, "Icon", Icon("logout", 3f), 34);
-            SB.HText(leave, "Chu", "RỜI TRẬN", 32, true, White, GS.NavyOutline);
+            SB.HText(leave, "Chu", "RỜI VÁN", 32, true, White, GS.NavyOutline);
             p.leaveButton.gameObject.SetActive(false);
         }
 
@@ -254,9 +254,12 @@ namespace Coinpybara.EditorTools
         {
             var t = SB.HText(parent, name, text, 18, false, Muted, null);
             t.fontStyle |= FontStyles.Underline;
+            // Capline: chân chữ cùng một đường, phần chữ hoa nằm giữa ô (Midline căn theo nét cao nhất nên "Điều khoản" có dấu bị lệch — ảnh 456).
+            t.alignment = TextAlignmentOptions.Capline;
             t.raycastTarget = true;
             var b = t.gameObject.AddComponent<Button>();
             b.targetGraphic = t;
+            UIKit.PadHitArea(b, 48f, 6f);   // vùng bấm cao 48, rộng thêm 6 mỗi bên (G7, user duyệt 06/12/2026)
             return b;
         }
 
@@ -272,24 +275,18 @@ namespace Coinpybara.EditorTools
 
         private static float RowY(int i, float top = 20f) => top + i * (RowH + RowGap);
 
-        private static void Note(RectTransform page, float y, string text)
-        {
-            GS.FText(page, "GhiChu", 28, y, 804, 32, 19, false, Muted, TextAlignmentOptions.MidlineLeft, null, text);
-        }
-
         private static GameObject BuildSoundPage(RectTransform content, SettingsPopup p)
         {
             var page = Page(content, "Trang_AmThanh");
             p.musicRow = Row(page, "NhacNen", RowY(0), "#B58CFF", "music", "musicOff", "Nhạc nền",
-                             "Nhạc ở màn hình chính và trong ván", 390f, true, out var r1, out _);
+                             null, 390f, true, out var r1, out _);
             p.musicSlider = Slider(r1);
             p.sfxRow = Row(page, "HieuUng", RowY(1), "#5BBAF7", "sound", "soundOff", "Hiệu ứng âm thanh",
-                           "Tung xúc xắc, đấu giá, nhận xu, bấm nút", 390f, true, out var r2, out _);
+                           null, 390f, true, out var r2, out _);
             p.sfxSlider = Slider(r2);
             p.vibrateRow = Row(page, "Rung", RowY(2), "#FF8FA3", "vibrate", "vibrateOff", "Rung",
-                               "Rung nhẹ khi tung xúc xắc, thắng đấu giá, tới lượt bạn", 132f, true, out var r3, out _);
+                               null, 132f, true, out var r3, out _);
             p.vibrateSwitch = Switch(r3);
-            Note(page, RowY(3), "Bấm vào biểu tượng tròn để bật / tắt nhanh từng mục.");
             return page.gameObject;
         }
 
@@ -303,7 +300,6 @@ namespace Coinpybara.EditorTools
             Row(page, "KhungHinh", RowY(1), "#5BBAF7", "gauge", null, "Khung hình",
                 "60 hình/giây mượt hơn nhưng tốn pin hơn", 220f, false, out var r2, out _);
             p.fpsSegment = Segment(r2, "ChonKhungHinh", RowRight - 220f, 26, new[] { "30", "60" }, 104f);
-            Note(page, RowY(2), "Lần đầu mở game, Chất lượng được chọn sẵn theo cấu hình máy.");
             return page.gameObject;
         }
 
@@ -312,7 +308,7 @@ namespace Coinpybara.EditorTools
             var page = Page(content, "Trang_Chung");
 
             // Ngôn ngữ: ô chọn "Tiếng Việt ›" cao 60, lề 0 16 0 24, bo 22, viền 3 #A9BCD0, độ dày 4.
-            Row(page, "NgonNgu", RowY(0), "#4FC896", "globe", null, "Ngôn ngữ", "Ngôn ngữ của chữ trong game", 200f, false, out var r1, out _);
+            Row(page, "NgonNgu", RowY(0), "#4FC896", "globe", null, "Ngôn ngữ", null, 200f, false, out var r1, out _);
             var select = SB.Hug(r1, "OChon", RowRight, 26, 60, new Vector2(1f, 1f),
                                 Bake("SetSelect60", 56, 60, Slice.Horizontal,
                                      Raised(RR(0, 0, 56, 60, 22, Solid("#FFFFFF"), Solid("#A9BCD0"), 3), "#A9BCD0", 1f, 4)),
@@ -323,15 +319,15 @@ namespace Coinpybara.EditorTools
             p.languageButton = HugButton(select);
 
             p.notifyRow = Row(page, "ThongBao", RowY(1), "#FFB12E", "bell", "bellOff", "Thông báo",
-                              "Lời mời kết bạn, lời mời vào ván, quà hằng ngày", 132f, true, out var r2, out _);
+                              null, 132f, true, out var r2, out _);
             p.notifySwitch = Switch(r2);
 
             var blue = Btn("SetBtnBlue60", "#9ED8FF", "#5BBAF7", "#3A9BE0", "#2A6FA8", 60, 22, 6);
-            Row(page, "HuongDan", RowY(2), "#5BBAF7", "book", null, "Hướng dẫn chơi", "Mở lại danh sách 10 màn Hướng dẫn",
+            Row(page, "HuongDan", RowY(2), "#5BBAF7", "book", null, "Hướng dẫn chơi", null,
                 150f, false, out var r3, out _);
             p.tutorialRow = r3.gameObject;
             p.tutorialButton = RowButton(r3, "NutXemLai", blue, "XEM LẠI");
-            Row(page, "GopY", RowY(3), "#4FC896", "chat", null, "Hỗ trợ và góp ý", "Báo lỗi hoặc gửi ý kiến cho nhóm làm game",
+            Row(page, "GopY", RowY(3), "#4FC896", "chat", null, "Hỗ trợ và góp ý", null,
                 150f, false, out var r4, out _);
             p.feedbackRow = r4.gameObject;
             p.feedbackButton = RowButton(r4, "NutGui", blue, "GỬI");
@@ -477,7 +473,6 @@ namespace Coinpybara.EditorTools
 
             var s1 = LoginKit.Column(panel, "Buoc1", 14, false);
             d.step1 = s1.gameObject;
-            d.step1Description = LoginKit.Text(s1, "MoTa", "Dùng email và mật khẩu này để vào tài khoản trên máy khác.", 21, false, Ink, 30).gameObject;
             LoginKit.Text(s1, "NhanEmail", "Email", 22, true, Ink, 26, TextAlignmentOptions.BottomLeft);
             d.emailBox = LoginKit.Field(s1, "OEmail", "ten@gmail.com", type: TMP_InputField.ContentType.EmailAddress);
             LoginKit.Text(s1, "NhanMatKhau", "Mật khẩu", 22, true, Ink, 26, TextAlignmentOptions.BottomLeft);
@@ -486,7 +481,7 @@ namespace Coinpybara.EditorTools
 
             var s2 = LoginKit.Column(panel, "Buoc2", 14, false);
             d.step2 = s2.gameObject;
-            d.description = LoginKit.Text(s2, "MoTa", "Mở thư gửi tới … và bấm link xác minh, rồi bấm XÁC MINH.", 22, false, Ink, 64,
+            d.description = LoginKit.Text(s2, "MoTa", "Đã gửi thư xác minh tới …", 22, false, Ink, 64,
                                           TextAlignmentOptions.Center, true);
             d.description.lineSpacing = -18f;
             d.resend = LoginKit.Resend(s2, 20, Muted);
@@ -546,6 +541,7 @@ namespace Coinpybara.EditorTools
             GS.IconImage(copy, "Icon", 10, 10, 24, 24, Icon("copy", 2.4f));
             p.copyIdButton = copy.gameObject.AddComponent<Button>();
             p.copyIdButton.targetGraphic = copyBg;
+            UIKit.PadHitArea(p.copyIdButton);   // vùng bấm nới 48×48, hình giữ 44 (G7, user duyệt 06/12/2026)
 
             // Nhãn "Tài khoản khách" (HANDOFF Đăng nhập mục 8.2): cao 36 bo 18 nền #FFE36A viền 2 #C25E00, chữ 18 #7A3E00.
             var tag = SB.Hug(idRow, "NhanKhach", 0, 0, 36, Vector2.up,
@@ -608,11 +604,16 @@ namespace Coinpybara.EditorTools
             var t = SB.HText(col, "Ten", title, 27, true, Navy, null);
             t.alignment = TextAlignmentOptions.MidlineLeft;
             t.overflowMode = TextOverflowModes.Ellipsis;
-            subText = SB.HText(col, "MoTa", sub, 18, false, Muted, null);
-            subText.alignment = TextAlignmentOptions.TopLeft;
-            subText.enableWordWrapping = true;
-            subText.lineSpacing = -30f;   // 1,3 em
-            subText.maxVisibleLines = 2;
+            // user chốt 06/12/2026: dòng mô tả null = bỏ hẳn; tên còn lại tự căn giữa dọc hàng (cột chữ canh MiddleLeft).
+            subText = null;
+            if (sub != null)
+            {
+                subText = SB.HText(col, "MoTa", sub, 18, false, Muted, null);
+                subText.alignment = TextAlignmentOptions.TopLeft;
+                subText.enableWordWrapping = true;
+                subText.lineSpacing = -30f;   // 1,3 em
+                subText.maxVisibleLines = 2;
+            }
             return comp;
         }
 
@@ -802,26 +803,25 @@ namespace Coinpybara.EditorTools
         /// <summary>ĐỔI TÊN 760×440, lề 30 / 40, cách 16.</summary>
         internal static RenameDialog BuildRename(RectTransform root)
         {
-            const float w = 760f, h = 440f;
+            // Đợt trước bỏ dòng phụ dưới tiêu đề → ô nhập + mọi thứ dưới dời lên 44 (tiêu đề → ô nhập 12,5, như khoảng 14 của hộp Thêm email), hộp thấp đi 44 (user chốt 06/12/2026).
+            const float w = 760f, dy = 44f, h = 440f - dy;
             var panel = Dialog(root, "Hop_DoiTen", w, h, out var host);
             var d = host.AddComponent<RenameDialog>();
             d.root = host;
             DialogTitle(panel, w, 30f + 26.5f, "ĐỔI TÊN", out _);
-            GS.FText(panel, "DongPhu", 40, 99, w - 80f, 36, 22, false, Ink, TextAlignmentOptions.Center, null,
-                     "Tên hiện ở hồ sơ, màn hình chính và trong ván");
 
             // Ô nhập cao 76 bo 24 nền trắng viền 3 (lỗi thì đỏ), chữ 32 đậm, lề 24 / 92, đếm "8/12" ở mép phải.
             Baked InputSkin(string n, string border) => Bake(n, 60, 76, Slice.Horizontal, RR(0, 0, 60, 76, 24, Solid("#FFFFFF"), Solid(border), 3));
             var normal = InputSkin("SetInput76", "#A9BCD0");
             var error = InputSkin("SetInput76_Err", "#E5485F");
-            d.input = Input(panel, "ONhap", 40, 150, w - 80f, 76, normal, 32, true, new Vector4(24, 0, 92, 0), false, "", out d.inputBackground);
+            d.input = Input(panel, "ONhap", 40, 150 - dy, w - 80f, 76, normal, 32, true, new Vector4(24, 0, 92, 0), false, "", out d.inputBackground);
             d.inputNormal = normal.sprite;
             d.inputError = error.sprite;
-            d.counter = GS.FText(panel, "Dem", w - 40f - 22f - 80f, 150, 80, 76, 22, true, Faint, TextAlignmentOptions.MidlineRight, null, "0/12");
+            d.counter = GS.FText(panel, "Dem", w - 40f - 22f - 80f, 150 - dy, 80, 76, 22, true, Faint, TextAlignmentOptions.MidlineRight, null, "0/12");
             d.counter.enableWordWrapping = false;
 
             // Dòng báo giữa hộp: [dấu tích xanh 22] + chữ 21. Dấu tích là icon vì Baloo 2 không có ký tự ✓ (hiện ô vuông, 24/11).
-            var hintRow = SB.Hug(panel, "DongBao", w * 0.5f, 242, 34, new Vector2(0.5f, 1f), null, 0, 0, 0, 0, 6);
+            var hintRow = SB.Hug(panel, "DongBao", w * 0.5f, 242 - dy, 34, new Vector2(0.5f, 1f), null, 0, 0, 0, 0, 6);
             var check = SB.HIcon(hintRow, "Tich", Icon("check", 3.4f), 22);
             check.color = Hex("#2F9C6C");
             d.hintCheck = check.gameObject;
@@ -878,10 +878,10 @@ namespace Coinpybara.EditorTools
             d.attachOff = boxOff.sprite;
             d.attachCheck = GS.IconImage(attach, "Tich", 7, 7, 24, 24, Icon("check", 4f)).gameObject;
             GS.FText(attach, "Chu", 52, 0, w - 80f - 52f, 38, 21, false, Ink, TextAlignmentOptions.MidlineLeft, null,
-                     "Gửi kèm thông tin máy (phiên bản game, loại máy) để nhóm dễ tìm lỗi").enableWordWrapping = false;
+                     "Gửi kèm thông tin thiết bị").enableWordWrapping = false;
 
             GS.FText(panel, "GhiChu", 40, 479, w - 80f, 32, 20, false, Muted, TextAlignmentOptions.MidlineLeft, null,
-                     "Nhóm làm game sẽ trả lời bạn qua Hộp thư trong game.");
+                     "Phản hồi sẽ được gửi về Hộp thư.");
 
             float bx = (w - 548f) * 0.5f, by = h - 30f - 76f;
             d.cancelButton = DialogButton(panel, "NutHuy", bx, by, Gray76(), "HUỶ", out _);
@@ -947,28 +947,29 @@ namespace Coinpybara.EditorTools
             r.check = GS.IconImage(row, "Tich", rw - 24f - 42f + 8f, 29, 26, 26, Icon("check", 4f)).gameObject;
             d.rowTemplate = r;
 
-            GS.FText(panel, "GhiChu", 40, 295, w - 80f, 32, 20, false, Muted, TextAlignmentOptions.Center, null,
-                     "Đổi ngôn ngữ có tác dụng ngay, không cần mở lại game.");
             d.doneButton = DialogButton(panel, "NutXong", (w - 260f) * 0.5f, h - 30f - 76f, Blue76(), "XONG", out _);
 
             host.SetActive(false);
             return d;
         }
 
-        /// <summary>Hộp hỏi 720×340, lề 34 / 40, cách 12: tiêu đề 46, nội dung 24 #3B5675, nút trái xanh, phải đỏ.</summary>
+        /// <summary>
+        /// Hộp hỏi 720×340, lề 34 / 40, cách 12: tiêu đề 46, nội dung 24 #3B5675. Nút "có" (rời ván, đăng xuất, xoá — lựa chọn tiêu cực)
+        /// đỏ BÊN TRÁI, nút "không" (Ở LẠI / HUỶ) xanh bên phải (user chốt 06/12/2026).
+        /// </summary>
         private static ConfirmDialog BuildConfirm(RectTransform root)
         {
             const float w = 720f, h = 340f;
             var panel = Dialog(root, "Hop_Hoi", w, h, out var host);
             var d = host.AddComponent<ConfirmDialog>();
             d.root = host;
-            DialogTitle(panel, w, 34f + 27.5f, "Về màn hình chính?", out d.title);
+            DialogTitle(panel, w, 34f + 27.5f, "Rời ván?", out d.title);
             d.body = GS.FText(panel, "NoiDung", 40, 98, w - 80f, 76, 24, false, Ink, TextAlignmentOptions.Top, null,
                               "Ván đang chơi sẽ không được lưu.");
             d.body.lineSpacing = -25f;   // 1,35 em
             float bx = (w - 548f) * 0.5f, by = h - 34f - 76f;
-            d.noButton = DialogButton(panel, "NutKhong", bx, by, Blue76(), "Ở LẠI", out d.noLabel);
-            d.yesButton = DialogButton(panel, "NutCo", bx + 288f, by, Red76(), "VỀ MENU", out d.yesLabel);
+            d.yesButton = DialogButton(panel, "NutCo", bx, by, Red76(), "RỜI VÁN", out d.yesLabel);
+            d.noButton = DialogButton(panel, "NutKhong", bx + 288f, by, Blue76(), "Ở LẠI", out d.noLabel);
             host.SetActive(false);
             return d;
         }

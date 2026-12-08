@@ -9,9 +9,9 @@ namespace Coinpybara.Settings
 {
     /// <summary>
     /// Pop-up Cài đặt dùng chung cho màn hình chính và trong ván (Docs/HANDOFF_Coinpybara_CaiDat.md + mockup
-    /// Docs/settings-popup-mockup.dc.html, 24/11/2026). 4 tab: Âm thanh · Đồ họa · Chung · Tài khoản.
+    /// Docs/settings-popup-mockup.dc.html, 24/11/2026). 4 tab: Âm thanh · Đồ hoạ · Chung · Tài khoản.
     /// <see cref="inGame"/> = true (prefab lồng trong InGameMenu): ẩn tab Tài khoản, ẩn dòng Hướng dẫn chơi và
-    /// Hỗ trợ và góp ý, chân cột trái là nút RỜI TRẬN thay cho phiên bản + Điều khoản · Bảo mật.
+    /// Hỗ trợ và góp ý, chân cột trái là nút RỜI VÁN thay cho phiên bản + Điều khoản · Bảo mật.
     /// Mở trong ván KHÔNG dừng ván (Phụ lục 31 — chơi trực tuyến).
     /// Prefab dựng bằng Coinpybara ▸ Dựng pop-up Cài đặt (SettingsPopupBuilder) — đừng chỉnh tay.
     /// </summary>
@@ -107,7 +107,7 @@ namespace Coinpybara.Settings
         public event Action Closed;
         /// <summary>Trong ván: đồng ý "Về màn hình chính?".</summary>
         public event Action LeaveRequested;
-        /// <summary>Trong ván: bấm RỜI TRẬN. Trả true = nơi khác đã lo hộp hỏi (ván online), pop-up tự đóng.</summary>
+        /// <summary>Trong ván: bấm RỜI VÁN. Trả true = nơi khác đã lo hộp hỏi (ván online), pop-up tự đóng.</summary>
         public Func<bool> LeaveIntercept;
         /// <summary>Màn hình chính: XEM LẠI (pop-up đã đóng) — mở bảng chọn màn Hướng dẫn.</summary>
         public event Action TutorialLevelsRequested;
@@ -183,14 +183,14 @@ namespace Coinpybara.Settings
             privacyButton.onClick.AddListener(() => LegalLinks.Open(LegalLinks.PrivacyUrl, "Bảo mật"));
             leaveButton.onClick.AddListener(() =>
             {
-                // Ván online: hộp "Rời bàn giữa chừng?" của OnlineMatchHud thay cho hộp hỏi của pop-up.
+                // Ván online: hộp "Rời ván?" của OnlineMatchHud thay cho hộp hỏi của pop-up.
                 if (LeaveIntercept != null && LeaveIntercept())
                 {
                     Close();
                     return;
                 }
-                confirmDialog.Show("Về màn hình chính?", "Ván đang chơi sẽ không được lưu.",
-                                   "Ở LẠI", "VỀ MENU", () => LeaveRequested?.Invoke());
+                confirmDialog.Show("Rời ván?", "Ván đang chơi sẽ không được lưu.",
+                                   "Ở LẠI", "RỜI VÁN", () => LeaveRequested?.Invoke());
             });
 
             // ---------- Âm thanh ----------
@@ -202,7 +202,7 @@ namespace Coinpybara.Settings
             vibrateRow.button.onClick.AddListener(() => flipVibrate());
             vibrateSwitch.Clicked += flipVibrate;
 
-            // ---------- Đồ họa ----------
+            // ---------- Đồ hoạ ----------
             qualitySegment.Picked += i => { SettingsService.Quality = i; RefreshGraphics(); };
             fpsSegment.Picked += i => { SettingsService.FrameRate = FrameRates[i]; RefreshGraphics(); };
 
@@ -236,10 +236,11 @@ namespace Coinpybara.Settings
                 if (GameServices.Account.IsGuest)
                     // Đăng xuất khách = xoá tài khoản khách (mục 8.5).
                     confirmDialog.Show("Đăng xuất?",
-                        "Tài khoản khách chưa liên kết: đăng xuất là mất hết Quýt, Ngọc và vật phẩm. Liên kết trước để giữ lại.",
+                        "Tài khoản khách chưa liên kết. Đăng xuất mất hết Quýt, Ngọc và vật phẩm.",
                         "HUỶ", "VẪN THOÁT", () => LeaveToLoading(true, "Đã đăng xuất"));
                 else
-                    confirmDialog.Show("Đăng xuất?", "Lần sau bạn cần đăng nhập lại mới vào được game.", "HUỶ", "ĐĂNG XUẤT",
+                    // user chốt 06/12/2026: bỏ câu thân "Lần sau bạn cần đăng nhập lại…" — hộp chỉ còn tiêu đề + nút.
+                    confirmDialog.Show("Đăng xuất?", string.Empty, "HUỶ", "ĐĂNG XUẤT",
                                        () => LeaveToLoading(false, "Đã đăng xuất"));
             });
             deleteButton.onClick.AddListener(() => confirmDialog.Show("Xoá tài khoản?",
@@ -292,8 +293,8 @@ namespace Coinpybara.Settings
                         break;
                     case AuthStatus.AccountTakenByOther:
                         // Không gộp, không chuyển (Đợt 4, user chốt 30/11/2026: bỏ nút CHUYỂN) — khách hay đã liên kết đều chỉ báo.
-                        confirmDialog.ShowSingle("Không liên kết được",
-                            "Tài khoản " + name + " này đã được liên kết với một tài khoản khác. Muốn dùng tài khoản đó, hãy Đăng xuất rồi đăng nhập bằng " + name + ".",
+                        confirmDialog.ShowSingle("Liên kết thất bại",
+                            "Tài khoản " + name + " này đã được liên kết với một tài khoản khác.",
                             "ĐÃ HIỂU");
                         break;
                     case AuthStatus.Offline:

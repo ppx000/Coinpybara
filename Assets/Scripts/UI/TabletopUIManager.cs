@@ -177,6 +177,7 @@ namespace Coinpybara.UI
                 case MinigameStarted m: HandleMinigameStarted(MatchFeed.Card(m.cardId)); break;
                 case MinigameFinished _: HandleMinigameFinished(); break;
                 case RelicRollResult r: HandleRelicDice(P(r.player), r.value, r.isNew); break;
+                case PairTriggered pt: ShowAnnouncement(MatchText.Pair(pt)); break;
                 case Notice n: ShowAnnouncement(MatchText.Notice(n)); break;
             }
         }
@@ -306,21 +307,10 @@ namespace Coinpybara.UI
         private void UpdateRoundDisplay(int round)
         {
             if (roundText != null) roundText.text = $"VÒNG {round}";
-            ShowAnnouncement($"[VÒNG {round}] Bắt đầu vòng mới — tất cả nhận +2 xu.");
-
-            // Ai bi phat thi phai noi ra ngay dau vong, khong thi den luot ho nguoi choi moi
-            // ngo ra vi sao ho bi bo qua / khong duoc phat tien.
-            if (GameManager.Instance == null) return;
-            foreach (var p in GameManager.Instance.Players)
-            {
-                if (p == null) continue;
-                if (p.IsInJail) ShowAnnouncement($"[Ở TÙ] {p.playerName} vào tù vòng này → không lương, không đấu giá.");
-                else if (p.activeIncomeBuffs.Count > 0)
-                {
-                    var b = p.activeIncomeBuffs[0];
-                    ShowAnnouncement($"[BUFF] {p.playerName} nhận thêm +{b.coinsPerRound} xu (còn {b.roundsRemaining} vòng).");
-                }
-            }
+            // User chốt 06/12/2026: câu ngắn; bỏ hai dòng báo đầu vòng "[Ở TÙ] … vào tù vòng này…" và "[BUFF] … nhận thêm…" (trùng:
+            // lượt người ở tù đã có dòng "[Ở TÙ] … mất lượt", buff đã hiện ở số xu + nhãn dưới khung; trạng thái lúc RoundStarted cũng
+            // chưa cập nhật vì máy chủ phát RoundStarted trước lương).
+            ShowAnnouncement($"[VÒNG {round}] Mỗi người +2 xu");
         }
 
         private void UpdateTurnDisplay(PlayerController activePlayer)
@@ -386,11 +376,14 @@ namespace Coinpybara.UI
             var currentBidder = GameManager.Instance.CurrentBidder;
             var highest = GameManager.Instance.HighestBidder;
 
-            if (currentBidText != null) currentBidText.text = $"Giá hiện tại: <color=#FFD45E>{GameManager.Instance.CurrentBid} xu</color>";
-            if (highestBidderText != null) NameFit.Set(highestBidderText, highest != null ? "Trả cao nhất: {0}" : "Chưa ai đặt giá", highest?.playerName);
-
             bool isHumanTurn = (currentBidder != null && !currentBidder.isAI);
             bool canAfford = (currentBidder != null && currentBidder.Coins >= minBid);
+
+            // Bố cục thanh PHẢI đổi trước khi NameFit đo bề rộng khung chữ, không thì tên bị cắt còn mỗi "…" (L3, 06/12/2026).
+            LayoutAuctionBar(!isHumanTurn ? AuctionLayout.Bot : canAfford ? AuctionLayout.You : AuctionLayout.YouCantAfford);
+
+            if (currentBidText != null) currentBidText.text = $"Giá hiện tại: <color=#FFD45E>{GameManager.Instance.CurrentBid} xu</color>";
+            if (highestBidderText != null) NameFit.Set(highestBidderText, highest != null ? "Trả cao nhất: {0}" : "Chưa ai đặt giá", highest?.playerName);
 
             if (currentTurnBidderText != null && currentBidder != null)
             {
@@ -403,7 +396,7 @@ namespace Coinpybara.UI
                 }
                 else
                 {
-                    NameFit.Set(currentTurnBidderText, "Đang chờ: {0} đang suy nghĩ...", currentBidder.playerName);
+                    NameFit.Set(currentTurnBidderText, "{0} đang suy nghĩ…", currentBidder.playerName);
                     currentTurnBidderText.color = Color.white;
                     currentTurnBidderText.alignment = TextAlignmentOptions.Center;
                 }
@@ -414,7 +407,6 @@ namespace Coinpybara.UI
                 passButtonText.text = "Bỏ cuộc";
             }
 
-            LayoutAuctionBar(!isHumanTurn ? AuctionLayout.Bot : canAfford ? AuctionLayout.You : AuctionLayout.YouCantAfford);
 
             // Hai nút + thanh kéo chỉ hiện khi tới lượt BẠN. Lượt bot (hay khi bạn ở tù, vốn không
             // được vào phiên) thì ẩn cả cụm — dòng thông tin phía trên vẫn hiện để theo dõi.
@@ -482,36 +474,104 @@ namespace Coinpybara.UI
 
         /// <summary>
         /// Thanh neo dưới-giữa, nên đổi chiều cao là mép trên nhích lên; các phần con neo theo mép trên.
-        /// Toạ độ (x, y) tính từ góc trên-trái của thanh, chép từ frame Figma.
+        /// Toạ độ (x, y) tính từ góc trên-trái của thanh, chép từ frame Figma. Bề ngang tự co theo phần trống giữa hai dải cặp
+        /// (HANDOFF_Coinpybara_XungKhacCongHuong 3.7): FIT = bề ngang vùng chứa − 2 × (26 + 356 + 10 + 112 + 10);
+        /// lượt bạn min(900, FIT), lượt người khác min(680, FIT). Cụm điều khiển (BidControls) toạ độ tính từ y = 52 của thanh.
         /// </summary>
         private void LayoutAuctionBar(AuctionLayout layout)
         {
             var bar = (auctionPanel != null) ? auctionPanel.transform as RectTransform : null;
             if (bar == null) return;
 
-            switch (layout)
+            lastAuctionLayout = layout;
+            float fit = FitWidth();
+            var turn = currentTurnBidderText != null ? currentTurnBidderText.rectTransform : null;
+            var controls = bidControls != null ? bidControls.transform as RectTransform : null;
+            var passRt = passButton != null ? passButton.transform as RectTransform : null;
+            var bidRt = bidButton != null ? bidButton.transform as RectTransform : null;
+            var sliderRt = bidSlider != null ? bidSlider.transform as RectTransform : null;
+            var valueRt = bidSliderValueText != null ? bidSliderValueText.rectTransform : null;
+
+            if (layout == AuctionLayout.Bot)
             {
-                case AuctionLayout.Bot:
-                    bar.sizeDelta = new Vector2(680f, 106f);
-                    PlaceTopLeft(currentTurnBidderText != null ? currentTurnBidderText.rectTransform : null, 20f, 6f, 640f, 44f);
-                    PlaceTopLeft(bidInfoPill, 80f, 52f, 520f, 44f);
-                    break;
-
-                case AuctionLayout.You:
-                    bar.sizeDelta = new Vector2(900f, 186f);
-                    PlaceTopLeft(currentTurnBidderText != null ? currentTurnBidderText.rectTransform : null, 22f, 6f, 330f, 44f);
-                    PlaceTopLeft(bidInfoPill, 360f, 6f, 520f, 44f);
-                    PlaceTopLeft(passButton != null ? passButton.transform as RectTransform : null, 462f, 52f, 280f, 72f);
-                    break;
-
-                default:
-                    // Không đủ xu: chỉ còn nút Bỏ cuộc, dạt vào giữa, thanh thấp lại.
-                    bar.sizeDelta = new Vector2(900f, 142f);
-                    PlaceTopLeft(currentTurnBidderText != null ? currentTurnBidderText.rectTransform : null, 22f, 6f, 330f, 44f);
-                    PlaceTopLeft(bidInfoPill, 360f, 6f, 520f, 44f);
-                    PlaceTopLeft(passButton != null ? passButton.transform as RectTransform : null, 330f, 8f, 240f, 72f);
-                    break;
+                // W < 680 (4:3: FIT ≈ 634): chữ lượt rộng W − 40, ô giá thu theo W − 40 và căn giữa — bàn giao không ghi, tự suy cho cân.
+                float w = Mathf.Min(680f, fit);
+                bar.sizeDelta = new Vector2(w, 106f);
+                PlaceTopLeft(turn, 20f, 6f, w - 40f, 44f);
+                float pw = Mathf.Min(520f, w - 40f);
+                LayoutInfoPill((w - pw) * 0.5f, 52f, pw, pw < 520f ? 21f : 24f);
+                return;
             }
+
+            float W = Mathf.Min(900f, fit);
+            bool wide = W >= 900f;
+            bar.sizeDelta = new Vector2(W, layout == AuctionLayout.You ? 186f : 142f);
+            if (controls != null) controls.sizeDelta = new Vector2(W, controls.sizeDelta.y);
+
+            if (wide)
+            {
+                PlaceTopLeft(turn, 22f, 6f, 330f, 44f);
+                LayoutInfoPill(360f, 6f, 520f, 24f);
+            }
+            else
+            {
+                PlaceTopLeft(turn, 22f, 6f, 230f, 44f);
+                LayoutInfoPill(258f, 6f, W - 278f, 21f);
+            }
+
+            if (layout == AuctionLayout.You)
+            {
+                // y trong cụm điều khiển = y trong thanh − 52. Thanh kéo + số + hai nút luôn bám W (W = 900 trùng số cũ).
+                PlaceTopLeft(sliderRt, 26f, 2f, W - 186f, 44f);
+                PlaceTopLeft(valueRt, W - 150f, 2f, 124f, 44f);
+                // Bỏ cuộc (lựa chọn tiêu cực) BÊN TRÁI, Đặt giá bên phải (user chốt 06/12/2026).
+                PlaceTopLeft(passRt, W * 0.5f - 292f, 52f, 280f, 72f);
+                PlaceTopLeft(bidRt, W * 0.5f + 12f, 52f, 280f, 72f);
+            }
+            else
+            {
+                // Không đủ xu: chỉ còn nút Bỏ cuộc (W/2 − 120, y 60 trong thanh), dạt vào giữa, thanh thấp lại.
+                PlaceTopLeft(passRt, W * 0.5f - 120f, 8f, 240f, 72f);
+            }
+        }
+
+        /// <summary>Ô giá "Giá hiện tại | Trả cao nhất" cao 44: hai phần chia theo tỉ lệ 190 / 304 của bề rộng 520 (lề + vạch cố định 26).</summary>
+        private void LayoutInfoPill(float x, float y, float w, float fontSize)
+        {
+            PlaceTopLeft(bidInfoPill, x, y, w, 44f);
+            float inner = Mathf.Max(0f, w - 26f);
+            float cur = inner * 190f / 494f;
+            PlaceTopLeft(currentBidText != null ? currentBidText.rectTransform : null, 10f, 0f, cur, 44f);
+            PlaceTopLeft(bidInfoPill != null ? bidInfoPill.Find("Divider") as RectTransform : null, 10f + cur + 4f, 9f, 2f, 26f);
+            PlaceTopLeft(highestBidderText != null ? highestBidderText.rectTransform : null, 10f + cur + 8f, 0f, inner - cur, 44f);
+            if (currentBidText != null) currentBidText.fontSize = fontSize;
+            if (highestBidderText != null) highestBidderText.fontSize = fontSize;
+        }
+
+        private AuctionLayout lastAuctionLayout = AuctionLayout.Bot;
+        private float lastWidthSeen = -1f;
+
+        /// <summary>Bề ngang vùng chứa thanh đấu giá (vùng an toàn của Canvas) — cùng hệ toạ độ với dải cặp.</summary>
+        private float ParentWidth()
+        {
+            var bar = (auctionPanel != null) ? auctionPanel.transform as RectTransform : null;
+            var parent = bar != null ? bar.parent as RectTransform : null;
+            return (parent != null && parent.rect.width > 1f) ? parent.rect.width : 1920f;
+        }
+
+        /// <summary>Phần trống giữa hai dải cặp: bề ngang − 2 × (26 + 356 + 10 + 112 + 10).</summary>
+        private float FitWidth() => Mathf.Max(300f, ParentWidth() - 2f * PairStyle.SideReserve);
+
+        /// <summary>Đổi cỡ màn / vùng an toàn: tính lại thanh đấu giá và dải tin (HANDOFF 3.7).</summary>
+        private void OnRectTransformDimensionsChange() => RefreshForWidth();
+
+        private void RefreshForWidth()
+        {
+            if (Mathf.Approximately(ParentWidth(), lastWidthSeen)) return;
+            lastWidthSeen = ParentWidth();
+            if (auctionPanel != null && auctionPanel.activeSelf) LayoutAuctionBar(lastAuctionLayout);
+            announceLayoutDirty = true;
+            if (announceLines.Count > 0) announceDirty = true;
         }
 
         private static void PlaceTopLeft(RectTransform rt, float x, float y, float w, float h)
@@ -625,6 +685,7 @@ namespace Coinpybara.UI
 
         private void Update()
         {
+            RefreshForWidth();   // vùng an toàn đổi bề ngang (OnRectTransformDimensionsChange chỉ bắt đổi của Canvas)
             // Chỉ vẽ lại khi còn dòng sống — hết thì thôi, không đụng vào bảng tin mỗi frame.
             if (announceDirty) RenderAnnouncements();
         }
@@ -668,6 +729,8 @@ namespace Coinpybara.UI
                 else if (now - announceLines[i].born >= announceLifetime) { announceLines.RemoveAt(i); announceLayoutDirty = true; }
             }
 
+            // Mỗi viên tin rộng tối đa FIT để không đè dải cặp hai góc trên (HANDOFF 3.7).
+            float maxTextW = Mathf.Min(announceMaxTextWidth, FitWidth() - PillPadX * 2f);
             int count = announceLines.Count;
             float y = 0f;
             for (int i = 0; i < pillTexts.Length; i++)
@@ -683,8 +746,8 @@ namespace Coinpybara.UI
                 if (announceLayoutDirty && txt != null)
                 {
                     txt.text = EventTagColors.Decorate(line.text, null);
-                    Vector2 pref = txt.GetPreferredValues(txt.text, announceMaxTextWidth, 0f);
-                    float w = Mathf.Min(pref.x, announceMaxTextWidth) + PillPadX * 2f;
+                    Vector2 pref = txt.GetPreferredValues(txt.text, maxTextW, 0f);
+                    float w = Mathf.Min(pref.x, maxTextW) + PillPadX * 2f;
                     float h = Mathf.Max(PillMinH, pref.y + 4f);
                     pill.anchorMin = pill.anchorMax = pill.pivot = new Vector2(0.5f, 1f);
                     pill.anchoredPosition = new Vector2(0f, -y);
@@ -729,11 +792,11 @@ namespace Coinpybara.UI
         {
             switch (type)
             {
-                case CardType.Artifact: return "THE BAO VAT";
-                case CardType.Opportunity: return "THE CO HOI";
+                case CardType.Artifact: return "THẺ BẢO VẬT";
+                case CardType.Opportunity: return "THẺ CƠ HỘI";
                 case CardType.Mystery: return "THẺ HUYỀN BÍ";
-                case CardType.Minigame: return "THE MINIGAME";
-                default: return "THE BAI";
+                case CardType.Minigame: return "THẺ MINIGAME";
+                default: return "THẺ BÀI";
             }
         }
     }

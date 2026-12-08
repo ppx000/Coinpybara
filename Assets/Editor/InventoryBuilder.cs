@@ -428,11 +428,11 @@ namespace Coinpybara.EditorTools
             SB.HText(newTag, "Chu", "MỚI", 18, true, White, null);
             card.newTag = newTag.gameObject;
 
-            // ✓ ĐANG DÙNG: góc dưới-trái ngay trên dải tên (bottom 64 trong viền 4).
+            // ✓ ĐÃ TRANG BỊ: góc dưới-trái ngay trên dải tên (bottom 64 trong viền 4).
             var eq = SB.Hug(body, "DangDung", 10, CardH - 68f - 34f, 34, Vector2.up, CB.Chip("CharEquipChip", "#C4F5DF", "#4FC896", "#2F9C6C", 34), 8, 12, 0, 0, 4);
             SB.HIcon(eq, "Tich", Bake("CharCheck", 18, 18, Slice.None,
                 Lines(3f, Solid("#12452F"), new[] { new Vector2(3.75f, 9f), new Vector2(7.5f, 12.75f), new Vector2(14.25f, 5.25f) })).sprite, 18);
-            SB.HText(eq, "Chu", "ĐANG DÙNG", 17, true, Hex("#12452F"), null);
+            SB.HText(eq, "Chu", "ĐÃ TRANG BỊ", 17, true, Hex("#12452F"), null);
             card.equippedTag = eq.gameObject;
 
             // Dải tên cao 54, navy 92%, trong viền trắng 4, bo theo lòng thẻ. Chữ 23, lề 18 / 14, ổ khoá 34 bên phải.
@@ -472,18 +472,13 @@ namespace Coinpybara.EditorTools
             vl.childForceExpandWidth = true;
             vl.childForceExpandHeight = false;
 
-            // 1. Nhãn độ hiếm (38) + chip "Đang dùng trong ván".
+            // 1. Nhãn độ hiếm (38).
             var tagRow = SB.HGroup(col, "HangNhan", 10);
             var tagRowLe = Undo.AddComponent<LayoutElement>(tagRow.gameObject);
             tagRowLe.preferredHeight = tagRowLe.minHeight = 38;
             var tag = SB.Hug(tagRow, "DoHiem", 0, 0, 38, Vector2.up, CB.RarityChip(0, 38), 16, 16, 0, 0, 0, fit: false);
             so.FindProperty("infoRarityTag").objectReferenceValue = tag.Find("Bg").GetComponent<Image>();
             so.FindProperty("infoRarityText").objectReferenceValue = SB.HText(tag, "Chu", "THƯỜNG", 20, true, Navy, null);
-            var inUse = SB.Hug(tagRow, "DangDung", 0, 0, 38, Vector2.up,
-                Bake("CharInUseChip", 50, 38, Slice.Horizontal, RR(0, 0, 50, 38, 19, Solid("#DFF7EC"), Solid("#4FC896"), 2)),
-                14, 14, 0, 0, 0, fit: false);
-            SB.HText(inUse, "Chu", "Đang dùng trong ván", 19, true, Hex("#1E6B4A"), null);
-            so.FindProperty("equippedChip").objectReferenceValue = inUse.gameObject;
             var ranks = so.FindProperty("infoRarityTagByRarity");
             ranks.arraySize = 4;
             for (int r = 0; r < 4; r++) ranks.GetArrayElementAtIndex(r).objectReferenceValue = CB.RarityChip(r, 38).sprite;
@@ -532,7 +527,7 @@ namespace Coinpybara.EditorTools
             so.FindProperty("actionBackground").objectReferenceValue = btn.targetGraphic;
             so.FindProperty("actionQuytIcon").objectReferenceValue = SB.HIcon(content, "Quyt", SB.Icon("Icon_Quyt"), 54).gameObject;
             so.FindProperty("actionLockIcon").objectReferenceValue = SB.HIcon(content, "Khoa", SB.Icon("Icon_OKhoa"), 52).gameObject;
-            so.FindProperty("actionLabel").objectReferenceValue = SB.HText(content, "Chu", "ĐANG DÙNG", 40, true, White, GS.NavyOutline);
+            so.FindProperty("actionLabel").objectReferenceValue = SB.HText(content, "Chu", "ĐÃ TRANG BỊ", 40, true, White, GS.NavyOutline);
             so.FindProperty("actionSub").objectReferenceValue =
                 GS.FText(panel, "DongPhu", padX, btnY + btnH + gap, innerW, subH + 6f, 20, false, Muted, TextAlignmentOptions.Top, null, "");
         }
@@ -556,10 +551,9 @@ namespace Coinpybara.EditorTools
             Place(panel, Bake("InvGalleryPanel", ps, ps, Slice.Full,
                 RR(0, 0, ps, ps, panelR, SK.Cream.Fill, Solid("#A9BCD0", 0.8f), 4, Align.Inside, Drop("#0A142E", 0.35f, 0, 10, 0))), "Nen");
 
-            // Đầu panel: tên bộ 50 đậm tại (44, 26) + "35 mẫu · 88 lá" 26; khung chữ cao 80 (Baloo 1,6 em).
+            // Đầu panel: tên bộ 50 đậm tại (44, 26); khung chữ cao 80 (Baloo 1,6 em). Bỏ dòng "35 mẫu · 88 lá" (user chốt 06/12/2026).
             var head = SB.Hug(panel, "Dau", 44, 26f - 12f, 80, Vector2.up, null, 0, 0, 0, 0, 18);
             so.FindProperty("titleText").objectReferenceValue = SB.HText(head, "Ten", "Capy Nguyên Bản", 50, true, Navy, null);
-            so.FindProperty("countText").objectReferenceValue = SB.HText(head, "So", "35 mẫu · 88 lá", 26, true, Muted, null);
 
             var close = GS.Box(panel, "NutDong", 1720f - 28f - 76f, 22, 76, 76);
             var closeBg = Place(close, CloseButton76(), "Bg", raycast: true);
@@ -616,7 +610,7 @@ namespace Coinpybara.EditorTools
             hl.childControlWidth = hl.childControlHeight = true;
             hl.childForceExpandWidth = hl.childForceExpandHeight = false;
             SB.HText(header, "Ten", "Bảo vật", 28, true, Navy, null);
-            SB.HText(header, "So", "5 mẫu · 28 lá", 22, true, Muted, null);
+            // Bỏ dòng đếm "5 mẫu · 28 lá" cạnh tên nhóm (user chốt 06/12/2026).
             so.FindProperty("headerTemplate").objectReferenceValue = header;
 
             // Lưới: cách nhau 20, lề phải 16, lề dưới 30. Cỡ ô / số cột đặt lúc chạy (dọc 8 cột 3:5, Minigame 4 cột cao 233).
@@ -672,11 +666,8 @@ namespace Coinpybara.EditorTools
             var zrt = zImg.rectTransform;
             zrt.pivot = new Vector2(0.5f, 0.5f);
             zrt.anchoredPosition = new Vector2(732f + 228f, -(70f + 380f));
-            var pill = GS.Box(zf, "SoBan", 760, 860, 400, 56);
-            Place(pill, Bake("InvZoomPill", 68, 56, Slice.Horizontal, RR(0, 0, 68, 56, 28, Solid("#1E3A5F", 0.94f), Solid("#8FD3FF"), 3)), "Bg");
-            so.FindProperty("zoomCopiesText").objectReferenceValue =
-                GS.FText(pill, "Chu", 0, 0, 400, 56, 24, true, White, TextAlignmentOptions.Center, null, "2 lá như thế này trong bộ");
-            GS.FText(zf, "GoiY", 610, 944, 700, 40, 24, true, White, TextAlignmentOptions.Center, GS.NavyOutline, "Chạm bất kỳ đâu để thu nhỏ");
+            // Bỏ viên "N lá như thế này trong bộ" dưới lá phóng to (user chốt 06/12/2026).
+            // Bỏ dòng "Chạm bất kỳ đâu để thu nhỏ" (user chốt 06/12/2026) — chạm ra ngoài vẫn thu nhỏ như cũ.
             so.FindProperty("zoomLayer").objectReferenceValue = zoomBtn;
             so.FindProperty("zoomImage").objectReferenceValue = zImg;
             zoom.gameObject.SetActive(false);

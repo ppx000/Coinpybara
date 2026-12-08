@@ -298,7 +298,7 @@ namespace Coinpybara.Tutorial
                 ? ui.AuctionPanel.transform as RectTransform : null;
             h = Avoid(h, bar);
 
-            // Bảng mời tung cũng nằm dưới-giữa: bong bóng từng đè dòng "Lượt tung của …" (chụp màn hình 17/11).
+            // Bảng mời tung cũng nằm dưới-giữa: bong bóng từng đè dòng "Lượt của …" (chụp màn hình 17/11).
             var roll = DiceRollPrompt.Instance;
             var rollPanel = (roll != null && roll.RollButton != null) ? roll.RollButton.transform.parent as RectTransform : null;
             return (rollPanel != null && rollPanel.gameObject.activeInHierarchy) ? Avoid(h, rollPanel) : h;
@@ -324,6 +324,7 @@ namespace Coinpybara.Tutorial
         /// vẫn phủ kín cả màn hình; chỉ bong bóng phải nằm trong vùng này.
         /// </summary>
         private Vector2? unlockHome;   // vị trí gốc của dòng "Mở khoá" trong ô thưởng
+        private Vector2? unlockSizeHome;   // kích thước gốc của khung "Mở khoá"
         private Vector2? quytRowHome;  // vị trí gốc của dòng Quýt (sát đỉnh ô thưởng)
         private float quytGap = -1f;   // khoảng icon → chữ trong dòng Quýt, đo từ bố cục gốc
         private Vector2? primaryHome;  // vị trí gốc của nút chính bảng kết quả (cạnh nút phụ)
@@ -405,7 +406,7 @@ namespace Coinpybara.Tutorial
         private float BottomBubbleY(Rect c)
         {
             float bh = bubble.rect.height;
-            float floor = c.yMin + 16f;
+            float floor = c.yMin + 26f;   // đáy ngang đáy bảng góc (lề 26 — user chốt 06/12/2026)
             var roll = DiceRollPrompt.Instance;
             var rollPanel = (roll != null && roll.RollButton != null) ? roll.RollButton.transform.parent as RectTransform : null;
             var ui = TabletopUIManager.Instance;
@@ -513,11 +514,13 @@ namespace Coinpybara.Tutorial
             {
                 resultUnlockText.gameObject.SetActive(hasUnlock);
                 resultUnlockText.text = won ? rest : string.Empty;
-                // Dòng "Mở khoá" nằm dưới dòng Quýt (y 78 trong ô 130). Không có Quýt (chơi lại màn đã xong)
-                // thì lên giữa ô (y 42) — không thì nửa trên ô trống trơn.
+                // Khung gốc (builder) cao 96 phủ gần hết ô 130 → hai dòng cỡ 24–28 đủ chỗ (C1, user chốt 06/12/2026).
+                // Có dòng Quýt ở đầu ô thì "Mở khoá" thu về dải dưới Quýt (y 78, cao 46); không có Quýt (chơi lại màn
+                // đã xong) thì dùng nguyên khung gốc, nằm giữa ô.
                 var urt = resultUnlockText.rectTransform;
-                if (unlockHome == null) unlockHome = urt.anchoredPosition;
-                urt.anchoredPosition = unlockHome.Value + (quyt == null ? new Vector2(0f, 36f) : Vector2.zero);
+                if (unlockHome == null) { unlockHome = urt.anchoredPosition; unlockSizeHome = urt.sizeDelta; }
+                urt.anchoredPosition = unlockHome.Value + (quyt == null ? Vector2.zero : new Vector2(0f, -61f));
+                urt.sizeDelta = quyt == null ? unlockSizeHome.Value : new Vector2(unlockSizeHome.Value.x, 46f);
             }
             if (resultNote != null)
             {

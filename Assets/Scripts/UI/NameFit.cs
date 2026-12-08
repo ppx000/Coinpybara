@@ -6,7 +6,7 @@ namespace Coinpybara.UI
 {
     /// <summary>
     /// Chữ một dòng có chứa tên người chơi: tên dài quá khung thì CẮT RIÊNG PHẦN TÊN thành "Phú Nguyễn Bả…", phần chữ quanh
-    /// tên giữ nguyên ("Trả cao nhất: …", "… đang suy nghĩ...") — user chốt 30/11/2026: cắt "…", giữ cỡ chữ.
+    /// tên giữ nguyên ("Trả cao nhất: …", "… đang suy nghĩ…") — user chốt 30/11/2026: cắt "…", giữ cỡ chữ.
     /// Khung chưa có bề ngang (chưa dựng layout) thì đặt nguyên chữ.
     /// </summary>
     public static class NameFit

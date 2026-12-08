@@ -6,8 +6,8 @@ using UnityEngine.UI;
 namespace Coinpybara.Shop
 {
     /// <summary>
-    /// Popup sự kiện Rung Cây (Figma Shop_GioiHan_ThongTin / _LichSu): hai tab "Thông tin chi tiết" (tỉ lệ, bảo
-    /// hiểm, luật) và "Lịch sử quay" (bảng Lượt / Nhận được / Kết quả / Thời gian, mới nhất ở trên, dòng
+    /// Popup sự kiện Rung Cây (Figma Shop_GioiHan_ThongTin / _LichSu): hai tab "Chi tiết" (tỉ lệ, bảo
+    /// hiểm, luật) và "Lịch sử" (bảng Lượt / Nhận được / Kết quả / Thời gian, mới nhất ở trên, dòng
     /// nhân vật giới hạn tô vàng). Mọi con số lấy từ cấu hình máy chủ (ShopConfig) nên đổi trên trang quản trị là chữ đổi theo.
     /// </summary>
     public class GachaInfoPopup : MonoBehaviour

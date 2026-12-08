@@ -234,7 +234,7 @@ MonoBehaviour:
     price: 0
     image: {fileID: 21300000, guid: 9c0c77108d3334d4b95c3582f6f2bd69, type: 3}
     imageAlt: {fileID: 0}
-    subtitle: "M\u1EB7t th\u1EBB \u00B7 35 m\u1EABu"
+    subtitle: "M\u1EB7t th\u1EBB"
     description: "B\u1ED9 th\u1EBB g\u1ED1c c\u1EE7a Coinpybara, chuy\u1EC3n t\u1EEB b\u1EA3n board game gi\u1EA5y."
     lockLabel:
     isNew: 0
@@ -248,7 +248,7 @@ MonoBehaviour:
     price: 3000
     image: {fileID: 21300000, guid: e2a41af2ff326204c830092f72e015d1, type: 3}
     imageAlt: {fileID: 0}
-    subtitle: "M\u1EB7t th\u1EBB \u00B7 35 m\u1EABu"
+    subtitle: "M\u1EB7t th\u1EBB"
     description: "C\u1EA3 b\u1ED9 v\u1EBD l\u1EA1i ki\u1EC3u b\u00E0i t\u00E2y, capy n\u00E0o c\u0169ng \u0111\u1ED9i qu\u1EA3 qu\u00FDt tr\u00EAn \u0111\u1EA7u."
     lockLabel:
     isNew: 0

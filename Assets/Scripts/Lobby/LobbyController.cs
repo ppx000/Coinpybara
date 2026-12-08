@@ -12,15 +12,15 @@ namespace Coinpybara.Lobby
 {
     /// <summary>
     /// Phòng chờ (HANDOFF Chơi online bản 2 mục 5.4, mockup PhongCho). Scene "Lobby" dựng bằng Coinpybara ▸ Dựng Phòng chờ.
-    ///   • Thanh trên: RỜI PHÒNG → màn hình chính · MÃ PHÒNG + CHÉP MÃ · NHẬP MÃ BẠN BÈ → pop-up 5.3.
+    ///   • Thanh trên: RỜI PHÒNG → màn hình chính · MÃ PHÒNG + SAO CHÉP · NHẬP MÃ PHÒNG → pop-up 5.3.
     ///   • 4 vị trí: chủ phòng, người khác theo thứ tự vào, ghế trống, ghế đóng. Chủ phòng mở / đóng ghế ngay tại vòng nét đứt
     ///     (−: đóng ghế đó, còn 2 ghế thì không đóng được; +: mở tới ghế đó), Mời ra (có hộp hỏi), Bỏ bot (không hỏi), + THÊM BOT.
     ///   • Chạm capy / bảng tên → Hồ sơ. Khung chat 4 dòng.
-    ///   • Nút chính: chủ phòng XUẤT PHÁT (khoá khi còn người chưa sẵn sàng); người vào phòng SẴN SÀNG ↔ HUỶ SẴN SÀNG.
+    ///   • Nút chính: chủ phòng BẮT ĐẦU (khoá khi còn người chưa sẵn sàng); người vào phòng SẴN SÀNG ↔ HUỶ SẴN SÀNG.
     ///   • Người rớt mạng (Đợt 3, 30/11/2026): máy chủ giữ ghế, ghế hiện "Mất kết nối", chủ phòng vẫn Mời ra được; vương miện
     ///     theo đúng chủ phòng máy chủ báo (chủ phòng vắng lâu thì máy chủ chuyển).
     ///   • Vừa mở mà có thông báo chờ (OnlineSession.LobbyNotice — người cùng phòng huỷ ghép bàn) → thông báo nhỏ tự mờ.
-    /// Phòng hết giờ / đóng / XUẤT PHÁT / vào trận → đóng scene, báo màn hình chính qua <see cref="LobbyExit"/>.
+    /// Phòng hết giờ / đóng / BẮT ĐẦU / vào trận → đóng scene, báo màn hình chính qua <see cref="LobbyExit"/>.
     /// </summary>
     public class LobbyController : MonoBehaviour
     {
@@ -60,7 +60,7 @@ namespace Coinpybara.Lobby
             leaveButton.onClick.AddListener(Leave);
             copyButton.onClick.AddListener(CopyCode);
             joinCodeButton.onClick.AddListener(() => joinPopup.Open());
-            joinPopup.Joined += () => { chat.Clear(); copyLabel.text = "CHÉP MÃ"; Refresh(); };
+            joinPopup.Joined += () => { chat.Clear(); copyLabel.text = "SAO CHÉP"; Refresh(); };
             mainButton.onClick.AddListener(MainPressed);
             chat.SendRequested += t => rooms.SendChat(t);
             for (int i = 0; i < seats.Length; i++)
@@ -87,7 +87,7 @@ namespace Coinpybara.Lobby
             GameServices.Account.NameChanged += OnNameChanged;
         }
 
-        /// <summary>Máy chủ từ chối một lệnh (vd XUẤT PHÁT khi có người đang bị khoá ghép — rà lỗi 02/12 #18).</summary>
+        /// <summary>Máy chủ từ chối một lệnh (vd BẮT ĐẦU khi có người đang bị khoá ghép — rà lỗi 02/12 #18).</summary>
         private void OnNotice(string text)
         {
             if (toast != null) toast.Show(text);
@@ -175,7 +175,7 @@ namespace Coinpybara.Lobby
             if (host)
             {
                 bool can = room.GuestsReady;
-                mainLabel.text = "XUẤT PHÁT";
+                mainLabel.text = "BẮT ĐẦU";
                 mainBackground.sprite = can ? mainOrange : mainOff;
                 mainButton.interactable = can;
             }
@@ -216,7 +216,7 @@ namespace Coinpybara.Lobby
         {
             if (p.isBot) { rooms.RemoveBot(p.id); return; }
             string id = p.id;
-            kickDialog.Show($"Mời {p.name} ra?", null, () => rooms.Kick(id));
+            kickDialog.Show($"Mời {p.name} rời phòng?", () => rooms.Kick(id), null);   // MỜI RA bên trái, HUỶ bên phải
         }
 
         private void MainPressed()
@@ -236,7 +236,7 @@ namespace Coinpybara.Lobby
             var room = rooms.Current;
             if (room == null) return;
             GUIUtility.systemCopyBuffer = room.code;
-            copyLabel.text = "ĐÃ CHÉP";
+            copyLabel.text = "ĐÃ SAO CHÉP";
         }
 
         private void OpenProfile(OnlinePlayer p)
@@ -266,7 +266,7 @@ namespace Coinpybara.Lobby
             if (inInventory)
             {
                 if (pendingExit == null) pendingExit = exit;
-                // Vào ghép bàn / vào ván (chủ phòng XUẤT PHÁT): TỰ đóng Kho đồ ngay (đồ đã đổi vẫn giữ) — đợi người chơi tự đóng thì
+                // Vào ghép bàn / vào ván (chủ phòng BẮT ĐẦU): TỰ đóng Kho đồ ngay (đồ đã đổi vẫn giữ) — đợi người chơi tự đóng thì
                 // hết giờ xác nhận, bị khoá ghép oan (rà lỗi 02/12 #17). Kho đồ đóng xong thì callback ở OpenInventory đi tiếp.
                 if (exit.kind == LobbyExitKind.Matchmaking || exit.kind == LobbyExitKind.Match)
                     Coinpybara.Inventory.InventoryScene.Close(null);
